@@ -26,6 +26,7 @@
     in-memory implementation of it.</description>
   <modules>
     <module>api</module>
+    <module>core</module>
     <module>memory</module>
   </modules>
 </project>

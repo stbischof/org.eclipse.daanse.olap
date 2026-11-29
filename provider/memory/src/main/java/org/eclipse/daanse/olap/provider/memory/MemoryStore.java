@@ -1,0 +1,1250 @@
+/*
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation.
+ *
+ * This program and the accompanying materials are made
+ * available under the terms of the Eclipse Public License 2.0
+ * which is available at https://www.eclipse.org/legal/epl-2.0/
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Contributors:
+ *   Stefan Bischof (bipolis.org) - initial
+ */
+package org.eclipse.daanse.olap.provider.memory;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.Set;
+
+import org.eclipse.daanse.olap.metadata.model.AggregatorDef;
+import org.eclipse.daanse.olap.metadata.model.CatalogDef;
+import org.eclipse.daanse.olap.metadata.model.CubeDef;
+import org.eclipse.daanse.olap.metadata.model.DimensionDef;
+import org.eclipse.daanse.olap.metadata.model.DimensionUsageDef;
+import org.eclipse.daanse.olap.metadata.model.HierarchyDef;
+import org.eclipse.daanse.olap.metadata.model.LevelDef;
+import org.eclipse.daanse.olap.metadata.model.MeasureDef;
+import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
+import org.eclipse.daanse.olap.provider.api.spi.CellFilter;
+import org.eclipse.daanse.olap.provider.api.spi.CellQuery;
+import org.eclipse.daanse.olap.provider.api.spi.CellSink;
+import org.eclipse.daanse.olap.provider.api.spi.CellSource;
+import org.eclipse.daanse.olap.provider.api.spi.ContextHint;
+import org.eclipse.daanse.olap.provider.api.spi.CubeRef;
+import org.eclipse.daanse.olap.provider.api.spi.DrillThroughSource;
+import org.eclipse.daanse.olap.provider.api.spi.HierarchyRef;
+import org.eclipse.daanse.olap.provider.api.spi.LevelRef;
+import org.eclipse.daanse.olap.provider.api.spi.MeasureRef;
+import org.eclipse.daanse.olap.provider.api.spi.MemberRef;
+import org.eclipse.daanse.olap.provider.api.spi.MemberSource;
+import org.eclipse.daanse.olap.provider.api.spi.MemberSpec;
+import org.eclipse.daanse.olap.provider.api.spi.ProviderCapabilities;
+import org.eclipse.daanse.olap.provider.api.spi.QueryContext;
+import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
+
+/**
+ * Members and facts held in memory, for a catalog described in code.
+ *
+ * <pre>{@code
+ * MemoryStore store = MemoryStore.of(catalog);
+ * store.members("Geo").add("North").add("North", "A").add("North", "B");
+ * store.fact("Sales").at("Geo", "North", "A").value("Amount", 10).add();
+ * }</pre>
+ *
+ * <p>Members belong to a dimension of the description, so every usage of a shared dimension sees
+ * the same members. A fact names one member per dimension usage by its key path. A fact that
+ * names no member of a dimension counts for every member of it: the value does not vary by that
+ * dimension, and is not additive along it. A fact that names a hierarchy with an empty key path
+ * belongs to no member of it: only the All member still sees it, as after a join that found no row.
+ *
+ * <p>Cells are aggregated when they are fetched, with the aggregator of each measure.
+ */
+public final class MemoryStore implements MemberSource, CellSource, ProviderCapabilities, DrillThroughSource,
+        WritebackSink {
+
+    /** A member with the members below it. */
+    static final class Node {
+        final MemberSpec spec;
+        final Map<Object, Node> children = new LinkedHashMap<>();
+
+        Node(MemberSpec spec) {
+            this.spec = spec;
+        }
+    }
+
+    /** The values of one fact and the key path it has in the hierarchies it names. */
+    private record Fact(Map<String, List<Object>> paths, Map<String, Object> values) {
+    }
+
+    private final CatalogDef catalog;
+    private final Map<HierarchyDef, Node> trees = new LinkedHashMap<>();
+    private final Map<String, List<Fact>> facts = new LinkedHashMap<>();
+    /** The facts written since the last commit, to take back on a rollback. */
+    private final Map<String, List<Fact>> written = new LinkedHashMap<>();
+    private boolean membersFromFacts;
+
+    private MemoryStore(CatalogDef catalog) {
+        this.catalog = catalog;
+    }
+
+    public static MemoryStore of(CatalogDef catalog) {
+        return new MemoryStore(catalog);
+    }
+
+    // ---- filling ---------------------------------------------------------------------------
+
+    /** The members of the default hierarchy of a dimension, named as in the description. */
+    public Members members(String dimension) {
+        return members(dimension, null);
+    }
+
+    public Members members(String dimension, String hierarchy) {
+        for (DimensionDef candidate : dimensions()) {
+            if (candidate.name().equals(dimension)) {
+                for (HierarchyDef h : candidate.hierarchies()) {
+                    if (hierarchy == null || h.name().equals(hierarchy)) {
+                        return new Members(h, trees.computeIfAbsent(h, x -> new Node(null)));
+                    }
+                }
+            }
+        }
+        throw new IllegalArgumentException("The catalog " + catalog.name() + " has no dimension " + dimension
+                + (hierarchy == null ? "" : " with a hierarchy " + hierarchy));
+    }
+
+    private Set<DimensionDef> dimensions() {
+        Set<DimensionDef> all = new java.util.LinkedHashSet<>(catalog.sharedDimensions());
+        for (CubeDef cube : catalog.cubes()) {
+            cube.dimensions().forEach(u -> all.add(u.dimension()));
+        }
+        return all;
+    }
+
+    /** Declares the members of one hierarchy. */
+    public static final class Members {
+
+        private final HierarchyDef hierarchy;
+        private final Node root;
+
+        Members(HierarchyDef hierarchy, Node root) {
+            this.hierarchy = hierarchy;
+            this.root = root;
+        }
+
+        /** The member with this key path; the members above it are declared on the way. */
+        public Members add(Object... keyPath) {
+            node(keyPath);
+            return this;
+        }
+
+        /**
+         * The member at the end of this path, each step with a name, caption or properties of its
+         * own; the members above it are declared on the way, and a step declared before keeps what
+         * it was declared with.
+         */
+        public Members addPath(MemberSpec... path) {
+            Node node = root;
+            int depth = 0;
+            for (MemberSpec step : path) {
+                Object key = key(hierarchy, depth++, step.key());
+                MemberSpec spec = new MemberSpec(key, step.name(), step.caption(), step.level(), step.orderKey(),
+                        step.leaf(), step.properties());
+                node = node.children.computeIfAbsent(key, k -> new Node(spec));
+            }
+            return this;
+        }
+
+        /**
+         * A member for every day from one date to another, under the levels given, top level first:
+         * {@code addDates(from, to, TimeLevel.YEAR, TimeLevel.MONTH, TimeLevel.DAY)}.
+         */
+        public Members addDates(java.time.LocalDate from, java.time.LocalDate to, TimeLevel... levels) {
+            for (java.time.LocalDate day = from; !day.isAfter(to); day = day.plusDays(1)) {
+                add(TimeLevel.keyPath(day, levels));
+            }
+            // the months stand in calendar order, whatever order the range or earlier calls put them in: a range
+            // across a year end under MONTH without YEAR, or March declared before January
+            int monthDepth = java.util.Arrays.asList(levels).indexOf(TimeLevel.MONTH);
+            if (monthDepth >= 0) {
+                inCalendarOrder(root, monthDepth);
+            }
+            return this;
+        }
+
+        private static void inCalendarOrder(Node node, int depth) {
+            if (depth > 0) {
+                node.children.values().forEach(child -> inCalendarOrder(child, depth - 1));
+                return;
+            }
+            List<Map.Entry<Object, Node>> months = new ArrayList<>(node.children.entrySet());
+            months.sort(java.util.Comparator.comparingInt(e -> TimeLevel.monthNumber(e.getKey())));
+            node.children.clear();
+            months.forEach(e -> node.children.put(e.getKey(), e.getValue()));
+        }
+
+        private Node node(Object... keyPath) {
+            Node node = root;
+            for (int depth = 0; depth < keyPath.length; depth++) {
+                node = node.children.computeIfAbsent(key(hierarchy, depth, keyPath[depth]), k -> new Node(MemberSpec.of(k)));
+            }
+            return node;
+        }
+    }
+
+    /**
+     * From now on every fact declares the members it names, in the order the facts come. Handy when
+     * the facts are all there is; members without facts still have to be declared.
+     */
+    public MemoryStore declareMembersFromFacts() {
+        this.membersFromFacts = true;
+        return this;
+    }
+
+    /**
+     * Loads one fact per element.
+     *
+     * <pre>{@code
+     * store.load("Sales", sales.stream(), (sale, fact) -> fact
+     *     .at("Store", sale.country(), sale.city())
+     *     .value("Amount", sale.amount()));
+     * }</pre>
+     */
+    public <T> MemoryStore load(String cube, java.util.stream.Stream<T> elements,
+            java.util.function.BiConsumer<T, FactBuilder> mapping) {
+        elements.forEach(element -> {
+            FactBuilder fact = fact(cube);
+            mapping.accept(element, fact);
+            fact.add();
+        });
+        return this;
+    }
+
+    /**
+     * Loads one fact per line of a CSV file with a header line.
+     *
+     * <pre>{@code
+     * store.loadCsv("Sales", url, csv -> csv
+     *     .dimension("Store", "COUNTRY", "CITY")
+     *     .measure("Amount", "AMOUNT"));
+     * }</pre>
+     */
+    public MemoryStore loadCsv(String cube, java.net.URL csv, java.util.function.Consumer<CsvMapping> mapping) {
+        CsvMapping columns = new CsvMapping();
+        mapping.accept(columns);
+        for (Map<String, String> row : Csv.read(csv)) {
+            FactBuilder fact = fact(cube);
+            columns.dimensions.forEach((dimension, names) -> {
+                List<Object> path = new ArrayList<>();
+                for (String name : names) {
+                    String value = row.get(name);
+                    if (value == null) {
+                        break;
+                    }
+                    path.add(value);
+                }
+                fact.at(dimension, path.toArray());
+            });
+            columns.measures.forEach((measure, name) -> {
+                String value = row.get(name);
+                if (value != null) {
+                    fact.value(measure, Csv.number(value));
+                }
+            });
+            fact.add();
+        }
+        return this;
+    }
+
+    /** Which columns of a CSV file make up the members and the values of a fact. */
+    public static final class CsvMapping {
+
+        private final Map<String, List<String>> dimensions = new LinkedHashMap<>();
+        private final Map<String, String> measures = new LinkedHashMap<>();
+
+        CsvMapping() {
+        }
+
+        /** The columns that hold the keys of a member, top level first. */
+        public CsvMapping dimension(String dimension, String... keyColumns) {
+            dimensions.put(dimension, List.of(keyColumns));
+            return this;
+        }
+
+        public CsvMapping measure(String measure, String column) {
+            measures.put(measure, column);
+            return this;
+        }
+    }
+
+    /**
+     * The cubes whose written values this store takes. Nothing said means every cube of the catalog, which
+     * is what one store for the whole catalog means.
+     */
+    private final java.util.Set<String> writable = new java.util.LinkedHashSet<>();
+
+    /** Takes the written values of these cubes only. */
+    public MemoryStore writable(String... cubes) {
+        writable.addAll(List.of(cubes));
+        return this;
+    }
+
+    @Override
+    public boolean takes(org.eclipse.daanse.olap.provider.api.spi.CubeRef cube, String measureGroup) {
+        // a cube that reads its set through a filter takes a write only when the filter would keep the written fact,
+        // which carries nothing but the measure
+        var filter = filterOf(cube.cube());
+        return (writable.isEmpty() || writable.contains(cube.cube())) && (filter == null || filter.test(name -> null));
+    }
+
+    /** Starts a fact of a cube. */
+    public FactBuilder fact(String cube) {
+        if (catalog.cube(cube).isEmpty()) {
+            // a set of facts that cubes share: its keys read as the dimensions of the first cube on it
+            for (CubeDef any : catalog.cubes()) {
+                if (any instanceof PhysicalCubeDef physical && physical.factSet().equals(cube)) {
+                    return new FactBuilder(physical.name(), cube);
+                }
+            }
+            throw new IllegalArgumentException("The catalog " + catalog.name() + " has no cube or set of facts " + cube);
+        }
+        return new FactBuilder(cube, setOf(cube));
+    }
+
+    /** The cubes that read a set of facts: the cube of that name, or every cube that shares the set. */
+    private List<String> readersOf(String set) {
+        List<String> readers = new ArrayList<>();
+        for (CubeDef any : catalog.cubes()) {
+            if (any instanceof PhysicalCubeDef physical ? physical.factSet().equals(set) : any.name().equals(set)) {
+                readers.add(any.name());
+            }
+        }
+        return readers;
+    }
+
+    /** The set of facts a cube reads: its own name, or the set it shares with other cubes. */
+    private String setOf(String cube) {
+        return catalog.cube(cube).filter(PhysicalCubeDef.class::isInstance)
+                .map(c -> ((PhysicalCubeDef) c).factSet()).orElse(cube);
+    }
+
+    /** What a cube reads its rows through; {@code null} when it reads all facts of its set. */
+    private java.util.function.Predicate<org.eclipse.daanse.olap.metadata.model.FactRow> filterOf(String cube) {
+        return catalog.cube(cube).filter(PhysicalCubeDef.class::isInstance)
+                .map(c -> ((PhysicalCubeDef) c).factFilter()).orElse(null);
+    }
+
+    /**
+     * The facts a cube reads: those of its set that its filter keeps. Every reader of cells, rows, counts and roll-up
+     * safety goes through here, so two cubes over one set answer each from their own rows.
+     */
+    private List<Fact> factsOf(String cube) {
+        List<Fact> all = facts.getOrDefault(setOf(cube), List.of());
+        var filter = filterOf(cube);
+        return filter == null ? all : all.stream().filter(f -> filter.test(f.values()::get)).toList();
+    }
+
+    public final class FactBuilder {
+
+        private final String cube;
+        private final String set;
+        private final Map<String, List<Object>> paths = new LinkedHashMap<>();
+        private final Map<String, Object> values = new LinkedHashMap<>();
+
+        /** A fact of the set {@code set}; its keys read as the dimensions of {@code cube}. */
+        FactBuilder(String cube, String set) {
+            this.cube = cube;
+            this.set = set;
+        }
+
+        /** The member of the default hierarchy of a dimension of the cube this fact belongs to. */
+        public FactBuilder at(String dimension, Object... keyPath) {
+            return atHierarchy(dimension, defaultHierarchy(cube, dimension), keyPath);
+        }
+
+        /** The member of one hierarchy of a dimension; a fact may name one in each. */
+        public FactBuilder atHierarchy(String dimension, String hierarchy, Object... keyPath) {
+            HierarchyDef def = hierarchyOf(cube, dimension, hierarchy);
+            Object[] keys = new Object[keyPath.length];
+            for (int depth = 0; depth < keyPath.length; depth++) {
+                keys[depth] = key(def, depth, keyPath[depth]);
+            }
+            paths.put(pathKey(dimension, hierarchy), List.of(keys));
+            return this;
+        }
+
+        public FactBuilder value(String measure, Object value) {
+            values.put(measure, value);
+            return this;
+        }
+
+        public MemoryStore add() {
+            synchronized (MemoryStore.this) {
+                return addLocked();
+            }
+        }
+
+        private MemoryStore addLocked() {
+            facts.computeIfAbsent(set, c -> new ArrayList<>()).add(new Fact(Map.copyOf(paths), Map.copyOf(values)));
+            if (membersFromFacts) {
+                // every cube on the set whose filter keeps the fact knows its members, as a member query over a
+                // filtered table reads only the kept rows
+                Fact added = facts.get(set).get(facts.get(set).size() - 1);
+                for (String reader : readersOf(set)) {
+                    var filter = filterOf(reader);
+                    if (filter != null && !filter.test(added.values()::get)) {
+                        continue;
+                    }
+                    paths.forEach((key, path) -> {
+                        if (!path.isEmpty()) {
+                            String[] names = key.split("\u0000");
+                            membersOf(reader, names[0], names[1]).add(path.toArray());
+                        }
+                    });
+                }
+            }
+            return MemoryStore.this;
+        }
+    }
+
+    /**
+     * The members of a hierarchy as the dimension this cube uses holds them; looked up through the cube, not
+     * by the dimension's name, because two cubes may each describe a dimension of their own under one name.
+     */
+    private Members membersOf(String cube, String usage, String hierarchy) {
+        for (DimensionUsageDef u : catalog.cube(cube).orElseThrow().dimensions()) {
+            if (u.name().equals(usage)) {
+                for (HierarchyDef h : u.dimension().hierarchies()) {
+                    if (hierarchy == null || "null".equals(hierarchy) || h.name().equals(hierarchy)) {
+                        return new Members(h, trees.computeIfAbsent(h, x -> new Node(null)));
+                    }
+                }
+            }
+        }
+        throw new IllegalArgumentException("The cube " + cube + " has no dimension " + usage
+                + (hierarchy == null ? "" : " with a hierarchy " + hierarchy));
+    }
+
+    /** The hierarchy a cube's dimension names; null when there is none, and then a key stays as given. */
+    private HierarchyDef hierarchyOf(String cube, String usage, String hierarchy) {
+        for (DimensionUsageDef u : catalog.cube(cube).map(CubeDef::dimensions).orElse(List.of())) {
+            if (u.name().equals(usage)) {
+                for (HierarchyDef h : u.dimension().hierarchies()) {
+                    if (hierarchy == null || h.name().equals(hierarchy)) {
+                        return h;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A key as the key kind of its level reads it: on an INTEGER level the text 2024 from a CSV file and the number
+     * 2024 from {@link TimeLevel} are one key, so one member. A level without a key kind, and a text that is
+     * no number of the kind, keep the key as given. A parent-child hierarchy reads every step with its one level.
+     */
+    static Object key(HierarchyDef hierarchy, int depth, Object key) {
+        // a binary key as a database hands it over: arrays equal in content are one key
+        if (key instanceof byte[] bytes) {
+            key = new Binary(bytes);
+        }
+        if (hierarchy == null || key == null || hierarchy.levels().isEmpty()) {
+            return key;
+        }
+        LevelDef level = hierarchy.levels().get(Math.min(depth, hierarchy.levels().size() - 1));
+        if (level.keyKind() == null) {
+            return key;
+        }
+        try {
+            return switch (level.keyKind()) {
+            case STRING -> key instanceof String ? key : String.valueOf(key);
+            case INTEGER -> key instanceof Number n ? (n.doubleValue() == Math.rint(n.doubleValue()) ? whole(n.longValue()) : key)
+                    : key instanceof String text ? whole(Long.parseLong(text.trim())) : key;
+            case NUMERIC -> key instanceof Number n ? (Object) n.doubleValue()
+                    : key instanceof String text ? (Object) Double.parseDouble(text.trim()) : key;
+            default -> key;
+            };
+        } catch (NumberFormatException notANumber) {
+            return key;
+        }
+    }
+
+    private static Object whole(long value) {
+        return value == (int) value ? (Object) (int) value : (Object) value;
+    }
+
+    private static String pathKey(String dimension, String hierarchy) {
+        return dimension + "\u0000" + hierarchy;
+    }
+
+    private static String pathKey(HierarchyRef hierarchy) {
+        return pathKey(hierarchy.dimension(), hierarchy.hierarchy());
+    }
+
+    private String defaultHierarchy(String cube, String dimension) {
+        for (DimensionUsageDef usage : catalog.cube(cube).orElseThrow().dimensions()) {
+            if (usage.name().equals(dimension)) {
+                return usage.dimension().hierarchies().get(0).name();
+            }
+        }
+        throw new IllegalArgumentException("The cube " + cube + " has no dimension " + dimension);
+    }
+
+    // ---- members ---------------------------------------------------------------------------
+
+    private Node tree(HierarchyRef ref) {
+        CubeDef cube = catalog.cube(ref.cube()).orElseThrow(
+                () -> new IllegalArgumentException("No cube " + ref.cube()));
+        for (DimensionUsageDef usage : cube.dimensions()) {
+            if (usage.name().equals(ref.dimension())) {
+                for (HierarchyDef hierarchy : usage.dimension().hierarchies()) {
+                    if (hierarchy.name().equals(ref.hierarchy())) {
+                        return trees.computeIfAbsent(hierarchy, x -> new Node(null));
+                    }
+                }
+            }
+        }
+        throw new IllegalArgumentException("No hierarchy " + ref);
+    }
+
+    private static List<MemberSpec> specs(Node node) {
+        return node.children.values().stream().map(n -> n.spec.leaf(n.children.isEmpty())).toList();
+    }
+
+    @Override
+    public List<MemberSpec> roots(HierarchyRef hierarchy, ContextHint hint, QueryContext context) {
+        return specs(tree(hierarchy));
+    }
+
+    @Override
+    public Map<MemberRef, List<MemberSpec>> children(List<MemberRef> parents, ContextHint hint,
+            QueryContext context) {
+        Map<MemberRef, List<MemberSpec>> answer = new LinkedHashMap<>();
+        for (MemberRef parent : parents) {
+            Node node = tree(parent.hierarchy());
+            for (Object key : parent.keyPath()) {
+                node = node == null ? null : node.children.get(key);
+            }
+            answer.put(parent, node == null ? List.of() : specs(node));
+        }
+        return answer;
+    }
+
+    @Override
+    public OptionalLong levelCardinality(LevelRef level) {
+        return OptionalLong.empty();
+    }
+
+    @Override
+    public Optional<PlacedMember> byNamePath(HierarchyRef hierarchy, List<String> namePath, QueryContext context) {
+        return Optional.empty();
+    }
+
+    // ---- what the store does itself ----------------------------------------------------------
+
+    /**
+     * The cells of a level add up to the cell of their parent only when every fact sits at or below
+     * that level. A fact that does not name the hierarchy counts for every member, a fact at an upper
+     * level for none of the children, and in a parent-child hierarchy a parent has facts of its own.
+     */
+    @Override
+    public boolean rollupSafe(LevelRef level) {
+        if (isParentChild(level.hierarchy())) {
+            return false;
+        }
+        int depth = depth(level);
+        for (Fact fact : factsOf(level.hierarchy().cube())) {
+            List<Object> path = fact.paths().get(pathKey(level.hierarchy()));
+            if (path == null || path.size() < depth) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // ---- the rows behind a cell --------------------------------------------------------------
+
+    /**
+     * One column of a drill-through: how a fact gives its value, and under which name.
+     *
+     * @param label  the name the column is shown under, which is the element's own name
+     * @param unique the name the element was asked for by, used where two labels would be the same
+     * @param read   the value of this column for a fact
+     */
+    private record Field(String label, String unique, java.util.function.Function<Fact, Object> read) {
+
+        Object readOf(Fact fact) {
+            return read.apply(fact);
+        }
+    }
+
+    /** The labels of these fields, where a name that two of them share is replaced by what was asked for. */
+    private static List<String> label(List<Field> fields) {
+        List<String> labels = new ArrayList<>(fields.size());
+        for (Field field : fields) {
+            boolean shared = fields.stream().filter(other -> other.label().equals(field.label())).count() > 1;
+            labels.add(shared ? field.unique() : field.label());
+        }
+        return labels;
+    }
+
+    /**
+     * Every column of a cube: the leaf of each dimension and then each measure. This is what a
+     * drill-through that names no field answers with.
+     */
+    private List<Field> everyField(CubeDef cube) {
+        List<Field> fields = new ArrayList<>();
+        for (DimensionUsageDef usage : cube.dimensions()) {
+            String hierarchy = usage.dimension().hierarchies().get(0).name();
+            String key = pathKey(usage.name(), hierarchy);
+            fields.add(new Field(usage.name(), usage.name(), fact -> {
+                List<Object> path = fact.paths().get(key);
+                return path == null || path.isEmpty() ? null : path.get(path.size() - 1);
+            }));
+        }
+        for (String measure : cube.measureNames()) {
+            fields.add(new Field(measure, measure, fact -> valueOf(cube.name(), measure, fact)));
+        }
+        return fields;
+    }
+
+    /**
+     * The columns these names ask for, in the order they were named. A name the cube does not have is an
+     * error that says which one it was: a column quietly left out would answer a question nobody asked.
+     */
+    private List<Field> askedFields(CubeDef cube, List<String> returns) {
+        List<Field> fields = new ArrayList<>();
+        for (String asked : returns) {
+            fields.add(fieldOf(cube, asked));
+        }
+        return fields;
+    }
+
+    private Field fieldOf(CubeDef cube, String asked) {
+        List<String> parts = segmentsOf(asked);
+        if (parts.isEmpty()) {
+            throw new IllegalArgumentException("The drill-through asks for " + asked + ", which names nothing");
+        }
+        java.util.Optional<Field> here = resolve(cube, parts, asked);
+        if (here.isPresent()) {
+            return here.get();
+        }
+        // Asked for by name, and the catalog has it -- only not in this cube. A cube that draws on others
+        // carries the fields of all of them, and the rows of one of them have no value for the fields of
+        // another: the column stands, empty. A name no cube has at all is a different matter and says so.
+        for (CubeDef other : catalog.cubes()) {
+            if (resolve(other, parts, asked).isPresent()) {
+                return new Field(parts.get(parts.size() - 1), asked, fact -> null);
+            }
+        }
+        throw new IllegalArgumentException("The cube " + cube.name() + " has no field " + asked);
+    }
+
+    /** The column this name asks for in this cube, or nothing where the cube does not have it. */
+    private java.util.Optional<Field> resolve(CubeDef cube, List<String> parts, String asked) {
+        String last = parts.get(parts.size() - 1);
+        if ("Measures".equals(parts.get(0)) || parts.size() <= 2) {
+            if (cube.measureNames().contains(last)) {
+                return java.util.Optional.of(new Field(last, asked, fact -> valueOf(cube.name(), last, fact)));
+            }
+            if ("Measures".equals(parts.get(0))) {
+                return java.util.Optional.empty();
+            }
+        }
+        for (DimensionUsageDef usage : cube.dimensions()) {
+            if (!usage.name().equals(parts.get(0))) {
+                continue;
+            }
+            for (HierarchyDef hierarchy : usage.dimension().hierarchies()) {
+                if (parts.size() > 1 && !hierarchy.name().equals(parts.get(1))) {
+                    continue;
+                }
+                String key = pathKey(usage.name(), hierarchy.name());
+                int depth = depthOf(hierarchy, last);
+                if (depth < 0) {
+                    continue;
+                }
+                return java.util.Optional.of(new Field(last, asked, fact -> {
+                    List<Object> path = fact.paths().get(key);
+                    return path == null || path.size() <= depth ? null : path.get(depth);
+                }));
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
+    /** Where this level stands in the hierarchy, counting only the levels its members are keyed by. */
+    private static int depthOf(HierarchyDef hierarchy, String level) {
+        for (int i = 0; i < hierarchy.levels().size(); i++) {
+            if (hierarchy.levels().get(i).name().equals(level)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** The parts of a name like {@code [Region].[Region].[City]}, without their brackets. */
+    private static List<String> segmentsOf(String unique) {
+        String trimmed = unique == null ? "" : unique.trim();
+        if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) {
+            return trimmed.isEmpty() ? List.of() : List.of(trimmed);
+        }
+        return List.of(trimmed.substring(1, trimmed.length() - 1).split("\\]\\.\\["));
+    }
+
+    /** The facts of the cell, in the columns the drill-through asked for. */
+    @Override
+    public synchronized Rows rows(CellQuery cell, List<String> returns, int maxRows, QueryContext context) {
+        CubeDef cube = catalog.cube(cell.cube().cube()).orElseThrow();
+        List<Field> fields = returns == null || returns.isEmpty() ? everyField(cube) : askedFields(cube, returns);
+        List<String> columns = label(fields);
+        List<Object[]> found = new ArrayList<>();
+        for (Fact fact : factsOf(cube.name())) {
+            if (!matches(cell.filter(), fact) || (maxRows > 0 && found.size() >= maxRows)) {
+                continue;
+            }
+            Object[] row = new Object[fields.size()];
+            for (int i = 0; i < fields.size(); i++) {
+                row[i] = fields.get(i).readOf(fact);
+            }
+            found.add(row);
+        }
+        return new Rows() {
+            private int current = -1;
+
+            @Override
+            public List<String> columns() {
+                return columns;
+            }
+
+            @Override
+            public boolean next() {
+                return ++current < found.size();
+            }
+
+            @Override
+            public Object value(int column) {
+                return found.get(current)[column];
+            }
+
+            @Override
+            public void close() {
+                // nothing is held
+            }
+        };
+    }
+
+    @Override
+    public synchronized long count(CellQuery cell, QueryContext context) {
+        return factsOf(cell.cube().cube()).stream().filter(f -> matches(cell.filter(), f))
+                .count();
+    }
+
+    // ---- derived measures ----------------------------------------------------------------------
+
+    private final Map<String, java.util.Optional<java.util.function.Function<org.eclipse.daanse.olap.metadata.model.FactRow, Object>>> derivedMeasures =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private java.util.Optional<java.util.function.Function<org.eclipse.daanse.olap.metadata.model.FactRow, Object>> derivedOf(
+            String cube, String measure) {
+        return derivedMeasures.computeIfAbsent(cube + "\u0000" + measure, k -> catalog.cube(cube)
+                .filter(PhysicalCubeDef.class::isInstance)
+                .flatMap(c -> ((PhysicalCubeDef) c).measures().stream().filter(m -> m.name().equals(measure))
+                        .findFirst())
+                .map(MeasureDef::derived));
+    }
+
+    /**
+     * The value a fact gives a measure: the one it carries under the measure's name, or, for a derived measure,
+     * what the measure's function makes of its other values -- per fact, before any aggregation.
+     */
+    private Object valueOf(String cube, String measure, Fact fact) {
+        var derived = derivedOf(cube, measure);
+        if (derived.isEmpty()) {
+            return fact.values().get(measure);
+        }
+        try {
+            return derived.get().apply(fact.values()::get);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("The derived measure " + measure + " of the cube " + cube
+                    + " failed on the fact " + fact.values() + ": " + e, e);
+        }
+    }
+
+    // ---- written values ------------------------------------------------------------------------
+
+    /**
+     * Makes the leaf cell hold the value, by adding a fact for the difference to what it holds. The
+     * fact counts at once and stays until {@link #rollback()}; {@link #commit()} keeps it for good.
+     */
+    @Override
+    public synchronized void write(List<MemberRef> coordinate, MeasureRef measure, Object value,
+            QueryContext context) {
+        List<CellFilter> filters = new ArrayList<>();
+        Map<String, List<Object>> paths = new LinkedHashMap<>();
+        for (MemberRef member : coordinate) {
+            filters.add(new CellFilter.In(member.hierarchy(), List.of(member)));
+            paths.put(pathKey(member.hierarchy()), member.keyPath());
+        }
+        if (derivedOf(measure.cube(), measure.measure()).isPresent()) {
+            // a derived measure has no value of its own to change: what a fact gives it comes from the others
+            throw new IllegalArgumentException("The measure " + measure.measure()
+                    + " is derived from the other values of each fact and cannot be written");
+        }
+        if (!(value instanceof Number number)) {
+            throw new IllegalArgumentException("The memory store writes numbers; " + measure.measure() + " was given '"
+                    + value + "'" + (value == null ? "" : " (" + value.getClass().getSimpleName() + ")"));
+        }
+        CellFilter at = filters.isEmpty() ? new CellFilter.All() : filters.size() == 1 ? filters.get(0)
+                : new CellFilter.And(filters);
+        PhysicalCubeDef cubeDef = (PhysicalCubeDef) catalog.cube(measure.cube()).orElseThrow();
+        boolean sums = cubeDef.measures().stream().filter(m -> m.name().equals(measure.measure())).findFirst()
+                .map(m -> m.aggregator() == AggregatorDef.Standard.SUM).orElse(true);
+        String set = setOf(measure.cube());
+        var filter = filterOf(measure.cube());
+        List<Fact> rows = facts.computeIfAbsent(set, c -> new ArrayList<>());
+        if (!sums) {
+            // Any aggregator but a sum: the leaf's own values give way to the written one. They are taken out
+            // of this measure (the facts stay for the others) and come back on a rollback.
+            for (int i = 0; i < rows.size(); i++) {
+                Fact fact = rows.get(i);
+                if (matches(at, fact) && fact.values().containsKey(measure.measure())) {
+                    Map<String, Object> rest = new LinkedHashMap<>(fact.values());
+                    rest.remove(measure.measure());
+                    Fact without = new Fact(fact.paths(), Map.copyOf(rest));
+                    rows.set(i, without);
+                    replaced.add(new Object[] { set, fact, without });
+                }
+            }
+            Fact own = new Fact(Map.copyOf(paths), Map.of(measure.measure(), value));
+            refuseUnlessKept(measure.cube(), filter, own);
+            rows.add(own);
+            written.computeIfAbsent(set, c -> new ArrayList<>()).add(own);
+            return;
+        }
+        double[] current = new double[1];
+        fetch(new CellQuery(new CubeRef(measure.cube()), List.of(measure), List.of(), at),
+                context, (c, m, v) -> current[0] = v instanceof Number n ? n.doubleValue() : 0d);
+        Fact delta = new Fact(Map.copyOf(paths), Map.of(measure.measure(), number.doubleValue() - current[0]));
+        refuseUnlessKept(measure.cube(), filter, delta);
+        rows.add(delta);
+        written.computeIfAbsent(set, c -> new ArrayList<>()).add(delta);
+    }
+
+    /**
+     * A written fact carries the measure's value and the cell's coordinates, nothing else; a cube that reads its set
+     * through a filter would not see it unless the filter keeps it, so the write is refused instead of lost.
+     */
+    private static void refuseUnlessKept(String cube,
+            java.util.function.Predicate<org.eclipse.daanse.olap.metadata.model.FactRow> filter, Fact fact) {
+        if (filter != null && !filter.test(fact.values()::get)) {
+            throw new IllegalArgumentException("The cube " + cube + " reads its facts through a filter that a written"
+                    + " value would not pass: it carries only the measure, none of the fields the filter reads");
+        }
+    }
+
+    @Override
+    public synchronized void commit() {
+        written.clear();
+        replaced.clear();
+    }
+
+    /** The facts a write of a measure that does not add up took the measure out of: cube, original, replacement. */
+    private final List<Object[]> replaced = new ArrayList<>();
+
+    /**
+     * Takes back the facts written since the last commit -- those facts, not facts that look like them.
+     *
+     * <p>A difference a write produced may say exactly what a fact that was loaded says; taking back by
+     * what a fact says would take the loaded one with it and leave the cell empty.
+     */
+    @Override
+    public synchronized void rollback() {
+        written.forEach((cube, deltas) -> {
+            List<Fact> rows = facts.get(cube);
+            if (rows == null) {
+                return;
+            }
+            for (Fact delta : deltas) {
+                for (java.util.Iterator<Fact> row = rows.iterator(); row.hasNext();) {
+                    if (row.next() == delta) {
+                        row.remove();
+                        break;
+                    }
+                }
+            }
+        });
+        written.clear();
+        for (int r = replaced.size() - 1; r >= 0; r--) {
+            Object[] change = replaced.get(r);
+            List<Fact> rows = facts.get((String) change[0]);
+            for (int i = 0; rows != null && i < rows.size(); i++) {
+                if (rows.get(i) == change[2]) {
+                    rows.set(i, (Fact) change[1]);
+                    break;
+                }
+            }
+        }
+        replaced.clear();
+    }
+
+    // ---- cells -----------------------------------------------------------------------------
+
+    @Override
+    // reads hold the store like writes do: a write or rollback meanwhile changed the fact lists under the
+    // reader
+    public synchronized void fetch(CellQuery query, QueryContext context, CellSink sink) {
+        PhysicalCubeDef cube = (PhysicalCubeDef) catalog.cube(query.cube().cube()).orElseThrow();
+        Map<String, MeasureDef> measures = new LinkedHashMap<>();
+        cube.measures().forEach(m -> measures.put(m.name(), m));
+        Map<List<MemberRef>, Map<MeasureRef, Aggregation>> cells = new LinkedHashMap<>();
+
+        for (Fact fact : factsOf(cube.name())) {
+            if (context.isCancelled()) {
+                return;
+            }
+            if (!matches(query.filter(), fact)) {
+                continue;
+            }
+            for (List<MemberRef> coordinate : coordinates(query, fact)) {
+                for (MeasureRef measure : query.measures()) {
+                    // A fact that carries no value for this measure still makes the cell one that has facts.
+                    // That is the difference between counting none of them, which is zero, and having none
+                    // to count, which is empty -- and it is the same difference a database makes between a
+                    // group whose column is null throughout and a group that does not exist.
+                    Aggregation aggregation = cells.computeIfAbsent(coordinate, c -> new LinkedHashMap<>())
+                            .computeIfAbsent(measure, m -> aggregation(measures.get(m.measure()).aggregator()));
+                    Object value = valueOf(measure.cube(), measure.measure(), fact);
+                    // an aggregator over ordered values sees a fact without value too: a text aggregation puts its
+                    // stand-in there, an n-th value counts it -- as SQL's STRING_AGG(COALESCE(..)) and NTH_VALUE do
+                    if (value != null || aggregation.aggregator instanceof AggregatorDef.OverOrderedValues) {
+                        aggregation.add(value, fact.values()::get);
+                    }
+                }
+            }
+        }
+        cells.forEach((coordinate, byMeasure) -> byMeasure.forEach((measure, aggregation) -> {
+            Object result = aggregation.result();
+            // A cell without a value is told by not being there. Counting none of them is a value, zero, so
+            // a count over facts that carry nothing is still reported.
+            if (result != null) {
+                sink.cell(coordinate, measure, result);
+            }
+        }));
+    }
+
+    /** The places a fact takes among the grouped levels; several when it does not vary by one of them. */
+    private List<List<MemberRef>> coordinates(CellQuery query, Fact fact) {
+        List<List<MemberRef>> coordinates = new ArrayList<>();
+        coordinates.add(new ArrayList<>());
+        for (LevelRef level : query.groupBy()) {
+            List<Object> path = fact.paths().get(pathKey(level.hierarchy()));
+            List<MemberRef> here = new ArrayList<>();
+            if (path == null) {
+                // the fact counts for every member of this hierarchy that was asked for
+                membersAsked(query.filter(), level, here);
+            } else if (isParentChild(level.hierarchy())) {
+                // members nest within the one level: the fact counts for itself and for every ancestor
+                List<MemberRef> asked = new ArrayList<>();
+                membersAsked(query.filter(), level, asked);
+                if (asked.isEmpty()) {
+                    for (int length = 1; length <= path.size(); length++) {
+                        here.add(new MemberRef(level, path.subList(0, length)));
+                    }
+                } else {
+                    for (MemberRef member : asked) {
+                        List<Object> prefix = member.keyPath();
+                        // a data member (own) counts the facts written to the member itself only
+                        boolean counts = member.own() ? path.equals(prefix)
+                                : path.size() >= prefix.size() && path.subList(0, prefix.size()).equals(prefix);
+                        if (counts) {
+                            here.add(member);
+                        }
+                    }
+                }
+            } else {
+                int depth = depth(level);
+                if (path.size() >= depth) {
+                    here.add(new MemberRef(level, path.subList(0, depth)));
+                }
+            }
+            List<List<MemberRef>> next = new ArrayList<>();
+            for (List<MemberRef> soFar : coordinates) {
+                for (MemberRef member : here) {
+                    List<MemberRef> extended = new ArrayList<>(soFar);
+                    extended.add(member);
+                    next.add(extended);
+                }
+            }
+            coordinates = next;
+        }
+        return coordinates;
+    }
+
+    private static void membersAsked(CellFilter filter, LevelRef level, List<MemberRef> found) {
+        switch (filter) {
+        case CellFilter.In in -> in.members().stream().filter(m -> m.level().equals(level)).forEach(found::add);
+        case CellFilter.And and -> and.parts().forEach(part -> membersAsked(part, level, found));
+        default -> {
+        }
+        }
+    }
+
+    private boolean isParentChild(HierarchyRef ref) {
+        for (DimensionUsageDef usage : catalog.cube(ref.cube()).orElseThrow().dimensions()) {
+            if (usage.name().equals(ref.dimension())) {
+                for (HierarchyDef hierarchy : usage.dimension().hierarchies()) {
+                    if (hierarchy.name().equals(ref.hierarchy())) {
+                        return hierarchy instanceof org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** How many keys lead to a member of the level. */
+    private int depth(LevelRef level) {
+        CubeDef cube = catalog.cube(level.hierarchy().cube()).orElseThrow();
+        for (DimensionUsageDef usage : cube.dimensions()) {
+            if (usage.name().equals(level.hierarchy().dimension())) {
+                for (HierarchyDef hierarchy : usage.dimension().hierarchies()) {
+                    if (hierarchy.name().equals(level.hierarchy().hierarchy())) {
+                        for (int i = 0; i < hierarchy.levels().size(); i++) {
+                            if (hierarchy.levels().get(i).name().equals(level.level())) {
+                                return i + 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        throw new IllegalArgumentException("No level " + level);
+    }
+
+    private static boolean matches(CellFilter filter, Fact fact) {
+        return switch (filter) {
+        case CellFilter.All all -> true;
+        case CellFilter.And and -> and.parts().stream().allMatch(part -> matches(part, fact));
+        case CellFilter.In in -> in.members().stream().anyMatch(member -> below(fact, member));
+        case CellFilter.NotIn notIn -> fact.paths().get(pathKey(notIn.hierarchy())) == null
+                || notIn.members().stream().noneMatch(member -> below(fact, member));
+        case CellFilter.AnyTuple any -> any.tuples().stream()
+                .anyMatch(tuple -> tuple.stream().allMatch(member -> below(fact, member)));
+        };
+    }
+
+    /** Whether the fact sits at or below the member, or does not vary by its dimension at all. */
+    private static boolean below(Fact fact, MemberRef member) {
+        List<Object> path = fact.paths().get(pathKey(member.hierarchy()));
+        if (path == null) {
+            return true;
+        }
+        List<Object> prefix = member.keyPath();
+        if (member.own()) {
+            // the facts written to the member itself (a data member): the path exactly
+            return path.equals(prefix);
+        }
+        return path.size() >= prefix.size() && path.subList(0, prefix.size()).equals(prefix);
+    }
+
+    /**
+     * How an aggregator of your own computes a cell from the values of its facts; the name is the one
+     * the measure gives with {@code AggregatorDef.Custom}.
+     */
+    public MemoryStore aggregator(String name, java.util.function.Function<List<Object>, Object> overValues) {
+        customAggregators.put(name, overValues);
+        return this;
+    }
+
+    private final Map<String, java.util.function.Function<List<Object>, Object>> customAggregators =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private Aggregation aggregation(AggregatorDef aggregator) {
+        if (aggregator instanceof AggregatorDef.Standard) {
+            return new Aggregation(aggregator, null);
+        }
+        if (aggregator instanceof AggregatorDef.OverOrderedValues ordered) {
+            // computed over the cell's facts in the order the aggregator names, by the fact values of those names
+            return new Aggregation(aggregator, ordered::aggregate);
+        }
+        java.util.function.Function<List<Object>, Object> custom = customAggregators.get(aggregator.name());
+        if (custom == null) {
+            throw new IllegalStateException("The memory store was given no aggregator named "
+                    + aggregator.name() + "; there is " + customAggregators.keySet());
+        }
+        return new Aggregation(aggregator, custom);
+    }
+
+    /** The running aggregate of one cell and one measure. */
+    private static final class Aggregation {
+
+        private final AggregatorDef aggregator;
+        private double sum;
+        private long count;
+        private long numbers;
+        /**
+         * The smallest and the largest value as they were given: the minimum of integers is an integer,
+         * and the minimum of texts is a text -- whatever the values compare as.
+         */
+        private Comparable<Object> min;
+        private Comparable<Object> max;
+        private final Set<Object> distinct = new HashSet<>();
+
+        /** The order keys of the kept values, for an aggregator over ordered values; parallel to {@link #values}. */
+        private final List<List<Object>> orderKeys = new ArrayList<>();
+
+        /** Set for an aggregator of the caller; it sees every value, so they are kept. */
+        private final java.util.function.Function<List<Object>, Object> custom;
+        private final List<Object> values = new ArrayList<>();
+        /**
+         * The one value of the cell, where exactly one fact gave one. A measure that does not aggregate
+         * has an answer at the grain of its facts and none above it, and this is how the two are told
+         * apart without keeping every value.
+         */
+        private Object only;
+
+        Aggregation(AggregatorDef aggregator, java.util.function.Function<List<Object>, Object> custom) {
+            this.aggregator = aggregator;
+            this.custom = custom;
+        }
+
+        void add(Object value, org.eclipse.daanse.olap.metadata.model.FactRow fact) {
+            if (custom != null) {
+                values.add(value);
+                if (aggregator instanceof AggregatorDef.OverOrderedValues ordered) {
+                    List<Object> keys = new ArrayList<>();
+                    // the fact field of an order column is its qualified name: a field without table is named by
+                    // its name (ColumnDef.field), a column of a table by table.column -- so that the columns of two
+                    // tables of one name stay apart, as the facts of a mapping's join hold them
+                    for (var column : ordered.orderBy()) {
+                        keys.add(fact.value(column.column().toString()));
+                    }
+                    orderKeys.add(keys);
+                }
+                return;
+            }
+            count++;
+            only = count == 1 ? value : null;
+            // 1 and 1.0 are one value
+            distinct.add(value instanceof Number n ? (Object) n.doubleValue() : value);
+            if (value instanceof Number number) {
+                sum += number.doubleValue();
+                numbers++;
+            }
+            if (value instanceof Comparable<?> comparable) {
+                @SuppressWarnings("unchecked")
+                Comparable<Object> candidate = (Comparable<Object>) comparable;
+                min = min == null || lessThan(candidate, min) ? candidate : min;
+                max = max == null || lessThan(max, candidate) ? candidate : max;
+            }
+        }
+
+        /** The kept values in the order the aggregator names; values whose keys tie keep the order of the facts. */
+        private List<Object> inOrder(AggregatorDef.OverOrderedValues ordered) {
+            List<Integer> positions = new ArrayList<>();
+            for (int i = 0; i < values.size(); i++) {
+                positions.add(i);
+            }
+            positions.sort((a, b) -> {
+                for (int k = 0; k < ordered.orderBy().size(); k++) {
+                    int order = compareKeys(orderKeys.get(a).get(k), orderKeys.get(b).get(k));
+                    if (order != 0) {
+                        return ordered.orderBy().get(k).direction()
+                                == org.eclipse.daanse.olap.metadata.relational.OrderedColumnDef.Direction.DESC ? -order : order;
+                    }
+                }
+                return 0;
+            });
+            List<Object> sorted = new ArrayList<>(values.size());
+            for (int position : positions) {
+                sorted.add(values.get(position));
+            }
+            return sorted;
+        }
+
+        /** Nulls first, numbers as numbers, everything else as it compares, else as text. */
+        @SuppressWarnings({ "unchecked", "rawtypes" })
+        private static int compareKeys(Object a, Object b) {
+            if (a == null || b == null) {
+                return a == b ? 0 : a == null ? -1 : 1;
+            }
+            if (a instanceof Number x && b instanceof Number y) {
+                return Double.compare(x.doubleValue(), y.doubleValue());
+            }
+            if (a instanceof Comparable ca && a.getClass() == b.getClass()) {
+                return ca.compareTo(b);
+            }
+            return String.valueOf(a).compareTo(String.valueOf(b));
+        }
+
+        /**
+         * Whether the one value stands before the other.
+         *
+         * <p>Values of different kinds do not compare; the one that arrived first then stays, because a
+         * source that mixes kinds in one measure has no order of its own to offer.
+         */
+        private static boolean lessThan(Comparable<Object> one, Comparable<Object> other) {
+            try {
+                return one.compareTo(other) < 0;
+            } catch (ClassCastException e) {
+                return false;
+            }
+        }
+
+        Object result() {
+            if (custom != null) {
+                return custom.apply(aggregator instanceof AggregatorDef.OverOrderedValues ordered
+                        && !ordered.orderBy().isEmpty() ? inOrder(ordered) : values);
+            }
+            AggregatorDef.Standard standard = (AggregatorDef.Standard) aggregator;
+            return switch (standard) {
+            // Adding up none of them is not zero: a cell whose facts carry no value has nothing to add.
+            case SUM -> count == 0 ? null : sum;
+            case COUNT -> (double) count;
+            case MIN -> min;
+            case MAX -> max;
+            // the mean of the numbers among the values: a text is no number to divide by
+            case AVG -> numbers == 0 ? null : sum / numbers;
+            case DISTINCT_COUNT -> (double) distinct.size();
+            // A measure that does not aggregate answers at the grain of its facts: one fact, one value. Above several
+            // facts it has none: the cell is empty, as Analysis Services answers AggregateFunction None.
+            case NONE -> count > 1 ? null : only;
+            };
+        }
+    }
+
+    /**
+     * A binary key: equal to another of the same content, written as hexadecimal digits -- an array compares by
+     * identity, and two arrays a source hands over for the same row would be two members.
+     */
+    record Binary(byte[] bytes) {
+
+        Binary {
+            bytes = bytes.clone();
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Binary binary && java.util.Arrays.equals(bytes, binary.bytes);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Arrays.hashCode(bytes);
+        }
+
+        @Override
+        public String toString() {
+            StringBuilder hex = new StringBuilder(bytes.length * 2);
+            for (byte b : bytes) {
+                hex.append(Character.forDigit((b >> 4) & 0xf, 16)).append(Character.forDigit(b & 0xf, 16));
+            }
+            return hex.toString();
+        }
+    }
+}
