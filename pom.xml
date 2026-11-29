@@ -65,6 +65,7 @@
     <module>common</module>
     <module>function</module>
     <module>metadata</module>
+    <module>runtime</module>
     <module>provider</module>
     <module>xmla</module>
     <module>spi</module>
