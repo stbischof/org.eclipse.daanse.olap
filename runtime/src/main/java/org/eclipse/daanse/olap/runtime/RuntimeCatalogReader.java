@@ -1,0 +1,915 @@
+/*
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation.
+ *
+ * This program and the accompanying materials are made
+ * available under the terms of the Eclipse Public License 2.0
+ * which is available at https://www.eclipse.org/legal/epl-2.0/
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Contributors:
+ *   Stefan Bischof (bipolis.org) - initial
+ */
+package org.eclipse.daanse.olap.runtime;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.eclipse.daanse.olap.api.Context;
+import org.eclipse.daanse.olap.api.NameResolver;
+import org.eclipse.daanse.olap.api.access.Role;
+import org.eclipse.daanse.olap.api.query.Segment;
+import org.eclipse.daanse.olap.api.catalog.CatalogReader;
+import org.eclipse.daanse.olap.api.element.Catalog;
+import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Dimension;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Level;
+import org.eclipse.daanse.olap.api.element.MatchType;
+import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.element.OlapElement;
+import org.eclipse.daanse.olap.api.evaluator.Evaluator;
+import org.eclipse.daanse.olap.catalog.CatalogReaderBase;
+
+/**
+ * Answers navigation questions by walking the element tree the catalog holds.
+ *
+ * <p>Every method here is pure navigation: children, parents, level members, name lookup.
+ * Nothing consults a backend, because the backend is the tree itself. What this reader
+ * does not implement it refuses by name rather than answering {@code null}.
+ */
+public class RuntimeCatalogReader extends CatalogReaderBase
+        implements NameResolver.Namespace {
+
+    private final RuntimeCatalog catalog;
+    private final Role role;
+    private final Context<?> context;
+    /** The cube this reader reads for, or null when it reads the whole catalog. */
+    private final RuntimeCube cube;
+
+    public RuntimeCatalogReader(RuntimeCatalog catalog, Role role, Context<?> context) {
+        this(catalog, role, context, null);
+    }
+
+    /**
+     * A reader that reads for one cube: what the cube declares comes before what the catalog
+     * declares, so a set of the cube wins over a set of the same name above it.
+     */
+    public RuntimeCatalogReader(RuntimeCatalog catalog, Role role, Context<?> context, RuntimeCube cube) {
+        this.catalog = catalog;
+        this.role = role;
+        this.context = context;
+        this.cube = cube;
+    }
+
+    // ---- identity -------------------------------------------------------------
+
+    @Override
+    public List<? extends org.eclipse.daanse.olap.api.element.db.DatabaseSchema> getDatabaseSchemas() {
+        // the provider has no database: an empty list, so DBSCHEMA rowsets answer rather than fail
+        return getCatalog().getDatabaseSchemas();
+    }
+
+    @Override
+    public Catalog getCatalog() {
+        return catalog;
+    }
+
+    @Override
+    public Context<?> getContext() {
+        return context;
+    }
+
+    @Override
+    public Role getRole() {
+        return role;
+    }
+
+    @Override
+    public CatalogReader withLocus() {
+        return this;
+    }
+
+    @Override
+    public CatalogReader withoutAccessControl() {
+        return catalog.reader(catalog.rootRole(), cube);
+    }
+
+    /**
+     * This reader is its own namespace: a name is resolved by walking the same tree it
+     * navigates, so there is nothing else to consult.
+     */
+    @Override
+    public List<NameResolver.Namespace> getNamespaces() {
+        return List.of(this);
+    }
+
+
+    @Override
+    public OlapElement lookupCompound(OlapElement parent, List<Segment> names,
+            boolean failIfNotFound, org.eclipse.daanse.olap.api.DataType category,
+            MatchType matchType) {
+        // what the cube defines comes first: a calculated member is no child of its parent
+        if (parent instanceof RuntimeCube parentCube) {
+            if (category == org.eclipse.daanse.olap.api.DataType.UNKNOWN
+                    || category == org.eclipse.daanse.olap.api.DataType.MEMBER) {
+                for (Member member : parentCube.calculatedMembers(null)) {
+                    if (org.eclipse.daanse.olap.common.Util.matches(member, names)) {
+                        return member;
+                    }
+                }
+            }
+            if ((category == org.eclipse.daanse.olap.api.DataType.UNKNOWN
+                    || category == org.eclipse.daanse.olap.api.DataType.SET) && names.size() == 1) {
+                org.eclipse.daanse.olap.api.element.NamedSet set = namedSetOf(parentCube, names.get(0));
+                if (set != null) {
+                    return set;
+                }
+            }
+        }
+        return new org.eclipse.daanse.olap.common.NameResolverImpl().resolve(parent,
+                org.eclipse.daanse.olap.common.Util.toOlap4j(names), failIfNotFound, category,
+                matchType, getNamespaces());
+    }
+
+    @Override
+    public OlapElement lookupChild(OlapElement parent,
+            org.eclipse.daanse.olap.api.query.IdentifierSegment segment) {
+        return lookupChild(parent, segment, MatchType.EXACT);
+    }
+
+    @Override
+    public OlapElement lookupChild(OlapElement parent,
+            org.eclipse.daanse.olap.api.query.IdentifierSegment segment, MatchType matchType) {
+        Segment name = org.eclipse.daanse.olap.common.Util.convert(segment);
+        OlapElement child = parent.lookupChild(this, name, matchType);
+        return child != null ? child : definedOnCube(parent, name);
+    }
+
+    /**
+     * The set of this name a query on the cube sees: the cube declares it, or the catalog above it
+     * does. A set another cube declares is none of this cube's business.
+     */
+    private org.eclipse.daanse.olap.api.element.NamedSet namedSetOf(RuntimeCube onCube, Segment name) {
+        if (onCube != null) {
+            for (org.eclipse.daanse.olap.api.element.NamedSet set : onCube.getNamedSets()) {
+                if (name.matches(set.getName())) {
+                    return set;
+                }
+            }
+        }
+        for (org.eclipse.daanse.olap.api.element.NamedSet set : catalog.namedSets()) {
+            if (name.matches(set.getName())) {
+                return set;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * What a cube defines under a parent: a calculated member is no child of its parent member and
+     * no root of its hierarchy, a named set no child of the cube, so the elements do not find them.
+     */
+    private OlapElement definedOnCube(OlapElement parent, Segment name) {
+        if (parent instanceof RuntimeCube parentCube) {
+            return namedSetOf(parentCube, name);
+        }
+        if (parent instanceof org.eclipse.daanse.olap.api.element.NamedSet) {
+            // a set has no children, and one not yet resolved cannot even say its hierarchy: WITH SET [Channel]
+            // must leave [Channel].[Channel] to the dimension
+            return null;
+        }
+        Hierarchy hierarchy = parent instanceof Dimension dimension ? dimension.getHierarchy()
+                : parent.getHierarchy();
+        if (hierarchy == null) {
+            return null;
+        }
+        Member parentMember = parent instanceof Member member ? member : null;
+        // by name every formula of the cube is found, a KPI's hidden helpers included
+        for (Member calculated : mayBeSeen(hierarchy) && hierarchy.getDimension().getCube() instanceof RuntimeCube own
+                ? own.calculatedMembers(hierarchy) : List.<Member>of()) {
+            if (calculated.getParentMember() == parentMember && name.matches(calculated.getName())) {
+                return calculated;
+            }
+        }
+        return null;
+    }
+
+    // ---- structure ------------------------------------------------------------
+
+    @Override
+    public List<Cube> getCubes() {
+        List<Cube> cubes = new ArrayList<>();
+        for (Cube cube : catalog.getCubes()) {
+            if (role == null || role.canAccess(cube)) {
+                cubes.add(cube);
+            }
+        }
+        return cubes;
+    }
+
+    // ---- members --------------------------------------------------------------
+
+    /**
+     * The roots of a hierarchy are the members of its top level, calculated ones included. A name written
+     * without its hierarchy, {[Employee Salary]} on an axis, is looked up among these roots, so a calculated
+     * measure left out here is a measure a client cannot name that way, while a stored one can.
+     */
+    @Override
+    public List<Member> getHierarchyRootMembers(Hierarchy hierarchy) {
+        List<? extends Level> levels = hierarchy.getLevels();
+        if (levels.isEmpty()) {
+            return hierarchy.getRootMembers();
+        }
+        if (!restricts(hierarchy)) {
+            return getLevelMembers(levels.get(0), true);
+        }
+        // a role that starts below the top sees the members of its top level as the roots
+        int top = role.getAccessDetails(hierarchy).getTopLevelDepth();
+        List<Member> roots = top <= 0 ? hierarchy.getRootMembers() : levels.get(top).getMembers();
+        List<Member> seen = new ArrayList<>(visible(shown(roots)));
+        seen.addAll(getCalculatedMembers(levels.get(Math.max(top, 0))));
+        return seen;
+    }
+
+    @Override
+    public Member getHierarchyDefaultMember(Hierarchy hierarchy) {
+        Member preferred = hierarchy.getDefaultMember();
+        // A hierarchy the role does not see at all still stands at its default member in every
+        // cell; only a hierarchy seen in part may have to start somewhere else.
+        if (role != null && role.getAccess(hierarchy) == org.eclipse.daanse.olap.api.access.AccessHierarchy.NONE) {
+            return preferred;
+        }
+        if (!restricts(hierarchy) || (preferred != null && role.canAccess(preferred))) {
+            return preferred == null ? null : substitute(preferred);
+        }
+        List<Member> roots = getHierarchyRootMembers(hierarchy);
+        if (roots.isEmpty()) {
+            return hierarchy.getNullMember();
+        }
+        // measures aggregate nothing: a role that hides the default measure stands at the first one it sees; a
+        // stand-in over several measures is no Measure
+        if (hierarchy.getDimension() != null && hierarchy.getDimension().isMeasures()) {
+            return roots.get(0);
+        }
+        // Where a query stands when it names nothing of a hierarchy the role sees only in part:
+        //
+        //   one root visible   the role has only one place to stand, so it stands there
+        //   several roots      a stand-in for the all member; the rollup decides what it holds: FULL and PARTIAL
+        //                      the aggregate of the visible roots, HIDDEN nothing at all
+        //
+        // The stand-in is what carries the aggregate; see RuntimeLimitedMember, which reads the rollup. It shows the
+        // first visible root -- its name, its level -- ([Store].defaultMember is [Mexico], [Store].level.members the
+        // countries the role sees).
+        if (roots.size() > 1 && preferred != null && preferred.isAll()
+                && stored(roots.get(0)) instanceof RuntimeMember first) {
+            return rollupOfVisibleRoots(hierarchy, first);
+        }
+        // A hierarchy without an all member whose default the role hides: above several visible roots the query stands
+        // at their aggregate, whatever the rollup, with the same stand-in.
+        if (roots.size() > 1 && preferred != null && !preferred.isAll() && !hierarchy.hasAll()
+                && stored(roots.get(0)) instanceof RuntimeMember first) {
+            return rollupOfVisibleRoots(hierarchy, first);
+        }
+        return roots.get(0);
+    }
+
+    /** The all member as a role that starts below the top sees it: the aggregate of its own roots. */
+    private Member rollupOfVisibleRoots(Hierarchy hierarchy, RuntimeMember all) {
+        synchronized (rootRollups) {
+            return rootRollups.computeIfAbsent(hierarchy, h -> new RuntimeLimitedMember(all,
+                    role.getAccessDetails(h), () -> getHierarchyRootMembers(h)));
+        }
+    }
+
+    @Override
+    public List<Member> getLevelMembers(Level level, boolean includeCalculated) {
+        // what a virtual cube holds for its formulas only is in no list; RuntimeHierarchy.lookupChild finds it by name
+        List<Member> listed = listed(level, visible(notHidden(level.getMembers())));
+        if (!includeCalculated) {
+            return listed;
+        }
+        List<Member> calculated = listed(level, getCalculatedMembers(level));
+        if (calculated.isEmpty()) {
+            return listed;
+        }
+        List<Member> all = new ArrayList<>(listed);
+        all.addAll(calculated);
+        return all;
+    }
+
+    /** Leaves out what a virtual cube holds for its formulas only (RuntimeHierarchy.formulaOnly). */
+    private static List<Member> listed(Level level, List<Member> members) {
+        if (!(level.getHierarchy() instanceof RuntimeHierarchy hierarchy)) {
+            return members;
+        }
+        List<Member> listed = members.stream().filter(hierarchy::lists).toList();
+        return listed.size() == members.size() ? members : listed;
+    }
+
+    @Override
+    public List<Member> getLevelMembers(Level level, Evaluator evaluator) {
+        return notHidden(level.getMembers());
+    }
+
+    @Override
+    public List<Member> getLevelMembers(Level level, boolean includeCalculated, Evaluator evaluator) {
+        return getLevelMembers(level, includeCalculated);
+    }
+
+    @Override
+    public int getLevelCardinality(Level level, boolean approximate, boolean materialize) {
+        // as many as a client is shown: a member the level hides stands nowhere, so it counts nowhere, and a
+        // member the role does not let it see counts neither
+        return visible(notHidden(level.getMembers())).size();
+    }
+
+    @Override
+    public List<Member> getMemberChildren(Member member) {
+        return member instanceof RuntimeMember m ? visible(shown(m.childMembers())) : List.of();
+    }
+
+    @Override
+    public List<Member> getMemberChildren(Member member, Evaluator evaluator) {
+        return getMemberChildren(member);
+    }
+
+    /** The faces of members whose cells this role sees only in part; one face per member and reader. */
+    private final java.util.Map<Member, Member> limited = new java.util.IdentityHashMap<>();
+
+    /** The face of an all member that stands for the roots this role sees; one per hierarchy and reader. */
+    private final java.util.Map<Hierarchy, Member> rootRollups = new java.util.IdentityHashMap<>();
+
+    /** Whether the role restricts anything in the hierarchy; if not, the members pass as they are. */
+    private boolean restricts(Hierarchy hierarchy) {
+        if (role == null || hierarchy == null) {
+            return false;
+        }
+        org.eclipse.daanse.olap.api.access.AccessHierarchy access = role.getAccess(hierarchy);
+        if (access == org.eclipse.daanse.olap.api.access.AccessHierarchy.ALL) {
+            return false;
+        }
+        // The measures follow their cube: a role that reaches the cube reads its measures, unless a
+        // grant on the measures themselves says otherwise.
+        return !hierarchy.getDimension().isMeasures()
+                || access == org.eclipse.daanse.olap.api.access.AccessHierarchy.CUSTOM;
+    }
+
+    /**
+     * The members a client is shown where these stand: a member its level hides steps aside and its own
+     * children take its place, which is what gives a ragged hierarchy its gaps. A hidden child of a
+     * hidden member is dealt with on the way, so a whole run of empty steps collapses into one.
+     */
+    private List<Member> shown(List<? extends Member> members) {
+        if (members.isEmpty() || !members.get(0).getHierarchy().isRagged()) {
+            return List.copyOf(members);
+        }
+        List<Member> result = new ArrayList<>(members.size());
+        for (Member member : members) {
+            if (member.isHidden()) {
+                result.addAll(shown(member instanceof RuntimeMember m ? m.childMembers() : List.of()));
+            } else {
+                result.add(member);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * The members of a level a client is shown: one its level hides stands nowhere, not even on its own
+     * level. Unlike under a parent, nothing takes its place here -- a level is a list, not a step.
+     */
+    private static List<Member> notHidden(List<? extends Member> members) {
+        if (members.isEmpty() || !members.get(0).getHierarchy().isRagged()) {
+            return List.copyOf(members);
+        }
+        return members.stream().filter(member -> !member.isHidden()).map(Member.class::cast).toList();
+    }
+
+    /** What the role may see of the members, each as the role sees it. */
+    private List<Member> visible(List<? extends Member> members) {
+        if (members.isEmpty() || !restricts(members.get(0).getHierarchy())) {
+            return List.copyOf(members);
+        }
+        List<Member> seen = new ArrayList<>(members.size());
+        for (Member member : members) {
+            if (role.canAccess(member)) {
+                seen.add(substitute(member));
+            }
+        }
+        return seen;
+    }
+
+    private static Member stored(Member member) {
+        return member instanceof RuntimeMember pm ? pm.stored() : member;
+    }
+
+    /** Reads the children of many members with one call per hierarchy instead of one per member. */
+    private static void preloadChildren(List<Member> members) {
+        java.util.Map<MemberLoader, List<RuntimeMember>> byLoader = new java.util.LinkedHashMap<>();
+        for (Member m : members) {
+            if (m instanceof RuntimeMember pm && m.getHierarchy() instanceof RuntimeHierarchy h
+                    && h.loader() != null && !pm.childrenLoaded() && !pm.isCalculated()) {
+                byLoader.computeIfAbsent(h.loader(), l -> new ArrayList<>()).add(pm);
+            }
+        }
+        byLoader.forEach(MemberLoader::loadChildren);
+    }
+
+    @Override
+    public List<Member> getMemberChildren(List<Member> members) {
+        preloadChildren(members);
+        List<Member> all = new ArrayList<>();
+        for (Member m : members) {
+            all.addAll(getMemberChildren(m));
+        }
+        return all;
+    }
+
+    @Override
+    public List<Member> getMemberChildren(List<Member> members, Evaluator evaluator) {
+        return getMemberChildren(members);
+    }
+
+    @Override
+    public Member getMemberParent(Member member) {
+        Member parent = member.getParentMember();
+        // a hidden parent is skipped, as the unique name leaves it out: the parent of [DE].[Berlin] below a hidden [DE]
+        // is [DE]
+        while (parent != null && !parent.isAll() && parent.isHidden()) {
+            parent = parent.getParentMember();
+        }
+        if (parent == null || !restricts(member.getHierarchy())) {
+            return parent;
+        }
+        // A role that starts below the top of the hierarchy reaches nothing above it, however far
+        // the grants of single members read.
+        org.eclipse.daanse.olap.api.access.HierarchyAccess access =
+                role.getAccessDetails(member.getHierarchy());
+        if (access != null && parent.getLevel().getDepth() < access.getTopLevelDepth()) {
+            return null;
+        }
+        return role.canAccess(parent) ? substitute(parent) : null;
+    }
+
+    @Override
+    public int getMemberDepth(Member member) {
+        return member.getDepth();
+    }
+
+    /**
+     * Every member above this one that the role reaches, nearest first, each with the face the
+     * role gives it; the walk stops where the role stops.
+     *
+     * <p>Walked here rather than asked of the member: a member answers that question by
+     * asking its catalogue reader, so delegating back to it is an infinite recursion that
+     * ends as a stack overflow rather than as an answer.
+     */
+    @Override
+    public void getMemberAncestors(Member member, List<Member> ancestors) {
+        for (Member parent = getMemberParent(member); parent != null; parent = getMemberParent(parent)) {
+            ancestors.add(parent);
+        }
+    }
+
+    @Override
+    public Member getLeadMember(Member member, int n) {
+        if (n == 0 || member.isNull()) {
+            // the null member has no neighbours; its index of -1 among the siblings would make NextMember answer the
+            // first member
+            return member;
+        }
+        // a source may know the neighbour without the level being read
+        if (stored(member) instanceof RuntimeMember pm && pm.getHierarchy() instanceof RuntimeHierarchy h
+                && h.loader() != null && !restricts(h)) {
+            java.util.Optional<java.util.Optional<RuntimeMember>> answer = h.loader().lead(pm, n);
+            if (answer.isPresent()) {
+                return answer.get().map(m -> (Member) m).orElse(member.getHierarchy().getNullMember());
+            }
+        }
+        List<Member> siblings = getLevelMembers(member.getLevel(), false);
+        int target = siblings.indexOf(substitute(member)) + n;
+        return target < 0 || target >= siblings.size()
+                ? member.getHierarchy().getNullMember()
+                : siblings.get(target);
+    }
+
+    @Override
+    public int compareMembersHierarchically(Member m1, Member m2) {
+        if (m1 == m2) {
+            return 0;
+        }
+        List<Member> path1 = pathFromRoot(m1);
+        List<Member> path2 = pathFromRoot(m2);
+        int common = Math.min(path1.size(), path2.size());
+        for (int i = 0; i < common; i++) {
+            Member a = path1.get(i);
+            Member b = path2.get(i);
+            if (a != b) {
+                List<Member> siblings = i == 0 ? getHierarchyRootMembers(a.getHierarchy())
+                        : getMemberChildren(path1.get(i - 1));
+                return Integer.compare(position(siblings, a), position(siblings, b));
+            }
+        }
+        // one is an ancestor of the other: the ancestor comes first
+        return Integer.compare(path1.size(), path2.size());
+    }
+
+    /** Where a member stands among its siblings; a calculated member is none of them and comes last. */
+    private static int position(List<Member> siblings, Member member) {
+        int index = siblings.indexOf(member);
+        return index < 0 ? Integer.MAX_VALUE : index;
+    }
+
+    private List<Member> pathFromRoot(Member member) {
+        List<Member> path = new ArrayList<>();
+        for (Member m = member; m != null; m = getMemberParent(m)) {
+            path.add(0, m);
+        }
+        return path;
+    }
+
+    /** Every member is in memory, so the count is always known. */
+    @Override
+    public int getChildrenCountFromCache(Member member) {
+        return getMemberChildren(member).size();
+    }
+
+    /** Each child with how far the role reaches into it; without a role every child is fully accessible. */
+    @Override
+    public java.util.Map<? extends Member, org.eclipse.daanse.olap.api.access.AccessMember> getMemberChildrenWithDetails(
+            Member member, Evaluator evaluator) {
+        java.util.Map<Member, org.eclipse.daanse.olap.api.access.AccessMember> children = new java.util.LinkedHashMap<>();
+        for (Member child : getMemberChildren(member, evaluator)) {
+            children.put(child, accessTo(child));
+        }
+        return children;
+    }
+
+    /** ALL when everything below the member is granted too, CUSTOM when only a part of it is. */
+    private org.eclipse.daanse.olap.api.access.AccessMember accessTo(Member member) {
+        if (!restricts(member.getHierarchy())) {
+            return org.eclipse.daanse.olap.api.access.AccessMember.ALL;
+        }
+        org.eclipse.daanse.olap.api.access.HierarchyAccess access = role.getAccessDetails(member.getHierarchy());
+        Member source = stored(member);
+        if (access == null) {
+            return org.eclipse.daanse.olap.api.access.AccessMember.ALL;
+        }
+        org.eclipse.daanse.olap.api.access.AccessMember granted = access.getAccess(source);
+        if (granted == org.eclipse.daanse.olap.api.access.AccessMember.ALL
+                && access.hasInaccessibleDescendants(source)) {
+            return org.eclipse.daanse.olap.api.access.AccessMember.CUSTOM;
+        }
+        return granted;
+    }
+
+    @Override
+    public List<Member> lookupMemberChildrenByNames(Member parent,
+            List<org.eclipse.daanse.olap.api.query.NameSegment> names, MatchType matchType) {
+        List<Member> found = new ArrayList<>();
+        for (org.eclipse.daanse.olap.api.query.NameSegment name : names) {
+            Member child = lookupMemberChildByName(parent, name, matchType);
+            if (child != null) {
+                found.add(child);
+            }
+        }
+        return found;
+    }
+
+    @Override
+    public Member getMemberByUniqueName(List<Segment> uniqueNameParts, boolean failIfNotFound) {
+        return getMemberByUniqueName(uniqueNameParts, failIfNotFound, MatchType.EXACT);
+    }
+
+    @Override
+    public Member getMemberByUniqueName(List<Segment> uniqueNameParts, boolean failIfNotFound, MatchType matchType) {
+        Member direct = byNamePath(uniqueNameParts);
+        if (direct != null) {
+            return role == null || role.canAccess(direct) ? substitute(direct) : null;
+        }
+        for (Cube cube : searchedCubes()) {
+            OlapElement element = lookupCompound(cube, uniqueNameParts, false,
+                    org.eclipse.daanse.olap.api.DataType.MEMBER, matchType);
+            if (element instanceof Member member) {
+                return member;
+            }
+        }
+        if (failIfNotFound) {
+            throw new org.eclipse.daanse.olap.api.exception.OlapRuntimeException(
+                    "Member not found: " + org.eclipse.daanse.olap.common.Util.implode(uniqueNameParts));
+        }
+        return null;
+    }
+
+    /**
+     * The cubes a unique name is looked up in: the reader's own cube, else every cube of the catalog. A
+     * cube's reader answers its own measures and its own use of a shared dimension, so a measure two cubes
+     * name alike comes from the cube asked.
+     */
+    private List<? extends Cube> searchedCubes() {
+        return cube != null ? List.of(cube) : getCubes();
+    }
+
+    /**
+     * A member by [Dim].[Hier].[name]…, asked of the source in one go when it answers name paths, so
+     * that no level on the way is read.
+     */
+    private Member byNamePath(List<Segment> parts) {
+        if (parts.size() < 3 || !parts.stream().allMatch(p -> p instanceof org.eclipse.daanse.olap.api.query.NameSegment)) {
+            return null;
+        }
+        List<String> names = parts.stream().map(p -> ((org.eclipse.daanse.olap.api.query.NameSegment) p).getName())
+                .toList();
+        for (Cube cube : searchedCubes()) {
+            for (Hierarchy hierarchy : cube.getHierarchies()) {
+                if (hierarchy instanceof RuntimeHierarchy h && h.loader() != null
+                        && h.getDimension().getName().equalsIgnoreCase(names.get(0))
+                        && h.getName().equalsIgnoreCase(names.get(1))) {
+                    List<String> path = new ArrayList<>(names.subList(2, names.size()));
+                    if (h.hasAll() && !path.isEmpty() && path.get(0).equalsIgnoreCase(h.getAllMember().getName())) {
+                        path.remove(0);
+                    }
+                    if (!path.isEmpty()) {
+                        return h.loader().byNamePath(path).orElse(null);
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** A calculated member defined on one of the cubes. */
+    @Override
+    public Member getCalculatedMember(List<Segment> nameParts) {
+        for (Member member : getCalculatedMembers()) {
+            if (org.eclipse.daanse.olap.common.Util.matches(member, nameParts)) {
+                return member;
+            }
+        }
+        return null;
+    }
+
+    /** A named set defined on one of the cubes. */
+    @Override
+    public org.eclipse.daanse.olap.api.element.NamedSet getNamedSet(List<Segment> nameParts) {
+        if (nameParts.size() != 1) {
+            return null;
+        }
+        return namedSetOf(cube, nameParts.get(0));
+    }
+
+    @Override
+    public Member substitute(Member member) {
+        // a measure rolls nothing up: under a role that sees only some measures it stays the measure it is; wrapped, it
+        // would stand in the context as a member that is no Measure
+        if (member == null || member.isCalculated() || member.isMeasure() || !restricts(member.getHierarchy())) {
+            return member;
+        }
+        org.eclipse.daanse.olap.api.access.HierarchyAccess access = role.getAccessDetails(member.getHierarchy());
+        if (access != null && access.getTopLevelDepth() > 0 && stored(member) instanceof RuntimeMember above
+                && above.getLevel().getDepth() < access.getTopLevelDepth()) {
+            // its children are above where the role starts, so it stands for the roots the role sees
+            return rollupOfVisibleRoots(member.getHierarchy(), above);
+        }
+        if (access == null || access.getRollupPolicy() == org.eclipse.daanse.olap.api.access.RollupPolicy.FULL
+                || !(stored(member) instanceof RuntimeMember source) || !access.hasInaccessibleDescendants(source)) {
+            return stored(member);
+        }
+        synchronized (limited) {
+            return limited.computeIfAbsent(source, m -> new RuntimeLimitedMember(source, access, this));
+        }
+    }
+
+    @Override
+    public boolean isVisible(Member member) {
+        return !member.isHidden() && (role == null || role.canAccess(member));
+    }
+
+    @Override
+    public boolean isDrillable(Member member) {
+        return !getMemberChildren(member).isEmpty();
+    }
+
+    @Override
+    public List<Member> getCalculatedMembers() {
+        // the reader of a cube names the formulas of that cube, not of every cube it may see
+        //; the catalog's reader names them all
+        List<Member> all = new ArrayList<>();
+        for (Cube cube : this.cube != null ? List.<Cube>of(this.cube) : getCubes()) {
+            for (Member member : ((RuntimeCube) cube).calculatedMembers(null)) {
+                if (mayBeSeen(member.getHierarchy())) {
+                    all.add(member);
+                }
+            }
+        }
+        return all;
+    }
+
+    @Override
+    public List<Member> getCalculatedMembers(Level level) {
+        List<Member> found = new ArrayList<>();
+        for (Member member : getCalculatedMembers(level.getHierarchy())) {
+            if (member.getLevel() == level) {
+                found.add(member);
+            }
+        }
+        return found;
+    }
+
+    @Override
+    public List<Member> getCalculatedMembers(Hierarchy hierarchy) {
+        // A hierarchy the role may not see has no members it may see, the calculated ones included -
+        // the same question this reader asks of a cube, a dimension and a hierarchy already.
+        // The helper measures that carry a KPI's expressions are the KPI's, not the client's: a member list
+        // (AllMembers, a level with its formulas) leaves them out, a lookup by name finds them.
+        return mayBeSeen(hierarchy) && hierarchy.getDimension().getCube() instanceof RuntimeCube cube
+                ? cube.calculatedMembers(hierarchy).stream().filter(m -> !RuntimeBinder.isKpiHelper(m)).toList()
+                : List.of();
+    }
+
+    /** Whether the role of this reader may see that hierarchy. */
+    private boolean mayBeSeen(Hierarchy hierarchy) {
+        return role == null || role.canAccess(hierarchy);
+    }
+
+    // ---- name lookup ----------------------------------------------------------
+
+    /**
+     * The child of this name; failing that, with BEFORE or AFTER, the nearest child before or after the name
+     * in the children's order (CurrentDateMember asks for the month before a month that has no member). Names
+     * that are numbers compare as numbers, so that "9" comes before "10"; other names by their text.
+     */
+    @Override
+    public Member lookupMemberChildByName(Member parent, Segment segment, MatchType matchType) {
+        List<Member> children = getMemberChildren(parent);
+        for (Member child : children) {
+            if (segment.matches(child.getName())) {
+                return child;
+            }
+        }
+        for (Member calculated : getCalculatedMembers(parent.getHierarchy())) {
+            if (calculated.getParentMember() == parent && segment.matches(calculated.getName())) {
+                return calculated;
+            }
+        }
+        if (matchType == MatchType.BEFORE || matchType == MatchType.AFTER) {
+            String wanted = segment instanceof org.eclipse.daanse.olap.api.query.NameSegment named ? named.getName()
+                    : segment.toString();
+            Member best = null;
+            for (Member child : children) {
+                int order = compareNames(child.getName(), wanted);
+                if (matchType == MatchType.BEFORE && order < 0) {
+                    best = child;   // the last one before: children come in their order
+                } else if (matchType == MatchType.AFTER && order > 0) {
+                    return child;   // the first one after
+                }
+            }
+            return best;
+        }
+        // FIRST and LAST stand for the first or last child when the name is not there (a lookup that switched
+        // from AFTER to FIRST below an inexact hit found nothing)
+        if (matchType == MatchType.FIRST && !children.isEmpty()) {
+            return children.get(0);
+        }
+        if (matchType == MatchType.LAST && !children.isEmpty()) {
+            return children.get(children.size() - 1);
+        }
+        return null;
+    }
+
+    private static int compareNames(String a, String b) {
+        try {
+            return Double.compare(Double.parseDouble(a), Double.parseDouble(b));
+        } catch (NumberFormatException notNumbers) {
+            return a.compareToIgnoreCase(b);
+        }
+    }
+
+    @Override
+    public OlapElement getElementChild(OlapElement parent, Segment segment) {
+        return getElementChild(parent, segment, MatchType.EXACT);
+    }
+
+    @Override
+    public OlapElement getElementChild(OlapElement parent, Segment segment, MatchType matchType) {
+        OlapElement child = parent.lookupChild(this, segment, matchType);
+        return child != null ? child : definedOnCube(parent, segment);
+    }
+
+    /**
+     * {@code null}: there is no native path here. A provider that cannot push a set
+     * expression down to a backend says so by declining, and the engine then evaluates the
+     * expression itself, which is the whole point of this provider.
+     */
+    @Override
+    public org.eclipse.daanse.olap.api.evaluator.NativeEvaluator getNativeSetEvaluator(
+            org.eclipse.daanse.olap.api.function.FunctionDefinition function,
+            org.eclipse.daanse.olap.api.query.component.Expression[] args,
+            Evaluator evaluator, org.eclipse.daanse.olap.api.calc.Calc calc) {
+        org.eclipse.daanse.olap.evaluator.NativeEvaluatorFactory natively =
+                RuntimeContext.of(context).nativeEvaluatorFactory();
+        if (natively == null || !evaluator.nativeEnabled()) {
+            return null;
+        }
+        // The same order the relational way asks in: the evaluator is simplified to the context the
+        // function really depends on, so that two calls that mean the same thing ask the same question.
+        return natively.createEvaluator(
+                org.eclipse.daanse.olap.calc.base.compiler.EvaluatorSimplifier.simplifyEvaluator(calc, evaluator),
+                function, args, context.getConfig().enableNativeFilter());
+    }
+
+    /**
+     * {@code null}: this provider defines no catalog parameters. A query may still declare
+     * its own; those never reach here.
+     */
+    @Override
+    public org.eclipse.daanse.olap.api.Parameter getParameter(String name) {
+        for (org.eclipse.daanse.olap.api.Parameter parameter : catalog.getParameters()) {
+            if (parameter.getName().equals(name)) {
+                return parameter;
+            }
+        }
+        // the last step of the lookup, as on the relational route: a key the configuration sets
+        return org.eclipse.daanse.olap.common.ConfigurationParameter.of(context, name).orElse(null);
+    }
+
+    /**
+     * The members of a level between two bounds, inclusive, in declaration order.
+     *
+     * <p>An empty range when the bounds are the wrong way round, which is what a range
+     * expression like {@code [a]:[b]} expects rather than an error.
+     */
+    @Override
+    public void getMemberRange(Level level, Member startMember, Member endMember,
+            List<Member> list) {
+        if (stored(startMember) instanceof RuntimeMember from && stored(endMember) instanceof RuntimeMember to
+                && level.getHierarchy() instanceof RuntimeHierarchy h && h.loader() != null && !restricts(h)) {
+            java.util.Optional<List<Member>> answer = h.loader().range(from, to);
+            if (answer.isPresent()) {
+                list.addAll(answer.get());
+                return;
+            }
+        }
+        List<Member> members = getLevelMembers(level, false);
+        int from = members.indexOf(substitute(startMember));
+        int to = members.indexOf(substitute(endMember));
+        if (from < 0 || to < 0 || from > to) {
+            return;
+        }
+        list.addAll(members.subList(from, to + 1));
+    }
+
+
+    /**
+     * Whether two members of hierarchies of one dimension stand in rows together: here the facts are the rows, as a
+     * member source names no rows of the dimension -- a pair without facts does not stand together, where SSAS reads
+     * the dimension table and would. A cube drawing on others asks each cube it draws on that has the
+     * dimension; a context without a source of rows restricts nothing.
+     */
+    @Override
+    public boolean standTogether(org.eclipse.daanse.olap.api.element.Cube onCube, Member a, Member b) {
+        if (!(onCube instanceof RuntimeCube on) || !(a instanceof RuntimeMember first)
+                || !(b instanceof RuntimeMember second)
+                || RuntimeContext.of(context).drillThroughSource() == null) {
+            return true;
+        }
+        java.util.Map<String, String> factsAndMeasure = new java.util.LinkedHashMap<>();
+        Object def = on.binding();
+        if (def instanceof org.eclipse.daanse.olap.metadata.model.VirtualCubeDef virtual) {
+            String dimension = first.getDimension().getName();
+            for (org.eclipse.daanse.olap.metadata.model.CubeUsageDef usage : virtual.cubes()) {
+                boolean knows = usage.cube().dimensions().stream().anyMatch(d -> d.name().equals(dimension));
+                if (knows && !usage.cube().measures().isEmpty()) {
+                    factsAndMeasure.put(usage.cube().name(), usage.cube().measures().get(0).name());
+                }
+            }
+        } else {
+            for (Member measure : on.getMeasures()) {
+                if (measure instanceof RuntimeMeasure m && !m.isCalculated()) {
+                    factsAndMeasure.put(on.getName(), m.getName());
+                    break;
+                }
+            }
+        }
+        if (factsAndMeasure.isEmpty()) {
+            return true;
+        }
+        java.util.List<org.eclipse.daanse.olap.provider.api.spi.CellFilter> both = new java.util.ArrayList<>();
+        for (RuntimeMember member : java.util.List.of(first, second)) {
+            MemberLoader loader = ((RuntimeHierarchy) member.getHierarchy()).loader();
+            both.add(new org.eclipse.daanse.olap.provider.api.spi.CellFilter.In(loader.ref(),
+                    java.util.List.of(loader.ref(member.stored()))));
+        }
+        for (var facts : factsAndMeasure.entrySet()) {
+            org.eclipse.daanse.olap.provider.api.spi.CellQuery query = new org.eclipse.daanse.olap.provider.api.spi.CellQuery(
+                    new org.eclipse.daanse.olap.provider.api.spi.CubeRef(facts.getKey()),
+                    java.util.List.of(new org.eclipse.daanse.olap.provider.api.spi.MeasureRef(facts.getKey(), facts.getValue())),
+                    java.util.List.of(), new org.eclipse.daanse.olap.provider.api.spi.CellFilter.And(both));
+            if (RuntimeContext.of(context).drillThroughSource().count(query,
+                    org.eclipse.daanse.olap.provider.api.spi.QueryContext.UNBOUNDED) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
