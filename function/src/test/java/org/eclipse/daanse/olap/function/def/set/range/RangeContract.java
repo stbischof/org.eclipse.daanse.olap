@@ -55,7 +55,7 @@ public final class RangeContract {
             .edgeCaseMdx("both sides NULL",          "NULL : NULL")
 
             .value("Count([Geo].[All Geo].[North] : [Geo].[All Geo].[South])",   "2")
-            .value("SetToStr([Geo].[All Geo].[North] : [Geo].[All Geo].[North])", "{[Geo].[All Geo].[North]}")
+            .value("SetToStr([Geo].[All Geo].[North] : [Geo].[All Geo].[North])", "{[Geo].[Geo].[North]}")
             // RangeCalc.evaluateInternal returns {} whenever either endpoint is the null member,
             // whether that null came in as a compile-time NULL literal or a runtime .PrevMember.
             .value("Count([Geo].[All Geo].[North].PrevMember : [Geo].[All Geo].[South])", "0")
@@ -68,7 +68,7 @@ public final class RangeContract {
                             + " of refusing is a separate question")
 
             .dependsOn("[Geo].[All Geo].[North] : [Geo].[All Geo].[South]")
-            .dependsOn("[Geo].[All Geo].[North] : [Geo].CurrentMember", "[Geo]")
+            .dependsOn("[Geo].[All Geo].[North] : [Geo].CurrentMember", "[Geo].[Geo]")
 
             .resultStyle("[Geo].[All Geo].[North] : [Geo].[All Geo].[South]", ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST)
             .resultStyle("[Geo].[All Geo].[North] : [Geo].[All Geo].[South]", ResultStyle.ITERABLE, ResultStyle.MUTABLE_LIST)

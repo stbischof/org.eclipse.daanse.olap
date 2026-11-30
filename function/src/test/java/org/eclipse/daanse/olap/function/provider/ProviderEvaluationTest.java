@@ -17,31 +17,26 @@ import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.connection.Connection;
-import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.result.Result;
 import org.eclipse.daanse.olap.function.TestCatalogs;
-import org.eclipse.daanse.olap.provider.memory.MemoryContext;
+import org.eclipse.daanse.olap.provider.core.ProviderContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * An MDX expression parsed, validated, compiled and evaluated end to end against the test
- * catalog, with no database anywhere.
- *
- * <p>This is the path the function contracts use for their dependency and result-shape
- * promises. It runs here already, which is why switching the contracts over is now a
- * question of migrating their expressions rather than of missing machinery.
+ * Parses, validates, compiles and evaluates MDX expressions against {@link TestCatalogs},
+ * without a database. The function contracts use the same path in stage B.
  */
-class MemoryEvaluationTest {
+class ProviderEvaluationTest {
 
     private Connection connection;
 
     @BeforeEach
     void connect() {
-        MemoryContext context = TestCatalogs.context();
+        ProviderContext context = TestCatalogs.context();
         connection = context.getConnectionWithDefaultRole();
     }
 
@@ -79,8 +74,8 @@ class MemoryEvaluationTest {
     @Test
     @DisplayName("a time hierarchy answers its own navigation")
     void timeHierarchyEvaluates() {
-        // Written in full: resolving [Time].[2023] by skipping the All member is a
-        // convenience of the name resolver and a separate question from evaluation.
+        // The path includes the All member, so the test does not rely on name resolution
+        // that skips it.
         TupleList result = evaluateSet("[Time].[All Time].[2023].Children");
 
         assertThat(result.stream().map(t -> t.get(0).getName()).toList())

@@ -70,11 +70,11 @@ public final class LastPeriodsContract {
             .value("Count(LastPeriods(0, [Geo].[All Geo].[North]))",   "0")
             .value("Count(LastPeriods(1, [Geo].[All Geo].[North]))",   "1")
             .value("Count(LastPeriods(NULL, [Geo].[All Geo].[North]))", "0")
-            .value("SetToStr(LastPeriods(2, [Geo].[All Geo].[South]))", "{[Geo].[All Geo].[North], [Geo].[All Geo].[South]}")
-            .value("SetToStr(LastPeriods(-2, [Geo].[All Geo].[North]))", "{[Geo].[All Geo].[North], [Geo].[All Geo].[South]}")
+            .value("SetToStr(LastPeriods(2, [Geo].[All Geo].[South]))", "{[Geo].[Geo].[North], [Geo].[Geo].[South]}")
+            .value("SetToStr(LastPeriods(-2, [Geo].[All Geo].[North]))", "{[Geo].[Geo].[North], [Geo].[Geo].[South]}")
             // Falling off the start/end of the level clamps to the first/last member instead
             // of returning fewer periods than asked for.
-            .value("SetToStr(LastPeriods(1000, [Geo].[All Geo].[South]))", "{[Geo].[All Geo].[North], [Geo].[All Geo].[South]}")
+            .value("SetToStr(LastPeriods(1000, [Geo].[All Geo].[South]))", "{[Geo].[Geo].[North], [Geo].[Geo].[South]}")
 
             .dependsOn("LastPeriods(2, [Geo].[All Geo].[South])")
 

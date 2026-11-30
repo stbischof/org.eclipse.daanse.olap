@@ -95,7 +95,7 @@ public final class PeriodsToDateContract {
             .value("Count(PeriodsToDate([Time].[Quarter], [Time].[All Time].[2023].[Q2]))", "1")
 
             .dependsOn("PeriodsToDate([Time].[Quarter], [Time].[All Time].[2023].[Q2])")
-            .dependsOn("PeriodsToDate()", "[Time]")
+            .dependsOn("PeriodsToDate()", "[Time].[Time]")
 
             .resultStyle("PeriodsToDate([Time].[Quarter], [Time].[All Time].[2023].[Q2])", MUTABLE_LIST, MUTABLE_LIST)
             .resultStyle("PeriodsToDate([Time].[Quarter], [Time].[All Time].[2023].[Q2])", ITERABLE, MUTABLE_LIST)

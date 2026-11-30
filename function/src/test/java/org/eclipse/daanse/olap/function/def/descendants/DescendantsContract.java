@@ -116,7 +116,7 @@ public final class DescendantsContract {
             .value("Count(Descendants([Geo].[All Geo].[North], [Geo].[All Geo].[North].Level))", "1")
             .value("Count(Descendants([Geo].[All Geo].[North].Parent, [Geo].[All Geo].[North].Level))", "2")
             .value("SetToStr(Descendants([Geo].[All Geo].[North].Parent, [Geo].[All Geo].[North].Level))",
-                   "{[Geo].[All Geo].[North], [Geo].[All Geo].[South]}")
+                   "{[Geo].[Geo].[North], [Geo].[Geo].[South]}")
 
             .dependsOn("Descendants([Geo].[All Geo].[North].Parent, [Geo].[All Geo].[North].Level)")
             .dependsOn("Descendants([Geo].Members, [Geo].[All Geo].[North].Level)")

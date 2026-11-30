@@ -66,7 +66,7 @@ public final class FilterContract {
 
             .value("Count(Filter([Geo].Members, 1 = 1))", "8")
             .value("Count(Filter([Geo].Members, 1 = 0))", "0")
-            .value("SetToStr(Filter([Geo].Members, [Geo].CurrentMember IS [Geo].[All Geo].[North]))", "{[Geo].[All Geo].[North]}")
+            .value("SetToStr(Filter([Geo].Members, [Geo].CurrentMember IS [Geo].[All Geo].[North]))", "{[Geo].[Geo].[North]}")
             .value("Count(Filter({}, 1 = 1))", "0")
 
             // The Set argument's own hierarchy is excluded from the reported dependencies

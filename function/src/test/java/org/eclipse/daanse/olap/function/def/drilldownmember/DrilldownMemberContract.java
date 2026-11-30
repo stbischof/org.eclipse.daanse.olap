@@ -71,11 +71,11 @@ public final class DrilldownMemberContract {
             // [Geo] members are leaves (one real level beneath (All)): whether or not a
             // member is present in Set2, there are no children to drill down to.
             .value("Count(DrilldownMember([Geo].Members, {[Geo].[All Geo].[North]}))", "10")
-            .value("SetToStr(DrilldownMember([Geo].Members, {[Geo].[All Geo].[North]}))", "{[Geo].[All Geo], [Geo].[All Geo].[North], "
-                            + "[Geo].[All Geo].[North].[A], [Geo].[All Geo].[North].[B], "
-                            + "[Geo].[All Geo].[North].[A], [Geo].[All Geo].[North].[B], "
-                            + "[Geo].[All Geo].[South], [Geo].[All Geo].[South].[C], "
-                            + "[Geo].[All Geo].[South].[D], [Geo].[All Geo].[South].[E]}")
+            .value("SetToStr(DrilldownMember([Geo].Members, {[Geo].[All Geo].[North]}))", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], "
+                            + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B], "
+                            + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B], "
+                            + "[Geo].[Geo].[South], [Geo].[Geo].[South].[C], "
+                            + "[Geo].[Geo].[South].[D], [Geo].[Geo].[South].[E]}")
             .value("Count(DrilldownMember({}, [Geo].Members))", "0")
             .value("Count(DrilldownMember([Geo].Members, {}))", "8")
 

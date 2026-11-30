@@ -59,7 +59,7 @@ public final class CrossjoinContract {
             .edgeCaseMdx("duplicate hierarchy", "Crossjoin([Geo].Members, [Geo].Members)")
 
             .value("SetToStr(Crossjoin({[Geo].[All Geo].[North]}, {[Measures].[Amount]}))",
-                   "{([Geo].[All Geo].[North], [Measures].[Amount])}")
+                   "{([Geo].[Geo].[North], [Measures].[Amount])}")
             .value("Count(Crossjoin([Geo].Members, {[Measures].[Amount]}))", "8")
             .value("Count(Crossjoin({}, [Geo].Members))", "0")
 

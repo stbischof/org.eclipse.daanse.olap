@@ -76,10 +76,10 @@ public final class ExtractContract {
             // A single-hierarchy set extracting its own (only) hierarchy is just duplicate
             // elimination; [Geo].Members is already distinct.
             .value("Count(Extract([Geo].Members, [Geo]))", "8")
-            .value("SetToStr(Extract([Geo].Members, [Geo]))", "{[Geo].[All Geo], [Geo].[All Geo].[North], "
-                            + "[Geo].[All Geo].[North].[A], [Geo].[All Geo].[North].[B], "
-                            + "[Geo].[All Geo].[South], [Geo].[All Geo].[South].[C], "
-                            + "[Geo].[All Geo].[South].[D], [Geo].[All Geo].[South].[E]}")
+            .value("SetToStr(Extract([Geo].Members, [Geo]))", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], "
+                            + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B], "
+                            + "[Geo].[Geo].[South], [Geo].[Geo].[South].[C], "
+                            + "[Geo].[Geo].[South].[D], [Geo].[Geo].[South].[E]}")
             // The actual "opposite of Crossjoin" case: extracting Measures from a Gender x
             // Measures crossjoin collapses the two tuples back down to the one Measures member.
             .value("Count(Extract(Crossjoin([Geo].Members, {[Measures].[Amount]}), [Measures]))", "1")

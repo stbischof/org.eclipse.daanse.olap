@@ -84,10 +84,10 @@ public final class ToggleDrillStateContract {
 
             .value("Count(ToggleDrillState([Geo].Members, {}))", "8")
             .value("Count(ToggleDrillState({}, [Geo].Members))", "0")
-            .value("SetToStr(ToggleDrillState([Geo].Members, {}))", "{[Geo].[All Geo], [Geo].[All Geo].[North], "
-                            + "[Geo].[All Geo].[North].[A], [Geo].[All Geo].[North].[B], "
-                            + "[Geo].[All Geo].[South], [Geo].[All Geo].[South].[C], "
-                            + "[Geo].[All Geo].[South].[D], [Geo].[All Geo].[South].[E]}")
+            .value("SetToStr(ToggleDrillState([Geo].Members, {}))", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], "
+                            + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B], "
+                            + "[Geo].[Geo].[South], [Geo].[Geo].[South].[C], "
+                            + "[Geo].[Geo].[South].[D], [Geo].[Geo].[South].[E]}")
             // Expand: Set1 is just [All], Set2 = {All} — All is found but has no next tuple to
             // test as its descendant, so isDrilledDown stays false and All's children (F, M)
             // are appended after it.

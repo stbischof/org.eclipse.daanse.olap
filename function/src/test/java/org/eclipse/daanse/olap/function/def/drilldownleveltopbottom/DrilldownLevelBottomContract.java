@@ -85,13 +85,13 @@ public final class DrilldownLevelBottomContract {
             // no children to drill down to and the set comes back unchanged either way.
             .value("Count(DrilldownLevelBottom([Geo].Members, 5))", "15")
             .value("SetToStr(DrilldownLevelBottom([Geo].Members, 5))",
-                    "{[Geo].[All Geo], [Geo].[All Geo].[North], [Geo].[All Geo].[South], "
-                            + "[Geo].[All Geo].[North], [Geo].[All Geo].[North].[A], "
-                            + "[Geo].[All Geo].[North].[B], [Geo].[All Geo].[North].[A], "
-                            + "[Geo].[All Geo].[North].[B], [Geo].[All Geo].[South], "
-                            + "[Geo].[All Geo].[South].[C], [Geo].[All Geo].[South].[D], "
-                            + "[Geo].[All Geo].[South].[E], [Geo].[All Geo].[South].[C], "
-                            + "[Geo].[All Geo].[South].[D], [Geo].[All Geo].[South].[E]}")
+                    "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], [Geo].[Geo].[South], "
+                            + "[Geo].[Geo].[North], [Geo].[Geo].[North].[A], "
+                            + "[Geo].[Geo].[North].[B], [Geo].[Geo].[North].[A], "
+                            + "[Geo].[Geo].[North].[B], [Geo].[Geo].[South], "
+                            + "[Geo].[Geo].[South].[C], [Geo].[Geo].[South].[D], "
+                            + "[Geo].[Geo].[South].[E], [Geo].[Geo].[South].[C], "
+                            + "[Geo].[Geo].[South].[D], [Geo].[Geo].[South].[E]}")
             .value("Count(DrilldownLevelBottom([Geo].Members, 0))", "8")   // n <= 0 short-circuits
             .value("Count(DrilldownLevelBottom({}, 5))", "0")
 

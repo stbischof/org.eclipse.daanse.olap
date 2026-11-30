@@ -56,7 +56,7 @@ public final class ChildrenContract {
             // [Geo] is a one-level hierarchy under an All member: a leaf has no children,
             // and the All member's children are exactly the two established Gender members.
             .value("Count([Geo].[All Geo].[North].Children)",           "2")
-            .value("SetToStr([Geo].[All Geo].[North].Parent.Children)", "{[Geo].[All Geo].[North], [Geo].[All Geo].[South]}")
+            .value("SetToStr([Geo].[All Geo].[North].Parent.Children)", "{[Geo].[Geo].[North], [Geo].[Geo].[South]}")
 
             .dependsOn("[Geo].[All Geo].[North].Children")
             .dependsOn("[Geo].[All Geo].[North].Parent.Children")

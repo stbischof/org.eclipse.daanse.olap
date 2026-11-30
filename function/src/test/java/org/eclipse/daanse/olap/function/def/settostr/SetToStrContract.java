@@ -62,9 +62,9 @@ public final class SetToStrContract {
             .edgeCaseMdx("member operand (lenient)", "SetToStr([Geo].[All Geo].[North])")
 
             .value("SetToStr({})", "{}")
-            .value("SetToStr({[Geo].[All Geo].[North]})", "{[Geo].[All Geo].[North]}")
+            .value("SetToStr({[Geo].[All Geo].[North]})", "{[Geo].[Geo].[North]}")
             .value("SetToStr({([Geo].[All Geo].[North], [Measures].[Amount])})",
-                   "{([Geo].[All Geo].[North], [Measures].[Amount])}")
+                   "{([Geo].[Geo].[North], [Measures].[Amount])}")
 
             .scalarDependsOn("SetToStr([Geo].Members)")
 

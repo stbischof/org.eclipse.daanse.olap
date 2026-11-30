@@ -72,10 +72,10 @@ public final class ExceptContract {
                          "Except([Geo].Members, {[Geo].[All Geo].[North]}, RECURSIVE)")
 
             .value("Count(Except([Geo].Members, {[Geo].[All Geo].[North]}))", "7")
-            .value("SetToStr(Except([Geo].Members, {[Geo].[All Geo].[North]}))", "{[Geo].[All Geo], [Geo].[All Geo].[North].[A], "
-                            + "[Geo].[All Geo].[North].[B], [Geo].[All Geo].[South], "
-                            + "[Geo].[All Geo].[South].[C], [Geo].[All Geo].[South].[D], "
-                            + "[Geo].[All Geo].[South].[E]}")
+            .value("SetToStr(Except([Geo].Members, {[Geo].[All Geo].[North]}))", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North].[A], "
+                            + "[Geo].[Geo].[North].[B], [Geo].[Geo].[South], "
+                            + "[Geo].[Geo].[South].[C], [Geo].[Geo].[South].[D], "
+                            + "[Geo].[Geo].[South].[E]}")
             .value("Count(Except([Geo].Members, [Geo].Members))", "0")
             .value("Count(Except({}, [Geo].Members))", "0")
             .value("Count(Except([Geo].Members, {}))", "8")

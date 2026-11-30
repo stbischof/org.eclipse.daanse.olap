@@ -45,10 +45,10 @@ public final class AddCalculatedMembersContract {
             .edgeCaseMdx("no calculated members", "AddCalculatedMembers([Geo].Members)")
 
             // [Geo] has no calculated members in the Sales cube: a pure pass-through.
-            .value("SetToStr(AddCalculatedMembers([Geo].Members))", "{[Geo].[All Geo], [Geo].[All Geo].[North], "
-                            + "[Geo].[All Geo].[North].[A], [Geo].[All Geo].[North].[B], "
-                            + "[Geo].[All Geo].[South], [Geo].[All Geo].[South].[C], "
-                            + "[Geo].[All Geo].[South].[D], [Geo].[All Geo].[South].[E]}")
+            .value("SetToStr(AddCalculatedMembers([Geo].Members))", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], "
+                            + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B], "
+                            + "[Geo].[Geo].[South], [Geo].[Geo].[South].[C], "
+                            + "[Geo].[Geo].[South].[D], [Geo].[Geo].[South].[E]}")
             // AddCalculatedMembers only ever appends; it never removes a member that was
             // already in the set — true regardless of how many calculated members exist.
             .value("Count(AddCalculatedMembers([Measures].Members)) >= Count([Measures].Members)", "true")
