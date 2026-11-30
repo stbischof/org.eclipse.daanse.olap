@@ -67,7 +67,7 @@ public final class QtdContract {
             .value("Count(Qtd([Time].[All Time].[2023].[Q2]))", "1")
 
             .dependsOn("Qtd([Time].[All Time].[2023].[Q2])")
-            .dependsOn("Qtd()", "[Time]")
+            .dependsOn("Qtd()", "[Time].[Time]")
 
             .resultStyle("Qtd([Time].[All Time].[2023].[Q2])", MUTABLE_LIST, MUTABLE_LIST)
             .resultStyle("Qtd([Time].[All Time].[2023].[Q2])", ITERABLE, MUTABLE_LIST)

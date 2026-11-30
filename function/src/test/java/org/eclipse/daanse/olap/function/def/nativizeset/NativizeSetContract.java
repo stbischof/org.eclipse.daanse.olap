@@ -75,7 +75,7 @@ public final class NativizeSetContract {
             .edgeCaseMdx("crossjoined set",          "NativizeSet([Geo].Members * [Measures].[Amount])")
 
             .value("Count(NativizeSet([Geo].Members))", "8")
-            .value("SetToStr(NativizeSet({[Geo].[All Geo].[North]}))", "{[Geo].[All Geo].[North]}")
+            .value("SetToStr(NativizeSet({[Geo].[All Geo].[North]}))", "{[Geo].[Geo].[North]}")
 
             .dependsOn("NativizeSet([Geo].Members)")
 

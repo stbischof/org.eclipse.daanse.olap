@@ -59,8 +59,8 @@ public final class ExistsContract {
             // Set2; a Gender member not equal to (or an ancestor/descendant of) the one member
             // named in Set2 is filtered out.
             .value("Count(Exists([Geo].Members, {[Geo].[All Geo].[North]}))", "4")
-            .value("SetToStr(Exists([Geo].Members, {[Geo].[All Geo].[North]}))", "{[Geo].[All Geo], [Geo].[All Geo].[North], "
-                            + "[Geo].[All Geo].[North].[A], [Geo].[All Geo].[North].[B]}")
+            .value("SetToStr(Exists([Geo].Members, {[Geo].[All Geo].[North]}))", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], "
+                            + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B]}")
             .value("Count(Exists([Geo].Members, [Geo].Members))", "8")
             .value("Count(Exists({}, [Geo].Members))", "0")
             .value("Count(Exists([Geo].Members, {}))", "0")

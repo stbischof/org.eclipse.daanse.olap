@@ -57,8 +57,8 @@ public final class CurrentMemberContract {
             // HierarchyCurrentMemberFixedCalc.dependsOn(h) is literally "h == this.hierarchy":
             // the textbook single-hierarchy dependency every other contract in this suite
             // relies on but none has tested directly until now.
-            .dependsOn("[Geo].CurrentMember", "[Geo]")
-            .dependsOn("[Geo].[All Geo].[North].Level.CurrentMember", "[Geo]")
+            .dependsOn("[Geo].CurrentMember", "[Geo].[Geo]")
+            .dependsOn("[Geo].[All Geo].[North].Level.CurrentMember", "[Geo].[Geo]")
 
             // A scalar call has no set to shape. That it answers VALUE was asserted in
             // prose here and never checked, so it is a case now.

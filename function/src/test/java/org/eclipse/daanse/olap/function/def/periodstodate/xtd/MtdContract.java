@@ -81,7 +81,7 @@ public final class MtdContract {
             .value("Count(Mtd([Time].[All Time].[2023].[Q1].[Feb]))", "1")
 
             .dependsOn("Mtd([Time].[All Time].[2023].[Q1].[Feb])")
-            .dependsOn("Mtd()", "[Time]")
+            .dependsOn("Mtd()", "[Time].[Time]")
 
             .resultStyle("Mtd([Time].[All Time].[2023].[Q1].[Feb])", MUTABLE_LIST, MUTABLE_LIST)
             .resultStyle("Mtd([Time].[All Time].[2023].[Q1].[Feb])", ITERABLE, MUTABLE_LIST)

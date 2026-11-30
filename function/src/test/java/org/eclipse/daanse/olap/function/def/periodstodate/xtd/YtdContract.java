@@ -66,7 +66,7 @@ public final class YtdContract {
             .value("Count(Ytd([Time].[All Time].[2023]))", "1")
 
             .dependsOn("Ytd([Time].[All Time].[2023])")
-            .dependsOn("Ytd()", "[Time]")
+            .dependsOn("Ytd()", "[Time].[Time]")
 
             .resultStyle("Ytd([Time].[All Time].[2023])", MUTABLE_LIST, MUTABLE_LIST)
             .resultStyle("Ytd([Time].[All Time].[2023])", ITERABLE, MUTABLE_LIST)

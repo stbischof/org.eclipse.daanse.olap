@@ -67,7 +67,7 @@ public final class WtdContract {
                             "Wtd looks for a level of type TIME_WEEKS, and the engine's"
                             + " level-type switch has no case for that value, so it fails with an"
                             + " internal error rather than saying the catalogue has no weekly"
-                            + " level", "[Time]")
+                            + " level", "[Time].[Time]")
 
             .waive(Promise.RESULT,
                     "no Week-level member is known to exist/be nameable in this test kit's Time "

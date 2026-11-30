@@ -22,35 +22,12 @@
   <artifactId>org.eclipse.daanse.olap.provider.memory</artifactId>
   <packaging>jar</packaging>
   <name>Eclipse Daanse OLAP Provider :: Memory</name>
-  <description>An implementation of the provider surface that answers from values held in
-    memory. It is the reference for embedding Daanse without a relational backend, and the
-    evaluation context the function contracts run against.</description>
+  <description>The fact store of the programmatic provider: cell values held in memory.</description>
   <dependencies>
-    <dependency>
-      <groupId>org.eclipse.daanse</groupId>
-      <artifactId>org.eclipse.daanse.olap.api</artifactId>
-      <version>${revision}</version>
-    </dependency>
-    <dependency>
-      <groupId>org.eclipse.daanse</groupId>
-      <artifactId>org.eclipse.daanse.olap.common</artifactId>
-      <version>${revision}</version>
-    </dependency>
-    <dependency>
-      <groupId>org.eclipse.daanse</groupId>
-      <artifactId>org.eclipse.daanse.olap.format</artifactId>
-      <version>${revision}</version>
-    </dependency>
     <dependency>
       <groupId>org.eclipse.daanse</groupId>
       <artifactId>org.eclipse.daanse.olap.provider.api</artifactId>
       <version>${revision}</version>
-    </dependency>
-    <dependency>
-      <groupId>org.eclipse.daanse</groupId>
-      <artifactId>org.eclipse.daanse.mdx.parser.cccx</artifactId>
-      <version>${revision}</version>
-      <scope>test</scope>
     </dependency>
   </dependencies>
 </project>

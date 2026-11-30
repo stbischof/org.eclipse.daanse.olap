@@ -93,10 +93,10 @@ public final class DrilldownLevelContract {
             // down without a Level argument (which searches the deepest depth already present)
             // finds no children to add and returns the set unchanged.
             .value("Count(DrilldownLevel([Geo].Members))", "8")
-            .value("SetToStr(DrilldownLevel([Geo].Members))", "{[Geo].[All Geo], [Geo].[All Geo].[North], "
-                            + "[Geo].[All Geo].[North].[A], [Geo].[All Geo].[North].[B], "
-                            + "[Geo].[All Geo].[South], [Geo].[All Geo].[South].[C], "
-                            + "[Geo].[All Geo].[South].[D], [Geo].[All Geo].[South].[E]}")
+            .value("SetToStr(DrilldownLevel([Geo].Members))", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], "
+                            + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B], "
+                            + "[Geo].[Geo].[South], [Geo].[Geo].[South].[C], "
+                            + "[Geo].[Geo].[South].[D], [Geo].[Geo].[South].[E]}")
             .value("Count(DrilldownLevel({}))", "0")
             .value("Count(DrilldownLevel([Geo].Members, , NULL))", "8")
 

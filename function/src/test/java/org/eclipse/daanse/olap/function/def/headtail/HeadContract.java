@@ -55,7 +55,7 @@ public final class HeadContract {
             .edgeCaseMdx("count NULL",          "Head([Geo].Members, NULL)")
 
 
-            .value("SetToStr(Head([Geo].Members, 1))", "{[Geo].[All Geo]}")
+            .value("SetToStr(Head([Geo].Members, 1))", "{[Geo].[Geo].[All Geo]}")
             .value("Count(Head([Geo].Members, 0))",    "0")
             .value("Count(Head({}, 5))",                  "0")
             .value("Count(Head([Geo].Members, 1000))", "8")

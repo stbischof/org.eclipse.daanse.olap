@@ -88,7 +88,7 @@ public final class FormatContract {
             .value("Format([Measures].[Amount], \"#,##0\")", "150")
 
             .scalarDoesNotDependOn("Format([Measures].[Amount], \"#,##0\")", "[Measures]")
-            .scalarDependsOn("Format(1234, [Geo].CurrentMember.Name)", "[Geo]")
+            .scalarDependsOn("Format(1234, [Geo].CurrentMember.Name)", "[Geo].[Geo]")
 
             // A scalar call has no set to shape. That it answers VALUE was asserted in
             // prose here and never checked, so it is a case now.

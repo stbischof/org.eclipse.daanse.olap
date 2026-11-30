@@ -63,7 +63,7 @@ public final class BottomCountContract {
             // Without an order expression, BottomCount keeps the set's natural order and takes
             // the tail — the mirror image of Head/Tail, whose order is already pinned down by
             // HeadContract.
-            .value("SetToStr(BottomCount([Geo].Members, 1))", "{[Geo].[All Geo].[South].[E]}")
+            .value("SetToStr(BottomCount([Geo].Members, 1))", "{[Geo].[Geo].[South].[E]}")
             .value("Count(BottomCount([Geo].Members, 0))",    "0")
             .value("Count(BottomCount({}, 5))",                  "0")
             .value("Count(BottomCount([Geo].Members, 1000))", "8")

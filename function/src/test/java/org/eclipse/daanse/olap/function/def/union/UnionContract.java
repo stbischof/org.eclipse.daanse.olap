@@ -85,7 +85,7 @@ public final class UnionContract {
                             + " returns the literal, with a comment doubting that choice")
             .value("Count(Union({}, [Geo].Members))",                    "8")
             .value("Count(Union([Geo].Members, {}))",                    "8")
-            .value("SetToStr(Union({[Geo].[All Geo].[North]}, {[Geo].[All Geo].[South]}))", "{[Geo].[All Geo].[North], [Geo].[All Geo].[South]}")
+            .value("SetToStr(Union({[Geo].[All Geo].[North]}, {[Geo].[All Geo].[South]}))", "{[Geo].[Geo].[North], [Geo].[Geo].[South]}")
 
             .dependsOn("Union([Geo].Members, [Geo].Members)")
 

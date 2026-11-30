@@ -72,7 +72,7 @@ public final class TopCountContract {
             // Without an order expression, TopCount keeps the set's natural order and takes
             // the head — matching HeadContract's established [Geo].Members ordering (F at
             // index 0, M at index 1).
-            .value("SetToStr(TopCount([Geo].Members, 1))", "{[Geo].[All Geo]}")
+            .value("SetToStr(TopCount([Geo].Members, 1))", "{[Geo].[Geo].[All Geo]}")
             .value("Count(TopCount([Geo].Members, 0))",    "0")
             .value("Count(TopCount({}, 5))",                  "0")
             .value("Count(TopCount([Geo].Members, 1000))", "8")

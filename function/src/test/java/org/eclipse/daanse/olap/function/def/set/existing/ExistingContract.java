@@ -70,13 +70,13 @@ public final class ExistingContract {
             // member of every hierarchy in context is its default (usually the All member,
             // an ancestor of everything), so nothing is filtered out.
             .value("Count(EXISTING [Geo].Members)", "8")
-            .value("SetToStr(EXISTING [Geo].Members)", "{[Geo].[All Geo], [Geo].[All Geo].[North], "
-                            + "[Geo].[All Geo].[North].[A], [Geo].[All Geo].[North].[B], "
-                            + "[Geo].[All Geo].[South], [Geo].[All Geo].[South].[C], "
-                            + "[Geo].[All Geo].[South].[D], [Geo].[All Geo].[South].[E]}")
+            .value("SetToStr(EXISTING [Geo].Members)", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], "
+                            + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B], "
+                            + "[Geo].[Geo].[South], [Geo].[Geo].[South].[C], "
+                            + "[Geo].[Geo].[South].[D], [Geo].[Geo].[South].[E]}")
             .value("Count(EXISTING {})", "0")
 
-            .dependsOn("EXISTING [Geo].Members", "[Geo]")
+            .dependsOn("EXISTING [Geo].Members", "[Geo].[Geo]")
 
             .resultStyle("EXISTING [Geo].Members", ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST)
             .resultStyle("EXISTING [Geo].Members", ResultStyle.ITERABLE, ResultStyle.MUTABLE_LIST)

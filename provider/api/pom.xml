@@ -21,18 +21,13 @@
   </parent>
   <artifactId>org.eclipse.daanse.olap.provider.api</artifactId>
   <packaging>jar</packaging>
-  <name>Eclipse Daanse OLAP Provider :: API</name>
-  <description>The data SPI of a programmatic provider: where members, cells, rows and writes come from.</description>
   <dependencies>
-    <dependency>
-      <groupId>org.eclipse.daanse</groupId>
-      <artifactId>org.eclipse.daanse.olap.api</artifactId>
-      <version>${revision}</version>
-    </dependency>
     <dependency>
       <groupId>org.eclipse.daanse</groupId>
       <artifactId>org.eclipse.daanse.olap.metadata</artifactId>
       <version>${revision}</version>
     </dependency>
   </dependencies>
+  <name>Eclipse Daanse OLAP Provider :: API</name>
+  <description>The data SPI of a programmatic provider: where members, cells, rows and writes come from.</description>
 </project>

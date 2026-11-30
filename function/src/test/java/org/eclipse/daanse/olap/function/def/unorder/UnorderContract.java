@@ -60,10 +60,10 @@ public final class UnorderContract {
             // A pure pass-through today: the order the underlying set already has is
             // preserved exactly, nothing is shuffled.
             .value("Count(Unorder([Geo].Members))", "8")
-            .value("SetToStr(Unorder([Geo].Members))", "{[Geo].[All Geo], [Geo].[All Geo].[North], "
-                            + "[Geo].[All Geo].[North].[A], [Geo].[All Geo].[North].[B], "
-                            + "[Geo].[All Geo].[South], [Geo].[All Geo].[South].[C], "
-                            + "[Geo].[All Geo].[South].[D], [Geo].[All Geo].[South].[E]}")
+            .value("SetToStr(Unorder([Geo].Members))", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], "
+                            + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B], "
+                            + "[Geo].[Geo].[South], [Geo].[Geo].[South].[C], "
+                            + "[Geo].[Geo].[South].[D], [Geo].[Geo].[South].[E]}")
             .value("Count(Unorder({}))", "0")
 
             .dependsOn("Unorder([Geo].Members)")

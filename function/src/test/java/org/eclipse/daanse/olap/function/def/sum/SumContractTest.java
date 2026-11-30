@@ -36,11 +36,11 @@ class SumContractTest extends AbstractFunctionTest {
         Assumptions.assumeTrue(connection != null, "stage B: no Connection supplied");
 
         assertThatScalarExpr(connection, cubeName(), "Sum([Geo].Members, [Measures].[Amount])")
-                .doesNotDependOn("[Geo]", "[Measures]");
+                .doesNotDependOn("[Geo].[Geo]", "[Measures]");
 
         // Unlike ".Members" (a constant enumeration), a literal CurrentMember set argument
         // genuinely varies with the outer [Geo] context, so it is not excluded here.
         assertThatScalarExpr(connection, cubeName(), "Sum({[Geo].CurrentMember}, [Measures].[Amount])")
-                .dependsOn("[Geo]");
+                .dependsOn("[Geo].[Geo]");
     }
 }

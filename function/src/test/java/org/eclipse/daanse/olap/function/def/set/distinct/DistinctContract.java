@@ -52,7 +52,7 @@ public final class DistinctContract {
 
             .value("Count(Distinct({[Geo].[All Geo].[North], [Geo].[All Geo].[North], [Geo].[All Geo].[South]}))", "2")
             .value("SetToStr(Distinct({[Geo].[All Geo].[North], [Geo].[All Geo].[North], [Geo].[All Geo].[South]}))",
-                   "{[Geo].[All Geo].[North], [Geo].[All Geo].[South]}")
+                   "{[Geo].[Geo].[North], [Geo].[Geo].[South]}")
             .value("Count(Distinct({}))", "0")
 
             .dependsOn("Distinct([Geo].Members)")

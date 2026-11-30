@@ -59,8 +59,8 @@ public final class TailContract {
 
             // Tail keeps the set's natural order and takes from the end — the mirror image of
             // Head, whose order is already pinned down by HeadContract.
-            .value("SetToStr(Tail([Geo].Members, 1))", "{[Geo].[All Geo].[South].[E]}")
-            .value("SetToStr(Tail([Geo].Members))",    "{[Geo].[All Geo].[South].[E]}")   // default count is 1
+            .value("SetToStr(Tail([Geo].Members, 1))", "{[Geo].[Geo].[South].[E]}")
+            .value("SetToStr(Tail([Geo].Members))",    "{[Geo].[Geo].[South].[E]}")   // default count is 1
             .value("Count(Tail([Geo].Members, 0))",    "0")
             .value("Count(Tail({}, 5))",                  "0")
             .value("Count(Tail([Geo].Members, 1000))", "8")
