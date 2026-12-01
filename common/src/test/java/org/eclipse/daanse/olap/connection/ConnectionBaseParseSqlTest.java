@@ -209,4 +209,47 @@ class ConnectionBaseParseSqlTest {
 
         verify(dataSource).getConnection();
     }
+
+    /** The functions a statement may call come from the context's setting, the aggregates by default. */
+    @Test
+    void theWhitelistComesFromTheSetting() throws Exception {
+        when(catalog.getName()).thenReturn("FoodMart");
+        when(reader.getDatabaseSchemas()).thenAnswer(i -> List.of(mainSchema));
+        when(context.getSqlGuardFactory()).thenReturn(Optional.of(guardFactory));
+        when(context.getDataSource()).thenReturn(dataSource);
+        when(dataSource.getConnection()).thenReturn(jdbc);
+        when(jdbc.getSchema()).thenReturn("main");
+        when(guardFactory.create(anyString(), anyString(), any(), anyList(), any())).thenReturn(guard);
+        when(guard.guard(anyString())).thenReturn("SELECT 1");
+
+        when(context.getConfigValue(eq(ConnectionBase.SQL_FUNCTIONS), any(), eq(String.class)))
+                .thenReturn(ConnectionBase.SQL_FUNCTIONS_DEFAULT);
+        new TestConnection().parseStatement(null, "select 1 from t", mock(FunctionService.class), false);
+        verify(guardFactory).create(anyString(), anyString(), any(),
+                eq(List.of("sum", "avg", "min", "max", "count", "concat")), any());
+
+        when(context.getConfigValue(eq(ConnectionBase.SQL_FUNCTIONS), any(), eq(String.class)))
+                .thenReturn(" trim , (?i)upper ,");
+        new TestConnection().parseStatement(null, "select 2 from t", mock(FunctionService.class), false);
+        verify(guardFactory).create(anyString(), anyString(), any(), eq(List.of("trim", "(?i)upper")), any());
+    }
+
+    @Test
+    void theSqlTimeoutHasASettingOfItsOwn() {
+        assertThat(new TestConnection().sqlTimeout()).isEqualTo(ConnectionBase.SQL_TIMEOUT_DEFAULT);
+
+        when(context.getConfigValue(eq(ConnectionBase.SQL_TIMEOUT), any(), eq(Object.class))).thenReturn(90);
+        assertThat(new TestConnection().sqlTimeout()).isEqualTo(90);
+
+        when(context.getConfigValue(eq(ConnectionBase.SQL_TIMEOUT), any(), eq(Object.class))).thenReturn(" 0 ");
+        assertThat(new TestConnection().sqlTimeout()).isZero();
+
+        when(context.getConfigValue(eq(ConnectionBase.SQL_TIMEOUT), any(), eq(Object.class))).thenReturn("soon");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new TestConnection().sqlTimeout())
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(ConnectionBase.SQL_TIMEOUT);
+
+        when(context.getConfigValue(eq(ConnectionBase.SQL_TIMEOUT), any(), eq(Object.class))).thenReturn(-5);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new TestConnection().sqlTimeout())
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }
