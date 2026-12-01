@@ -1,0 +1,109 @@
+/*
+ * Copyright (c) 2026 Contributors to the Eclipse Foundation.
+ *
+ * This program and the accompanying materials are made
+ * available under the terms of the Eclipse Public License 2.0
+ * which is available at https://www.eclipse.org/legal/epl-2.0/
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Contributors:
+ *   SmartCity Jena, Stefan Bischof - initial
+ */
+package org.eclipse.daanse.olap.common;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+
+import javax.sql.DataSource;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+
+/**
+ * A checked SQL statement runs read-only, with the context's timeout and result limit, and the
+ * result set it returns gives back its statement and connection when it is closed.
+ */
+class SqlQueryImplTest {
+
+    private DataSource dataSource;
+    private Connection connection;
+    private Statement statement;
+    private ResultSet rows;
+
+    @BeforeEach
+    void setUp() throws SQLException {
+        dataSource = mock(DataSource.class);
+        connection = mock(Connection.class);
+        statement = mock(Statement.class);
+        rows = mock(ResultSet.class);
+        when(dataSource.getConnection()).thenReturn(connection);
+        when(connection.createStatement()).thenReturn(statement);
+        when(statement.executeQuery(anyString())).thenReturn(rows);
+    }
+
+    @Test
+    void theStatementRunsReadOnlyWithTheTimeoutAndClosingTheRowsReleasesEverything() throws SQLException {
+        when(connection.isReadOnly()).thenReturn(false);
+        ResultSet result = new SqlQueryImpl("SELECT 1", dataSource, 20, 0).execute();
+
+        verify(connection).setReadOnly(true);
+        verify(statement).setQueryTimeout(20);
+        verify(statement, never()).setMaxRows(org.mockito.ArgumentMatchers.anyInt());
+        verify(connection, never()).close();
+
+        result.close();
+        InOrder order = inOrder(rows, statement, connection);
+        order.verify(rows).close();
+        order.verify(statement).close();
+        order.verify(connection).setReadOnly(false);
+        order.verify(connection).close();
+        assertThat(result.isClosed()).isTrue();
+        result.close();
+        verify(connection).close();
+    }
+
+    @Test
+    void aResultLargerThanTheLimitFailsRatherThanReturningLess() throws SQLException {
+        when(rows.next()).thenReturn(true, true, true, false);
+        ResultSet result = new SqlQueryImpl("SELECT 1", dataSource, 0, 2).execute();
+        verify(statement).setMaxRows(3);
+        assertThat(result.next()).isTrue();
+        assertThat(result.next()).isTrue();
+        assertThatThrownBy(result::next).isInstanceOf(SQLException.class).hasMessageContaining("more than 2");
+    }
+
+    @Test
+    void aFailingStatementReleasesTheConnection() throws SQLException {
+        when(statement.executeQuery(anyString())).thenThrow(new SQLException("boom"));
+        assertThatThrownBy(() -> new SqlQueryImpl("SELECT 1", dataSource, 0, 0).execute())
+                .hasRootCauseMessage("boom");
+        verify(statement).close();
+        verify(connection).setReadOnly(false);
+        verify(connection).close();
+    }
+
+    /** A caller that closed the connection first, as the XMLA connector does, closes the rows without a failure. */
+    @Test
+    void closingTheRowsAfterTheConnectionFailsNothing() throws SQLException {
+        ResultSet result = new SqlQueryImpl("SELECT 1", dataSource, 0, 0).execute();
+        when(connection.isClosed()).thenReturn(true);
+        when(statement.isClosed()).thenReturn(true);
+        result.close();
+        verify(rows).close();
+        verify(connection, never()).setReadOnly(false);
+        verify(connection, never()).close();
+    }
+}

@@ -162,18 +162,76 @@ public abstract class ConnectionBase implements Connection {
         String catalogName = getCatalog().getName();
         String schemaName = currentSchemaName(relational, ds);
         org.eclipse.daanse.sql.guard.api.elements.DatabaseCatalog dc = new GuardDatabaseCatalog(catalogName, ds);
-        //TODO need resolve function list from other place
-        SqlGuard guard = oSqlGuardFactory.get().create(catalogName, schemaName, dc,
-                List.of("sum", "avg", "min", "max", "count", "concat"), relational.getDialect());
-        // TODO add white list functions
+        SqlGuard guard = oSqlGuardFactory.get().create(catalogName, schemaName, dc, sqlFunctions(),
+                relational.getDialect());
         try {
             String sanetizedSql = guard.guard(queryToParse);
-            return new SqlQueryImpl(sanetizedSql, relational.getDataSource());
+            org.eclipse.daanse.olap.api.ContextConfig config = getContext().getConfig();
+            return new SqlQueryImpl(sanetizedSql, relational.getDataSource(),
+                    sqlTimeout(), config == null ? 0 : config.resultLimit());
         } catch (UnparsableStatementGuardException uex) {
             return parseAsMdxAfterAll(statement, queryToParse, funTable, strictValidation, uex);
         } catch (GuardException guardEx) {
             throw new FailedToParseQueryException(queryToParse, guardEx);
         }
+    }
+
+    /** The setting that names the functions a SQL statement may call. */
+    public static final String SQL_FUNCTIONS = "sqlGuardFunctions";
+
+    /** The functions a SQL statement may call unless {@value #SQL_FUNCTIONS} names others. */
+    public static final String SQL_FUNCTIONS_DEFAULT = "sum,avg,min,max,count,concat";
+
+    /**
+     * The functions a SQL statement may call, as the guard's whitelist: the setting
+     * {@value #SQL_FUNCTIONS} of the context, a comma separated list of full-match patterns;
+     * by default the aggregates and {@code concat}. An empty setting allows no function.
+     */
+    List<String> sqlFunctions() {
+        String configured = getContext().getConfigValue(SQL_FUNCTIONS, SQL_FUNCTIONS_DEFAULT, String.class);
+        if (configured == null) {
+            configured = SQL_FUNCTIONS_DEFAULT;
+        }
+        return java.util.Arrays.stream(configured.split(",")).map(String::trim).filter(s -> !s.isEmpty())
+                .toList();
+    }
+
+    /** The setting with the seconds a SQL statement may run; it is apart from the query timeout of MDX. */
+    public static final String SQL_TIMEOUT = "sqlQueryTimeout";
+
+    /** The seconds a SQL statement may run unless {@value #SQL_TIMEOUT} says otherwise. */
+    public static final int SQL_TIMEOUT_DEFAULT = 20;
+
+    /**
+     * The seconds a SQL statement may run: the setting {@value #SQL_TIMEOUT} of the context, a whole
+     * number or its text, by default {@value #SQL_TIMEOUT_DEFAULT}; 0 means no limit.
+     *
+     * @throws IllegalArgumentException if the setting is no whole number of seconds or is negative
+     */
+    int sqlTimeout() {
+        Object configured = getContext().getConfigValue(SQL_TIMEOUT, null, Object.class);
+        if (configured == null) {
+            return SQL_TIMEOUT_DEFAULT;
+        }
+        long seconds;
+        if (configured instanceof Integer || configured instanceof Long || configured instanceof Short) {
+            seconds = ((Number) configured).longValue();
+        } else if (configured instanceof String text) {
+            try {
+                seconds = Long.parseLong(text.trim());
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException(
+                        "The setting " + SQL_TIMEOUT + " is no whole number of seconds: " + configured, e);
+            }
+        } else {
+            throw new IllegalArgumentException(
+                    "The setting " + SQL_TIMEOUT + " is no whole number of seconds: " + configured);
+        }
+        if (seconds < 0 || seconds > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(
+                    "The setting " + SQL_TIMEOUT + " is no whole number of seconds: " + configured);
+        }
+        return (int) seconds;
     }
 
     /**
