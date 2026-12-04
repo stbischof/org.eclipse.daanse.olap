@@ -21,23 +21,41 @@ import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 import javax.sql.DataSource;
 
 import org.eclipse.daanse.olap.api.query.component.SqlQuery;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * A SQL statement the guard has checked, run on the data source of the catalog.
  *
  * <p>
- * The connection is read-only while the statement runs, the statement has the SQL timeout
- * of the context, and a result larger than the context's result limit fails rather than
+ * The connection is asked to be read-only while the statement runs, the statement has the SQL
+ * timeout of the context, and a result larger than the context's result limit fails rather than
  * returning less. The result set {@link #execute()} returns owns its statement and
  * connection: closing it closes them and gives the connection back as it was taken.
  * </p>
+ * <p>
+ * A driver that cannot change the read-only flag of an open connection, as DuckDB, says so with
+ * a feature it does not support; the statement then runs on the connection as it is. What protects it there is the guard, which let through
+ * only a single reading statement over the catalog's tables, and the rights of the data source's
+ * database user.
+ * </p>
  */
 public class SqlQueryImpl implements SqlQuery {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(SqlQueryImpl.class);
+
+    /** The data sources whose driver was seen keeping its read-only flag, each told once. */
+    private static final Set<DataSource> KEEPING_THEIR_FLAG = Collections
+            .synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     private final String sql;
     private final DataSource dataSource;
@@ -81,11 +99,10 @@ public class SqlQueryImpl implements SqlQuery {
     public ResultSet execute() {
         Connection connection = null;
         Statement statement = null;
-        boolean wasReadOnly = false;
+        boolean madeReadOnly = false;
         try {
             connection = dataSource.getConnection();
-            wasReadOnly = connection.isReadOnly();
-            connection.setReadOnly(true);
+            madeReadOnly = readOnly(connection);
             statement = connection.createStatement();
             if (queryTimeoutSeconds > 0) {
                 statement.setQueryTimeout(queryTimeoutSeconds);
@@ -95,9 +112,9 @@ public class SqlQueryImpl implements SqlQuery {
                 statement.setMaxRows(resultLimit + 1);
             }
             ResultSet rows = statement.executeQuery(sql);
-            return owning(rows, statement, connection, wasReadOnly, resultLimit);
+            return owning(rows, statement, connection, madeReadOnly, resultLimit);
         } catch (SQLException | RuntimeException e) {
-            Exception failure = release(statement, connection, wasReadOnly, e);
+            Exception failure = release(statement, connection, madeReadOnly, e);
             if (failure instanceof RuntimeException runtime) {
                 throw runtime;
             }
@@ -106,10 +123,42 @@ public class SqlQueryImpl implements SqlQuery {
     }
 
     /**
+     * Asks the connection to be read-only. A driver that cannot change the flag of an open
+     * connection refuses with a feature it does not support; the connection is then used as it
+     * is. Any other failure stands.
+     *
+     * @return whether this changed the connection, which releasing it then changes back
+     */
+    private boolean readOnly(Connection connection) throws SQLException {
+        if (connection.isReadOnly()) {
+            return false;
+        }
+        try {
+            connection.setReadOnly(true);
+            return true;
+        } catch (SQLException failure) {
+            if (!keepsItsFlag(failure)) {
+                throw failure;
+            }
+            if (KEEPING_THEIR_FLAG.add(dataSource)) {
+                LOGGER.debug("The driver of {} does not make an open connection read-only ({}); checked SQL "
+                        + "statements run on its connections as they are.", dataSource, failure.getMessage());
+            }
+            return false;
+        }
+    }
+
+    /** A failure by which a driver says that it does not change the flag: by its type or its SQL state, class 0A. */
+    private static boolean keepsItsFlag(SQLException failure) {
+        String state = failure.getSQLState();
+        return failure instanceof SQLFeatureNotSupportedException || state != null && state.startsWith("0A");
+    }
+
+    /**
      * A result set that closes its statement and connection with itself, and fails at the row
      * after the result limit.
      */
-    static ResultSet owning(ResultSet rows, Statement statement, Connection connection, boolean wasReadOnly,
+    static ResultSet owning(ResultSet rows, Statement statement, Connection connection, boolean madeReadOnly,
             int resultLimit) {
         InvocationHandler handler = new InvocationHandler() {
             private int read;
@@ -127,7 +176,7 @@ public class SqlQueryImpl implements SqlQuery {
                         } catch (SQLException e) {
                             failure = e;
                         }
-                        failure = release(statement, connection, wasReadOnly, failure);
+                        failure = release(statement, connection, madeReadOnly, failure);
                         if (failure != null) {
                             throw failure;
                         }
@@ -159,13 +208,15 @@ public class SqlQueryImpl implements SqlQuery {
     }
 
     /**
-     * Closes the statement, gives the connection its read-only flag back and closes it. A
-     * caller may have closed the connection already: then there is nothing left to give back.
+     * Closes the statement, gives the connection its read-only flag back where it was changed and
+     * closes it. A caller may have closed the connection already: then there is nothing left to
+     * give back.
      *
-     * @param failure the failure so far, or {@code null}
+     * @param madeReadOnly whether the connection was made read-only for the statement
+     * @param failure      the failure so far, or {@code null}
      * @return the first failure, with every later one suppressed in it; {@code null} if none
      */
-    static Exception release(Statement statement, Connection connection, boolean wasReadOnly, Exception failure) {
+    static Exception release(Statement statement, Connection connection, boolean madeReadOnly, Exception failure) {
         Exception first = failure;
         if (statement != null) {
             try {
@@ -180,7 +231,9 @@ public class SqlQueryImpl implements SqlQuery {
             try {
                 if (!connection.isClosed()) {
                     try {
-                        connection.setReadOnly(wasReadOnly);
+                        if (madeReadOnly) {
+                            connection.setReadOnly(false);
+                        }
                     } finally {
                         connection.close();
                     }

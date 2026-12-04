@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -24,6 +25,7 @@ import static org.mockito.Mockito.when;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.Statement;
 
 import javax.sql.DataSource;
@@ -105,5 +107,56 @@ class SqlQueryImplTest {
         verify(rows).close();
         verify(connection, never()).setReadOnly(false);
         verify(connection, never()).close();
+    }
+
+    /**
+     * A driver that cannot make an open connection read-only (DuckDB refuses any change of the flag) says so with a
+     * feature it does not support: the checked statement still runs, and releasing the connection leaves the flag the
+     * driver kept alone.
+     */
+    @Test
+    void aDriverThatCannotMakeTheConnectionReadOnlyStillRunsTheCheckedStatement() throws SQLException {
+        doThrow(new SQLFeatureNotSupportedException("Can't change read-only status on connection level."))
+                .when(connection).setReadOnly(true);
+        ResultSet result = new SqlQueryImpl("SELECT 1", dataSource, 20, 0).execute();
+
+        verify(statement).executeQuery("SELECT 1");
+        result.close();
+        verify(connection, never()).setReadOnly(false);
+        verify(connection).close();
+    }
+
+    /** A refusal told by its SQL state, class 0A (feature not supported), is the same refusal. */
+    @Test
+    void aRefusalToldByItsSqlStateIsTheSameRefusal() throws SQLException {
+        doThrow(new SQLException("read-only cannot be changed here", "0A000")).when(connection).setReadOnly(true);
+        ResultSet result = new SqlQueryImpl("SELECT 1", dataSource, 0, 0).execute();
+
+        verify(statement).executeQuery("SELECT 1");
+        result.close();
+        verify(connection, never()).setReadOnly(false);
+    }
+
+    /** Any other failure of asking for read-only is no refusal: the statement does not run, the connection goes back. */
+    @Test
+    void anyOtherFailureOfAskingForReadOnlyStopsTheStatement() throws SQLException {
+        doThrow(new SQLException("connection lost", "08006")).when(connection).setReadOnly(true);
+        assertThatThrownBy(() -> new SqlQueryImpl("SELECT 1", dataSource, 0, 0).execute())
+                .hasRootCauseMessage("connection lost");
+        verify(connection, never()).createStatement();
+        verify(connection, never()).setReadOnly(false);
+        verify(connection).close();
+    }
+
+    /** A connection that is read-only already is neither asked again nor changed back. */
+    @Test
+    void aConnectionReadOnlyAlreadyIsLeftAsItIs() throws SQLException {
+        when(connection.isReadOnly()).thenReturn(true);
+        ResultSet result = new SqlQueryImpl("SELECT 1", dataSource, 0, 0).execute();
+
+        verify(statement).executeQuery("SELECT 1");
+        result.close();
+        verify(connection, never()).setReadOnly(org.mockito.ArgumentMatchers.anyBoolean());
+        verify(connection).close();
     }
 }
