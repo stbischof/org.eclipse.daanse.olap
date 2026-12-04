@@ -571,25 +571,14 @@ public interface ContextConfig {
     // ------------------------------------------------------------------
 
     /**
-     * Limit in seconds on how long one statement may run; 0 means no limit.
-     *
-     * <p>
-     * Default 20. The budget becomes an absolute deadline when the statement
-     * starts; the evaluator checks it every checkCancelOrTimeoutInterval
-     * iterations and the shepherd threads poll it, so a query that overruns fails
-     * with a timeout rather than running on.
-     * </p>
+     * Limit in seconds on a statement a caller sent (MDX, drill-through, UPDATE CUBE); 0 means no limit. Default
+     * 20; the engine's own work, such as loading a catalog, is not held to it.
      */
     int queryTimeout();
 
     /**
-     * Budget for one execution in the unit below; 0 means no limit, which is the
-     * default.
-     *
-     * <p>
-     * Unlike queryTimeout it covers the whole execution including the work after
-     * the last statement returns. Enforced the same way, at the same check points.
-     * </p>
+     * Limit on every execution, the engine's own work included, in the unit below; 0, the default, means no limit.
+     * A statement a caller sent stops at the smaller of this and queryTimeout.
      */
     long executeDuration();
 

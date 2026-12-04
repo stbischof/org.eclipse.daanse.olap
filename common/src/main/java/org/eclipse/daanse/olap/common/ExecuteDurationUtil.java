@@ -17,16 +17,13 @@ import java.time.Duration;
 import java.util.Optional;
 
 import org.eclipse.daanse.olap.api.Context;
+import org.eclipse.daanse.olap.api.execution.Statement;
 
 public class ExecuteDurationUtil {
 
     /**
-     * The configured limit on how long a single statement may run, or empty when
-     * none is set.
-     *
-     * <p>
-     * Every {@link java.util.concurrent.TimeUnit} is honoured.
-     * </p>
+     * How long the engine's own work may run -- loading a catalog, statistics, cache flushes: the configured
+     * {@code executeDuration}, empty when it is 0.
      */
     public static Optional<Duration> executeDurationValue(Context<?> context) {
         long duration = context.getConfig().executeDuration();
@@ -34,6 +31,20 @@ public class ExecuteDurationUtil {
             return Optional.empty();
         }
         return Optional.of(Duration.of(duration, context.getConfig().executeDurationUnit().toChronoUnit()));
+    }
+
+    /**
+     * How long a statement a caller sent may run: the smaller of {@code executeDuration} and the statement's time,
+     * {@code queryTimeout}; a value of 0 sets no limit.
+     */
+    public static Optional<Duration> budgetOf(Statement statement) {
+        Optional<Duration> execute = executeDurationValue(statement.getConnection().getContext());
+        long millis = statement.getQueryTimeoutMillis();
+        if (millis <= 0) {
+            return execute;
+        }
+        Duration own = Duration.ofMillis(millis);
+        return Optional.of(execute.filter(e -> e.compareTo(own) < 0).orElse(own));
     }
 
 }
