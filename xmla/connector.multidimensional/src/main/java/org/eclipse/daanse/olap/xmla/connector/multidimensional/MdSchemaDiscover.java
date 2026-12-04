@@ -584,8 +584,8 @@ public class MdSchemaDiscover {
         for (Catalog catalog : DiscoverScope.catalogs(contexts, catalogName, caller)) {
             Connection connection = contexts.getConnection(caller, catalog.getName());
             CatalogReader reader = connection.getCatalogReader();
-            List<Cube> cubes = catalog.getCubes() == null ? List.of() : catalog.getCubes();
-            for (Cube cube : filterByName(cubes, cubeName)) {
+            // the cubes the caller's role may see: a role without access to a cube is told nothing about it
+            for (Cube cube : filterByName(reader.getCubes(), cubeName)) {
                 measuresOfCube(reader, catalog.getName(), cube, measureName, measureUniqueName, result);
             }
         }
@@ -594,6 +594,11 @@ public class MdSchemaDiscover {
 
     private static void measuresOfCube(CatalogReader reader, String catalogName, Cube cube,
             Optional<String> measureName, Optional<String> measureUniqueName, List<EObject> result) {
+        // A role may see the cube and not its measures; the engine refuses to list them.
+        Hierarchy measuresHierarchy = cube.getDimensions().getFirst().getHierarchies().getFirst();
+        if (!reader.getRole().canAccess(measuresHierarchy)) {
+            return;
+        }
         // LEVELS_LIST names the deepest level of every non-measures hierarchy - the
         // grain a
         // stored measure aggregates over. A calculated member has no grain and gets
@@ -614,7 +619,7 @@ public class MdSchemaDiscover {
             }
         }
 
-        Level measuresLevel = cube.getDimensions().getFirst().getHierarchies().getFirst().getLevels().getFirst();
+        Level measuresLevel = measuresHierarchy.getLevels().getFirst();
         List<Member> members = reader.getLevelMembers(measuresLevel, true);
         for (Member member : members) {
             if (measureName.isPresent() && !measureName.get().equals(member.getName())) {
@@ -722,7 +727,7 @@ public class MdSchemaDiscover {
 
         List<EObject> result = new ArrayList<>();
         for (Catalog catalog : DiscoverScope.catalogs(contexts, catalogName, caller)) {
-            for (Cube cube : filterByName(catalog.getCubes(), cubeName)) {
+            for (Cube cube : filterByName(accessibleCubes(catalog, caller), cubeName)) {
                 MdschemaMeasuregroupsRow row = FACTORY.createMdschemaMeasuregroupsRow();
                 row.setCatalogName(catalog.getName());
                 row.setCubeName(cube.getName());
@@ -746,7 +751,7 @@ public class MdSchemaDiscover {
 
         List<EObject> result = new ArrayList<>();
         for (Catalog catalog : DiscoverScope.catalogs(contexts, catalogName, caller)) {
-            List<Cube> cubes = catalog.getCubes() == null ? List.of() : catalog.getCubes();
+            List<Cube> cubes = accessibleCubes(catalog, caller);
             for (Cube cube : filterByName(cubes, cubeName)) {
                 List<? extends Dimension> dimensions = cube.getDimensions() == null ? List.of() : cube.getDimensions();
                 for (Dimension dimension : dimensions) {
@@ -794,7 +799,7 @@ public class MdSchemaDiscover {
 
         List<EObject> result = new ArrayList<>();
         for (Catalog catalog : DiscoverScope.catalogs(contexts, catalogName, caller)) {
-            for (Cube cube : filterByName(catalog.getCubes(), cubeName)) {
+            for (Cube cube : filterByName(accessibleCubes(catalog, caller), cubeName)) {
                 membersOfCube(catalog.getName(), cube, dimensionUniqueName, hierarchyUniqueName, levelUniqueName,
                         levelNumber, memberUniqueName, result);
             }
@@ -967,7 +972,7 @@ public class MdSchemaDiscover {
 
         List<EObject> result = new ArrayList<>();
         for (Catalog catalog : DiscoverScope.catalogs(contexts, catalogName, caller)) {
-            List<Cube> cubes = catalog.getCubes() == null ? List.of() : catalog.getCubes();
+            List<Cube> cubes = accessibleCubes(catalog, caller);
             for (Cube cube : filterByName(cubes, cubeName)) {
                 if (levelUniqueName.isPresent()) {
                     // A level unique name names its dimension and hierarchy implicitly.
@@ -1095,7 +1100,7 @@ public class MdSchemaDiscover {
 
         List<EObject> result = new ArrayList<>();
         for (Catalog catalog : DiscoverScope.catalogs(contexts, catalogName, caller)) {
-            for (Cube cube : filterByName(catalog.getCubes(), cubeName)) {
+            for (Cube cube : filterByName(accessibleCubes(catalog, caller), cubeName)) {
                 for (KPI kpi : cube.getKPIs()) {
                     if (kpiName.isPresent() && !kpiName.get().equals(kpi.getName())) {
                         continue;
@@ -1159,7 +1164,7 @@ public class MdSchemaDiscover {
 
         List<EObject> result = new ArrayList<>();
         for (Catalog catalog : DiscoverScope.catalogs(contexts, catalogName, caller)) {
-            List<Cube> cubes = catalog.getCubes() == null ? List.of() : catalog.getCubes();
+            List<Cube> cubes = accessibleCubes(catalog, caller);
             for (Cube cube : filterByName(cubes, cubeName)) {
                 NamedSet[] sets = cube.getNamedSets();
                 if (sets == null) {
@@ -1224,6 +1229,12 @@ public class MdSchemaDiscover {
 
     // --- shared helpers, the connector's counterpart of the bridge's Utils filters
     // ---
+
+    /** The cubes of the catalog the caller's role may see. */
+    private List<Cube> accessibleCubes(Catalog catalog, XmlaRequest caller) {
+        List<Cube> cubes = contexts.getConnection(caller, catalog.getName()).getCatalogReader().getCubes();
+        return cubes == null ? List.of() : cubes;
+    }
 
     /**
      * The catalogs in scope: the named one when the server has it, all of them
