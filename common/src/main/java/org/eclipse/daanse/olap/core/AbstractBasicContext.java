@@ -276,8 +276,11 @@ public abstract class AbstractBasicContext<C extends Connection> implements Cont
 
 	@Override
 	public List<Statement> getStatements(org.eclipse.daanse.olap.api.connection.Connection connection) {
-		return statements.stream().filter(stmnt -> stmnt.getDaanseConnection().equals(connection))
-				.toList();
+		// a synchronized list locks each call, not a walk: the walk holds the list's lock itself
+		synchronized (statements) {
+			return statements.stream().filter(stmnt -> stmnt.getDaanseConnection().equals(connection))
+					.toList();
+		}
 	}
 
 
