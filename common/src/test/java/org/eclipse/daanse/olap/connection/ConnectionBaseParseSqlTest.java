@@ -175,6 +175,38 @@ class ConnectionBaseParseSqlTest {
         assertThat(query).isNotNull();
     }
 
+    /**
+     * {@code SELECT COUNT(*) FROM customer} on a catalog whose one schema has no name: the guard resolves an
+     * unqualified table in the schema it is told is current, so the table must stand under that schema in its view.
+     */
+    @Test
+    void aTableOfAnUnnamedSchemaStandsInTheSchemaTheConnectionIsIn() throws Exception {
+        org.eclipse.daanse.olap.element.db.DatabaseColumnImpl id = new org.eclipse.daanse.olap.element.db.DatabaseColumnImpl();
+        id.setName("id");
+        org.eclipse.daanse.olap.element.db.DatabaseTableImpl customer = new org.eclipse.daanse.olap.element.db.DatabaseTableImpl();
+        customer.setName("customer");
+        customer.setDbColumns(List.of(id));
+        org.eclipse.daanse.olap.element.db.DatabaseSchemaImpl unnamed = new org.eclipse.daanse.olap.element.db.DatabaseSchemaImpl();
+        unnamed.setDbTables(List.of(customer));
+        when(catalog.getName()).thenReturn("FoodMart");
+        when(reader.getDatabaseSchemas()).thenAnswer(i -> List.of(unnamed));
+        when(context.getSqlGuardFactory()).thenReturn(Optional.of(guardFactory));
+        when(context.getDataSource()).thenReturn(dataSource);
+        when(dataSource.getConnection()).thenReturn(jdbc);
+        when(jdbc.getSchema()).thenReturn("main");
+        when(guardFactory.create(anyString(), anyString(), any(), anyList(), any())).thenReturn(guard);
+        when(guard.guard(anyString())).thenReturn("SELECT COUNT(*) FROM \"main\".\"customer\"");
+
+        new TestConnection().parseStatement(null, "SELECT COUNT(*) FROM customer", mock(FunctionService.class), false);
+
+        ArgumentCaptor<DatabaseCatalog> guarded = ArgumentCaptor.forClass(DatabaseCatalog.class);
+        verify(guardFactory).create(eq("FoodMart"), eq("main"), guarded.capture(), anyList(), any());
+        assertThat(guarded.getValue().getDatabaseSchemas()).as("the unnamed schema stands as the connection's")
+                .extracting("name").containsExactly("main");
+        assertThat(guarded.getValue().getDatabaseSchemas().get(0).getDatabaseTables()).as("with its table")
+                .extracting("name").containsExactly("customer");
+    }
+
     @Test
     void aDriverWithoutSchemasFallsBackToTheSingleSchemaOfTheCatalog() throws Exception {
         when(catalog.getName()).thenReturn("FoodMart");

@@ -25,10 +25,19 @@ public class GuardDatabaseCatalog implements DatabaseCatalog{
     private String name;
 
 
-    public GuardDatabaseCatalog(String name, List<org.eclipse.daanse.olap.api.element.db.DatabaseSchema> databaseSchemas) {
+    /**
+     * The catalog's database schemas as the guard reads them. A schema the catalog leaves unnamed is the one the
+     * database connection is in, as a table without a schema is read in it (Mondrian), and stands under that name: the
+     * guard resolves an unqualified table name in the current schema only.
+     *
+     * @param currentSchema the schema the database connection is in; the empty string when it is not known
+     */
+    public GuardDatabaseCatalog(String name, String currentSchema,
+            List<org.eclipse.daanse.olap.api.element.db.DatabaseSchema> databaseSchemas) {
         this.name = name;
         if (databaseSchemas != null) {
-            this.databaseSchemas = databaseSchemas.stream().map(ds -> (DatabaseSchema)new GuardDatabaseSchema(ds)).toList();
+            this.databaseSchemas = databaseSchemas.stream()
+                    .map(ds -> (DatabaseSchema) new GuardDatabaseSchema(ds, currentSchema)).toList();
         } else {
             this.databaseSchemas = List.of();
         }
