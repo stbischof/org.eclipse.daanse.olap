@@ -437,6 +437,11 @@ public class ExecutionImpl implements Execution {
         return startTime == null ? Duration.ZERO : Duration.between(startTime, LocalDateTime.now());
     }
 
+    @Override
+    public Optional<Duration> getBudget() {
+        return duration.filter(d -> !d.isZero() && !d.isNegative());
+    }
+
     private void fireExecutionEndEvent() {
         final Connection connection = statement.getDaanseConnection();
         final Context<?> context = connection.getContext();

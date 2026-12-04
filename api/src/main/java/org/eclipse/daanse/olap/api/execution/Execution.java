@@ -29,6 +29,7 @@
 package org.eclipse.daanse.olap.api.execution;
 
 import java.time.Duration;
+import java.util.Optional;
 
 public interface Execution {
 
@@ -45,6 +46,9 @@ public interface Execution {
     boolean isCancelOrTimeout();
 
     Duration getElapsedMillis();
+
+    /** The time this execution was given to run, the one it stops at; empty when it has no limit. */
+    Optional<Duration> getBudget();
 
     void tracePhase(int hitCount, int missCount, int pendingCount);
 
