@@ -163,7 +163,8 @@ public class OlapExecute {
     private EObject cancel(XmlaRequest context) {
         for (Context<?> olapContext : contexts.getContexts()) {
             try {
-                Connection connection = olapContext.getConnection(new ConnectionProps(rolesOf(context, olapContext)));
+                Connection connection = olapContext
+                        .getConnection(new ConnectionProps(contexts.rolesOf(context, olapContext)));
                 try {
                     @SuppressWarnings("unchecked")
                     Context<Connection> typed = (Context<Connection>) connection.getContext();
@@ -220,7 +221,7 @@ public class OlapExecute {
         }
 
         Connection connection = olapContext.get()
-                .getConnection(new ConnectionProps(rolesOf(context, olapContext.get()), locale(properties)));
+                .getConnection(new ConnectionProps(contexts.rolesOf(context, olapContext.get()), locale(properties)));
         // close in EVERY arm, not just drill-through: the context registry
         // holds every connection strongly, so a leaked one pinned its
         // session cache overlay (and the overlay's local store of
@@ -763,23 +764,6 @@ public class OlapExecute {
                     : org.eclipse.daanse.xmla.model.empty.EmptyFactory.eINSTANCE.createEmptyresult());
         }
         return results;
-    }
-
-    /**
-     * The caller's roles, filtered against what <em>this</em> catalog defines.
-     * <p>
-     * Per catalog, not per server: a role name the catalog does not know is an
-     * error to the rolap layer, so collecting the names every catalog defines makes
-     * one catalog's roles break the connection to the next.
-     */
-    private static List<String> rolesOf(XmlaRequest request, Context<?> context) {
-        List<String> roles = new ArrayList<>();
-        for (String role : context.getAccessRoles()) {
-            if (request.hasRole(role)) {
-                roles.add(role);
-            }
-        }
-        return roles;
     }
 
     private Locale locale(PropertyList properties) {

@@ -79,6 +79,18 @@ class ContextsSupplyerImplTest {
     }
 
     @Test
+    void theRolesItNamesForACallerAreTheOnesItOpensWith() {
+        Context<?> context = context("reader", "admin");
+        ContextsSupplyerImpl supplyer = supplyerOver(context);
+        XmlaRequest caller = caller("reader", "somewhere-else");
+
+        supplyer.getConnection(caller, CATALOG);
+
+        assertThat(supplyer.rolesOf(caller, context)).containsExactly("reader");
+        assertThat(rolesOpenedWith(context, 1)).containsExactly(supplyer.rolesOf(caller, context));
+    }
+
+    @Test
     void aSessionThisSupplyerDoesNotKnowChangesNothingAboutTheRoles() {
         Context<?> context = context("reader", "admin");
         ContextsSupplyerImpl supplyer = supplyerOver(context);
