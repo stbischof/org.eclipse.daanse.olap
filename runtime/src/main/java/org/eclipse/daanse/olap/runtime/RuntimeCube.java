@@ -399,7 +399,8 @@ public class RuntimeCube extends CubeBase {
     public org.eclipse.daanse.olap.api.catalog.CatalogReader getCatalogReader(
             org.eclipse.daanse.olap.api.access.Role role) {
         RuntimeCatalog providerCatalog = (RuntimeCatalog) getCatalog();
-        return providerCatalog.reader(role == null ? providerCatalog.getDefaultRole() : role, this);
+        // no role is no access control; a connection naming no role carries the default role itself
+        return providerCatalog.reader(role == null ? providerCatalog.rootRole() : role, this);
     }
 
     /** Adds a key performance indicator; its fields name members of this cube. */
