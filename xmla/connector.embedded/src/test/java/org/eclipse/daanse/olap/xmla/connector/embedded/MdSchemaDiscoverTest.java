@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.eclipse.daanse.olap.api.access.Role;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Catalog;
@@ -102,6 +103,8 @@ class MdSchemaDiscoverTest {
     private Connection connection;
     @Mock
     private CatalogReader catalogReader;
+    @Mock
+    private Role role;
 
     private final XmlaRequest anonymous = XmlaRequest.anonymous();
 
@@ -405,6 +408,9 @@ class MdSchemaDiscoverTest {
         }
         when(catalogReader.getLevelMembers(any(Level.class), any(Boolean.class)))
                 .thenAnswer(invocation -> List.of(measure1, measure2));
+        // A role that may read the measures.
+        when(catalogReader.getRole()).thenReturn(role);
+        when(role.canAccess(any())).thenReturn(true);
 
         List<EObject> rows = discover("MDSCHEMA_MEASURES", Map.of("CATALOG_NAME", "foo"));
         assertThat(rows).hasSize(4);
