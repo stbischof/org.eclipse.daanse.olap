@@ -45,7 +45,7 @@ public class CellSetImpl extends ExecutionImpl implements CellSet {
     private final Query query;
 
     public CellSetImpl(StatementImpl statement) {
-        super(statement, ExecuteDurationUtil.executeDurationValue(statement.getConnection().getContext()));
+        super(statement, ExecuteDurationUtil.budgetOf(statement));
         this.statement = statement;
         query = statement.getQuery();
         this.closed = false;
