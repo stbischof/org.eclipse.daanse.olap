@@ -74,6 +74,7 @@ public abstract class ConnectionBase implements Connection {
     private Optional<SqlGuard> oSqlGuard = Optional.empty();
 
 	private String currentSchemaName;
+	private String currentDatabaseCatalog;
 
     protected ConnectionBase() {
 //        getContext().getSqlGuardFactory();
@@ -159,8 +160,9 @@ public abstract class ConnectionBase implements Connection {
             return parseAsMdxAfterAll(statement, queryToParse, funTable, strictValidation, null);
         }
         List<DatabaseSchema> ds = (List<DatabaseSchema>) this.getCatalogReader().getDatabaseSchemas();
-        String catalogName = getCatalog().getName();
         String schemaName = currentSchemaName(relational, ds);
+        // the database's catalog, not the OLAP catalog's name: the guard reads a dot in it as a qualifier
+        String catalogName = currentDatabaseCatalog;
         org.eclipse.daanse.sql.guard.api.elements.DatabaseCatalog dc = new GuardDatabaseCatalog(catalogName, schemaName,
                 ds);
         SqlGuard guard = oSqlGuardFactory.get().create(catalogName, schemaName, dc, sqlFunctions(),
@@ -240,15 +242,18 @@ public abstract class ConnectionBase implements Connection {
      * ({@code main} on DuckDB, {@code public} on PostgreSQL); an unnamed schema of the
      * catalog stands under this name in the guard's view. When the driver does not say and the
      * catalog has exactly one schema, that one; otherwise the empty string, which resolves
-     * nothing and lets the guard report the name as unknown.
+     * nothing and lets the guard report the name as unknown. The database's catalog is read with it
+     * ({@code memory} for an in-memory DuckDB), the empty string where the driver does not say.
      */
     private String currentSchemaName(RelationalContext<?> relational, List<DatabaseSchema> schemas) {
         if (currentSchemaName == null) {
             String fromDriver = null;
+            String databaseCatalog = null;
             DataSource dataSource = relational.getDataSource();
             if (dataSource != null) {
                 try (java.sql.Connection connection = dataSource.getConnection()) {
                     fromDriver = connection.getSchema();
+                    databaseCatalog = connection.getCatalog();
                 } catch (SQLException e) {
                     getLogger().debug("default schema of catalog {} not readable", getCatalog().getName(), e);
                 }
@@ -256,6 +261,7 @@ public abstract class ConnectionBase implements Connection {
             if (fromDriver == null || fromDriver.isBlank()) {
                 fromDriver = schemas.size() == 1 && schemas.get(0).getName() != null ? schemas.get(0).getName() : "";
             }
+            currentDatabaseCatalog = databaseCatalog == null ? "" : databaseCatalog;
             currentSchemaName = fromDriver;
         }
         return currentSchemaName;

@@ -151,13 +151,14 @@ class ConnectionBaseParseSqlTest {
     }
 
     @Test
-    void theGuardIsToldTheCatalogAndTheConnectionsDefaultSchema() throws Exception {
+    void theGuardIsToldTheDatabasesCatalogAndTheConnectionsDefaultSchema() throws Exception {
         when(catalog.getName()).thenReturn("FoodMart");
         when(mainSchema.getName()).thenReturn("main");
         when(reader.getDatabaseSchemas()).thenAnswer(i -> List.of(mainSchema));
         when(context.getSqlGuardFactory()).thenReturn(Optional.of(guardFactory));
         when(context.getDataSource()).thenReturn(dataSource);
         when(dataSource.getConnection()).thenReturn(jdbc);
+        when(jdbc.getCatalog()).thenReturn("foodmart");
         when(jdbc.getSchema()).thenReturn("main");
         when(guardFactory.create(anyString(), anyString(), any(), anyList(), any())).thenReturn(guard);
         when(guard.guard("select * from customer")).thenReturn("SELECT \"customer\".\"id\" FROM \"main\".\"customer\"");
@@ -169,9 +170,9 @@ class ConnectionBaseParseSqlTest {
         ArgumentCaptor<String> schemaName = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<DatabaseCatalog> guarded = ArgumentCaptor.forClass(DatabaseCatalog.class);
         verify(guardFactory).create(catalogName.capture(), schemaName.capture(), guarded.capture(), anyList(), any());
-        assertThat(catalogName.getValue()).isEqualTo("FoodMart");
+        assertThat(catalogName.getValue()).isEqualTo("foodmart");
         assertThat(schemaName.getValue()).isEqualTo("main");
-        assertThat(guarded.getValue().getName()).isEqualTo("FoodMart");
+        assertThat(guarded.getValue().getName()).isEqualTo("foodmart");
         assertThat(query).isNotNull();
     }
 
@@ -200,11 +201,57 @@ class ConnectionBaseParseSqlTest {
         new TestConnection().parseStatement(null, "SELECT COUNT(*) FROM customer", mock(FunctionService.class), false);
 
         ArgumentCaptor<DatabaseCatalog> guarded = ArgumentCaptor.forClass(DatabaseCatalog.class);
-        verify(guardFactory).create(eq("FoodMart"), eq("main"), guarded.capture(), anyList(), any());
+        verify(guardFactory).create(eq(""), eq("main"), guarded.capture(), anyList(), any());
         assertThat(guarded.getValue().getDatabaseSchemas()).as("the unnamed schema stands as the connection's")
                 .extracting("name").containsExactly("main");
         assertThat(guarded.getValue().getDatabaseSchemas().get(0).getDatabaseTables()).as("with its table")
                 .extracting("name").containsExactly("customer");
+    }
+
+    /**
+     * The guard is told the catalog of the database the statement reads, not the name of the OLAP catalog: a name
+     * read from a file often has a dot in it, which the guard reads as a qualified name and then finds no table.
+     */
+    @Test
+    void theGuardIsToldTheDatabasesCatalogNotTheOlapCatalogsName() throws Exception {
+        when(catalog.getName()).thenReturn("structure.AShopOfTwoCities");
+        when(mainSchema.getName()).thenReturn("main");
+        when(reader.getDatabaseSchemas()).thenAnswer(i -> List.of(mainSchema));
+        when(context.getSqlGuardFactory()).thenReturn(Optional.of(guardFactory));
+        when(context.getDataSource()).thenReturn(dataSource);
+        when(dataSource.getConnection()).thenReturn(jdbc);
+        when(jdbc.getCatalog()).thenReturn("memory");
+        when(jdbc.getSchema()).thenReturn("main");
+        when(guardFactory.create(anyString(), anyString(), any(), anyList(), any())).thenReturn(guard);
+        when(guard.guard(anyString())).thenReturn("SELECT 1");
+
+        new TestConnection().parseStatement(null, "select 1 from t", mock(FunctionService.class), false);
+
+        ArgumentCaptor<DatabaseCatalog> guarded = ArgumentCaptor.forClass(DatabaseCatalog.class);
+        verify(guardFactory).create(eq("memory"), eq("main"), guarded.capture(), anyList(), any());
+        assertThat(guarded.getValue().getName()).as("the guard's view is of the database's catalog")
+                .isEqualTo("memory");
+    }
+
+    /**
+     * Without a database to ask, the guard is told no catalog at all: the OLAP catalog's name, dot and all, is not
+     * the database's.
+     */
+    @Test
+    void aDottedOlapCatalogNameNeverReachesTheGuard() throws Exception {
+        when(catalog.getName()).thenReturn("structure.AShopOfTwoCities");
+        when(mainSchema.getName()).thenReturn("main");
+        when(reader.getDatabaseSchemas()).thenAnswer(i -> List.of(mainSchema));
+        when(context.getSqlGuardFactory()).thenReturn(Optional.of(guardFactory));
+        when(context.getDataSource()).thenReturn(null);
+        when(guardFactory.create(anyString(), anyString(), any(), anyList(), any())).thenReturn(guard);
+        when(guard.guard(anyString())).thenReturn("SELECT 1");
+
+        new TestConnection().parseStatement(null, "select 1 from t", mock(FunctionService.class), false);
+
+        ArgumentCaptor<DatabaseCatalog> guarded = ArgumentCaptor.forClass(DatabaseCatalog.class);
+        verify(guardFactory).create(eq(""), eq("main"), guarded.capture(), anyList(), any());
+        assertThat(guarded.getValue().getName()).as("no catalog in the guard's view").isEmpty();
     }
 
     @Test
@@ -221,7 +268,7 @@ class ConnectionBaseParseSqlTest {
 
         new TestConnection().parseStatement(null, "select 1 from t", mock(FunctionService.class), false);
 
-        verify(guardFactory).create(eq("FoodMart"), eq("public"), any(), anyList(), any());
+        verify(guardFactory).create(eq(""), eq("public"), any(), anyList(), any());
     }
 
     @Test
