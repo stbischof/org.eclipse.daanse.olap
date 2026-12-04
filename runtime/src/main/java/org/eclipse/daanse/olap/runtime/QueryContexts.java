@@ -26,13 +26,13 @@ public final class QueryContexts {
     }
 
     /**
-     * The query of {@code execution}: cancelled when the execution is, and with the moment the budget of
-     * {@code executeDuration} runs out as its deadline, read off the context's clock; without that setting the
-     * query has all the time and the deadline is empty.
+     * The query of {@code execution}: cancelled when the execution is, and with the moment its budget runs out as
+     * its deadline, read off the context's clock -- the one the execution stops at. An execution built without a
+     * budget is told {@code executeDuration}'s; without either the deadline is empty.
      */
     public static QueryContext of(Execution execution) {
         Context<?> context = execution.getDaanseStatement().getDaanseConnection().getContext();
-        final Instant runsOutAt = ExecuteDurationUtil.executeDurationValue(context)
+        final Instant runsOutAt = execution.getBudget().or(() -> ExecuteDurationUtil.executeDurationValue(context))
                 .map(budget -> context.clock().instant().minus(execution.getElapsedMillis()).plus(budget))
                 .orElse(null);
         return new QueryContext() {
