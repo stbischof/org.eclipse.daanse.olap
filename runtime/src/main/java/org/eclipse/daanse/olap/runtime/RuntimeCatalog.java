@@ -174,7 +174,8 @@ public class RuntimeCatalog implements Catalog {
 
     @Override
     public CatalogReader getCatalogReaderWithDefaultRole() {
-        return reader(defaultRole, null);
+        // without access control, as the API says: the engine's own reads see the whole catalog
+        return reader(rootRole, null);
     }
 
     /**

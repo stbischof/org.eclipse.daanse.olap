@@ -70,9 +70,9 @@ public interface Cube extends OlapElement, MetaElement {
     Hierarchy lookupHierarchy(NameSegment s, boolean unique);
 
     /**
-     * Returns a CatalogReader for which this cube is the context for lookup up
-     * members. If role is null, the returned schema reader also obeys the
-     * access-control profile of role.
+     * Returns a CatalogReader for which this cube is the context for looking up
+     * members. If role is not null, the returned reader obeys the access-control
+     * profile of that role; if role is null, it has no access control.
      */
     CatalogReader getCatalogReader(Role role);
 
