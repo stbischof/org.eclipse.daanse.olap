@@ -183,7 +183,9 @@ public class OlapExecute {
     private EObject statement(Statement statement, Execute request, XmlaRequest context) {
         String mdx = statement.getStatement();
         if (mdx == null || mdx.isBlank()) {
-            LOGGER.warn("Empty statement received");
+            // Excel sends an empty statement when it connects and when it disconnects;
+            // nothing is wrong, so nothing to warn about.
+            LOGGER.debug("Empty statement received");
             return null;
         }
 
