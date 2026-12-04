@@ -161,7 +161,8 @@ public abstract class ConnectionBase implements Connection {
         List<DatabaseSchema> ds = (List<DatabaseSchema>) this.getCatalogReader().getDatabaseSchemas();
         String catalogName = getCatalog().getName();
         String schemaName = currentSchemaName(relational, ds);
-        org.eclipse.daanse.sql.guard.api.elements.DatabaseCatalog dc = new GuardDatabaseCatalog(catalogName, ds);
+        org.eclipse.daanse.sql.guard.api.elements.DatabaseCatalog dc = new GuardDatabaseCatalog(catalogName, schemaName,
+                ds);
         SqlGuard guard = oSqlGuardFactory.get().create(catalogName, schemaName, dc, sqlFunctions(),
                 relational.getDialect());
         try {
@@ -236,8 +237,8 @@ public abstract class ConnectionBase implements Connection {
 
     /**
      * The schema an unqualified table name means: the one the database connection is in
-     * ({@code main} on DuckDB, {@code public} on PostgreSQL), the same source RolapCatalog
-     * uses to name an unnamed mapping schema. When the driver does not say and the
+     * ({@code main} on DuckDB, {@code public} on PostgreSQL); an unnamed schema of the
+     * catalog stands under this name in the guard's view. When the driver does not say and the
      * catalog has exactly one schema, that one; otherwise the empty string, which resolves
      * nothing and lets the guard report the name as unknown.
      */

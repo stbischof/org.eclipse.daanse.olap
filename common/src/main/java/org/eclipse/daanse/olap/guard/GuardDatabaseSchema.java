@@ -24,8 +24,10 @@ public class GuardDatabaseSchema implements DatabaseSchema{
     private String name;
 
 
-    public GuardDatabaseSchema(org.eclipse.daanse.olap.api.element.db.DatabaseSchema ds) {
-        this.name = ds.getName() == null ? "" : ds.getName();
+    /** A schema the catalog leaves unnamed stands under the name of the schema the connection is in. */
+    public GuardDatabaseSchema(org.eclipse.daanse.olap.api.element.db.DatabaseSchema ds, String currentSchema) {
+        this.name = ds.getName() == null || ds.getName().isEmpty() ? (currentSchema == null ? "" : currentSchema)
+                : ds.getName();
         if (ds.getDbTables() != null) {
             this.databaseTables = ds.getDbTables().stream().map(t -> (DatabaseTable) new GuardDatabaseTable(t)).toList();
         } else {
