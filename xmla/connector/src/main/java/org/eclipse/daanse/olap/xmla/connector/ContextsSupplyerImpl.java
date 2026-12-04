@@ -25,6 +25,7 @@ import org.eclipse.daanse.olap.api.ContextGroup;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.connection.ConnectionProps;
 import org.eclipse.daanse.olap.api.element.Catalog;
+import org.eclipse.daanse.olap.xmla.connector.common.CallerRoles;
 
 public class ContextsSupplyerImpl implements ContextListSupplyer {
 
@@ -33,6 +34,8 @@ public class ContextsSupplyerImpl implements ContextListSupplyer {
     private final Map<String, Map<String, Connection>> sessionCache = new ConcurrentHashMap<>();
     // The cube each session last named, by catalog; see rememberCube.
     private final Map<String, Map<String, String>> sessionCubes = new ConcurrentHashMap<>();
+    // One for discover and execute, so a dropped role is logged once for both.
+    private final CallerRoles callerRoles = new CallerRoles();
 
     public ContextsSupplyerImpl(ContextGroup contextsGroup) {
         this.contextsGroup = contextsGroup;
@@ -149,12 +152,12 @@ public class ContextsSupplyerImpl implements ContextListSupplyer {
     }
 
     /**
-     * The roles this caller holds that the catalog actually defines. A name the
-     * catalog does not know is refused by the rolap layer, so an unknown one is
-     * dropped rather than passed on.
+     * The roles this caller holds that the catalog actually defines; the names it
+     * drops are logged once per session and catalog.
      */
-    private static List<String> rolesOf(XmlaRequest caller, Context<?> context) {
-        return context.getAccessRoles().stream().filter(caller::hasRole).toList();
+    @Override
+    public List<String> rolesOf(XmlaRequest caller, Context<?> context) {
+        return callerRoles.rolesOf(caller, context);
     }
 
 }

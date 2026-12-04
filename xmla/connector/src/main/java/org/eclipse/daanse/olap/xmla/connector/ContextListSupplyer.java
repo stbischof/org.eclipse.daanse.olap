@@ -20,6 +20,7 @@ import org.eclipse.daanse.xmla.api.XmlaRequest;
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Catalog;
+import org.eclipse.daanse.olap.xmla.connector.common.CallerRoles;
 
 public interface ContextListSupplyer {
 
@@ -50,6 +51,14 @@ public interface ContextListSupplyer {
      * one opened with the caller's roles.
      */
     Connection getConnection(XmlaRequest caller, String catalogName);
+
+    /**
+     * The caller's roles this catalog defines: the roles a connection to it is
+     * opened with, whoever opens it.
+     */
+    default List<String> rolesOf(XmlaRequest caller, Context<?> context) {
+        return CallerRoles.known(caller, context);
+    }
 
     /**
      * Remembers the cube the caller's session last asked about in this catalog.

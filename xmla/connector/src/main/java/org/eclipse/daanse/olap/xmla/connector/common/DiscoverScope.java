@@ -69,7 +69,7 @@ public final class DiscoverScope {
         if (declared == null || declared.isEmpty() || caller == null || caller.isAnonymous()) {
             return true;
         }
-        return declared.stream().anyMatch(caller::hasRole);
+        return !CallerRoles.known(caller, context).isEmpty();
     }
 
     /**
