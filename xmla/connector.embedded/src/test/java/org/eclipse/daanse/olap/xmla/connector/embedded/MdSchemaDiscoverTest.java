@@ -438,7 +438,8 @@ class MdSchemaDiscoverTest {
         when(hierarchy1.getLevels()).thenAnswer(invocation -> List.of(level1, level2));
         when(hierarchy2.getLevels()).thenAnswer(invocation -> List.of(level1, level2));
         for (Dimension dimension : List.of(dimension1, dimension2)) {
-            when(dimension.getHierarchies()).thenAnswer(invocation -> List.of(hierarchy1, hierarchy2));
+            when(catalogReader.getDimensionHierarchies(dimension))
+                    .thenAnswer(invocation -> List.of(hierarchy1, hierarchy2));
         }
         when(dimension1.getUniqueName()).thenReturn("dimension1UniqueName");
         Member member = mock(Member.class);
@@ -449,9 +450,9 @@ class MdSchemaDiscoverTest {
         when(member.getLevel()).thenReturn(level1);
         when(level1.getHierarchy()).thenReturn(hierarchy1);
         for (Cube cube : List.of(cube1, cube2)) {
-            when(cube.getDimensions()).thenAnswer(invocation -> List.of(dimension1, dimension2));
-            when(cube.getLevelMembers(any(), eq(true))).thenAnswer(invocation -> List.of(member));
+            when(catalogReader.getCubeDimensions(cube)).thenAnswer(invocation -> List.of(dimension1, dimension2));
         }
+        when(catalogReader.getLevelMembers(any(), eq(true))).thenAnswer(invocation -> List.of(member));
 
         List<EObject> rows = discover("MDSCHEMA_MEMBERS",
                 Map.of("CATALOG_NAME", "foo", "MEMBER_UNIQUE_NAME", "memberUniqueName"));

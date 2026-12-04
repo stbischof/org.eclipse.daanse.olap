@@ -799,41 +799,44 @@ public class MdSchemaDiscover {
 
         List<EObject> result = new ArrayList<>();
         for (Catalog catalog : DiscoverScope.catalogs(contexts, catalogName, caller)) {
-            for (Cube cube : filterByName(accessibleCubes(catalog, caller), cubeName)) {
-                membersOfCube(catalog.getName(), cube, dimensionUniqueName, hierarchyUniqueName, levelUniqueName,
-                        levelNumber, memberUniqueName, result);
+            CatalogReader reader = readerFor(catalog, caller);
+            for (Cube cube : filterByName(accessibleCubes(reader), cubeName)) {
+                membersOfCube(reader, catalog.getName(), cube, dimensionUniqueName, hierarchyUniqueName,
+                        levelUniqueName, levelNumber, memberUniqueName, result);
             }
         }
         return result;
     }
 
-    private static void membersOfCube(String catalogName, Cube cube, Optional<String> dimensionUniqueName,
-            Optional<String> hierarchyUniqueName, Optional<String> levelUniqueName, Optional<String> levelNumber,
-            Optional<String> memberUniqueName, List<EObject> result) {
+    /**
+     * The members the role may see. The role's reader leaves out the dimensions
+     * and hierarchies the role has no access to, and refuses their members.
+     */
+    private static void membersOfCube(CatalogReader reader, String catalogName, Cube cube,
+            Optional<String> dimensionUniqueName, Optional<String> hierarchyUniqueName,
+            Optional<String> levelUniqueName, Optional<String> levelNumber, Optional<String> memberUniqueName,
+            List<EObject> result) {
         if (levelUniqueName.isPresent()) {
-            Level level = lookupLevel(cube, levelUniqueName.get());
+            Level level = lookupLevel(reader, cube, levelUniqueName.get());
             if (level != null) {
-                membersOfLevelList(catalogName, cube, cube.getLevelMembers(level, true), memberUniqueName, result);
+                membersOfLevelList(catalogName, cube, reader.getLevelMembers(level, true), memberUniqueName, result);
             }
             return;
         }
-        List<? extends Dimension> dimensions = cube.getDimensions() == null ? List.of() : cube.getDimensions();
-        for (Dimension dimension : dimensions) {
+        for (Dimension dimension : reader.getCubeDimensions(cube)) {
             if (dimensionUniqueName.isPresent() && !dimensionUniqueName.get().equals(dimension.getUniqueName())) {
                 continue;
             }
-            List<? extends Hierarchy> hierarchies = dimension.getHierarchies() == null ? List.of()
-                    : dimension.getHierarchies();
-            for (Hierarchy hierarchy : hierarchies) {
+            for (Hierarchy hierarchy : reader.getDimensionHierarchies(dimension)) {
                 if (hierarchyUniqueName.isPresent() && !hierarchyUniqueName.get().equals(hierarchy.getUniqueName())) {
                     continue;
                 }
-                membersOfHierarchy(catalogName, cube, hierarchy, levelNumber, memberUniqueName, result);
+                membersOfHierarchy(reader, catalogName, cube, hierarchy, levelNumber, memberUniqueName, result);
             }
         }
     }
 
-    private static void membersOfHierarchy(String catalogName, Cube cube, Hierarchy hierarchy,
+    private static void membersOfHierarchy(CatalogReader reader, String catalogName, Cube cube, Hierarchy hierarchy,
             Optional<String> levelNumber, Optional<String> memberUniqueName, List<EObject> result) {
         if (levelNumber.isPresent()) {
             int number = Integer.parseInt(levelNumber.get());
@@ -842,14 +845,14 @@ public class MdSchemaDiscover {
                 LOGGER.warn("LEVEL_NUMBER {} out of range for {}", number, hierarchy.getUniqueName());
                 return;
             }
-            membersOfLevelList(catalogName, cube, cube.getLevelMembers(levels.get(number), true), memberUniqueName,
+            membersOfLevelList(catalogName, cube, reader.getLevelMembers(levels.get(number), true), memberUniqueName,
                     result);
             return;
         }
         List<? extends Level> levels = hierarchy.getLevels() == null ? List.of() : hierarchy.getLevels();
         List<Member> members = new ArrayList<>();
         for (Level level : levels) {
-            for (Member member : cube.getLevelMembers(level, true)) {
+            for (Member member : reader.getLevelMembers(level, true)) {
                 if (!members.contains(member)) {
                     members.add(member);
                 }
@@ -933,11 +936,12 @@ public class MdSchemaDiscover {
         }
     }
 
-    private static Level lookupLevel(Cube cube, String levelUniqueName) {
-        for (Dimension dimension : cube.getDimensions()) {
-            for (Hierarchy hierarchy : dimension.getHierarchies()) {
+    /** The level among those the role may see, or null. */
+    private static Level lookupLevel(CatalogReader reader, Cube cube, String levelUniqueName) {
+        for (Dimension dimension : reader.getCubeDimensions(cube)) {
+            for (Hierarchy hierarchy : reader.getDimensionHierarchies(dimension)) {
                 for (Level level : hierarchy.getLevels()) {
-                    if (level.getUniqueName().equals(levelUniqueName)) {
+                    if (levelUniqueName.equals(level.getUniqueName())) {
                         return level;
                     }
                 }
@@ -972,11 +976,11 @@ public class MdSchemaDiscover {
 
         List<EObject> result = new ArrayList<>();
         for (Catalog catalog : DiscoverScope.catalogs(contexts, catalogName, caller)) {
-            List<Cube> cubes = accessibleCubes(catalog, caller);
-            for (Cube cube : filterByName(cubes, cubeName)) {
+            CatalogReader reader = readerFor(catalog, caller);
+            for (Cube cube : filterByName(accessibleCubes(reader), cubeName)) {
                 if (levelUniqueName.isPresent()) {
                     // A level unique name names its dimension and hierarchy implicitly.
-                    Level level = lookupLevel(cube, levelUniqueName.get());
+                    Level level = lookupLevel(reader, cube, levelUniqueName.get());
                     if (level != null) {
                         propertiesOfLevel(catalog.getName(), cube, level, propertyName, result);
                     }
@@ -1230,9 +1234,18 @@ public class MdSchemaDiscover {
     // --- shared helpers, the connector's counterpart of the bridge's Utils filters
     // ---
 
+    /** The catalog as the caller's role sees it. */
+    private CatalogReader readerFor(Catalog catalog, XmlaRequest caller) {
+        return contexts.getConnection(caller, catalog.getName()).getCatalogReader();
+    }
+
     /** The cubes of the catalog the caller's role may see. */
     private List<Cube> accessibleCubes(Catalog catalog, XmlaRequest caller) {
-        List<Cube> cubes = contexts.getConnection(caller, catalog.getName()).getCatalogReader().getCubes();
+        return accessibleCubes(readerFor(catalog, caller));
+    }
+
+    private static List<Cube> accessibleCubes(CatalogReader reader) {
+        List<Cube> cubes = reader.getCubes();
         return cubes == null ? List.of() : cubes;
     }
 
