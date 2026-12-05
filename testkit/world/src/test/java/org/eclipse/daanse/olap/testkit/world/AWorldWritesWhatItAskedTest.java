@@ -79,6 +79,82 @@ class AWorldWritesWhatItAskedTest {
                 .doesNotContain("\"result\"");
     }
 
+    /** The words of the catalog stand in its line as the server's terms rowset gives them, one row per element. */
+    @Test
+    void theCatalogLineCarriesItsTermsAsTheTermsRowsetGivesThem(@TempDir Path dir) throws Exception {
+        System.setProperty(WorldLedger.PROPERTY, dir.toString());
+        org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Target amount = org.eclipse.daanse.olap.knowledge
+                .CatalogKnowledge.Target.in("Sales", org.eclipse.daanse.olap.knowledge.CatalogKnowledge.ElementType.MEASURE,
+                        "[Measures].[Amount]");
+        try (World world = World.of(org.eclipse.daanse.olap.metadata.Olap.catalog("Shop")
+                .cube("Sales", c -> c.measure("Amount"))
+                .knowledge(k -> k
+                        .term(new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Term("takings", "takings", "en",
+                                "Shop words", "Money taken at the tills.", null, null, null, false, List.of(),
+                                List.of(), List.of()), amount)
+                        .term(new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Term("till money", "till money",
+                                "en", "Shop words", null, null, null, "takings", false, List.of(), List.of(),
+                                List.of())))
+                .build(), store -> store.fact("Sales").value("Amount", 7).add())) {
+            world.run(Ask.of("Takings", "How much money did the shop take?", "takings",
+                    "SELECT {[Measures].[Amount]} ON 0 FROM [Sales]"));
+        } finally {
+            System.clearProperty(WorldLedger.PROPERTY);
+        }
+        String catalog = lines(dir).stream().filter(l -> l.startsWith("{\"record\":\"catalog\"")).findFirst()
+                .orElseThrow();
+        assertThat(catalog).contains("\"terms\":[{\"CATALOG_NAME\":\"Shop\",\"CUBE_NAME\":\"Sales\","
+                + "\"ELEMENT_TYPE\":\"measure\",\"ELEMENT_UNIQUE_NAME\":\"[Measures].[Amount]\","
+                + "\"REACHED_BY\":\"DIRECT\",\"TERM_ID\":\"takings\",\"TERM\":\"takings\",\"LANGUAGE\":\"en\","
+                + "\"GLOSSARY_NAME\":\"Shop words\",\"TERM_KIND\":\"preferred\","
+                + "\"DEFINITION\":\"Money taken at the tills.\"}")
+                .contains("\"REACHED_BY\":\"TERM\",\"TERM_ID\":\"till money\",\"TERM\":\"till money\"")
+                .contains("\"TERM_KIND\":\"alternative\",\"PREFERRED_TERM_ID\":\"takings\"");
+    }
+
+    /**
+     * The texts of the catalog stand in its line as the server's descriptions rowset gives them: the handbook's chapter
+     * and its section, each with the element it is found for.
+     */
+    @Test
+    void theCatalogLineCarriesItsTextsAsTheDescriptionsRowsetGivesThem(@TempDir Path dir) throws Exception {
+        System.setProperty(WorldLedger.PROPERTY, dir.toString());
+        org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Target shop = org.eclipse.daanse.olap.knowledge
+                .CatalogKnowledge.Target.catalog("Shop");
+        try (World world = World.of(org.eclipse.daanse.olap.metadata.Olap.catalog("Shop")
+                .cube("Sales", c -> c.measure("Amount"))
+                .knowledge(k -> k
+                        .text(new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Text("handbook", null, 0,
+                                "Handbook", "chapter", "en", "How to read the shop.", List.of()), shop)
+                        .text(new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Text("tills", "handbook", 1,
+                                "Tills", "section", "en", "The amount is what the tills took.", List.of())))
+                .build(), store -> store.fact("Sales").value("Amount", 7).add())) {
+            world.run(Ask.of("Takings", "How much money did the shop take?", "takings",
+                    "SELECT {[Measures].[Amount]} ON 0 FROM [Sales]"));
+        } finally {
+            System.clearProperty(WorldLedger.PROPERTY);
+        }
+        String catalog = lines(dir).stream().filter(l -> l.startsWith("{\"record\":\"catalog\"")).findFirst()
+                .orElseThrow();
+        assertThat(catalog).contains("\"texts\":[{\"CATALOG_NAME\":\"Shop\",\"ELEMENT_TYPE\":\"catalog\","
+                + "\"ELEMENT_UNIQUE_NAME\":\"Shop\",\"REACHED_BY\":\"DIRECT\",\"DESCRIPTION_ID\":\"handbook\","
+                + "\"ORDINAL\":0,\"DESCRIPTION_NAME\":\"Handbook\",\"DESCRIPTION_TYPE\":\"chapter\","
+                + "\"LANGUAGE\":\"en\",\"BODY\":\"How to read the shop.\"}")
+                .contains("\"DESCRIPTION_ID\":\"tills\",\"PARENT_DESCRIPTION_ID\":\"handbook\",\"ORDINAL\":1");
+    }
+
+    @Test
+    void aCatalogWithoutWordsWritesNoTerms(@TempDir Path dir) throws Exception {
+        System.setProperty(WorldLedger.PROPERTY, dir.toString());
+        try (World world = Shop.world()) {
+            world.run(Ask.of("Amount by country", "Show the Amount of each country.", BY_COUNTRY));
+        } finally {
+            System.clearProperty(WorldLedger.PROPERTY);
+        }
+        assertThat(lines(dir)).filteredOn(l -> l.startsWith("{\"record\":\"catalog\"")).singleElement()
+                .asString().doesNotContain("\"terms\"");
+    }
+
     @Test
     void withoutTheLedgerNothingIsWritten(@TempDir Path dir) throws Exception {
         try (World world = Shop.world()) {
