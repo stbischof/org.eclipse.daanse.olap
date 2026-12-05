@@ -75,6 +75,7 @@
     <module>check</module>
     <module>util.format</module>
     <module>testkit</module>
+    <module>itests</module>
   </modules>
 
   <dependencyManagement>

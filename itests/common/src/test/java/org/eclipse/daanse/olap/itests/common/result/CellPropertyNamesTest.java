@@ -16,8 +16,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.eclipse.daanse.olap.api.result.Cell;
 import org.eclipse.daanse.olap.api.result.Result;
-import org.eclipse.daanse.olap.provider.api.Olap;
-import org.eclipse.daanse.olap.provider.junit.World;
+import org.eclipse.daanse.olap.metadata.Olap;
+import org.eclipse.daanse.olap.testkit.world.World;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
