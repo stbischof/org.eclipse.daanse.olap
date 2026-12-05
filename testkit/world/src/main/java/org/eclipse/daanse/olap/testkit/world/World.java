@@ -67,6 +67,9 @@ import org.eclipse.daanse.olap.testkit.result.ResultView;
  */
 public final class World implements AutoCloseable {
 
+    /** The art a provider world answers in, as the ledger names it. */
+    private static final String ART = "PROVIDER";
+
     private final CatalogDef catalog;
     private final Consumer<MemoryStore> filling;
     private final Map<String, Object> config = new LinkedHashMap<>();
@@ -84,6 +87,10 @@ public final class World implements AutoCloseable {
     private UnaryOperator<MemberSource> membersThrough = UnaryOperator.identity();
     private boolean tracing;
     private boolean recordingEvents;
+    /** Whether a wrapper sees what the sources give; such a world writes its catalog only when it closes. */
+    private boolean wrapped;
+    /** Whether the ledger has this world's catalog. */
+    private boolean described;
     private java.time.Clock clock;
     private EventTrace events;
     private boolean describesAnExtension;
@@ -123,6 +130,7 @@ public final class World implements AutoCloseable {
         copy.maxCachedCells = maxCachedCells;
         copy.cellsThrough = cellsThrough;
         copy.membersThrough = membersThrough;
+        copy.wrapped = wrapped;
         copy.tracing = tracing;
         copy.recordingEvents = recordingEvents;
         copy.clock = clock;
@@ -219,6 +227,7 @@ public final class World implements AutoCloseable {
      */
     public World cellsThrough(UnaryOperator<CellSource> wrapper) {
         beforeStart().cellsThrough = Objects.requireNonNull(wrapper, "wrapper");
+        wrapped = true;
         return this;
     }
 
@@ -228,6 +237,7 @@ public final class World implements AutoCloseable {
      */
     public World membersThrough(UnaryOperator<MemberSource> wrapper) {
         beforeStart().membersThrough = Objects.requireNonNull(wrapper, "wrapper");
+        wrapped = true;
         return this;
     }
 
@@ -405,7 +415,60 @@ public final class World implements AutoCloseable {
      * {@code config("executeDuration", ms)} applies.
      */
     public QueryOutcome run(String mdx) {
-        return MdxRun.on(connection()).mdx(mdx).execute();
+        return run(Ask.plain(mdx));
+    }
+
+    /**
+     * Runs the query with the question it answers ({@link Ask#of}) or the reason it answers none ({@link Ask#skip}),
+     * measured; with {@code -Ddaanse.worldledger=<dir>} the question, the query and its answer go into the
+     * {@link WorldLedger}.
+     */
+    public QueryOutcome run(Ask ask) {
+        Connection connection = connection();
+        return ledgered(ask, List.of(), null, mdx -> MdxRun.on(connection).mdx(mdx).execute());
+    }
+
+    /** Runs the query with its question as a connection with these roles, measured. */
+    public QueryOutcome run(Ask ask, String... roles) {
+        Connection connection = connection(roles);
+        return ledgered(ask, List.of(roles), null, mdx -> MdxRun.on(connection).mdx(mdx).execute());
+    }
+
+    /** Runs the query with its question as a connection that formats in this locale, measured. */
+    public QueryOutcome run(Ask ask, Locale locale) {
+        Connection connection = connection(locale);
+        return ledgered(ask, List.of(), locale, mdx -> MdxRun.on(connection).mdx(mdx).execute());
+    }
+
+    /**
+     * Writes the run to the ledger, and the catalog after the first run -- at once in a world nobody watches, at
+     * {@link #close()} in a traced or wrapped one, so the reading of the catalog changes nothing its test counts. A
+     * question's quiz ({@link Ask#wrong}) runs on the same connection when the world closes.
+     */
+    private QueryOutcome ledgered(Ask ask, List<String> roles, Locale locale,
+            java.util.function.Function<String, QueryOutcome> again) {
+        String tag = locale == null ? null : locale.toLanguageTag();
+        QueryOutcome outcome = WorldLedger.outcome(ART, ask, roles, tag, () -> again.apply(ask.mdx()));
+        if (ask.quiz().declared() && !outcome.succeeded()) {
+            throw new AssertionError("a question with a quiz answers; this one fails: " + outcome.describeFailure()
+                    + "\n" + ask.mdx(), outcome.failure().orElse(null));
+        }
+        Quizzes.asked(this, ART, ask, roles, tag, outcome, again);
+        if (WorldLedger.active() && !watched()) {
+            describe();
+        }
+        return outcome;
+    }
+
+    private boolean watched() {
+        return wrapped || tracing || recordingEvents;
+    }
+
+    private synchronized void describe() {
+        if (!described && context != null) {
+            described = true;
+            WorldLedger.described(ART, context);
+        }
     }
 
     /**
@@ -418,7 +481,7 @@ public final class World implements AutoCloseable {
 
     /** Runs the query as a connection with these roles, measured. */
     public QueryOutcome run(String mdx, String... roles) {
-        return MdxRun.on(connection(roles)).mdx(mdx).execute();
+        return run(Ask.plain(mdx), roles);
     }
 
     /** A connection that sees what these roles see together. */
@@ -433,7 +496,7 @@ public final class World implements AutoCloseable {
 
     /** Runs the query as a connection that formats in this locale, measured. */
     public QueryOutcome run(String mdx, Locale locale) {
-        return MdxRun.on(connection(locale)).mdx(mdx).execute();
+        return run(Ask.plain(mdx), locale);
     }
 
     /** The parameters the catalog declares, in the order it declares them. */
@@ -503,8 +566,15 @@ public final class World implements AutoCloseable {
 
     @Override
     public synchronized void close() {
-        if (context != null) {
-            context.close();
+        try {
+            Quizzes.closing(this, ART);
+            if (WorldLedger.active()) {
+                describe();
+            }
+        } finally {
+            if (context != null) {
+                context.close();
+            }
         }
     }
 

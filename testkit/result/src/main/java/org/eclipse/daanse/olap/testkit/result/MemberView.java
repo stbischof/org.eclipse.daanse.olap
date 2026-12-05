@@ -89,6 +89,26 @@ public final class MemberView {
         return uniqueName;
     }
 
+    /**
+     * The member's name path: its hierarchy and the names from the top level down, the All member's with
+     * {@code withAll} -- {@code [Time].[Time].[2024].[Q1].[Sum]}; a cell is addressed by it, whatever form
+     * the unique name has.
+     */
+    public String pathName(boolean withAll) {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (Member m = source; m != null; m = quietly(m::getParentMember)) {
+            if (Boolean.TRUE.equals(quietly(m::isAll)) && !withAll) {
+                break;
+            }
+            names.add(0, m.getName());
+        }
+        StringBuilder path = new StringBuilder(String.valueOf(hierarchyUniqueName));
+        for (String each : names) {
+            path.append(".[").append(each.replace("]", "]]")).append(']');
+        }
+        return path.toString();
+    }
+
     public String caption() {
         return caption;
     }
