@@ -19,7 +19,7 @@ import java.util.Optional;
  * The quiz of a question ({@link Ask}): its statement is the right answer, beside which a second right statement may
  * stand; beside them stand wrong answers, each with the kind of mistake it makes, and acceptable ones, which are not
  * wrong but not what was asked. Every answer is a statement that runs; what it gives is written in words when the
- * world closes ({@code Quizzes}).
+ * world closes ({@link Quizzes}).
  *
  * @param explanation why the right answer is right, absent where the test method's Javadoc says it
  * @param hint        a sentence a reader is shown before the answers, absent where none is written
