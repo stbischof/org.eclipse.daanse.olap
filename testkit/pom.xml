@@ -33,5 +33,6 @@
     <module>function</module>
     <module>result</module>
     <module>conformance</module>
+    <module>world</module>
   </modules>
 </project>
