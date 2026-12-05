@@ -11,6 +11,7 @@
  */
 package org.eclipse.daanse.olap.metadata.model;
 
+import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,6 +28,7 @@ public final class CatalogDef {
     private final List<FunctionDef> functions;
     private final ElementInfo info;
     private final List<org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef> schemas;
+    private final CatalogKnowledge knowledge;
 
     public CatalogDef(String name, List<DimensionDef> sharedDimensions, List<CubeDef> cubes,
             List<NamedSetDef> namedSets, List<RoleDef> roles,
@@ -37,6 +39,16 @@ public final class CatalogDef {
     public CatalogDef(String name, List<DimensionDef> sharedDimensions, List<CubeDef> cubes,
             List<NamedSetDef> namedSets, List<RoleDef> roles, String defaultRole, List<ParameterDef> parameters,
             List<FunctionDef> functions, ElementInfo info, List<org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef> schemas) {
+        this(name, sharedDimensions, cubes, namedSets, roles, defaultRole, parameters, functions, info, schemas,
+                CatalogKnowledge.EMPTY);
+    }
+
+    /** @param knowledge what is written about the catalog and its elements beyond captions and descriptions */
+    public CatalogDef(String name, List<DimensionDef> sharedDimensions, List<CubeDef> cubes,
+            List<NamedSetDef> namedSets, List<RoleDef> roles, String defaultRole, List<ParameterDef> parameters,
+            List<FunctionDef> functions, ElementInfo info,
+            List<org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef> schemas, CatalogKnowledge knowledge) {
+        this.knowledge = java.util.Objects.requireNonNull(knowledge, "knowledge; CatalogKnowledge.EMPTY for none");
         this.schemas = List.copyOf(schemas);
         this.name = name;
         this.sharedDimensions = List.copyOf(sharedDimensions);
@@ -105,6 +117,14 @@ public final class CatalogDef {
 
     public ElementInfo info() {
         return info;
+    }
+
+    /**
+     * What is written about the catalog and its elements beyond their captions and descriptions: handbook texts,
+     * documents, responsible parties, terms, concepts, tagged values.
+     */
+    public CatalogKnowledge knowledge() {
+        return knowledge;
     }
 
     @Override

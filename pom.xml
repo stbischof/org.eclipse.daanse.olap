@@ -61,6 +61,7 @@
 
   <modules>
     <module>findings</module>
+    <module>knowledge</module>
     <module>api</module>
     <module>common</module>
     <module>function</module>

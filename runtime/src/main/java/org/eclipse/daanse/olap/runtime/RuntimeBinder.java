@@ -123,6 +123,7 @@ public class RuntimeBinder {
             }
         }
         RuntimeCatalog catalog = builder.build();
+        catalog.knowledge(catalogDef.knowledge());
         bound.set(catalog);
         catalog.memberBudget(budget);
         annotations(catalogDef.info(), catalog::meta);
