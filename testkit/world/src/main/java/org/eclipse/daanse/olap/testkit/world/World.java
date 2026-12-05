@@ -251,7 +251,7 @@ public final class World implements AutoCloseable {
 
     /**
      * The clock the context reads the moment off when it tells a source how long the running query still
-     * has; a {@code MovingClock} lets a deadline pass without anybody waiting.
+     * has; a {@link MovingClock} lets a deadline pass without anybody waiting.
      */
     public World clock(java.time.Clock value) {
         beforeStart().clock = Objects.requireNonNull(value, "clock");

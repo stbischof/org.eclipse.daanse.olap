@@ -20,7 +20,7 @@
  * show what the engine fetched from the cell source;
  * {@link org.eclipse.daanse.olap.testkit.world.EventTrace} and
  * {@link org.eclipse.daanse.olap.testkit.world.EventAssert} show what the context announced while a query
- * ran, and {@code MovingClock} lets the deadline of a query pass
+ * ran, and {@link org.eclipse.daanse.olap.testkit.world.MovingClock} lets the deadline of a query pass
  * without anybody waiting.
  */
 @org.osgi.annotation.bundle.Export
