@@ -20,8 +20,9 @@ import org.eclipse.daanse.olap.findings.RuleId;
 import org.eclipse.daanse.olap.findings.Severity;
 
 /**
- * The rules a catalog description is held to when it is built: the family {@code description}, and the family
- * {@code olap} for rules any description of an OLAP catalog shares. Each rule says what it asks in one sentence; a
+ * The rules a catalog description is held to when it is built: the family {@code description}, the family
+ * {@code olap} for rules any description of an OLAP catalog shares, and the family {@code knowledge} for what is
+ * written about a catalog. Each rule says what it asks in one sentence; a
  * finding of any of them is an error that stops the build, and no policy may give it another consequence.
  */
 public final class DescriptionRules {
@@ -171,15 +172,48 @@ public final class DescriptionRules {
 
     public static final Rule O15 = stops("olap/O15", "The dimension uses of a cube have different names.");
 
+    public static final Rule K1 = stops("knowledge/K1", "An id is used by one entry of the knowledge only.");
+
+    public static final Rule K2 = stops("knowledge/K2", "The parent of a text is a text that exists.");
+
+    public static final Rule K3 = stops("knowledge/K3", "A text describes a term or a concept that exists.");
+
+    public static final Rule K4 = stops("knowledge/K4",
+            "A text is not a section of itself through its chain of parents.");
+
+    public static final Rule K5 = stops("knowledge/K5", "The preferred term of a term is a term that exists.");
+
+    public static final Rule K6 = stops("knowledge/K6", "The preferred term of a term is not itself a synonym.");
+
+    public static final Rule K7 = stops("knowledge/K7", "Every narrower or related term of a term exists.");
+
+    public static final Rule K8 = stops("knowledge/K8", "Every concept a term names exists.");
+
+    public static final Rule K9 = stops("knowledge/K9", "Every concept related to a concept exists.");
+
+    public static final Rule K10 = stops("knowledge/K10",
+            "Knowledge about an element names an id that the knowledge has.");
+
+    public static final Rule K11 = stops("knowledge/K11",
+            "Knowledge about an element of a cube is about a cube of the catalog.");
+
     /** Every rule above, in the order of their codes within each family. */
     public static final List<Rule> ALL = List.of(
             M001, M010, M011, M012, M013, M014, M016, M017, M018, M019, M020, M021, M023, M024, M025, M026, M027, M028,
             M029, M031, M032, M033, M034, M035, M036, M039, M040, M041, M045, M046, M047, M048, M049, M050, M051, M052,
             M077, M078, M079, M080, M081, M083, M085, M086, M087, M099, M100, M103, M104, M107, M108, M111, M112, O3,
-            O4, O5, O8, O10, O15);
+            O4, O5, O8, O10, O15, K1, K2, K3, K4, K5, K6, K7, K8, K9, K10, K11);
 
     /** The families whose rules the description knows all of. */
-    public static final List<String> FAMILIES = List.of("description", "olap");
+    public static final List<String> FAMILIES = List.of("description", "olap", "knowledge");
+
+    private static final java.util.Map<RuleId, Rule> BY_ID = ALL.stream()
+            .collect(java.util.stream.Collectors.toUnmodifiableMap(Rule::id, rule -> rule));
+
+    /** The rule of an id, if the description knows it. */
+    public static java.util.Optional<Rule> of(RuleId id) {
+        return java.util.Optional.ofNullable(BY_ID.get(id));
+    }
 
     private DescriptionRules() {
     }

@@ -21,6 +21,7 @@ import java.util.function.Function;
 import org.eclipse.daanse.olap.findings.Finding;
 import org.eclipse.daanse.olap.findings.FindingException;
 import org.eclipse.daanse.olap.findings.Place;
+import org.eclipse.daanse.olap.findings.RuleId;
 import org.eclipse.daanse.olap.metadata.DescriptionRules;
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
@@ -53,6 +54,18 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
     private final List<PendingUnion> unions = new ArrayList<>();
     private final List<NamedSetDef> namedSets = new ArrayList<>();
     private final List<org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef> schemas = new ArrayList<>();
+    private final org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Builder knowledge =
+            new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Builder();
+
+    /**
+     * What is written about the catalog and its elements beyond captions and descriptions: handbook texts,
+     * documents, responsible parties, terms, concepts, tagged values, each told which element it is about.
+     */
+    public CatalogBuilder knowledge(
+            java.util.function.Consumer<org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Builder> about) {
+        about.accept(knowledge);
+        return this;
+    }
 
     /**
      * A database schema the catalog's tables lie in; build it with
@@ -275,9 +288,18 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
             roleList.add(def);
         }
 
+        org.eclipse.daanse.olap.knowledge.CatalogKnowledge known = knowledge.build();
         CatalogDef catalog = new CatalogDef(name, sharedList, cubeList, List.copyOf(namedSets), roleList,
-                defaultRole, parameters, functions, info(), schemas);
+                defaultRole, parameters, functions, info(), schemas, known);
         List<Finding> all = new ArrayList<>(problems);
+        known.problems().forEach(problem -> all.add(BuildFindings.of(
+                DescriptionRules.of(new RuleId("knowledge", problem.code())).orElseThrow(), path, problem.message())));
+        for (org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Target target : known.targets()) {
+            if (target.cube() != null && catalog.cube(target.cube()).isEmpty()) {
+                all.add(BuildFindings.of(DescriptionRules.K11, path, "tells something about " + target.uniqueName()
+                        + " of the cube " + target.cube() + ", which the catalog does not have"));
+            }
+        }
         all.addAll(Olap.validate(catalog));
         if (!all.isEmpty()) {
             throw new FindingException(all);

@@ -22,7 +22,7 @@ import org.eclipse.daanse.olap.findings.RuleId;
 import org.eclipse.daanse.olap.findings.Severity;
 import org.junit.jupiter.api.Test;
 
-/** The rules of the description: each once, of its two families, and each an error that stops the build. */
+/** The rules of the description: each once, of its families, and each an error that stops the build. */
 class DescriptionRulesTest {
 
     @Test

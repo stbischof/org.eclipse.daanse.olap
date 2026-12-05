@@ -156,6 +156,19 @@ public class RuntimeCatalog implements Catalog {
                 : cubes.stream().filter(c -> c.getName().equalsIgnoreCase(cubeName)).findFirst();
     }
 
+    private volatile org.eclipse.daanse.olap.knowledge.CatalogKnowledge knowledge =
+            org.eclipse.daanse.olap.knowledge.CatalogKnowledge.EMPTY;
+
+    /** What is written about the catalog and its elements, as its description tells it. */
+    public void knowledge(org.eclipse.daanse.olap.knowledge.CatalogKnowledge value) {
+        knowledge = java.util.Objects.requireNonNull(value);
+    }
+
+    @Override
+    public org.eclipse.daanse.olap.knowledge.CatalogKnowledge getKnowledge() {
+        return knowledge;
+    }
+
     @Override
     public Role getDefaultRole() {
         return defaultRole;

@@ -122,4 +122,13 @@ public interface Catalog extends MetaElement {
     Connection getInternalConnection();
 
     NamedSet getNamedSet(IdentifierSegment segment);
+
+    /**
+     * What is written about the catalog and its elements beyond their captions and descriptions: handbook texts,
+     * documents, responsible parties, terms, concepts and tagged values. A catalog that knows nothing says so with
+     * {@link org.eclipse.daanse.olap.knowledge.CatalogKnowledge#EMPTY}.
+     */
+    default org.eclipse.daanse.olap.knowledge.CatalogKnowledge getKnowledge() {
+        return org.eclipse.daanse.olap.knowledge.CatalogKnowledge.EMPTY;
+    }
 }
