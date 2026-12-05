@@ -258,7 +258,107 @@ public final class WorldLedger {
             cubes.add(cm);
         }
         doc.put("cubes", cubes);
+        List<Object> terms = terms(catalog);
+        if (!terms.isEmpty()) {
+            doc.put("terms", terms);
+        }
+        List<Object> texts = texts(catalog);
+        if (!texts.isEmpty()) {
+            doc.put("texts", texts);
+        }
         return doc;
+    }
+
+    /**
+     * The texts of the catalog -- descriptions, the chapters and sections of a handbook -- as the server's
+     * {@code DAANSESCHEMA_DESCRIPTIONS} rowset gives them: one row per text and the element it is found for, with the
+     * rowset's columns; a column without a value is left out.
+     */
+    static List<Object> texts(org.eclipse.daanse.olap.api.element.Catalog catalog) {
+        org.eclipse.daanse.olap.knowledge.CatalogKnowledge knowledge = catalog.getKnowledge();
+        Map<String, org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Text> byId = new LinkedHashMap<>();
+        knowledge.texts().forEach(t -> byId.putIfAbsent(t.id(), t));
+        List<Object> rows = new ArrayList<>();
+        for (org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Target target : knowledge.targets()) {
+            for (org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Found found : knowledge.about(target)) {
+                org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Text text = byId.get(found.id());
+                if (found.kind() != org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Kind.TEXT || text == null) {
+                    continue;
+                }
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("CATALOG_NAME", catalog.getName());
+                put(row, "CUBE_NAME", target.cube());
+                row.put("ELEMENT_TYPE", target.type().spoken());
+                row.put("ELEMENT_UNIQUE_NAME", target.type()
+                        == org.eclipse.daanse.olap.knowledge.CatalogKnowledge.ElementType.CATALOG ? catalog.getName()
+                                : target.uniqueName());
+                row.put("REACHED_BY", found.way().name());
+                row.put("DESCRIPTION_ID", text.id());
+                put(row, "PARENT_DESCRIPTION_ID", text.parent());
+                row.put("ORDINAL", text.ordinal());
+                put(row, "DESCRIPTION_NAME", text.name());
+                put(row, "DESCRIPTION_TYPE", text.type());
+                put(row, "LANGUAGE", text.language());
+                put(row, "BODY", text.body());
+                rows.add(row);
+            }
+        }
+        return rows;
+    }
+
+    /**
+     * The words of the catalog as the server's {@code DAANSESCHEMA_TERMS} rowset gives them: one row per term and the
+     * element it is found for, with the rowset's columns; a column without a value is left out.
+     */
+    static List<Object> terms(org.eclipse.daanse.olap.api.element.Catalog catalog) {
+        org.eclipse.daanse.olap.knowledge.CatalogKnowledge knowledge = catalog.getKnowledge();
+        Map<String, org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Term> byId = new LinkedHashMap<>();
+        knowledge.terms().forEach(t -> byId.putIfAbsent(t.id(), t));
+        Map<String, org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Concept> concepts = new LinkedHashMap<>();
+        knowledge.concepts().forEach(c -> concepts.putIfAbsent(c.id(), c));
+        List<Object> rows = new ArrayList<>();
+        for (org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Target target : knowledge.targets()) {
+            for (org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Found found : knowledge.about(target)) {
+                org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Term term = byId.get(found.id());
+                if (found.kind() != org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Kind.TERM || term == null) {
+                    continue;
+                }
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("CATALOG_NAME", catalog.getName());
+                put(row, "CUBE_NAME", target.cube());
+                row.put("ELEMENT_TYPE", target.type().spoken());
+                row.put("ELEMENT_UNIQUE_NAME", target.type()
+                        == org.eclipse.daanse.olap.knowledge.CatalogKnowledge.ElementType.CATALOG ? catalog.getName()
+                                : target.uniqueName());
+                row.put("REACHED_BY", found.way().name());
+                row.put("TERM_ID", term.id());
+                row.put("TERM", term.text());
+                put(row, "LANGUAGE", term.language());
+                put(row, "GLOSSARY_NAME", term.glossary());
+                row.put("TERM_KIND", found.termKind().spoken());
+                put(row, "PREFERRED_TERM_ID", term.preferred());
+                put(row, "DEFINITION", term.definition());
+                put(row, "EXAMPLE", term.example());
+                put(row, "USAGE", term.usage());
+                List<org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Concept> named = term.concepts().stream()
+                        .map(concepts::get).filter(java.util.Objects::nonNull).toList();
+                if (!named.isEmpty()) {
+                    row.put("CONCEPT_NAME", named.stream().map(c -> c.name())
+                            .collect(java.util.stream.Collectors.joining("; ")));
+                    String paths = named.stream().map(c -> c.taxonomyPath()).filter(p -> p != null && !p.isEmpty())
+                            .distinct().collect(java.util.stream.Collectors.joining("; "));
+                    put(row, "TAXONOMY_PATH", paths.isEmpty() ? null : paths);
+                }
+                rows.add(row);
+            }
+        }
+        return rows;
+    }
+
+    private static void put(Map<String, Object> row, String column, String value) {
+        if (value != null) {
+            row.put(column, value);
+        }
     }
 
     private static Map<String, Object> measure(Member measure) {
