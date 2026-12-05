@@ -12,14 +12,14 @@
 /**
  * Tests against a catalog described in code: a {@link org.eclipse.daanse.olap.testkit.world.World} holds the
  * catalog with its data, {@link org.eclipse.daanse.olap.testkit.world.OlapExtension} starts it for a class or
- * a test, {@code MdxAssert},
- * {@code SetAssert}, {@code ExprAssert},
- * {@code MetadataAssert} and
- * {@code MemberAssert} check what it answers;
- * {@link org.eclipse.daanse.olap.testkit.world.LoadTrace} and {@code LoadAssert}
+ * a test, {@link org.eclipse.daanse.olap.testkit.world.MdxAssert},
+ * {@link org.eclipse.daanse.olap.testkit.world.SetAssert}, {@link org.eclipse.daanse.olap.testkit.world.ExprAssert},
+ * {@link org.eclipse.daanse.olap.testkit.world.MetadataAssert} and
+ * {@link org.eclipse.daanse.olap.testkit.world.MemberAssert} check what it answers;
+ * {@link org.eclipse.daanse.olap.testkit.world.LoadTrace} and {@link org.eclipse.daanse.olap.testkit.world.LoadAssert}
  * show what the engine fetched from the cell source;
  * {@link org.eclipse.daanse.olap.testkit.world.EventTrace} and
- * {@code EventAssert} show what the context announced while a query
+ * {@link org.eclipse.daanse.olap.testkit.world.EventAssert} show what the context announced while a query
  * ran, and {@code MovingClock} lets the deadline of a query pass
  * without anybody waiting.
  */
