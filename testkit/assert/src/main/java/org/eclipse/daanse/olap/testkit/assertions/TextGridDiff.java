@@ -37,6 +37,9 @@ public final class TextGridDiff {
 
     /** Returns the rendered diff, or the empty string when both texts are equal. */
     public static String render(String expected, String actual) {
+        // a missing text is shown as <null>, not a NullPointerException
+        expected = expected == null ? "<null>" : expected;
+        actual = actual == null ? "<null>" : actual;
         if (expected.equals(actual)) {
             return "";
         }
@@ -67,14 +70,57 @@ public final class TextGridDiff {
                    .append(System.lineSeparator());
                 continue;
             }
+            String shownLeft = truncate(row.left(), width);
+            String shownRight = truncate(row.right(), width);
+            if (!row.equal() && row.left() != null && row.right() != null
+                    && (shownLeft.equals(shownRight) || shownLeft.stripTrailing().equals(shownRight.stripTrailing()))) {
+                // a difference the columns would hide becomes visible: trailing spaces as ·, or the part
+                // around the first differing column
+                String[] seen = visible(row.left(), row.right(), width);
+                shownLeft = seen[0];
+                shownRight = seen[1];
+            }
             buf.append(String.format(format,
                     row.leftNo() == 0 ? "" : Integer.toString(row.leftNo()),
-                    truncate(row.left(), width),
+                    shownLeft,
                     row.equal() ? "|" : "≠",
-                    truncate(row.right(), width),
+                    shownRight,
                     row.rightNo() == 0 ? "" : Integer.toString(row.rightNo())));
         }
+        if (rows.stream().allMatch(Row::equal)) {
+            // every line is the same, so only the line endings differ: say which
+            buf.append("  (the line endings differ: expected ").append(endings(expected)).append(", actual ")
+                    .append(endings(actual)).append(')').append(System.lineSeparator());
+        }
         return buf.toString();
+    }
+
+    private static String endings(String text) {
+        if (text.contains("\r\n")) {
+            return "CRLF";
+        }
+        if (text.contains("\r")) {
+            return "CR";
+        }
+        return text.contains("\n") ? "LF" : "none";
+    }
+
+    private static String[] visible(String left, String right, int width) {
+        if (left.stripTrailing().equals(right.stripTrailing())) {
+            return new String[] { truncate(dotted(left), width), truncate(dotted(right), width) };
+        }
+        int column = 0;
+        while (column < left.length() && column < right.length() && left.charAt(column) == right.charAt(column)) {
+            column++;
+        }
+        int from = Math.max(0, column - width / 4);
+        return new String[] { truncate("…" + left.substring(Math.min(from, left.length())), width),
+                truncate("…" + right.substring(Math.min(from, right.length())), width) };
+    }
+
+    private static String dotted(String line) {
+        String stripped = line.stripTrailing();
+        return stripped + "·".repeat(line.length() - stripped.length());
     }
 
     // ---- alignment ---------------------------------------------------------
