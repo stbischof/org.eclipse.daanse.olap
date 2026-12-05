@@ -21,10 +21,7 @@
   </parent>
   <artifactId>org.eclipse.daanse.olap.testkit.core</artifactId>
   <name>Daanse OLAP Test Kit Core</name>
-  <description>Thin wrapper around CheckExecutorImpl: given a Context and
-    an OlapCheckSuite, execute it and return CheckExecutionResults — or
-    a flattened Stream of JUnit5 DynamicTests one per leaf
-    CheckResult.</description>
+  <description>Test helpers on the OLAP API: fakes of its types, a calc kit, recording readers, an execution chain, and a runner of a check suite as JUnit tests.</description>
 
   <packaging>jar</packaging>
 
