@@ -32,5 +32,6 @@
     <module>assert</module>
     <module>function</module>
     <module>result</module>
+    <module>conformance</module>
   </modules>
 </project>
