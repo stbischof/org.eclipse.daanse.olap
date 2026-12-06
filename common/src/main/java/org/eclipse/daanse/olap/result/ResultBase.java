@@ -30,6 +30,7 @@ package org.eclipse.daanse.olap.result;
 import java.io.PrintWriter;
 import java.util.List;
 
+import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.execution.Execution;
@@ -82,6 +83,25 @@ public abstract class ResultBase implements Result {
     @Override
 	public Axis getSlicerAxis() {
         return slicerAxis;
+    }
+
+    /**
+     * The slicer's own member of the hierarchy, else the one its members determine, else the default, all as the
+     * caller's role sees them. The connection's reader, not the query's: a subselect narrows what the query reads,
+     * not what the slicer stands at.
+     */
+    @Override
+    public Member slicerMember(Hierarchy hierarchy) {
+        CatalogReader reader = statement.getCatalogReader();
+        List<Member> named = slicerAxis == null || slicerAxis.getPositions().size() != 1 ? List.of()
+                : slicerAxis.getPositions().getFirst().getMembers();
+        for (Member member : named) {
+            if (member.getHierarchy().getUniqueName().equals(hierarchy.getUniqueName())) {
+                return member;
+            }
+        }
+        return new DeterminedMembers(reader, named).of(hierarchy)
+                .orElseGet(() -> reader.getHierarchyDefaultMember(hierarchy));
     }
 
     // implement Result

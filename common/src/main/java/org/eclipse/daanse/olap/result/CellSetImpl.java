@@ -75,6 +75,12 @@ public class CellSetImpl extends ExecutionImpl implements CellSet {
     }
 
     @Override
+    public org.eclipse.daanse.olap.api.element.Member slicerMember(
+            org.eclipse.daanse.olap.api.element.Hierarchy hierarchy) {
+        return result == null ? hierarchy.getDefaultMember() : result.slicerMember(hierarchy);
+    }
+
+    @Override
     public Cell getCell(List<Integer> coordinates) {
         int[] coords = new int[coordinates.size()];
         for (int i = 0; i < coords.length; i++) {

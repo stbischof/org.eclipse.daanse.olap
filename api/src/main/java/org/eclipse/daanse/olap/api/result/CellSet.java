@@ -25,6 +25,12 @@ public interface CellSet {
 
     CellSetAxis getFilterAxis();
 
+    /** The member the slicer decides for a hierarchy on no axis; see {@link Result#slicerMember}. */
+    default org.eclipse.daanse.olap.api.element.Member slicerMember(
+            org.eclipse.daanse.olap.api.element.Hierarchy hierarchy) {
+        return hierarchy.getDefaultMember();
+    }
+
     Cell getCell(List<Integer> pos);
 
     Statement getStatement();

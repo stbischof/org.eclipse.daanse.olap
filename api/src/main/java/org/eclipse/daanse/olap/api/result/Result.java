@@ -52,6 +52,16 @@ public interface Result {
     Axis getSlicerAxis();
 
     /**
+     * The member the slicer decides for a hierarchy on no axis: the slicer's own, else the one the rows determine
+     * from a sister hierarchy the slicer sets (auto-exists: a subcategory in WHERE decides its category), else the
+     * default. Analysis Services names these on the slicer axis of an answer.
+     */
+    default org.eclipse.daanse.olap.api.element.Member slicerMember(
+            org.eclipse.daanse.olap.api.element.Hierarchy hierarchy) {
+        return hierarchy.getDefaultMember();
+    }
+
+    /**
      * Returns the cell at a given set of coordinates. For example, in a result with
      * 4 columns and 6 rows, the top-left cell has coordinates [0, 0], and the
      * bottom-right cell has coordinates [3, 5].
