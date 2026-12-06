@@ -24,6 +24,7 @@ import java.util.List;
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.common.ExecutionConfig;
 import org.eclipse.daanse.olap.api.connection.Connection;
+import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Level;
@@ -62,6 +63,8 @@ class NullCellCharacterizationTest {
         Query query = mock(Query.class);
         lenient().when(cellSet.getStatement()).thenReturn(statement);
         lenient().when(statement.getQuery()).thenReturn(query);
+        // a cube without dimensions: the slicer has nothing to name
+        lenient().when(statement.getCatalogReader()).thenReturn(mock(CatalogReader.class));
 
         Connection connection = mock(Connection.class);
         Context<?> context = mock(Context.class);
@@ -150,7 +153,7 @@ class NullCellCharacterizationTest {
     }
 
     private List<CellType> convert() {
-        return CellSetToMdDataset.toMdDataset(cellSet, true).getCellData().getCell();
+        return CellSetToMdDataset.toMdDataset(cellSet).getCellData().getCell();
     }
 
     @Test

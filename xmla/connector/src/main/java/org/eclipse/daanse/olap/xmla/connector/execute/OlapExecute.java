@@ -374,20 +374,13 @@ public class OlapExecute {
             org.eclipse.daanse.olap.api.execution.Statement statement = query.getConnection().createStatement();
             CellSet cellSet = statement.executeQuery(query);
 
-            // Content=Data (the default) omits the default slicer info, as SSAS does;
-            // DATA_INCLUDE_DEFAULT_SLICER asks for it back.
-            boolean omitDefaultSlicerInfo = true;
-            if (properties != null && properties.getContent() != null
-                    && "DataIncludeDefaultSlicer".equalsIgnoreCase(properties.getContent())) {
-                omitDefaultSlicerInfo = false;
-            }
             // Format=Native/Multidimensional answers a dataset; Tabular flattens to a
             // rowset.
             if (properties != null && properties.getFormat() != null
                     && "Tabular".equalsIgnoreCase(properties.getFormat())) {
                 return applyContent(TabularResults.fromCellSet(cellSet, schemaIncluded(properties)), properties);
             }
-            return CellSetToMdDataset.toMdDataset(cellSet, omitDefaultSlicerInfo);
+            return CellSetToMdDataset.toMdDataset(cellSet);
         });
     }
 
