@@ -16,12 +16,15 @@ package org.eclipse.daanse.olap.xmla.connector.execute;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
@@ -68,10 +71,10 @@ import org.slf4j.LoggerFactory;
  * <p>
  * Ported from the multidimensional half of the bridge's
  * {@code XmlaResponseConverter}, with the api records replaced by the EObjects
- * the codec writes: same axes, same slicer treatment (including the two 'empty
- * slicer' cases the comment there explains), same DISPLAY_INFO arithmetic, same
- * null-cell elision — SSAS omits a null cell unless it is the very first — and
- * the same numeric normalisation of cell values.
+ * the codec writes: same axes, same DISPLAY_INFO arithmetic, same null-cell
+ * elision — SSAS omits a null cell unless it is the very first — and the same
+ * numeric normalisation of cell values. The slicer axis is written as Analysis
+ * Services writes it, see {@link #slicerMembers(CellSet)}.
  */
 public final class CellSetToMdDataset {
 
@@ -140,21 +143,20 @@ public final class CellSetToMdDataset {
     }
 
     /** The whole dataset: OlapInfo, axes with slicer, cells. */
-    public static MdDataset toMdDataset(CellSet cellSet, boolean omitDefaultSlicerInfo) {
+    public static MdDataset toMdDataset(CellSet cellSet) {
         List<String> queryCellPropertyNames = queryCellPropertyNames(cellSet);
-        List<Hierarchy> slicerAxisHierarchies = slicerAxisHierarchies(cellSet, omitDefaultSlicerInfo);
+        List<Member> slicer = slicerMembers(cellSet);
 
         MdDataset dataset = FACTORY.createMdDataset();
-        dataset.setOlapInfo(olapInfo(cellSet, queryCellPropertyNames, omitDefaultSlicerInfo));
-        dataset.setAxes(axes(cellSet, omitDefaultSlicerInfo, slicerAxisHierarchies));
+        dataset.setOlapInfo(olapInfo(cellSet, queryCellPropertyNames, slicer));
+        dataset.setAxes(axes(cellSet, slicer));
         dataset.setCellData(cellData(cellSet, queryCellPropertyNames));
         return dataset;
     }
 
     // --- OlapInfo ---
 
-    private static OlapInfo olapInfo(CellSet cellSet, List<String> queryCellPropertyNames,
-            boolean omitDefaultSlicerInfo) {
+    private static OlapInfo olapInfo(CellSet cellSet, List<String> queryCellPropertyNames, List<Member> slicer) {
         Cube cube = cellSet.getMetaData().getCube();
 
         OlapInfoCube infoCube = FACTORY.createOlapInfoCube();
@@ -171,7 +173,7 @@ public final class CellSetToMdDataset {
 
         OlapInfo olapInfo = FACTORY.createOlapInfo();
         olapInfo.setCubeInfo(cubeInfo);
-        olapInfo.setAxesInfo(axesInfo(cellSet, cube, omitDefaultSlicerInfo));
+        olapInfo.setAxesInfo(axesInfo(cellSet, slicer));
         olapInfo.setCellInfo(cellInfo(queryCellPropertyNames));
         return olapInfo;
     }
@@ -196,34 +198,17 @@ public final class CellSetToMdDataset {
         return cellInfo;
     }
 
-    private static AxesInfo axesInfo(CellSet cellSet, Cube cube, boolean omitDefaultSlicerInfo) {
+    private static AxesInfo axesInfo(CellSet cellSet, List<Member> slicer) {
         AxesInfo axesInfo = FACTORY.createAxesInfo();
         final List<CellSetAxis> axes = cellSet.getAxes();
-        List<Hierarchy> axisHierarchyList = new ArrayList<>();
         for (int i = 0; i < axes.size(); i++) {
             axesInfo.getAxisInfo().add(axisInfo(axes.get(i), "Axis" + i));
-            axisHierarchyList.addAll(hierarchiesOf(axes.get(i)));
         }
-
-        CellSetAxis slicerAxis = cellSet.getFilterAxis();
-        if (omitDefaultSlicerInfo) {
-            axesInfo.getAxisInfo().add(axisInfo(slicerAxis, SLICER_AXIS));
-        } else {
-            // The slicer axis carries the default hierarchy of each dimension unseen on
-            // another axis.
-            List<Dimension> unseen = new ArrayList<>(cube.getDimensions() != null ? cube.getDimensions() : List.of());
-            for (Hierarchy onAxis : axisHierarchyList) {
-                unseen.remove(onAxis.getDimension());
-            }
-            List<Hierarchy> hierarchies = new ArrayList<>();
-            for (Dimension dimension : unseen) {
-                hierarchies.addAll(dimension.getHierarchies());
-            }
-            AxisInfo slicerInfo = FACTORY.createAxisInfo();
-            slicerInfo.setName(SLICER_AXIS);
-            hierarchyInfos(slicerInfo, hierarchies, props(slicerAxis.getAxisMetaData()));
-            axesInfo.getAxisInfo().add(slicerInfo);
-        }
+        AxisInfo slicerInfo = FACTORY.createAxisInfo();
+        slicerInfo.setName(SLICER_AXIS);
+        hierarchyInfos(slicerInfo, slicer.stream().map(Member::getHierarchy).toList(),
+                props(cellSet.getFilterAxis().getAxisMetaData()));
+        axesInfo.getAxisInfo().add(slicerInfo);
         return axesInfo;
     }
 
@@ -286,7 +271,7 @@ public final class CellSetToMdDataset {
 
     // --- axes ---
 
-    private static Axes axes(CellSet cellSet, boolean omitDefaultSlicerInfo, List<Hierarchy> slicerAxisHierarchies) {
+    private static Axes axes(CellSet cellSet, List<Member> slicer) {
         Axes axesResult = FACTORY.createAxes();
         final List<CellSetAxis> axes = cellSet.getAxes();
         for (int i = 0; i < axes.size(); i++) {
@@ -294,59 +279,17 @@ public final class CellSetToMdDataset {
             axesResult.getAxis().add(axis(cellSet, axis, props(axis.getAxisMetaData()), "Axis" + i));
         }
 
-        CellSetAxis slicerAxis = cellSet.getFilterAxis();
-        if (omitDefaultSlicerInfo) {
-            // We always write a slicer axis. There are two 'empty' cases: zero positions
-            // (the
-            // WHERE clause evaluated to an empty set) or one position of zero members (no
-            // WHERE
-            // clause at all), and a client needs to tell them apart.
-            if (!slicerAxisHierarchies.isEmpty()) {
-                axesResult.getAxis().add(axis(cellSet, slicerAxis, props(slicerAxis.getAxisMetaData()), SLICER_AXIS));
-            }
-        } else {
-            Axis slicer = FACTORY.createAxis();
-            slicer.setName(SLICER_AXIS);
-            TuplesType tuples = FACTORY.createTuplesType();
-            TupleType tuple = FACTORY.createTupleType();
-            tuples.getTuple().add(tuple);
-            slicer.getSetType().add(tuples);
-
-            Map<String, Integer> memberMap = new HashMap<>();
-            final List<Position> slicerPositions = slicerAxis.getPositions();
-            if (slicerPositions != null && !slicerPositions.isEmpty()) {
-                int i = 0;
-                for (Member member : slicerPositions.getFirst().getMembers()) {
-                    memberMap.put(member.getHierarchy().getName(), i++);
-                }
-            }
-            final List<Member> slicerMembers = slicerPositions == null || slicerPositions.isEmpty() ? List.of()
-                    : slicerPositions.getFirst().getMembers();
-            for (Hierarchy hierarchy : slicerAxisHierarchies) {
-                // The member on the slicer, or the hierarchy's default when it is not there.
-                Member member = hierarchy.getDefaultMember();
-                Integer indexPosition = memberMap.get(hierarchy.getName());
-                Member positionMember = indexPosition == null ? null : slicerMembers.get(indexPosition);
-                for (Member slicerMember : slicerMembers) {
-                    if (slicerMember.getHierarchy().equals(hierarchy)) {
-                        member = slicerMember;
-                        break;
-                    }
-                }
-                if (member == null) {
-                    LOGGER.warn("Can not create SlicerAxis: null default member for " + "Hierarchy {}",
-                            hierarchy.getUniqueName());
-                    continue;
-                }
-                if (positionMember != null) {
-                    tuple.getMember().add(member(positionMember, null, slicerPositions.getFirst(), indexPosition,
-                            props(slicerAxis.getAxisMetaData())));
-                } else {
-                    tuple.getMember().add(slicerMember(member, props(slicerAxis.getAxisMetaData())));
-                }
-            }
-            axesResult.getAxis().add(slicer);
+        Axis slicerAxis = FACTORY.createAxis();
+        slicerAxis.setName(SLICER_AXIS);
+        TuplesType tuples = FACTORY.createTuplesType();
+        TupleType tuple = FACTORY.createTupleType();
+        List<Property> props = props(cellSet.getFilterAxis().getAxisMetaData());
+        for (Member member : slicer) {
+            tuple.getMember().add(slicerMember(member, props));
         }
+        tuples.getTuple().add(tuple);
+        slicerAxis.getSetType().add(tuples);
+        axesResult.getAxis().add(slicerAxis);
         return axesResult;
     }
 
@@ -628,24 +571,48 @@ public final class CellSetToMdDataset {
         return composite;
     }
 
-    static List<Hierarchy> slicerAxisHierarchies(CellSet cellSet, boolean omitDefaultSlicerInfo) {
-        Cube cube = cellSet.getMetaData().getCube();
-        if (omitDefaultSlicerInfo) {
-            return hierarchiesOf(cellSet.getFilterAxis());
+    /**
+     * The members of the slicer axis, as Analysis Services names them: every hierarchy of the cube the caller may see
+     * that stands on no axis, with the member the WHERE clause names for it, else with its default member. A hidden
+     * hierarchy stands there only when the WHERE clause names it; a subselect sets no member and does not show.
+     * Hierarchies are told apart by their unique name, so the two uses of a dimension used twice keep their own
+     * members.
+     */
+    static List<Member> slicerMembers(CellSet cellSet) {
+        Map<String, Member> named = new LinkedHashMap<>();
+        List<Position> positions = cellSet.getFilterAxis().getPositions();
+        if (!positions.isEmpty()) {
+            for (Member member : positions.getFirst().getMembers()) {
+                named.putIfAbsent(member.getHierarchy().getUniqueName(), member);
+            }
         }
-        List<Hierarchy> axisHierarchyList = new ArrayList<>();
+        Set<String> onAxes = new HashSet<>();
         for (CellSetAxis axis : cellSet.getAxes()) {
-            axisHierarchyList.addAll(hierarchiesOf(axis));
+            for (Hierarchy hierarchy : hierarchiesOf(axis)) {
+                onAxes.add(hierarchy.getUniqueName());
+            }
         }
-        List<Dimension> unseen = new ArrayList<>(cube.getDimensions() != null ? cube.getDimensions() : List.of());
-        for (Hierarchy onAxis : axisHierarchyList) {
-            unseen.remove(onAxis.getDimension());
+        CatalogReader reader = cellSet.getStatement().getCatalogReader();
+        List<Member> members = new ArrayList<>();
+        for (Dimension dimension : reader.getCubeDimensions(cellSet.getMetaData().getCube())) {
+            for (Hierarchy hierarchy : reader.getDimensionHierarchies(dimension)) {
+                Member member = named.get(hierarchy.getUniqueName());
+                if (member == null) {
+                    if (onAxes.contains(hierarchy.getUniqueName()) || !dimension.isVisible()
+                            || !hierarchy.isVisible()) {
+                        continue;
+                    }
+                    member = reader.getHierarchyDefaultMember(hierarchy);
+                }
+                if (member == null) {
+                    LOGGER.warn("no default member for the hierarchy {}; the slicer leaves it out",
+                            hierarchy.getUniqueName());
+                    continue;
+                }
+                members.add(member);
+            }
         }
-        List<Hierarchy> hierarchies = new ArrayList<>();
-        for (Dimension dimension : unseen) {
-            hierarchies.addAll(dimension.getHierarchies());
-        }
-        return hierarchies;
+        return members;
     }
 
     static List<String> queryCellPropertyNames(CellSet cellSet) {
