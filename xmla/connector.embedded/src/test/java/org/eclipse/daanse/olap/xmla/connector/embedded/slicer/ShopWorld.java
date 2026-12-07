@@ -48,10 +48,10 @@ import org.eclipse.emf.ecore.EObject;
  * member. Four measure groups reach different dimensions: sales, goals by year, stock that ignores no unrelated
  * dimension, and a budget per version and currency.
  */
-final class ShopWorld implements AutoCloseable {
+public final class ShopWorld implements AutoCloseable {
 
-    static final String CATALOG = "Shop";
-    static final String CUBE = "Shop";
+    public static final String CATALOG = "Shop";
+    public static final String CUBE = "Shop";
 
     /** The kiosk staff see the store in Jena only. */
     static final String KIOSK_ROLE = "Kiosk";
@@ -65,7 +65,7 @@ final class ShopWorld implements AutoCloseable {
         this.connector = EmbeddedXmla.connector(group);
     }
 
-    static ShopWorld open() {
+    public static ShopWorld open() {
         CatalogDef catalog = catalog();
         MemoryStore store = MemoryStore.of(catalog);
         fill(store);
@@ -179,13 +179,13 @@ final class ShopWorld implements AutoCloseable {
     }
 
     /** The answer to an MDX statement, with the properties a client sends by default. */
-    MdDataset dataset(String mdx) {
+    public MdDataset dataset(String mdx) {
         return dataset(mdx, properties -> {
         });
     }
 
     /** The answer to an MDX statement, with these properties on top of the defaults. */
-    MdDataset dataset(String mdx, Consumer<PropertyList> properties) {
+    public MdDataset dataset(String mdx, Consumer<PropertyList> properties) {
         EObject answer = answer(mdx, properties);
         if (answer instanceof MdDataset dataset) {
             return dataset;
@@ -218,7 +218,7 @@ final class ShopWorld implements AutoCloseable {
     }
 
     /** The rows of one schema rowset of the catalog. */
-    List<EObject> discover(String requestType, Map<String, String> restrictions) {
+    public List<EObject> discover(String requestType, Map<String, String> restrictions) {
         XmlaFactory factory = XmlaFactory.eINSTANCE;
         Discover request = factory.createDiscover();
         request.setRequestType(RequestTypeEnum.get(requestType));
