@@ -15,12 +15,14 @@ package org.eclipse.daanse.olap.xmla.connector.embedded.slicer;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 import org.eclipse.daanse.mdx.parser.ccc.CCCMdxParserProvider;
 import org.eclipse.daanse.olap.api.ContextGroup;
 import org.eclipse.daanse.olap.function.services.standard.StandardFunctions;
 import org.eclipse.daanse.olap.metadata.Olap;
+import org.eclipse.daanse.olap.metadata.model.Access;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
 import org.eclipse.daanse.olap.provider.core.OlapProvider;
 import org.eclipse.daanse.olap.provider.core.ProviderContext;
@@ -53,8 +55,11 @@ public final class ShopWorld implements AutoCloseable {
     public static final String CATALOG = "Shop";
     public static final String CUBE = "Shop";
 
-    /** The kiosk staff see the store in Jena only. */
-    static final String KIOSK_ROLE = "Kiosk";
+    /**
+     * The kiosk staff see the store in Jena only, plan against the forecast and do not see the formats of the
+     * stores.
+     */
+    public static final String KIOSK_ROLE = "Kiosk";
 
     private final ProviderContext context;
     private final OlapXmlaConnector connector;
@@ -113,6 +118,16 @@ public final class ShopWorld implements AutoCloseable {
                                 .ignoreUnrelatedDimensions(false))
                         .measureGroup("Budget", g -> g.dimension("Ordered").dimension("Store").dimension("Version")
                                 .dimension("Currency")))
+                .role(KIOSK_ROLE, r -> r.cube(CUBE, Access.Cube.ALL, g -> g
+                        .hierarchy("[Store].[Geography]", Access.Hierarchy.CUSTOM, h -> h.rollup(Access.Rollup.PARTIAL)
+                                .member("[Store].[Geography].[Germany].[Jena]", Access.Member.ALL))
+                        .hierarchy("[Store].[Country]", Access.Hierarchy.CUSTOM, h -> h.rollup(Access.Rollup.PARTIAL)
+                                .member("[Store].[Country].[Germany]", Access.Member.ALL))
+                        .hierarchy("[Store].[City]", Access.Hierarchy.CUSTOM, h -> h.rollup(Access.Rollup.PARTIAL)
+                                .member("[Store].[City].[Jena]", Access.Member.ALL))
+                        .hierarchy("[Store].[Format]", Access.Hierarchy.NONE)
+                        .hierarchy("[Version].[Version]", Access.Hierarchy.CUSTOM, h -> h
+                                .member("[Version].[Version].[Forecast]", Access.Member.ALL))))
                 .build();
     }
 
@@ -192,6 +207,17 @@ public final class ShopWorld implements AutoCloseable {
         }
         throw new AssertionError("the connector answered " + (answer == null ? "nothing" : answer.eClass().getName())
                 + " to " + mdx + " instead of a dataset");
+    }
+
+    /** The answer to an MDX statement, as a caller who holds this role asks. */
+    public MdDataset datasetAs(String role, String mdx) {
+        EObject answer = answer(mdx, properties -> {
+        }, new XmlaRequest(() -> role.toLowerCase(), Set.of(role), Map.of(), "http://localhost/xmla", "127.0.0.1"));
+        if (answer instanceof MdDataset dataset) {
+            return dataset;
+        }
+        throw new AssertionError("the connector answered " + (answer == null ? "nothing" : answer.eClass().getName())
+                + " to " + mdx + " as " + role + " instead of a dataset");
     }
 
     /** Whatever the connector answers, as an anonymous caller asks. */
