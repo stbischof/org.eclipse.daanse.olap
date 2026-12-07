@@ -55,6 +55,7 @@ import org.eclipse.daanse.xmla.model.mddataset.CellInfoItem;
 import org.eclipse.daanse.xmla.model.mddataset.CellProperty;
 import org.eclipse.daanse.xmla.model.mddataset.CellType;
 import org.eclipse.daanse.xmla.model.mddataset.CellTypeValue;
+import org.eclipse.daanse.xmla.model.mddataset.CellTypeValueError;
 import org.eclipse.daanse.xmla.model.mddataset.CubeInfo;
 import org.eclipse.daanse.xmla.model.mddataset.HierarchyInfo;
 import org.eclipse.daanse.xmla.model.mddataset.MdDataset;
@@ -460,6 +461,17 @@ public final class CellSetToMdDataset {
                     // Return the cell without a value, as AS2005 does.
                     continue;
                 }
+                if (cell.isError()) {
+                    // A failed cell is not a cell whose value is the text of a failure (spec p. 42): the
+                    // value carries an error, so a client can tell one from the other. There is no code
+                    // behind it -- the engine raises a reason, not a number -- so only the reason is said.
+                    CellTypeValue failed = FACTORY.createCellTypeValue();
+                    CellTypeValueError error = FACTORY.createCellTypeValueError();
+                    error.setDescription(reasonOf(value));
+                    failed.getError().add(error);
+                    cellType.setValue(failed);
+                    continue;
+                }
                 final ValueInfo vi = new ValueInfo(null, value);
                 final String valueString;
                 if (vi.value instanceof Double doubleValue && doubleValue == Double.POSITIVE_INFINITY) {
@@ -482,6 +494,14 @@ public final class CellSetToMdDataset {
             }
         }
         into.add(cellType);
+    }
+
+    /** The reason a cell failed: what the throwable says, or what it is when it says nothing. */
+    private static String reasonOf(Object value) {
+        if (value instanceof Throwable failure) {
+            return failure.getMessage() == null ? failure.toString() : failure.getMessage();
+        }
+        return String.valueOf(value);
     }
 
     // --- shared reckonings, unchanged from the bridge ---
