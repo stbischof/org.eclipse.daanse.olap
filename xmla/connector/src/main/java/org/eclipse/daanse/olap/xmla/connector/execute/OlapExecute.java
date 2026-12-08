@@ -135,6 +135,7 @@ public class OlapExecute {
      * none.
      */
     public EObject execute(Execute request, XmlaRequest context) {
+        checkContent(request.getProperties() == null ? null : request.getProperties().getPropertyList());
         if (request.getCommand() instanceof Statement statement) {
             return statement(statement, request, context);
         }
@@ -356,6 +357,18 @@ public class OlapExecute {
     }
 
     private EObject runQuery(Query query, PropertyList properties, String sessionId) {
+        boolean tabular = properties != null && properties.getFormat() != null
+                && "Tabular".equalsIgnoreCase(properties.getFormat());
+        String content = properties == null ? null : properties.getContent();
+        // Content says which parts of a dataset travel, as Analysis Services answers it. None and Schema need no
+        // cell: the statement was parsed against the cube above, which is all the checking None asks for. None is
+        // the empty result, which the transport writes for a command that answers nothing.
+        if (!tabular && "None".equalsIgnoreCase(content)) {
+            return null;
+        }
+        if (!tabular && "Schema".equalsIgnoreCase(content)) {
+            return org.eclipse.daanse.xmla.model.mddataset.MdDatasetFactory.eINSTANCE.createMdDataset();
+        }
         Cube cube = query.getCube();
         // A writeback session's pending values take part in every query of that
         // session. Without one, the query gets a scenario of its own that nothing
@@ -376,11 +389,18 @@ public class OlapExecute {
 
             // Format=Native/Multidimensional answers a dataset; Tabular flattens to a
             // rowset.
-            if (properties != null && properties.getFormat() != null
-                    && "Tabular".equalsIgnoreCase(properties.getFormat())) {
+            if (tabular) {
                 return applyContent(TabularResults.fromCellSet(cellSet, schemaIncluded(properties)), properties);
             }
-            return CellSetToMdDataset.toMdDataset(cellSet);
+            Long optimizeResponse = properties == null ? null : properties.getDbpropMsmdOptimizeResponse();
+            org.eclipse.daanse.xmla.model.mddataset.MdDataset dataset = CellSetToMdDataset.toMdDataset(cellSet,
+                    optimizeResponse == null ? 0L : optimizeResponse);
+            if ("Metadata".equalsIgnoreCase(content)) {
+                // the OlapInfo, the slicer's included, without the axes and the cells
+                dataset.setAxes(null);
+                dataset.setCellData(null);
+            }
+            return dataset;
         });
     }
 
@@ -585,6 +605,21 @@ public class OlapExecute {
 
     // --- the rowset-answering kinds
     // -----------------------------------------------------
+
+    /** The values of the Content property ([MS-SSAS] 3.1.4.2.2.1.2.1), taken in any case. */
+    private static final java.util.Set<String> CONTENT_VALUES = java.util.Set.of("none", "schema", "data",
+            "schemadata", "metadata");
+
+    /**
+     * Refuses a Content value the specification does not name, the empty one included, as the parser of Analysis
+     * Services refuses it. {@code DataIncludeDefaultSlicer} and {@code DataOmitDefaultSlicer} are no values of it.
+     */
+    static void checkContent(PropertyList properties) {
+        String content = properties == null ? null : properties.getContent();
+        if (content != null && !CONTENT_VALUES.contains(content.toLowerCase(Locale.ROOT))) {
+            throw org.eclipse.daanse.xmla.api.XmlaRefusedException.invalidPropertyValue("Content", content);
+        }
+    }
 
     /**
      * The Content property decides whether the inline schema travels with the rows.
