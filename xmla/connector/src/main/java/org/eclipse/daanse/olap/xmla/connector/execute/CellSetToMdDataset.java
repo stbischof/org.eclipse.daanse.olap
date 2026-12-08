@@ -43,6 +43,7 @@ import org.eclipse.daanse.olap.api.result.IDaanseOlap4jProperty;
 import org.eclipse.daanse.olap.api.result.Position;
 import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.xmla.api.OptimizeResponse;
 import org.eclipse.daanse.xmla.model.io.ElementNames;
 import org.eclipse.daanse.xmla.model.io.ValueInfo;
 import org.eclipse.daanse.xmla.model.mddataset.Axes;
@@ -146,12 +147,30 @@ public final class CellSetToMdDataset {
 
     /** The whole dataset: OlapInfo, axes with slicer, cells. */
     public static MdDataset toMdDataset(CellSet cellSet) {
+        return toMdDataset(cellSet, 0L);
+    }
+
+    /**
+     * The whole dataset, shaped by the bits of DbpropMsmdOptimizeResponse the client sent.
+     *
+     * @param optimizeResponse the bits; 0 when the client sent none
+     */
+    public static MdDataset toMdDataset(CellSet cellSet, long optimizeResponse) {
         List<String> queryCellPropertyNames = queryCellPropertyNames(cellSet);
         Optional<List<Member>> slicer = slicerMembers(cellSet);
+        // the slicer holds no information: an AxisInfo without hierarchies and an Axis with an empty set of tuples,
+        // as Analysis Services writes it
+        if (OptimizeResponse.asks(optimizeResponse, OptimizeResponse.EMPTY_SLICER_AXIS)) {
+            slicer = slicer.map(members -> List.of());
+        }
 
         MdDataset dataset = FACTORY.createMdDataset();
         dataset.setOlapInfo(olapInfo(cellSet, queryCellPropertyNames, slicer));
-        dataset.setAxes(axes(cellSet, slicer));
+        Axes axes = axes(cellSet, slicer);
+        if (OptimizeResponse.asks(optimizeResponse, OptimizeResponse.AXIS_NORMALIZATION)) {
+            normalise(axes);
+        }
+        dataset.setAxes(axes);
         dataset.setCellData(cellData(cellSet, queryCellPropertyNames));
         return dataset;
     }
@@ -289,16 +308,35 @@ public final class CellSetToMdDataset {
             Axis slicerAxis = FACTORY.createAxis();
             slicerAxis.setName(SLICER_AXIS);
             TuplesType tuples = FACTORY.createTuplesType();
-            TupleType tuple = FACTORY.createTupleType();
-            List<Property> props = props(cellSet.getFilterAxis().getAxisMetaData());
-            for (Member member : members) {
-                tuple.getMember().add(slicerMember(member, props));
+            // an empty slicer is an empty set of tuples, not a set of one empty tuple
+            if (!members.isEmpty()) {
+                TupleType tuple = FACTORY.createTupleType();
+                List<Property> props = props(cellSet.getFilterAxis().getAxisMetaData());
+                for (Member member : members) {
+                    tuple.getMember().add(slicerMember(member, props));
+                }
+                tuples.getTuple().add(tuple);
             }
-            tuples.getTuple().add(tuple);
             slicerAxis.getSetType().add(tuples);
             axesResult.getAxis().add(slicerAxis);
         });
         return axesResult;
+    }
+
+    /**
+     * Every set of tuples of more than one hierarchy as a NormTupleSet, as Analysis Services writes it for bit 0x01:
+     * the axes and the slicer alike. A set of one hierarchy and an empty one stay Tuples.
+     */
+    private static void normalise(Axes axes) {
+        for (Axis axis : axes.getAxis()) {
+            List<org.eclipse.daanse.xmla.model.mddataset.SetType> sets = axis.getSetType();
+            for (int index = 0; index < sets.size(); index++) {
+                if (sets.get(index) instanceof TuplesType tuples && !tuples.getTuple().isEmpty()
+                        && tuples.getTuple().getFirst().getMember().size() > 1) {
+                    sets.set(index, org.eclipse.daanse.xmla.model.io.NormalisedAxes.normalised(tuples));
+                }
+            }
+        }
     }
 
     private static Axis axis(CellSet cellSet, CellSetAxis axis, List<Property> props, String name) {
