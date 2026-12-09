@@ -48,7 +48,8 @@ import org.eclipse.emf.ecore.EObject;
  * from category over subcategory to a hidden code, each also on its own; a store dimension with a geography and a
  * format that is not part of it; a version without an All member and a currency whose default is not the All
  * member. Four measure groups reach different dimensions: sales, goals by year, stock that ignores no unrelated
- * dimension, and a budget per version and currency.
+ * dimension, and a budget per version and currency. Two calculated measures: a margin that says it belongs to the
+ * sales, and the revenue per goal, which says nothing.
  */
 public final class ShopWorld implements AutoCloseable {
 
@@ -111,6 +112,9 @@ public final class ShopWorld implements AutoCloseable {
                         })
                         .measure("Budget", "Budget", m -> {
                         })
+                        .calculatedMember("Margin", "[Measures].[Revenue] * 0.2",
+                                m -> m.property("ASSOCIATED_MEASURE_GROUP", "'Sales'"))
+                        .calculatedMember("Revenue per Goal", "[Measures].[Revenue] / [Measures].[Goal]")
                         .measureGroup("Sales", g -> g.dimension("Ordered").dimension("Paid").dimension("Product")
                                 .dimension("Store"))
                         .measureGroup("Goal", g -> g.dimension("Ordered", "Year").dimension("Store"))

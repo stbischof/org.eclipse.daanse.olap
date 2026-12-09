@@ -619,6 +619,7 @@ public class MdSchemaDiscover {
             }
         }
 
+        List<String> groups = measureGroupsOf(cube);
         Level measuresLevel = measuresHierarchy.getLevels().getFirst();
         List<Member> members = reader.getLevelMembers(measuresLevel, true);
         for (Member member : members) {
@@ -629,14 +630,34 @@ public class MdSchemaDiscover {
                 continue;
             }
             EObject row = measureRow(catalogName, cube.getName(), member.isCalculated() ? null : levelList.toString(),
-                    member);
+                    member, shownGroupOf(member, cube, groups));
             if (row != null) {
                 result.add(row);
             }
         }
     }
 
-    private static EObject measureRow(String catalogName, String cubeName, String levelList, Member member) {
+    /**
+     * The group a client is shown a measure with. A stored measure is read with its group. A calculated measure
+     * belongs to the group it names as ASSOCIATED_MEASURE_GROUP; one that names none belongs to the one group of a
+     * cube that has one, and to none where there are several.
+     */
+    private static Optional<String> shownGroupOf(Member measure, Cube cube, List<String> groups) {
+        if (!measure.isCalculated()) {
+            return Optional.of(groupOf(measure, cube));
+        }
+        Object said = measure.getPropertyValue(ASSOCIATED_MEASURE_GROUP);
+        if (said != null && groups.contains(said.toString())) {
+            return Optional.of(said.toString());
+        }
+        return groups.size() == 1 ? Optional.of(groups.getFirst()) : Optional.empty();
+    }
+
+    /** The member property by which a calculated measure names its group, as in Analysis Services. */
+    private static final String ASSOCIATED_MEASURE_GROUP = "ASSOCIATED_MEASURE_GROUP";
+
+    private static EObject measureRow(String catalogName, String cubeName, String levelList, Member member,
+            Optional<String> group) {
         Boolean visible = (Boolean) member.getPropertyValue(Property.StandardMemberProperty.$visible.getName());
         if (visible == null) {
             visible = Boolean.TRUE;
@@ -680,7 +701,11 @@ public class MdSchemaDiscover {
         if (levelList != null) {
             row.setLevelsList(levelList);
         }
-        row.setMeasureGroupName(cubeName);
+        // a calculated measure shows its formula, as the engine read it
+        if (member.isCalculated() && member.getExpression() != null) {
+            row.setExpression(org.eclipse.daanse.olap.common.Util.unparse(member.getExpression()));
+        }
+        group.ifPresent(row::setMeasureGroupName);
         row.setMeasureDisplayFolder(displayFolder);
         if (formatString != null) {
             row.setDefaultFormatString(formatString);
@@ -689,10 +714,13 @@ public class MdSchemaDiscover {
     }
 
     /**
-     * MDMEASURE_AGGR_*: 1 sum, 2 count, 3 min, 4 max, 5 avg, 8 distinct count, 0
+     * MDMEASURE_AGGR_*: 1 sum, 2 count, 3 min, 4 max, 5 avg, 8 distinct count, 127 calculated, 0
      * unknown.
      */
     private static int aggregator(Member member) {
+        if (member.isCalculated()) {
+            return 127;
+        }
         if (member instanceof StoredMeasure storedMeasure) {
             String function = storedMeasure.getAggregateFunction();
             if (function != null) {
@@ -719,34 +747,72 @@ public class MdSchemaDiscover {
         return 0;
     }
 
-    // --- MDSCHEMA_MEASUREGROUPS: one group per cube, named like it ---
+    // --- MDSCHEMA_MEASUREGROUPS: one row per measure group ---
 
     public List<EObject> measureGroups(RestrictionValues restrictions, XmlaRequest caller) {
         Optional<String> catalogName = restrictions.value("CATALOG_NAME").or(restrictions::catalogProperty);
         Optional<String> cubeName = restrictions.value("CUBE_NAME");
+        Optional<String> measureGroupName = restrictions.value("MEASUREGROUP_NAME");
 
         List<EObject> result = new ArrayList<>();
         for (Catalog catalog : DiscoverScope.catalogs(contexts, catalogName, caller)) {
             for (Cube cube : filterByName(accessibleCubes(catalog, caller), cubeName)) {
-                MdschemaMeasuregroupsRow row = FACTORY.createMdschemaMeasuregroupsRow();
-                row.setCatalogName(catalog.getName());
-                row.setCubeName(cube.getName());
-                row.setMeasureGroupName(cube.getName());
-                row.setDescription("");
-                // One group per cube here, so the cube's own answer is the group's.
-                row.setIsWriteEnabled(cube.isWriteEnabled());
-                row.setMeasureGroupCaption(cube.getName());
-                result.add(row);
+                for (String group : measureGroupsOf(cube)) {
+                    if (measureGroupName.isPresent() && !measureGroupName.get().equals(group)) {
+                        continue;
+                    }
+                    MdschemaMeasuregroupsRow row = FACTORY.createMdschemaMeasuregroupsRow();
+                    row.setCatalogName(catalog.getName());
+                    row.setCubeName(cube.getName());
+                    row.setMeasureGroupName(group);
+                    row.setDescription("");
+                    row.setIsWriteEnabled(cube.isWriteEnabled());
+                    row.setMeasureGroupCaption(group);
+                    result.add(row);
+                }
             }
         }
         return result;
     }
 
+    /**
+     * The measure groups of a cube, in the order its stored measures name them. A cube whose measures name no group
+     * is the one group there is, named like the cube.
+     */
+    private static List<String> measureGroupsOf(Cube cube) {
+        List<String> groups = new ArrayList<>();
+        for (Member measure : storedMeasuresOf(cube)) {
+            String group = groupOf(measure, cube);
+            if (!groups.contains(group)) {
+                groups.add(group);
+            }
+        }
+        return groups.isEmpty() ? List.of(cube.getName()) : groups;
+    }
+
+    /** The stored measures of a cube, without the calculated ones it defines. */
+    private static List<Member> storedMeasuresOf(Cube cube) {
+        List<Member> measures = cube.getMeasures();
+        return measures == null ? List.of() : measures.stream().filter(measure -> !measure.isCalculated()).toList();
+    }
+
+    /** The group a stored measure is read with: the one it names, else the cube's. */
+    private static String groupOf(Member measure, Cube cube) {
+        return measure instanceof org.eclipse.daanse.olap.api.element.Measure stored
+                ? stored.measureGroup().orElse(cube.getName())
+                : cube.getName();
+    }
+
     // --- MDSCHEMA_MEASUREGROUP_DIMENSIONS ---
 
+    /**
+     * One row per measure group and dimension the group relates to, as Analysis Services answers it: a dimension the
+     * facts of the group carry no coordinate for is no dimension of the group, and the measures are none either.
+     */
     public List<EObject> measureGroupDimensions(RestrictionValues restrictions, XmlaRequest caller) {
         Optional<String> catalogName = restrictions.value("CATALOG_NAME").or(restrictions::catalogProperty);
         Optional<String> cubeName = restrictions.value("CUBE_NAME");
+        Optional<String> measureGroupName = restrictions.value("MEASUREGROUP_NAME");
         Optional<String> dimensionUniqueName = restrictions.value("DIMENSION_UNIQUE_NAME");
 
         List<EObject> result = new ArrayList<>();
@@ -754,26 +820,87 @@ public class MdSchemaDiscover {
             List<Cube> cubes = accessibleCubes(catalog, caller);
             for (Cube cube : filterByName(cubes, cubeName)) {
                 List<? extends Dimension> dimensions = cube.getDimensions() == null ? List.of() : cube.getDimensions();
-                for (Dimension dimension : dimensions) {
-                    if (dimensionUniqueName.isPresent()
-                            && !dimensionUniqueName.get().equals(dimension.getUniqueName())) {
+                for (String group : measureGroupsOf(cube)) {
+                    if (measureGroupName.isPresent() && !measureGroupName.get().equals(group)) {
                         continue;
                     }
-                    MdschemaMeasuregroupDimensionsRow row = FACTORY.createMdschemaMeasuregroupDimensionsRow();
-                    row.setCatalogName(catalog.getName());
-                    row.setCubeName(cube.getName());
-                    row.setMeasureGroupName(cube.getName());
-                    row.setMeasureGroupCardinality("ONE");
-                    row.setDimensionUniqueName(dimension.getUniqueName());
-                    row.setDimensionCardinality("MANY");
-                    row.setDimensionIsVisible(dimension.isVisible());
-                    row.setDimensionIsFactDimension(Boolean.FALSE);
-                    row.setDimensionGranularity("");
-                    result.add(row);
+                    List<org.eclipse.daanse.olap.api.element.Measure> measures = measuresOfGroup(cube, group);
+                    for (Dimension dimension : dimensions) {
+                        if (dimension.isMeasures() || (dimensionUniqueName.isPresent()
+                                && !dimensionUniqueName.get().equals(dimension.getUniqueName()))) {
+                            continue;
+                        }
+                        // a group of no stored measure - a cube that names none - relates to every dimension
+                        Optional<org.eclipse.daanse.olap.api.element.Measure> varying = measures.stream()
+                                .filter(measure -> measure.varies(dimension)).findFirst();
+                        if (varying.isEmpty() && !measures.isEmpty()) {
+                            continue;
+                        }
+                        MdschemaMeasuregroupDimensionsRow row = FACTORY.createMdschemaMeasuregroupDimensionsRow();
+                        row.setCatalogName(catalog.getName());
+                        row.setCubeName(cube.getName());
+                        row.setMeasureGroupName(group);
+                        // a star: many facts for a member, one member for a fact; a dimension of the facts
+                        // themselves has one fact for a member
+                        boolean ofTheFacts = dimension.isFactDimension();
+                        row.setMeasureGroupCardinality(ofTheFacts ? "ONE" : "MANY");
+                        row.setDimensionUniqueName(dimension.getUniqueName());
+                        row.setDimensionCardinality("ONE");
+                        row.setDimensionIsVisible(dimension.isVisible());
+                        row.setDimensionIsFactDimension(ofTheFacts);
+                        row.setDimensionGranularity(granularityOf(varying, dimension));
+                        result.add(row);
+                    }
                 }
             }
         }
         return result;
+    }
+
+    /**
+     * Where the facts of a group reach a dimension, named as Analysis Services names it: the unique name of the
+     * attribute hierarchy of that level, the hierarchy whose one level it is. A level without such a hierarchy is
+     * named itself. A group that names no level reaches the lowest level of the dimension's first hierarchy.
+     */
+    private static String granularityOf(Optional<org.eclipse.daanse.olap.api.element.Measure> measure,
+            Dimension dimension) {
+        Optional<Level> level = measure.flatMap(stored -> stored.granularityIn(dimension))
+                .or(() -> lowestLevelOf(dimension));
+        return level.map(reached -> attributeHierarchyOf(dimension, reached).map(Hierarchy::getUniqueName)
+                .orElse(reached.getUniqueName())).orElse("");
+    }
+
+    private static Optional<Level> lowestLevelOf(Dimension dimension) {
+        List<? extends Hierarchy> hierarchies = dimension.getHierarchies();
+        if (hierarchies == null || hierarchies.isEmpty() || hierarchies.getFirst().getLevels() == null
+                || hierarchies.getFirst().getLevels().isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(hierarchies.getFirst().getLevels().getLast());
+    }
+
+    /** The hierarchy of the dimension whose one level below All bears the level's name. */
+    private static Optional<Hierarchy> attributeHierarchyOf(Dimension dimension, Level level) {
+        for (Hierarchy hierarchy : dimension.getHierarchies()) {
+            List<? extends Level> own = hierarchy.getLevels() == null ? List.of()
+                    : hierarchy.getLevels().stream().filter(candidate -> !candidate.isAll()).toList();
+            if (own.size() == 1 && own.getFirst().getName().equals(level.getName())) {
+                return Optional.of(hierarchy);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The stored measures of a cube read with that group. */
+    private static List<org.eclipse.daanse.olap.api.element.Measure> measuresOfGroup(Cube cube, String group) {
+        List<org.eclipse.daanse.olap.api.element.Measure> measures = new ArrayList<>();
+        for (Member measure : storedMeasuresOf(cube)) {
+            if (measure instanceof org.eclipse.daanse.olap.api.element.Measure stored
+                    && groupOf(measure, cube).equals(group)) {
+                measures.add(stored);
+            }
+        }
+        return measures;
     }
 
     // --- MDSCHEMA_MEMBERS, ported from Utils.getMdSchemaMembersResponseRow ---
