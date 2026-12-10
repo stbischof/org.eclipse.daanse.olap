@@ -25,11 +25,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * A group reaches a regular dimension as a star does: many facts for one member, one member for a fact. Analysis
- * Services answers that as MEASUREGROUP_CARDINALITY MANY and DIMENSION_CARDINALITY ONE, and a dimension of the
- * facts themselves as ONE and ONE.
+ * A group reaches a dimension by one key of its facts: MEASUREGROUP_CARDINALITY ONE and DIMENSION_CARDINALITY MANY,
+ * for a regular dimension and for a dimension of the facts themselves alike.
  */
-class TheCardinalitiesAreThoseOfAStarTest {
+class TheCardinalitiesOfAGroupAreOneAndManyTest {
 
     private static ShopWorld shop;
 
@@ -44,15 +43,15 @@ class TheCardinalitiesAreThoseOfAStarTest {
     }
 
     @Test
-    void aRegularDimensionIsManyToOne() {
+    void aRegularDimensionIsOneAndMany() {
         List<MdschemaMeasuregroupDimensionsRow> rows = shop
                 .discover("MDSCHEMA_MEASUREGROUP_DIMENSIONS", Map.of("CUBE_NAME", ShopWorld.CUBE)).stream()
                 .map(MdschemaMeasuregroupDimensionsRow.class::cast).toList();
 
         assertThat(rows).isNotEmpty().allSatisfy(row -> {
             String which = row.getMeasureGroupName() + " " + row.getDimensionUniqueName();
-            assertThat(row.getMeasureGroupCardinality()).as("MEASUREGROUP_CARDINALITY of " + which).isEqualTo("MANY");
-            assertThat(row.getDimensionCardinality()).as("DIMENSION_CARDINALITY of " + which).isEqualTo("ONE");
+            assertThat(row.getMeasureGroupCardinality()).as("MEASUREGROUP_CARDINALITY of " + which).isEqualTo("ONE");
+            assertThat(row.getDimensionCardinality()).as("DIMENSION_CARDINALITY of " + which).isEqualTo("MANY");
             assertThat(row.getDimensionIsFactDimension()).as("DIMENSION_IS_FACT_DIMENSION of " + which).isFalse();
         });
     }

@@ -361,8 +361,8 @@ class MdSchemaDiscoverTest {
         MdschemaMeasuregroupDimensionsRow row = (MdschemaMeasuregroupDimensionsRow) rows.get(0);
         assertThat(row.getCatalogName()).isEqualTo("schema2Name");
         assertThat(row.getCubeName()).isEqualTo("cube1Name");
-        assertThat(row.getMeasureGroupCardinality()).isEqualTo("MANY");
-        assertThat(row.getDimensionCardinality()).isEqualTo("ONE");
+        assertThat(row.getMeasureGroupCardinality()).isEqualTo("ONE");
+        assertThat(row.getDimensionCardinality()).isEqualTo("MANY");
         assertThat(row.getDimensionUniqueName()).isEqualTo("dimension1UniqueName");
         MdschemaMeasuregroupDimensionsRow last = (MdschemaMeasuregroupDimensionsRow) rows.get(3);
         assertThat(last.getCubeName()).isEqualTo("cube2Name");

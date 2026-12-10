@@ -840,14 +840,13 @@ public class MdSchemaDiscover {
                         row.setCatalogName(catalog.getName());
                         row.setCubeName(cube.getName());
                         row.setMeasureGroupName(group);
-                        // a star: many facts for a member, one member for a fact; a dimension of the facts
-                        // themselves has one fact for a member
-                        boolean ofTheFacts = dimension.isFactDimension();
-                        row.setMeasureGroupCardinality(ofTheFacts ? "ONE" : "MANY");
+                        // ONE and MANY for every dimension a group reaches by one key, a dimension of the facts
+                        // themselves too
+                        row.setMeasureGroupCardinality("ONE");
                         row.setDimensionUniqueName(dimension.getUniqueName());
-                        row.setDimensionCardinality("ONE");
+                        row.setDimensionCardinality("MANY");
                         row.setDimensionIsVisible(dimension.isVisible());
-                        row.setDimensionIsFactDimension(ofTheFacts);
+                        row.setDimensionIsFactDimension(dimension.isFactDimension());
                         row.setDimensionGranularity(granularityOf(varying, dimension));
                         result.add(row);
                     }
