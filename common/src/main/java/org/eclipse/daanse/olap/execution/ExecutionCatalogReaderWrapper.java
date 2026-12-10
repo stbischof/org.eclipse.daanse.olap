@@ -234,6 +234,12 @@ public class ExecutionCatalogReaderWrapper implements CatalogReader {
     }
 
     @Override
+    public List<Member> getLevelMembersCalled(Level level, String text, boolean caption) {
+        return ExecutionContext.where(execution.asContext(),
+                () -> delegate.getLevelMembersCalled(level, text, caption));
+    }
+
+    @Override
     public List<Member> getLevelMembers(Level level, boolean includeCalculated, Evaluator context) {
         return ExecutionContext.where(execution.asContext(), () -> delegate.getLevelMembers(level, includeCalculated, context));
     }

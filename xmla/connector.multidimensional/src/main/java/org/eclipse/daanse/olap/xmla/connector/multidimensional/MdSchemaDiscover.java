@@ -916,6 +916,9 @@ public class MdSchemaDiscover {
         Optional<String> treeOp = restrictions.value("TREE_OP");
         Predicate<Member> called = calledBy(restrictions.value("MEMBER_NAME"), restrictions.value("MEMBER_CAPTION"),
                 restrictions.value("MEMBER_TYPE"));
+        // the members of a level are read by that name, or caption, alone; the predicate then checks both
+        Optional<NamedBy> namedBy = restrictions.value("MEMBER_NAME").map(name -> new NamedBy(name, false))
+                .or(() -> restrictions.value("MEMBER_CAPTION").map(caption -> new NamedBy(caption, true)));
 
         // every combination is answered, the cube or the catalog alone included, and nothing is cut short; only
         // TREE_OP without a member and without anything else that names members answers no rows
@@ -935,7 +938,7 @@ public class MdSchemaDiscover {
                 membersOfCube(reader, catalog.getName(), cube, dimensionUniqueName, hierarchyUniqueName,
                         levelUniqueName, levelNumber, called.and(member -> memberUniqueName
                                 .map(name -> name.equals(member.getUniqueName())).orElse(true)),
-                        result);
+                        namedBy, result);
             }
         }
         return result;
@@ -1020,15 +1023,25 @@ public class MdSchemaDiscover {
         }
     }
 
+    /** The name, or caption, a request for members names its members by. */
+    private record NamedBy(String text, boolean caption) {
+    }
+
+    /** The members of a level; where the request names them, only those it names, read without the others. */
+    private static List<Member> levelMembers(CatalogReader reader, Level level, Optional<NamedBy> namedBy) {
+        return namedBy.isPresent() ? reader.getLevelMembersCalled(level, namedBy.get().text(), namedBy.get().caption())
+                : reader.getLevelMembers(level, true);
+    }
+
     /** The members the role may see, of the levels, hierarchies and dimensions the restrictions name. */
     private static void membersOfCube(CatalogReader reader, String catalogName, Cube cube,
             Optional<String> dimensionUniqueName, Optional<String> hierarchyUniqueName,
             Optional<String> levelUniqueName, Optional<String> levelNumber, Predicate<Member> wanted,
-            List<EObject> result) {
+            Optional<NamedBy> namedBy, List<EObject> result) {
         if (levelUniqueName.isPresent()) {
             Level level = lookupLevel(reader, cube, levelUniqueName.get());
             if (level != null) {
-                membersOfLevelList(catalogName, cube, reader.getLevelMembers(level, true), wanted, result);
+                membersOfLevelList(catalogName, cube, levelMembers(reader, level, namedBy), wanted, result);
             }
             return;
         }
@@ -1040,19 +1053,19 @@ public class MdSchemaDiscover {
                 if (hierarchyUniqueName.isPresent() && !hierarchyUniqueName.get().equals(hierarchy.getUniqueName())) {
                     continue;
                 }
-                membersOfHierarchy(reader, catalogName, cube, hierarchy, levelNumber, wanted, result);
+                membersOfHierarchy(reader, catalogName, cube, hierarchy, levelNumber, wanted, namedBy, result);
             }
         }
     }
 
     /** The members of a hierarchy, level by level, or of one depth of it. */
     private static void membersOfHierarchy(CatalogReader reader, String catalogName, Cube cube, Hierarchy hierarchy,
-            Optional<String> levelNumber, Predicate<Member> wanted, List<EObject> result) {
+            Optional<String> levelNumber, Predicate<Member> wanted, Optional<NamedBy> namedBy, List<EObject> result) {
         List<? extends Level> levels = hierarchy.getLevels() == null ? List.of() : hierarchy.getLevels();
         if (levelNumber.isPresent()) {
             int number = Integer.parseInt(levelNumber.get().trim());
             if (number >= 0 && number < levels.size()) {
-                membersOfLevelList(catalogName, cube, reader.getLevelMembers(levels.get(number), true), wanted,
+                membersOfLevelList(catalogName, cube, levelMembers(reader, levels.get(number), namedBy), wanted,
                         result);
             }
             return;
@@ -1060,7 +1073,7 @@ public class MdSchemaDiscover {
         // each member once, at the first level that lists it
         java.util.Set<String> listed = new java.util.HashSet<>();
         for (Level level : levels) {
-            membersOfLevelList(catalogName, cube, reader.getLevelMembers(level, true),
+            membersOfLevelList(catalogName, cube, levelMembers(reader, level, namedBy),
                     wanted.and(member -> listed.add(member.getUniqueName())), result);
         }
     }

@@ -153,6 +153,19 @@ public final class MemberTrace implements MemberSource, Invalidation.Aware {
         return source.levelCardinality(level);
     }
 
+    @Override
+    public OptionalLong memberCount(LevelRef level) {
+        return source.memberCount(level);
+    }
+
+    @Override
+    public Optional<List<PlacedMember>> levelMembersCalled(LevelRef level, String text, boolean caption,
+            QueryContext context) {
+        Optional<List<PlacedMember>> answer = source.levelMembersCalled(level, text, caption, context);
+        return written(Ask.LEVEL_MEMBERS, LoadTrace.level(level) + " called " + text,
+                answer.map(List::size).orElse(-1), answer);
+    }
+
     private <T> T written(Ask ask, String about, int delivered, T answer) {
         synchronized (calls) {
             calls.add(new Call(calls.size() + 1, ask, about, delivered));

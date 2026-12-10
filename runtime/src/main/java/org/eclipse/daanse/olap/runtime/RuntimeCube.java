@@ -425,6 +425,14 @@ public class RuntimeCube extends CubeBase {
     @Override
     public int getLevelCardinality(org.eclipse.daanse.olap.api.element.Level level,
             boolean approximate, boolean materialize) {
+        if (approximate && level instanceof RuntimeLevel runtime && !runtime.membersRead()
+                && runtime.getHierarchy() instanceof RuntimeHierarchy hierarchy && hierarchy.loader() != null) {
+            // a level not read yet is counted by the source, where it can; reading it would fetch every member
+            java.util.OptionalLong counted = hierarchy.loader().memberCount(runtime);
+            if (counted.isPresent()) {
+                return (int) Math.min(Integer.MAX_VALUE, counted.getAsLong());
+            }
+        }
         return level.getMembers().size();
     }
 
