@@ -368,6 +368,15 @@ public interface CatalogReader {
      */
     List<Member> getLevelMembers(Level level, boolean includeCalculated);
 
+
+    /**
+     * The catalog's knowledge as this reader's role sees it: what is about elements it sees, what lies in a vocabulary
+     * bound to elements it sees, and the sections of what it sees; relations only to what it sees
+     * ({@link org.eclipse.daanse.olap.knowledge.CatalogKnowledge#seenBy}). A reader that knows no role gives the whole.
+     */
+    default org.eclipse.daanse.olap.knowledge.CatalogKnowledge getKnowledge() {
+        return getCatalog().getKnowledge();
+    }
     List<Member> getLevelMembers(Level level, boolean includeCalculated, Evaluator context);
 
     /**

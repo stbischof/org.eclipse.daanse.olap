@@ -332,4 +332,9 @@ public class ExecutionCatalogReaderWrapper implements CatalogReader {
     public List<? extends DatabaseSchema> getDatabaseSchemas() {
         return ExecutionContext.where(execution.asContext(), () -> delegate.getDatabaseSchemas());
     }
+
+    @Override
+    public org.eclipse.daanse.olap.knowledge.CatalogKnowledge getKnowledge() {
+        return ExecutionContext.where(execution.asContext(), () -> delegate.getKnowledge());
+    }
 }

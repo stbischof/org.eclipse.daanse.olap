@@ -38,6 +38,11 @@ import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.M
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.MdschemaFunctionsProvider;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.MdschemaHierarchiesProvider;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.MdschemaKpisProvider;
+import org.eclipse.daanse.olap.xmla.connector.rowset.provider.daanse.DaanseschemaDescriptionsProvider;
+import org.eclipse.daanse.olap.xmla.connector.rowset.provider.daanse.DaanseschemaGlossariesProvider;
+import org.eclipse.daanse.olap.xmla.connector.rowset.provider.daanse.DaanseschemaTermsProvider;
+import org.eclipse.daanse.olap.xmla.connector.rowset.provider.daanse.DaanseschemaTermRelationsProvider;
+import org.eclipse.daanse.olap.xmla.connector.rowset.provider.daanse.DaanseschemaConceptsProvider;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.MdschemaLevelsProvider;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.MdschemaMeasuregroupDimensionsProvider;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.MdschemaInputDatasourcesProvider;
@@ -136,6 +141,11 @@ public final class EmbeddedXmla {
         providers.put("MDSCHEMA_FUNCTIONS", new MdschemaFunctionsProvider());
         providers.put("MDSCHEMA_HIERARCHIES", new MdschemaHierarchiesProvider());
         providers.put("MDSCHEMA_KPIS", new MdschemaKpisProvider());
+        providers.put("DAANSESCHEMA_DESCRIPTIONS", new DaanseschemaDescriptionsProvider());
+        providers.put("DAANSESCHEMA_TERMS", new DaanseschemaTermsProvider());
+        providers.put("DAANSESCHEMA_GLOSSARIES", new DaanseschemaGlossariesProvider());
+        providers.put("DAANSESCHEMA_TERM_RELATIONS", new DaanseschemaTermRelationsProvider());
+        providers.put("DAANSESCHEMA_CONCEPTS", new DaanseschemaConceptsProvider());
         providers.put("MDSCHEMA_LEVELS", new MdschemaLevelsProvider());
         providers.put("MDSCHEMA_MEASUREGROUP_DIMENSIONS", new MdschemaMeasuregroupDimensionsProvider());
         providers.put("MDSCHEMA_INPUT_DATASOURCES", new MdschemaInputDatasourcesProvider());

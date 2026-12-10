@@ -25,37 +25,205 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * What is written about a catalog and its elements beyond their captions and descriptions: a handbook of texts,
- * documents outside, the parties responsible, the terms that name the elements in each language, and the concepts
- * behind the terms.
+ * What is written about a catalog and its elements beyond their captions: descriptions, also as the chapters and
+ * sections of a handbook, the terms that name the elements in each language, and the concepts behind the terms.
  *
- * <p>The knowledge holds facts: each text, term or concept once, and which element each is about ({@link About}).
- * What else belongs to an element follows from the facts by fixed ways ({@link #about(Target)}): the texts below a
- * text about the element, the synonyms, wider, narrower and related terms of a term about it, the concepts of such a
- * term and the other terms of those concepts. A reader of a model (such as one from CWM) gives the facts; the ways
- * are the engine's, the same for every source.
+ * <p>The knowledge holds facts: each description, term or concept once, and which element each is about
+ * ({@link About}). What else belongs to an element follows from the facts by fixed ways ({@link #about(Target)}): the
+ * descriptions below a description about the element, the synonyms, wider, narrower and related terms of a term
+ * about it, the concepts of such a term and the other terms of those concepts. A reader of a model (such as one from
+ * CWM) gives the facts; the ways are the engine's, the same for every source.
  *
- * @param texts     the texts; a text with a parent is a section of that text
- * @param documents documents kept elsewhere, by reference
- * @param parties   the parties responsible for elements
- * @param terms     the terms, each in one language
- * @param concepts  the meanings behind terms, without a language
- * @param abouts    which element each text, document, party, term or concept is about
+ * @param descriptions the descriptions; one with a parent is a section of that one
+ * @param terms        the terms, each in one language
+ * @param concepts     the meanings behind terms, without a language
+ * @param abouts       which element each description, term or concept is about
+ * @param containers   the business domains, taxonomies and glossaries the terms and concepts lie in
+ * @param bindings     which element of the catalog uses which container (a {@code Vocabulary} dependency)
+ * @param unbound      what a container no binding reaches counts as
+ * @param imports      the containers imported from a knowledge package and not yet taken in ({@link #importing})
  */
-public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<Party> parties, List<Term> terms,
-        List<Concept> concepts, List<About> abouts) {
+public record CatalogKnowledge(List<Description> descriptions, List<Term> terms, List<Concept> concepts,
+        List<About> abouts, List<Container> containers, List<Binding> bindings, Unbound unbound, List<Import> imports) {
 
     /** Knowing nothing. */
-    public static final CatalogKnowledge EMPTY = new CatalogKnowledge(List.of(), List.of(), List.of(), List.of(),
-            List.of(), List.of());
+    public static final CatalogKnowledge EMPTY = new CatalogKnowledge(List.of(), List.of(), List.of(),
+            List.of());
 
     public CatalogKnowledge {
-        texts = List.copyOf(texts);
-        documents = List.copyOf(documents);
-        parties = List.copyOf(parties);
+        descriptions = List.copyOf(descriptions);
         terms = List.copyOf(terms);
         concepts = List.copyOf(concepts);
         abouts = List.copyOf(abouts);
+        containers = List.copyOf(containers);
+        bindings = List.copyOf(bindings);
+        unbound = unbound == null ? Unbound.AUTO : unbound;
+        imports = List.copyOf(imports);
+    }
+
+    /** Knowledge that imports nothing. */
+    public CatalogKnowledge(List<Description> descriptions, List<Term> terms, List<Concept> concepts,
+            List<About> abouts, List<Container> containers, List<Binding> bindings, Unbound unbound) {
+        this(descriptions, terms, concepts, abouts, containers, bindings, unbound, List.of());
+    }
+
+    /** Knowledge without containers or bindings: everything counts as bound to the catalog. */
+    public CatalogKnowledge(List<Description> descriptions, List<Term> terms, List<Concept> concepts,
+            List<About> abouts) {
+        this(descriptions, terms, concepts, abouts, List.of(), List.of(), Unbound.AUTO);
+    }
+
+    /** What a container of terms or concepts is. */
+    public enum ContainerKind {
+        /** A business domain: the unit that carries a vocabulary in all its languages. */
+        DOMAIN,
+        /** A taxonomy of concepts. */
+        TAXONOMY,
+        /** A glossary of terms in one language. */
+        GLOSSARY
+    }
+
+    /**
+     * A business domain, taxonomy or glossary.
+     *
+     * @param parent       the container it lies in, by id; null for an outermost one
+     * @param items        the terms, concepts and descriptions that lie in it directly, by id
+     * @param licence      the licence its words are under, such as {@code CC-BY-4.0}; null where none is stated
+     * @param owner        the cube that owns it; null for the catalog. Whoever sees the owner sees the container, as
+     *                     through a binding
+     * @param importedFrom the knowledge package it was imported from; null for a container of the catalog's own
+     */
+    public record Container(String id, ContainerKind kind, String name, String language, String parent,
+            List<String> items, String licence, Target owner, String importedFrom) {
+        public Container {
+            java.util.Objects.requireNonNull(id, "id");
+            java.util.Objects.requireNonNull(kind, "kind");
+            items = List.copyOf(items);
+        }
+
+        /** A container the catalog owns, under no stated licence. */
+        public Container(String id, ContainerKind kind, String name, String language, String parent,
+                List<String> items) {
+            this(id, kind, name, language, parent, items, null, null, null);
+        }
+    }
+
+    /**
+     * A container imported from a knowledge package: owned there once, used here by the elements it is imported into.
+     *
+     * @param from      the knowledge package, by name
+     * @param container the container in it, by id
+     * @param into      the elements of this catalog that use it: whoever sees one of them sees the container
+     */
+    public record Import(String from, String container, List<Target> into) {
+        public Import {
+            java.util.Objects.requireNonNull(from, "from");
+            java.util.Objects.requireNonNull(container, "container");
+            into = List.copyOf(into);
+        }
+    }
+
+    /** A container used by an element of the catalog: whoever sees the element sees the container's vocabulary. */
+    public record Binding(String container, Target target) {
+    }
+
+    /** What a container no binding reaches counts as. */
+    public enum Unbound {
+        /** As bound to the catalog where the knowledge binds nothing at all; hidden once anything is bound. */
+        AUTO,
+        /** As bound to the catalog: whoever opens the catalog sees it. */
+        CATALOG,
+        /** Hidden. */
+        HIDDEN
+    }
+
+    /**
+     * The knowledge a caller sees who sees the elements {@code seen} accepts: an item about a seen element, an item
+     * in a container bound to a seen element or lying in such a container, and a section of a visible description.
+     * A relation (preferred, synonym, narrower, related, concept) never makes its target visible and is kept only
+     * between visible items; an item keeps only the seen elements it is about. A container no binding reaches counts
+     * as {@link #unbound()} says.
+     */
+    public CatalogKnowledge seenBy(java.util.function.Predicate<Target> seen) {
+        Map<String, Container> byId = new LinkedHashMap<>();
+        containers.forEach(container -> byId.put(container.id(), container));
+        boolean asCatalog = unbound == Unbound.CATALOG || unbound == Unbound.AUTO && bindings.isEmpty();
+        Set<String> reached = new HashSet<>();
+        Set<String> contained = new HashSet<>();
+        for (Container container : containers) {
+            contained.addAll(container.items());
+            boolean bound = false;
+            boolean boundSeen = false;
+            Set<String> walked = new HashSet<>();
+            for (Container up = container; up != null && walked.add(up.id()); up = byId.get(up.parent())) {
+                if (up.owner() != null) {
+                    bound = true;
+                    boundSeen |= seen.test(up.owner());
+                }
+                for (Binding binding : bindings) {
+                    if (binding.container().equals(up.id())) {
+                        bound = true;
+                        boundSeen |= seen.test(binding.target());
+                    }
+                }
+            }
+            if (bound ? boundSeen : asCatalog) {
+                reached.add(container.id());
+            }
+        }
+        Set<String> visible = new HashSet<>();
+        for (Container container : containers) {
+            if (reached.contains(container.id())) {
+                visible.addAll(container.items());
+            }
+        }
+        for (About about : abouts) {
+            if (seen.test(about.target())) {
+                visible.add(about.id());
+            }
+        }
+        if (asCatalog) {
+            // an item in no container that names no element counts as the catalog's; one that names elements is
+            // seen through them; a section is seen with its description
+            Set<String> naming = new HashSet<>();
+            abouts.forEach(about -> naming.add(about.id()));
+            Stream.of(descriptions.stream().filter(d -> d.parent() == null).map(Description::id),
+                    terms.stream().map(Term::id),
+                    concepts.stream().map(Concept::id))
+                    .flatMap(ids -> ids).filter(id -> !contained.contains(id) && !naming.contains(id))
+                    .forEach(visible::add);
+        }
+        // a section of a visible description is visible, down every level
+        boolean grown = true;
+        while (grown) {
+            grown = false;
+            for (Description d : descriptions) {
+                if (d.parent() != null && visible.contains(d.parent()) && visible.add(d.id())) {
+                    grown = true;
+                }
+            }
+        }
+        java.util.function.Predicate<String> shown = visible::contains;
+        List<Description> seenDescriptions = descriptions.stream().filter(d -> shown.test(d.id()))
+                .map(d -> new Description(d.id(), d.parent(), d.ordinal(), d.name(), d.type(),
+                        d.language(), d.body(), d.describes().stream().filter(shown).toList()))
+                .toList();
+        List<Term> seenTerms = terms.stream().filter(term -> shown.test(term.id()))
+                .map(term -> new Term(term.id(), term.text(), term.language(), term.glossary(), term.definition(),
+                        term.example(), term.usage(),
+                        term.preferred() != null && shown.test(term.preferred()) ? term.preferred() : null,
+                        term.abbreviation(), term.narrower().stream().filter(shown).toList(),
+                        term.related().stream().filter(shown).toList(), term.concepts().stream().filter(shown).toList()))
+                .toList();
+        List<Concept> seenConcepts = concepts.stream().filter(concept -> shown.test(concept.id()))
+                .map(concept -> new Concept(concept.id(), concept.name(), concept.definition(), concept.example(),
+                        concept.usage(), concept.taxonomyPath(), concept.related().stream().filter(shown).toList()))
+                .toList();
+        return new CatalogKnowledge(seenDescriptions, seenTerms, seenConcepts,
+                abouts.stream().filter(a -> shown.test(a.id()) && seen.test(a.target())).toList(),
+                containers.stream().filter(c -> reached.contains(c.id())).toList(),
+                bindings.stream().filter(b -> reached.contains(b.container()) && seen.test(b.target())).toList(),
+                unbound, imports.stream().filter(i -> i.into().stream().anyMatch(seen)).toList());
     }
 
     /** The kind of an element of a catalog that knowledge can be about. */
@@ -95,11 +263,13 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
         DIRECT,
         /** It is about a table or column the element is read from. */
         MAPPING,
-        /** It is a section of a text found for the element. */
+        /** It is a section of a description found for the element. */
         OWNER,
-        /** It is a synonym, a wider, narrower or related term of a term found, or a text about such a term. */
+        /** It is a synonym, a wider, narrower or related term of a term found, or a description about such a term. */
         TERM,
-        /** It is a concept of a term found, a related concept, another term of the concept, or a text about it. */
+        /**
+         * It is a concept of a term found, a related concept, another term of the concept, or a description about it.
+         */
         CONCEPT
     }
 
@@ -125,44 +295,28 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
 
     /** What kind of knowledge a find is. */
     public enum Kind {
-        TEXT, DOCUMENT, PARTY, TERM, CONCEPT
+        DESCRIPTION, TERM, CONCEPT
     }
 
     /**
-     * A text: a description, or a chapter or section of a handbook.
+     * A description of an element, or a chapter or section of a handbook (CWM {@code Description}).
      *
-     * @param parent    the text it is a section of, or null
+     * @param parent    the description it is a section of, or null
      * @param ordinal   its place among the sections of its parent
-     * @param type      what kind of text it is ({@code chapter}, {@code section}, {@code remark} ...), or null
+     * @param type      what kind it is ({@code chapter}, {@code section}, {@code remark} ...), or null
      * @param language  its language (BCP 47)
-     * @param describes the terms and concepts the text is about, by id
+     * @param describes the terms and concepts it is about, by id
      */
-    public record Text(String id, String parent, int ordinal, String name, String type, String language, String body,
-            List<String> describes) {
+    public record Description(String id, String parent, int ordinal, String name, String type, String language,
+            String body, List<String> describes) {
 
-        public Text {
+        public Description {
             describes = List.copyOf(describes);
         }
 
-        /** A text about elements only, not part of another. */
-        public Text(String id, String name, String type, String language, String body) {
+        /** A description about elements only, not part of another. */
+        public Description(String id, String name, String type, String language, String body) {
             this(id, null, 0, name, type, language, body, List.of());
-        }
-    }
-
-    /** A document kept elsewhere: a law, a ticket, a report, found at its reference. */
-    public record Document(String id, String name, String type, String reference) {
-    }
-
-    /** A way to reach someone; a part not known is null. */
-    public record Contact(String name, String email, String telephone, String url) {
-    }
-
-    /** A party responsible for elements, with what it is responsible for and how to reach it. */
-    public record Party(String id, String name, String responsibility, List<Contact> contacts) {
-
-        public Party {
-            contacts = List.copyOf(contacts);
         }
     }
 
@@ -235,9 +389,10 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
 
     /**
      * Everything that belongs to an element, each find once per way: what is told about it, the sections of the
-     * texts found, and from each term found its synonyms, its preferred term, wider, narrower and related terms, the
-     * texts about the term, its concepts, their related concepts, the other terms of those concepts and the texts
-     * about the concepts. The walk stops there: what a related term relates to is found by asking for that term.
+     * descriptions found, and from each term found its synonyms, its preferred term, wider, narrower and related
+     * terms, the descriptions about the term, its concepts, their related concepts, the other terms of those concepts
+     * and the descriptions about the concepts. The walk stops there: what a related term relates to is found by
+     * asking for that term.
      */
     public List<Found> about(Target target) {
         Index index = index();
@@ -257,8 +412,9 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
             add(finds, new Found(target, about.way(), kind, about.id(), termKind));
         }
         for (Found found : List.copyOf(finds.values())) {
-            if (found.kind() == Kind.TEXT) {
-                sections(index, found.id()).forEach(t -> add(finds, new Found(target, Way.OWNER, Kind.TEXT, t, null)));
+            if (found.kind() == Kind.DESCRIPTION) {
+                sections(index, found.id())
+                        .forEach(t -> add(finds, new Found(target, Way.OWNER, Kind.DESCRIPTION, t, null)));
             }
         }
         // a concept told about the element leads on as one reached through a term does
@@ -283,7 +439,7 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
             }
             term.narrower().forEach(n -> add(finds, new Found(target, Way.TERM, Kind.TERM, n, TermKind.NARROWER)));
             term.related().forEach(r -> add(finds, new Found(target, Way.TERM, Kind.TERM, r, TermKind.RELATED)));
-            describing(id).forEach(t -> add(finds, new Found(target, Way.TERM, Kind.TEXT, t, null)));
+            describing(id).forEach(t -> add(finds, new Found(target, Way.TERM, Kind.DESCRIPTION, t, null)));
             term.concepts().stream().filter(c -> !concepts.contains(c)).forEach(concepts::add);
         }
         for (String id : concepts) {
@@ -300,7 +456,7 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
                             other.preferred() == null ? TermKind.PREFERRED : synonymKind(other)));
                 }
             }
-            describing(id).forEach(t -> add(finds, new Found(target, Way.CONCEPT, Kind.TEXT, t, null)));
+            describing(id).forEach(t -> add(finds, new Found(target, Way.CONCEPT, Kind.DESCRIPTION, t, null)));
         }
         return List.copyOf(finds.values());
     }
@@ -308,7 +464,7 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
     /**
      * One thing wrong with the knowledge.
      *
-     * @param code    the code of the rule broken within the family {@code knowledge}, {@code K1} to {@code K10}
+     * @param code    the code of the rule broken within the family {@code knowledge}, {@code K1} to {@code K17}
      * @param message what is wrong
      */
     public record Problem(String code, String message) {
@@ -320,8 +476,8 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
      */
     public List<Problem> problems() {
         List<Problem> problems = new ArrayList<>();
-        Map<String, Long> counted = Stream.of(texts.stream().map(Text::id), documents.stream().map(Document::id),
-                parties.stream().map(Party::id), terms.stream().map(Term::id), concepts.stream().map(Concept::id))
+        Map<String, Long> counted = Stream.of(descriptions.stream().map(Description::id),
+                terms.stream().map(Term::id), concepts.stream().map(Concept::id))
                 .flatMap(s -> s)
                 .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()));
         counted.forEach((id, n) -> {
@@ -330,21 +486,22 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
             }
         });
         Index index = index();
-        for (Text text : texts) {
-            if (text.parent() != null && !index.texts.containsKey(text.parent())) {
+        for (Description d : descriptions) {
+            if (d.parent() != null && !index.descriptions.containsKey(d.parent())) {
                 problems.add(new Problem("K2",
-                        "the text " + text.id() + " is a section of " + text.parent() + ", which is no text"));
+                        "the description " + d.id() + " is a section of " + d.parent() + ", which is no description"));
             }
-            for (String described : text.describes()) {
+            for (String described : d.describes()) {
                 if (!index.terms.containsKey(described) && !index.concepts.containsKey(described)) {
                     problems.add(new Problem("K3",
-                            "the text " + text.id() + " describes " + described + ", which is no term or concept"));
+                            "the description " + d.id() + " describes " + described + ", which is no term or concept"));
                 }
             }
             Set<String> seen = new HashSet<>();
-            for (String up = text.id(); up != null && index.texts.containsKey(up); up = index.texts.get(up).parent()) {
+            for (String up = d.id(); up != null && index.descriptions.containsKey(up);
+                    up = index.descriptions.get(up).parent()) {
                 if (!seen.add(up)) {
-                    problems.add(new Problem("K4", "the text " + text.id() + " is a section of itself"));
+                    problems.add(new Problem("K4", "the description " + d.id() + " is a section of itself"));
                     break;
                 }
             }
@@ -378,14 +535,168 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
                         + about.id() + ", which is not there"));
             }
         }
+        Map<String, Container> byId = new LinkedHashMap<>();
+        containers.forEach(container -> byId.put(container.id(), container));
+        Set<String> items = new HashSet<>(index.descriptions.keySet());
+        items.addAll(index.terms.keySet());
+        items.addAll(index.concepts.keySet());
+        for (Container container : containers) {
+            if (container.parent() != null && !byId.containsKey(container.parent())) {
+                problems.add(new Problem("K13", "the container " + container.id() + " lies in " + container.parent()
+                        + ", which is no container"));
+            }
+            for (String item : container.items()) {
+                if (!items.contains(item)) {
+                    problems.add(new Problem("K13", "the container " + container.id() + " holds " + item
+                            + ", which is no description, term or concept"));
+                }
+            }
+        }
+        Set<String> bound = new HashSet<>();
+        for (Binding binding : bindings) {
+            if (!byId.containsKey(binding.container())) {
+                problems.add(new Problem("K12", "a binding names " + binding.container() + ", which is no container"));
+            } else {
+                bound.add(binding.container());
+            }
+        }
+        for (Container container : containers) {
+            Set<String> walked = new HashSet<>();
+            for (Container up = byId.get(container.parent()); up != null && walked.add(up.id());
+                    up = byId.get(up.parent())) {
+                if (bound.contains(container.id()) && bound.contains(up.id())) {
+                    problems.add(new Problem("K14", "the container " + container.id() + " is bound, and so is "
+                            + up.id() + " it lies in: the binding adds nothing"));
+                    break;
+                }
+            }
+        }
+        for (Container container : containers) {
+            boolean reached = false;
+            Set<String> walked = new HashSet<>();
+            for (Container up = container; up != null && walked.add(up.id()); up = byId.get(up.parent())) {
+                reached |= bound.contains(up.id()) || up.owner() != null;
+            }
+            if (!reached && (container.parent() == null || !byId.containsKey(container.parent()))) {
+                problems.add(new Problem("K15", "no binding reaches the container " + container.id() + " ("
+                        + container.name() + "): it counts as " + (unbound == Unbound.HIDDEN
+                                || unbound == Unbound.AUTO && !bindings.isEmpty() ? "hidden" : "bound to the catalog")));
+            }
+        }
+        for (Container container : containers) {
+            if (container.owner() != null && container.owner().type() != ElementType.CATALOG
+                    && container.owner().type() != ElementType.CUBE) {
+                problems.add(new Problem("K16", "the container " + container.id() + " is owned by "
+                        + container.owner().uniqueName() + ", which is neither the catalog nor a cube"));
+            }
+        }
+        for (Import open : imports) {
+            problems.add(new Problem("K17", "the container " + open.container() + " imported from " + open.from()
+                    + " is not there"));
+        }
         return problems;
     }
 
-    /** The texts below a text, depth first, each level in the order of its ordinals. */
+    /**
+     * The knowledge with its imports taken in: an imported container is copied from its knowledge package with the
+     * containers inside it and their terms, concepts and descriptions (sections included), marked as imported, bound
+     * to the elements it is imported into and lying in no container here. What the package says about its own
+     * elements is not copied. An id the catalog already uses is not copied again, so a container imported twice is
+     * bound twice. An import whose package or container is missing stays open ({@code K17}).
+     *
+     * @param packages the knowledge package of a name; null where there is none
+     */
+    public CatalogKnowledge importing(Function<String, CatalogKnowledge> packages) {
+        if (imports.isEmpty()) {
+            return this;
+        }
+        List<Description> newDescriptions = new ArrayList<>(descriptions);
+        List<Term> newTerms = new ArrayList<>(terms);
+        List<Concept> newConcepts = new ArrayList<>(concepts);
+        List<Container> newContainers = new ArrayList<>(containers);
+        List<Binding> newBindings = new ArrayList<>(bindings);
+        // containers have ids of their own: a domain may share its id with the description it holds
+        Set<String> used = new HashSet<>();
+        Stream.of(descriptions.stream().map(Description::id), terms.stream().map(Term::id),
+                concepts.stream().map(Concept::id)).flatMap(ids -> ids)
+                .forEach(used::add);
+        Set<String> usedContainers = new HashSet<>();
+        containers.stream().map(Container::id).forEach(usedContainers::add);
+        List<Import> open = new ArrayList<>();
+        for (Import wanted : imports) {
+            CatalogKnowledge source = packages.apply(wanted.from());
+            Container top = source == null ? null
+                    : source.containers().stream().filter(c -> c.id().equals(wanted.container())).findFirst()
+                            .orElse(null);
+            if (top == null) {
+                open.add(wanted);
+                continue;
+            }
+            wanted.into().forEach(target -> newBindings.add(new Binding(top.id(), target)));
+            List<Container> taken = new ArrayList<>();
+            Set<String> walked = new HashSet<>();
+            List<Container> next = new ArrayList<>(List.of(top));
+            while (!next.isEmpty()) {
+                Container container = next.removeFirst();
+                if (walked.add(container.id())) {
+                    taken.add(container);
+                    source.containers().stream().filter(c -> container.id().equals(c.parent())).forEach(next::add);
+                }
+            }
+            Set<String> items = new HashSet<>();
+            taken.forEach(container -> items.addAll(container.items()));
+            boolean grown = true;
+            while (grown) {
+                grown = false;
+                for (Description d : source.descriptions()) {
+                    if (d.parent() != null && items.contains(d.parent()) && items.add(d.id())) {
+                        grown = true;
+                    }
+                }
+            }
+            Set<String> known = new HashSet<>(used);
+            known.addAll(items);
+            java.util.function.Predicate<String> kept = known::contains;
+            for (Container container : taken) {
+                if (usedContainers.add(container.id())) {
+                    newContainers.add(new Container(container.id(), container.kind(), container.name(),
+                            container.language(), container == top ? null : container.parent(), container.items(),
+                            container.licence(), null, wanted.from()));
+                }
+            }
+            for (Description d : source.descriptions()) {
+                if (items.contains(d.id()) && used.add(d.id())) {
+                    newDescriptions.add(new Description(d.id(), d.parent(), d.ordinal(), d.name(), d.type(),
+                            d.language(), d.body(), d.describes().stream().filter(kept).toList()));
+                }
+            }
+            for (Term term : source.terms()) {
+                if (items.contains(term.id()) && used.add(term.id())) {
+                    newTerms.add(new Term(term.id(), term.text(), term.language(), term.glossary(), term.definition(),
+                            term.example(), term.usage(), term.preferred() != null && kept.test(term.preferred())
+                                    ? term.preferred() : null,
+                            term.abbreviation(), term.narrower().stream().filter(kept).toList(),
+                            term.related().stream().filter(kept).toList(),
+                            term.concepts().stream().filter(kept).toList()));
+                }
+            }
+            for (Concept concept : source.concepts()) {
+                if (items.contains(concept.id()) && used.add(concept.id())) {
+                    newConcepts.add(new Concept(concept.id(), concept.name(), concept.definition(),
+                            concept.example(), concept.usage(), concept.taxonomyPath(),
+                            concept.related().stream().filter(kept).toList()));
+                }
+            }
+        }
+        return new CatalogKnowledge(newDescriptions, newTerms, newConcepts, abouts, newContainers, newBindings,
+                unbound, open);
+    }
+
+    /** The descriptions below a description, depth first, each level in the order of its ordinals. */
     private List<String> sections(Index index, String parent) {
         List<String> below = new ArrayList<>();
-        texts.stream().filter(t -> parent.equals(t.parent()))
-                .sorted(java.util.Comparator.comparingInt(Text::ordinal)).forEach(t -> {
+        descriptions.stream().filter(t -> parent.equals(t.parent()))
+                .sorted(java.util.Comparator.comparingInt(Description::ordinal)).forEach(t -> {
                     below.add(t.id());
                     below.addAll(sections(index, t.id()));
                 });
@@ -393,7 +704,49 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
     }
 
     private List<String> describing(String id) {
-        return texts.stream().filter(t -> t.describes().contains(id)).map(Text::id).toList();
+        return descriptions.stream().filter(t -> t.describes().contains(id)).map(Description::id).toList();
+    }
+
+    /**
+     * The terms whose text holds {@code part}, ignoring case: preferred terms and their synonyms alike, each on its
+     * own text, in the order the catalog gives them.
+     *
+     * @param part     what the text holds; empty or {@code null} holds every term
+     * @param language the language asked; {@code null} asks every language. A language fits its regional forms and
+     *                 they fit it ({@code de} and {@code de-DE}); a term of no language fits every language asked
+     * @param kinds    the kinds of term asked (preferred, alternative, abbreviation); none asks every kind
+     */
+    public List<Term> terms(String part, Locale language, TermKind... kinds) {
+        String held = part == null ? "" : part.toLowerCase(Locale.ROOT);
+        java.util.Set<TermKind> asked = kinds.length == 0 ? java.util.EnumSet.allOf(TermKind.class)
+                : java.util.EnumSet.copyOf(java.util.Arrays.asList(kinds));
+        List<Term> found = new ArrayList<>();
+        for (Term term : terms) {
+            TermKind kind = term.preferred() == null ? TermKind.PREFERRED : synonymKind(term);
+            if (asked.contains(kind) && fits(language, term.language())
+                    && term.text().toLowerCase(Locale.ROOT).contains(held)) {
+                found.add(term);
+            }
+        }
+        return found;
+    }
+
+    /** Whether a term of language {@code have} answers a question in {@code asked}. */
+    static boolean fits(Locale asked, String have) {
+        if (asked == null || have == null || have.isBlank() || "und".equalsIgnoreCase(have)) {
+            return true;
+        }
+        String askedLanguage = asked.getLanguage();
+        if (askedLanguage.isEmpty() || "und".equals(askedLanguage)) {
+            return true;
+        }
+        Locale term = Locale.forLanguageTag(have.replace('_', '-'));
+        if (!askedLanguage.equalsIgnoreCase(term.getLanguage())) {
+            return false;
+        }
+        // a region asked and a region given must be the same; either one alone is the language
+        return asked.getCountry().isEmpty() || term.getCountry().isEmpty()
+                || asked.getCountry().equalsIgnoreCase(term.getCountry());
     }
 
     private static TermKind synonymKind(Term term) {
@@ -411,18 +764,16 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
     /** The knowledge by id. */
     private static final class Index {
 
-        private final Map<String, Text> texts = new HashMap<>();
+        private final Map<String, Description> descriptions = new HashMap<>();
         private final Map<String, Term> terms = new HashMap<>();
         private final Map<String, Concept> concepts = new HashMap<>();
         private final Map<String, Kind> kinds = new HashMap<>();
 
         private Index(CatalogKnowledge knowledge) {
-            knowledge.texts.forEach(t -> {
-                texts.put(t.id(), t);
-                kinds.put(t.id(), Kind.TEXT);
+            knowledge.descriptions.forEach(t -> {
+                descriptions.put(t.id(), t);
+                kinds.put(t.id(), Kind.DESCRIPTION);
             });
-            knowledge.documents.forEach(d -> kinds.put(d.id(), Kind.DOCUMENT));
-            knowledge.parties.forEach(p -> kinds.put(p.id(), Kind.PARTY));
             knowledge.terms.forEach(t -> {
                 terms.put(t.id(), t);
                 kinds.put(t.id(), Kind.TERM);
@@ -441,26 +792,14 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
     /** Builds knowledge part by part. */
     public static final class Builder {
 
-        private final List<Text> texts = new ArrayList<>();
-        private final List<Document> documents = new ArrayList<>();
-        private final List<Party> parties = new ArrayList<>();
+        private final List<Description> descriptions = new ArrayList<>();
         private final List<Term> terms = new ArrayList<>();
         private final List<Concept> concepts = new ArrayList<>();
         private final List<About> abouts = new ArrayList<>();
 
-        public Builder text(Text text, Target... about) {
-            texts.add(text);
-            return about(text.id(), about);
-        }
-
-        public Builder document(Document document, Target... about) {
-            documents.add(document);
-            return about(document.id(), about);
-        }
-
-        public Builder party(Party party, Target... about) {
-            parties.add(party);
-            return about(party.id(), about);
+        public Builder description(Description description, Target... about) {
+            descriptions.add(description);
+            return about(description.id(), about);
         }
 
         public Builder term(Term term, Target... about) {
@@ -487,8 +826,40 @@ public record CatalogKnowledge(List<Text> texts, List<Document> documents, List<
             return this;
         }
 
+        private final List<Container> containers = new ArrayList<>();
+        private final List<Binding> bindings = new ArrayList<>();
+        private Unbound unbound = Unbound.AUTO;
+
+        /** A business domain, taxonomy or glossary and what lies in it. */
+        public Builder container(Container container) {
+            containers.add(container);
+            return this;
+        }
+
+        /** The container {@code id} is used by these elements of the catalog. */
+        public Builder bind(String container, Target... targets) {
+            for (Target target : targets) {
+                bindings.add(new Binding(container, target));
+            }
+            return this;
+        }
+
+        private final List<Import> imports = new ArrayList<>();
+
+        /** The container {@code container} of the knowledge package {@code from} is used by these elements. */
+        public Builder imports(String from, String container, Target... into) {
+            imports.add(new Import(from, container, List.of(into)));
+            return this;
+        }
+
+        /** What a container no binding reaches counts as; {@link Unbound#AUTO} where not said. */
+        public Builder unbound(Unbound setting) {
+            this.unbound = setting;
+            return this;
+        }
+
         public CatalogKnowledge build() {
-            return new CatalogKnowledge(texts, documents, parties, terms, concepts, abouts);
+            return new CatalogKnowledge(descriptions, terms, concepts, abouts, containers, bindings, unbound, imports);
         }
     }
 }

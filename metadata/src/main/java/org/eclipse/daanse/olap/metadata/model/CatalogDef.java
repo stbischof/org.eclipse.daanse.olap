@@ -120,8 +120,8 @@ public final class CatalogDef {
     }
 
     /**
-     * What is written about the catalog and its elements beyond their captions and descriptions: handbook texts,
-     * documents, responsible parties, terms, concepts, tagged values.
+     * What is written about the catalog and its elements beyond their captions and descriptions: the descriptions
+     * with their sections, terms, concepts and the domains, taxonomies and glossaries that hold them.
      */
     public CatalogKnowledge knowledge() {
         return knowledge;
