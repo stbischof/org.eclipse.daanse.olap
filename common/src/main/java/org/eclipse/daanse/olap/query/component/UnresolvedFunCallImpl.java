@@ -27,12 +27,16 @@
 package org.eclipse.daanse.olap.query.component;
 
 import java.io.PrintWriter;
+import java.math.BigDecimal;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
+import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.function.FunctionDefinition;
+import org.eclipse.daanse.olap.api.query.NameSegment;
+import org.eclipse.daanse.olap.api.query.Quoting;
 import org.eclipse.daanse.olap.api.query.Validator;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.UnresolvedFunCall;
@@ -103,11 +107,25 @@ public class UnresolvedFunCallImpl extends AbstractExpression implements Unresol
 
     @Override
 	public Expression accept(Validator validator) {
+        if (countsTheDimensions(validator)) {
+            // Dimensions.Count: the number of hierarchies of the cube, the measures and the hidden ones included,
+            // as Dimensions(i) indexes them; fixed for the statement's cube
+            return NumericLiteralImpl.create(BigDecimal.valueOf(validator.getQuery().getCube().getHierarchies().size()));
+        }
         Expression[] newArgs = new Expression[args.length];
         FunctionDefinition funDef =
             FunUtil.resolveFunArgs(
                 validator, null, args, newArgs, operationAtom);
         return funDef.createCall(validator, newArgs);
+    }
+
+    /** Whether the call is the property Count of the bare word Dimensions, which names no object of the cube. */
+    private boolean countsTheDimensions(Validator validator) {
+        return operationAtom instanceof PlainPropertyOperationAtom && "Count".equalsIgnoreCase(operationAtom.name())
+                && args.length == 1 && args[0] instanceof IdImpl id && id.getSegments().size() == 1
+                && id.getSegments().getFirst() instanceof NameSegment segment
+                && segment.getQuoting() == Quoting.UNQUOTED && "Dimensions".equalsIgnoreCase(segment.getName())
+                && validator.getQuery() != null && validator.getQuery().getCube() != null;
     }
 
     @Override

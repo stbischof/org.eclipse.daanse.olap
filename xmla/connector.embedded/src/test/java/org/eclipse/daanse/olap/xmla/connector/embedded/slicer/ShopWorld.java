@@ -249,6 +249,16 @@ public final class ShopWorld implements AutoCloseable {
 
     /** The rows of one schema rowset of the catalog. */
     public List<EObject> discover(String requestType, Map<String, String> restrictions) {
+        return discover(requestType, restrictions, XmlaRequest.anonymous());
+    }
+
+    /** The rows of one schema rowset of the catalog, as a caller who holds this role asks. */
+    public List<EObject> discoverAs(String role, String requestType, Map<String, String> restrictions) {
+        return discover(requestType, restrictions,
+                new XmlaRequest(() -> role.toLowerCase(), Set.of(role), Map.of(), "http://localhost/xmla", "127.0.0.1"));
+    }
+
+    private List<EObject> discover(String requestType, Map<String, String> restrictions, XmlaRequest caller) {
         XmlaFactory factory = XmlaFactory.eINSTANCE;
         Discover request = factory.createDiscover();
         request.setRequestType(RequestTypeEnum.get(requestType));
@@ -262,7 +272,7 @@ public final class ShopWorld implements AutoCloseable {
         request.setProperties(factory.createProperties());
         request.getProperties().setPropertyList(factory.createPropertyList());
         request.getProperties().getPropertyList().setCatalog(CATALOG);
-        return connector.discover(request, XmlaRequest.anonymous());
+        return connector.discover(request, caller);
     }
 
     @Override
