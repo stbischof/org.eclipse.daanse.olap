@@ -15,15 +15,24 @@ package org.eclipse.daanse.olap.metadata;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import org.eclipse.daanse.olap.findings.Consequence;
+import org.eclipse.daanse.olap.findings.Rule;
 import org.eclipse.daanse.olap.findings.RuleId;
 import org.eclipse.daanse.olap.findings.Severity;
 import org.junit.jupiter.api.Test;
 
-/** The rules of the description: each once, of its families, and each an error that stops the build. */
+/**
+ * The rules of the description: each once, of its families, and each an error that stops the build, but for those on
+ * a vocabulary that only report.
+ */
 class DescriptionRulesTest {
+
+    /** The rules on a vocabulary that only report: bound twice, bound nowhere, an open import. */
+    private static final List<Rule> REPORTING = List.of(DescriptionRules.K14, DescriptionRules.K15,
+            DescriptionRules.K17);
 
     @Test
     void everyRuleHasAnIdOfItsOwn() {
@@ -39,12 +48,23 @@ class DescriptionRulesTest {
     }
 
     @Test
-    void everyRuleIsAnErrorThatStopsTheBuild() {
-        assertThat(DescriptionRules.ALL).as("each rule and the one consequence it allows").allSatisfy(rule -> {
+    void everyRuleButThoseOnAVocabularyIsAnErrorThatStopsTheBuild() {
+        assertThat(DescriptionRules.ALL).as("each rule and the one consequence it allows")
+                .filteredOn(rule -> !REPORTING.contains(rule)).allSatisfy(rule -> {
             assertThat(rule.severity()).as("the weight of %s", rule.id()).isEqualTo(Severity.ERROR);
             assertThat(rule.allowed()).as("the consequences of %s", rule.id()).containsExactly(Consequence.ABORT);
             assertThat(rule.byDefault()).as("the default of %s", rule.id()).isEqualTo(Consequence.ABORT);
         });
+    }
+
+    @Test
+    void aVocabularyBoundTwiceOrNowhereAndAnOpenImportAreOnlyReported() {
+        assertThat(DescriptionRules.ALL).as("the warnings").filteredOn(rule -> rule.severity() == Severity.WARNING)
+                .containsExactlyElementsOf(REPORTING).allSatisfy(rule -> {
+                    assertThat(rule.allowed()).as("the consequences of %s", rule.id())
+                            .containsExactly(Consequence.REPORT);
+                    assertThat(rule.byDefault()).as("the default of %s", rule.id()).isEqualTo(Consequence.REPORT);
+                });
     }
 
     @Test

@@ -56,14 +56,26 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
     private final List<org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef> schemas = new ArrayList<>();
     private final org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Builder knowledge =
             new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Builder();
+    private final Map<String, org.eclipse.daanse.olap.knowledge.CatalogKnowledge> knowledgePackages =
+            new LinkedHashMap<>();
 
     /**
-     * What is written about the catalog and its elements beyond captions and descriptions: handbook texts,
-     * documents, responsible parties, terms, concepts, tagged values, each told which element it is about.
+     * What is written about the catalog and its elements beyond captions and descriptions: the descriptions with
+     * their sections, terms, concepts and the domains, taxonomies and glossaries that hold them, each told which
+     * element it is about.
      */
     public CatalogBuilder knowledge(
             java.util.function.Consumer<org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Builder> about) {
         about.accept(knowledge);
+        return this;
+    }
+
+    /**
+     * A knowledge package the catalog's knowledge imports containers from by {@code name}; the imports are taken in
+     * when the catalog is built, and one whose package or container is missing is reported ({@code K17}).
+     */
+    public CatalogBuilder knowledgePackage(String name, org.eclipse.daanse.olap.knowledge.CatalogKnowledge kept) {
+        knowledgePackages.put(name, kept);
         return this;
     }
 
@@ -288,7 +300,7 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
             roleList.add(def);
         }
 
-        org.eclipse.daanse.olap.knowledge.CatalogKnowledge known = knowledge.build();
+        org.eclipse.daanse.olap.knowledge.CatalogKnowledge known = knowledge.build().importing(knowledgePackages::get);
         CatalogDef catalog = new CatalogDef(name, sharedList, cubeList, List.copyOf(namedSets), roleList,
                 defaultRole, parameters, functions, info(), schemas, known);
         List<Finding> all = new ArrayList<>(problems);
@@ -301,9 +313,11 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
             }
         }
         all.addAll(Olap.validate(catalog));
-        if (!all.isEmpty()) {
-            throw new FindingException(all);
+        List<Finding> aborting = all.stream().filter(Finding::aborts).toList();
+        if (!aborting.isEmpty()) {
+            throw new FindingException(aborting);
         }
+        // a warning does not stop the build: the knowledge keeps its problems
         return catalog;
     }
 }

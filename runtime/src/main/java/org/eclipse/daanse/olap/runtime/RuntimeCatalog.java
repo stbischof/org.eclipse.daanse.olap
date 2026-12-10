@@ -160,7 +160,21 @@ public class RuntimeCatalog implements Catalog {
             org.eclipse.daanse.olap.knowledge.CatalogKnowledge.EMPTY;
 
     /** What is written about the catalog and its elements, as its description tells it. */
+    /** The knowledge as each role sees it, worked out once per role and kept with this catalog. */
+    private final java.util.Map<org.eclipse.daanse.olap.api.access.Role, org.eclipse.daanse.olap.knowledge.CatalogKnowledge> seen =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** The knowledge as a reader of {@code role} sees it, {@code sees} telling which elements it sees. */
+    public org.eclipse.daanse.olap.knowledge.CatalogKnowledge knowledgeSeenBy(org.eclipse.daanse.olap.api.access.Role role,
+            java.util.function.Predicate<org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Target> sees) {
+        if (role == null) {
+            return knowledge.seenBy(sees);
+        }
+        return seen.computeIfAbsent(role, r -> knowledge.seenBy(sees));
+    }
+
     public void knowledge(org.eclipse.daanse.olap.knowledge.CatalogKnowledge value) {
+        seen.clear();
         knowledge = java.util.Objects.requireNonNull(value);
     }
 

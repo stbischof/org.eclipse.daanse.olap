@@ -376,4 +376,9 @@ public abstract class DelegatingCatalogReader implements CatalogReader {
     public List<? extends DatabaseSchema> getDatabaseSchemas() {
         return schemaReader.getDatabaseSchemas();
     }
+
+    @Override
+    public org.eclipse.daanse.olap.knowledge.CatalogKnowledge getKnowledge() {
+        return schemaReader.getKnowledge();
+    }
 }

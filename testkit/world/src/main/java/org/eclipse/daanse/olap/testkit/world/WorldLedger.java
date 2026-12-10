@@ -276,13 +276,13 @@ public final class WorldLedger {
      */
     static List<Object> texts(org.eclipse.daanse.olap.api.element.Catalog catalog) {
         org.eclipse.daanse.olap.knowledge.CatalogKnowledge knowledge = catalog.getKnowledge();
-        Map<String, org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Text> byId = new LinkedHashMap<>();
-        knowledge.texts().forEach(t -> byId.putIfAbsent(t.id(), t));
+        Map<String, org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Description> byId = new LinkedHashMap<>();
+        knowledge.descriptions().forEach(t -> byId.putIfAbsent(t.id(), t));
         List<Object> rows = new ArrayList<>();
         for (org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Target target : knowledge.targets()) {
             for (org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Found found : knowledge.about(target)) {
-                org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Text text = byId.get(found.id());
-                if (found.kind() != org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Kind.TEXT || text == null) {
+                org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Description text = byId.get(found.id());
+                if (found.kind() != org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Kind.DESCRIPTION || text == null) {
                     continue;
                 }
                 Map<String, Object> row = new LinkedHashMap<>();

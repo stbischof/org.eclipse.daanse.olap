@@ -124,9 +124,9 @@ class AWorldWritesWhatItAskedTest {
         try (World world = World.of(org.eclipse.daanse.olap.metadata.Olap.catalog("Shop")
                 .cube("Sales", c -> c.measure("Amount"))
                 .knowledge(k -> k
-                        .text(new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Text("handbook", null, 0,
+                        .description(new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Description("handbook", null, 0,
                                 "Handbook", "chapter", "en", "How to read the shop.", List.of()), shop)
-                        .text(new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Text("tills", "handbook", 1,
+                        .description(new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Description("tills", "handbook", 1,
                                 "Tills", "section", "en", "The amount is what the tills took.", List.of())))
                 .build(), store -> store.fact("Sales").value("Amount", 7).add())) {
             world.run(Ask.of("Takings", "How much money did the shop take?", "takings",

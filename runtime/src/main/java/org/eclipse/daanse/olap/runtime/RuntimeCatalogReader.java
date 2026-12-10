@@ -80,6 +80,12 @@ public class RuntimeCatalogReader extends CatalogReaderBase
     }
 
     @Override
+    public org.eclipse.daanse.olap.knowledge.CatalogKnowledge getKnowledge() {
+        return catalog.knowledgeSeenBy(role,
+                target -> org.eclipse.daanse.olap.access.KnowledgeSight.sees(this, target));
+    }
+
+    @Override
     public Role getRole() {
         return role;
     }

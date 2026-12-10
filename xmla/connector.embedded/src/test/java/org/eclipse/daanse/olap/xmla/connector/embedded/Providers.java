@@ -37,6 +37,11 @@ import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.M
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.MdschemaFunctionsProvider;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.MdschemaHierarchiesProvider;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.MdschemaKpisProvider;
+import org.eclipse.daanse.olap.xmla.connector.rowset.provider.daanse.DaanseschemaDescriptionsProvider;
+import org.eclipse.daanse.olap.xmla.connector.rowset.provider.daanse.DaanseschemaGlossariesProvider;
+import org.eclipse.daanse.olap.xmla.connector.rowset.provider.daanse.DaanseschemaTermsProvider;
+import org.eclipse.daanse.olap.xmla.connector.rowset.provider.daanse.DaanseschemaTermRelationsProvider;
+import org.eclipse.daanse.olap.xmla.connector.rowset.provider.daanse.DaanseschemaConceptsProvider;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.MdschemaLevelsProvider;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.MdschemaMeasuregroupDimensionsProvider;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.MdschemaInputDatasourcesProvider;
@@ -153,6 +158,11 @@ final class Providers {
         BY_REQUEST_TYPE.put("MDSCHEMA_MEMBERS", MdschemaMembersProvider::new);
         BY_REQUEST_TYPE.put("MDSCHEMA_PROPERTIES", MdschemaPropertiesProvider::new);
         BY_REQUEST_TYPE.put("MDSCHEMA_KPIS", MdschemaKpisProvider::new);
+        BY_REQUEST_TYPE.put("DAANSESCHEMA_DESCRIPTIONS", DaanseschemaDescriptionsProvider::new);
+        BY_REQUEST_TYPE.put("DAANSESCHEMA_TERMS", DaanseschemaTermsProvider::new);
+        BY_REQUEST_TYPE.put("DAANSESCHEMA_GLOSSARIES", DaanseschemaGlossariesProvider::new);
+        BY_REQUEST_TYPE.put("DAANSESCHEMA_TERM_RELATIONS", DaanseschemaTermRelationsProvider::new);
+        BY_REQUEST_TYPE.put("DAANSESCHEMA_CONCEPTS", DaanseschemaConceptsProvider::new);
         BY_REQUEST_TYPE.put("MDSCHEMA_SETS", MdschemaSetsProvider::new);
         BY_REQUEST_TYPE.put("MDSCHEMA_FUNCTIONS", MdschemaFunctionsProvider::new);
     }
