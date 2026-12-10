@@ -147,6 +147,11 @@ public class RuntimeLevel extends LevelBase {
         this.binding = value;
     }
 
+    /** Whether the members of this level are read and kept; {@code false} again once they are forgotten. */
+    boolean membersRead() {
+        return loadedMembers != null;
+    }
+
     /** Forgets the members read so far. */
     void forgetMembers() {
         loadedMembers = null;

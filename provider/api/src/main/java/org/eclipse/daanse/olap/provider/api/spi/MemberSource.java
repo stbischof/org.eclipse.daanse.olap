@@ -67,6 +67,23 @@ public interface MemberSource {
     }
 
     /**
+     * How many members the runtime would read for a level, counted without reading them: empty where one member can
+     * stand for several keys or where the source cannot count.
+     */
+    default OptionalLong memberCount(LevelRef level) {
+        return OptionalLong.empty();
+    }
+
+    /**
+     * The members of a level whose name, or caption, is the text in any case, each with the key path of its parent:
+     * the read a request for members by name or caption makes. Empty to let the runtime read the level whole.
+     */
+    default Optional<List<PlacedMember>> levelMembersCalled(LevelRef level, String text, boolean caption,
+            QueryContext context) {
+        return Optional.empty();
+    }
+
+    /**
      * A member together with where it sits.
      *
      * @param parentKeyPath the key path of its parent; empty for a member of the top level

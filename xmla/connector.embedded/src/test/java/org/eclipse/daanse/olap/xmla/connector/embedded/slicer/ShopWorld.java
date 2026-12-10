@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 import org.eclipse.daanse.mdx.parser.ccc.CCCMdxParserProvider;
 import org.eclipse.daanse.olap.api.ContextGroup;
@@ -24,6 +25,7 @@ import org.eclipse.daanse.olap.function.services.standard.StandardFunctions;
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.model.Access;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
+import org.eclipse.daanse.olap.provider.api.spi.MemberSource;
 import org.eclipse.daanse.olap.provider.core.OlapProvider;
 import org.eclipse.daanse.olap.provider.core.ProviderContext;
 import org.eclipse.daanse.olap.provider.memory.MemoryStore;
@@ -72,10 +74,15 @@ public final class ShopWorld implements AutoCloseable {
     }
 
     public static ShopWorld open() {
+        return open(UnaryOperator.identity());
+    }
+
+    /** The shop, its members read through the wrapper of the store. */
+    public static ShopWorld open(UnaryOperator<MemberSource> members) {
         CatalogDef catalog = catalog();
         MemoryStore store = MemoryStore.of(catalog);
         fill(store);
-        return new ShopWorld(OlapProvider.context(catalog).members(store).cells(store)
+        return new ShopWorld(OlapProvider.context(catalog).members(members.apply(store)).cells(store)
                 .functions(StandardFunctions.standard()).parser(new CCCMdxParserProvider()).start());
     }
 

@@ -304,6 +304,11 @@ public abstract class DelegatingCatalogReader implements CatalogReader {
     }
 
     @Override
+    public List<Member> getLevelMembersCalled(Level level, String text, boolean caption) {
+        return schemaReader.getLevelMembersCalled(level, text, caption);
+    }
+
+    @Override
 	public List<Member> getMemberChildren(Member member, Evaluator context) {
         return schemaReader.getMemberChildren(member, context);
     }

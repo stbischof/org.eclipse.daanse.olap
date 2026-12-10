@@ -370,6 +370,17 @@ public interface CatalogReader {
 
 
     /**
+     * The members of a level whose name, or caption, is the text in any case, as {@link #getLevelMembers(Level,
+     * boolean)} lists them with the calculated ones. A reader whose source can read them without the others does.
+     *
+     * @param caption whether the text is the caption; otherwise the name
+     */
+    default List<Member> getLevelMembersCalled(Level level, String text, boolean caption) {
+        return getLevelMembers(level, true).stream()
+                .filter(member -> text.equalsIgnoreCase(caption ? member.getCaption() : member.getName())).toList();
+    }
+
+    /**
      * The catalog's knowledge as this reader's role sees it: what is about elements it sees, what lies in a vocabulary
      * bound to elements it sees, and the sections of what it sees; relations only to what it sees
      * ({@link org.eclipse.daanse.olap.knowledge.CatalogKnowledge#seenBy}). A reader that knows no role gives the whole.

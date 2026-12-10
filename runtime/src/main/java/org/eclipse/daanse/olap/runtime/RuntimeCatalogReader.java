@@ -324,9 +324,51 @@ public class RuntimeCatalogReader extends CatalogReaderBase
 
     @Override
     public int getLevelCardinality(Level level, boolean approximate, boolean materialize) {
+        if (approximate) {
+            java.util.OptionalLong counted = countedUnread(level);
+            if (counted.isPresent()) {
+                return (int) Math.min(Integer.MAX_VALUE, counted.getAsLong());
+            }
+        }
         // as many as a client is shown: a member the level hides stands nowhere, so it counts nowhere, and a
         // member the role does not let it see counts neither
         return visible(notHidden(level.getMembers())).size();
+    }
+
+    /**
+     * The members a client is shown on a level not read yet, as the source counts them; empty where the role restricts
+     * the hierarchy or a member can be hidden, so only the members tell.
+     */
+    private java.util.OptionalLong countedUnread(Level level) {
+        if (!(level instanceof RuntimeLevel runtime) || runtime.isAll() || runtime.membersRead()
+                || !(level.getHierarchy() instanceof RuntimeHierarchy hierarchy) || hierarchy.loader() == null
+                || hierarchy.isRagged() || restricts(hierarchy)) {
+            return java.util.OptionalLong.empty();
+        }
+        return hierarchy.loader().memberCount(runtime);
+    }
+
+    @Override
+    public List<Member> getLevelMembersCalled(Level level, String text, boolean caption) {
+        if (level instanceof RuntimeLevel runtime && level.getHierarchy() instanceof RuntimeHierarchy hierarchy
+                && hierarchy.loader() != null) {
+            java.util.Optional<List<RuntimeMember>> read = hierarchy.loader().levelMembersCalled(runtime, text,
+                    caption);
+            if (read.isPresent()) {
+                List<Member> members = new ArrayList<>(listed(level, visible(notHidden(read.get()))));
+                for (Member calculated : listed(level, getCalculatedMembers(level))) {
+                    if (called(calculated, text, caption)) {
+                        members.add(calculated);
+                    }
+                }
+                return members;
+            }
+        }
+        return super.getLevelMembersCalled(level, text, caption);
+    }
+
+    private static boolean called(Member member, String text, boolean caption) {
+        return text.equalsIgnoreCase(caption ? member.getCaption() : member.getName());
     }
 
     @Override

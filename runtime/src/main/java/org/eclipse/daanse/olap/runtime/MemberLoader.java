@@ -105,6 +105,8 @@ public class MemberLoader {
     private final Map<Object, RuntimeMember> byKey = new java.util.HashMap<>();
     /** Whether a parent-child hierarchy was read in full, so that {@link #byKey} knows every member. */
     private boolean wholeRead;
+    /** The members the source counted for a level, by level, forgotten with the members. */
+    private final Map<RuntimeLevel, OptionalLong> memberCounts = new java.util.concurrent.ConcurrentHashMap<>();
 
     MemberLoader(RuntimeHierarchy hierarchy, HierarchyRef ref, MemberSource source, boolean parentChild,
             Supplier<QueryContext> queryContext) {
@@ -134,6 +136,7 @@ public class MemberLoader {
         byKeyPath.clear();
         byKey.clear();
         wholeRead = false;
+        memberCounts.clear();
         RuntimeMember all = hierarchy.visibleAll();
         if (all != null) {
             all.forgetChildren();
@@ -376,6 +379,55 @@ public class MemberLoader {
             if (above.contains(member)) {
                 collect(member.ownChildren(), target, found);
             }
+        }
+    }
+
+    /** How many members the source counts for a level where its count is the members read; empty elsewhere. */
+    OptionalLong memberCount(RuntimeLevel level) {
+        if (level.isAll() || parentChild || level.isDepthLevel()) {
+            return OptionalLong.empty();
+        }
+        OptionalLong known = memberCounts.get(level);
+        if (known == null) {
+            known = source.memberCount(ref(level));
+            memberCounts.put(level, known);
+        }
+        return known;
+    }
+
+    /**
+     * The members of a level called by the text, by name or by caption, in level order: read without the others where
+     * the source can, each placed under its parent; empty to read the level whole.
+     */
+    java.util.Optional<List<RuntimeMember>> levelMembersCalled(RuntimeLevel level, String text, boolean caption) {
+        if (level.isAll() || parentChild || level.isDepthLevel()) {
+            return java.util.Optional.empty();
+        }
+        acquire();
+        try {
+            if (level.membersRead()) {
+                return java.util.Optional.empty();
+            }
+            java.util.Optional<List<MemberSource.PlacedMember>> read;
+            try {
+                read = source.levelMembersCalled(ref(level), text, caption, queryContext.get());
+            } catch (RuntimeException e) {
+                throw named(e);
+            }
+            if (read.isEmpty()) {
+                return java.util.Optional.empty();
+            }
+            List<RuntimeMember> found = new ArrayList<>();
+            java.util.Set<RuntimeMember> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            for (MemberSource.PlacedMember row : read.get()) {
+                RuntimeMember created = place(row);
+                if (seen.add(created)) {
+                    found.add(created);
+                }
+            }
+            return java.util.Optional.of(inLevelOrderWithinParents(found));
+        } finally {
+            lock.unlock();
         }
     }
 
