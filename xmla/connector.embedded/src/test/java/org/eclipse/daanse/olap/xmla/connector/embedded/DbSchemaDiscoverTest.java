@@ -22,6 +22,7 @@ import static org.mockito.Mockito.when;
 import java.math.BigInteger;
 import java.security.Principal;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -38,6 +39,7 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.db.DatabaseColumn;
 import org.eclipse.daanse.olap.api.element.db.DatabaseTable;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
+import org.eclipse.daanse.olap.xmla.connector.RequestLanguage;
 import org.eclipse.daanse.xmla.api.RowsetProvider;
 import org.eclipse.daanse.xmla.api.RowsetScope;
 import org.eclipse.daanse.xmla.api.XmlaRequest;
@@ -170,6 +172,27 @@ class DbSchemaDiscoverTest {
         assertThat(row.getCatalogName()).isEqualTo("foo");
         assertThat(row.getDescription()).isEqualTo("schema2Description");
         assertThat(row.getRoles()).isEqualTo("role1,role2");
+    }
+
+    /**
+     * The catalog's row answers in the language of the request, as every other row of the catalog does; a request
+     * without a language reads the catalog's own text.
+     */
+    @Test
+    void dbSchemaCatalogsAnswersInTheLanguageOfTheRequest() {
+        when(contexts.getContexts()).thenAnswer(invocation -> List.of(context));
+        when(context.getName()).thenReturn("foo");
+        when(context.getDescription()).thenReturn(Optional.of("What a shop sold."));
+        when(context.getDescription(Locale.GERMANY)).thenReturn(Optional.of("Was ein Laden verkaufte."));
+        when(context.getAccessRoles()).thenReturn(List.of());
+
+        DbschemaCatalogsRow german = (DbschemaCatalogsRow) RequestLanguage.in(Locale.GERMANY,
+                () -> discover("DBSCHEMA_CATALOGS", Map.of("CATALOG_NAME", "foo"))).get(0);
+        DbschemaCatalogsRow none = (DbschemaCatalogsRow) discover("DBSCHEMA_CATALOGS", Map.of("CATALOG_NAME", "foo"))
+                .get(0);
+
+        assertThat(german.getDescription()).as("the row asked for in German").isEqualTo("Was ein Laden verkaufte.");
+        assertThat(none.getDescription()).as("the row asked for without a language").isEqualTo("What a shop sold.");
     }
 
     /**

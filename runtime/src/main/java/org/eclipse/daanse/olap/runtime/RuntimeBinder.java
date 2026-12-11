@@ -128,6 +128,7 @@ public class RuntimeBinder {
         catalog.memberBudget(budget);
         annotations(catalogDef.info(), catalog::meta);
         caption(catalogDef.info().caption(), plain -> { }, catalog::meta);
+        catalog.description(catalogDef.info().description());
         for (ParameterDef parameter : catalogDef.parameters()) {
             catalog.parameter(new RuntimeCatalogParameter(parameter.name(), parameter.defaultValue(),
                     parameter.info().description() == null ? null : parameter.info().description().text(),

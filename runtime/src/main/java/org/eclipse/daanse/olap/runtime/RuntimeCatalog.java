@@ -51,6 +51,7 @@ public class RuntimeCatalog implements Catalog {
     private final java.util.Map<String, NamedSet> namedSets =
             java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
     private Connection internalConnection;
+    private volatile org.eclipse.daanse.olap.metadata.model.LocalizedText description;
 
     RuntimeCatalog(String name, List<RuntimeCube> cubes) {
         this.name = name;
@@ -115,7 +116,22 @@ public class RuntimeCatalog implements Catalog {
 
     @Override
     public String getDescription() {
-        return null;
+        org.eclipse.daanse.olap.metadata.model.LocalizedText text = description;
+        return text == null ? null : text.text();
+    }
+
+    /**
+     * The description in that language: its translation, by the language alone where the locale has none, its own
+     * text otherwise.
+     */
+    public String getDescription(java.util.Locale language) {
+        org.eclipse.daanse.olap.metadata.model.LocalizedText text = description;
+        return text == null ? null : text.resolve(language);
+    }
+
+    /** Sets the description the catalog's description gives, with its translations. */
+    void description(org.eclipse.daanse.olap.metadata.model.LocalizedText text) {
+        this.description = text;
     }
 
     @Override

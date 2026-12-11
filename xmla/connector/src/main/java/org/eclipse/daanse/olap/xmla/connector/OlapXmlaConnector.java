@@ -319,7 +319,20 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
     @Override
     public List<org.eclipse.emf.ecore.EObject> discover(Discover request, XmlaRequest context) {
         String requestType = request.getRequestType().getLiteral();
-        return asCommand(context, requestType, () -> dispatch(requestType, request, context));
+        org.eclipse.daanse.xmla.model.xmla.PropertyList properties = request.getProperties() == null ? null
+                : request.getProperties().getPropertyList();
+        // the rowsets answer their texts in the language of the request (LocaleIdentifier)
+        java.util.Locale language = language(properties);
+        return asCommand(context, requestType,
+                () -> RequestLanguage.in(language, () -> dispatch(requestType, request, context)));
+    }
+
+    /** The language a request's properties name (LocaleIdentifier); {@code null} where they name none known. */
+    private java.util.Locale language(org.eclipse.daanse.xmla.model.xmla.PropertyList properties) {
+        if (properties == null || properties.getLocaleIdentifier() == null || lcidService == null) {
+            return null;
+        }
+        return lcidService.lcidToLocale(java.util.Optional.of(properties.getLocaleIdentifier())).orElse(null);
     }
 
     /**

@@ -17,6 +17,7 @@ import java.math.BigInteger;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import org.eclipse.daanse.xmla.api.XmlaRequest;
@@ -30,6 +31,7 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.db.DatabaseSchema;
 import org.eclipse.daanse.olap.api.element.db.DatabaseTable;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
+import org.eclipse.daanse.olap.xmla.connector.RequestLanguage;
 import org.eclipse.daanse.xmla.model.rowset.relational.DbschemaCatalogsRow;
 import org.eclipse.daanse.xmla.model.rowset.relational.DbschemaColumnsRow;
 import org.eclipse.daanse.xmla.model.rowset.relational.DbschemaProviderTypesRow;
@@ -300,7 +302,10 @@ public class DbSchemaDiscover {
     private static EObject catalogRow(Context<?> context) {
         DbschemaCatalogsRow row = FACTORY.createDbschemaCatalogsRow();
         row.setCatalogName(context.getName());
-        context.getDescription().ifPresent(row::setDescription);
+        // in the language of the request, as every other row of the catalog
+        Locale language = RequestLanguage.current();
+        (language == null ? context.getDescription() : context.getDescription(language))
+                .ifPresent(row::setDescription);
         List<String> roles = context.getAccessRoles();
         if (roles != null) {
             row.setRoles(String.join(",", roles));
