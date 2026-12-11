@@ -237,7 +237,7 @@ public final class ShopWorld implements AutoCloseable {
     }
 
     /** Whatever the connector answers this caller. */
-    EObject answer(String mdx, Consumer<PropertyList> properties, XmlaRequest caller) {
+    public EObject answer(String mdx, Consumer<PropertyList> properties, XmlaRequest caller) {
         XmlaFactory factory = XmlaFactory.eINSTANCE;
         Execute request = factory.createExecute();
         Statement statement = factory.createStatement();

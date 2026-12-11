@@ -501,10 +501,12 @@ public final class CellSetToMdDataset {
                 }
                 if (cell.isError()) {
                     // A failed cell is not a cell whose value is the text of a failure (spec p. 42): the
-                    // value carries an error, so a client can tell one from the other. There is no code
-                    // behind it -- the engine raises a reason, not a number -- so only the reason is said.
+                    // value carries an error, so a client can tell one from the other. The engine raises a
+                    // reason, not a number: a number is written only where Analysis Services was seen to give
+                    // the same failure one.
                     CellTypeValue failed = FACTORY.createCellTypeValue();
                     CellTypeValueError error = FACTORY.createCellTypeValueError();
+                    codeOf(value).ifPresent(code -> error.setErrorCode(Long.toString(code)));
                     error.setDescription(reasonOf(value));
                     failed.getError().add(error);
                     cellType.setValue(failed);
@@ -535,6 +537,23 @@ public final class CellSetToMdDataset {
     }
 
     /** The reason a cell failed: what the throwable says, or what it is when it says nothing. */
+    /** The number Analysis Services gives a CurrentMember asked of a hierarchy the WHERE clause holds a set of. */
+    private static final long CURRENT_MEMBER_OF_A_SET = 0xC10A00D3L;
+
+    /** The number of a failed cell, where Analysis Services was seen to give the same failure one. */
+    private static java.util.Optional<Long> codeOf(Object value) {
+        for (Throwable failure = value instanceof Throwable thrown ? thrown : null; failure != null; failure = failure
+                .getCause()) {
+            if (failure instanceof org.eclipse.daanse.olap.exceptions.CurrentMemberWithCompoundSlicerException) {
+                return java.util.Optional.of(CURRENT_MEMBER_OF_A_SET);
+            }
+            if (failure.getCause() == failure) {
+                break;
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
     private static String reasonOf(Object value) {
         if (value instanceof Throwable failure) {
             return failure.getMessage() == null ? failure.toString() : failure.getMessage();
