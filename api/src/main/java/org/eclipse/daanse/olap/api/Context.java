@@ -98,6 +98,17 @@ public interface Context<C extends Connection> {
      */
     Optional<String> getDescription();
 
+    /**
+     * The description of the Context in that language: its translation where the catalog has one, falling back as an
+     * element's description does, its own text otherwise.
+     *
+     * @param language the language a client asks in
+     * @return the description a client reads in that language
+     */
+    default Optional<String> getDescription(java.util.Locale language) {
+        return getDescription();
+    }
+
     List<String> getAccessRoles();
 
     ExpressionCompilerFactory getExpressionCompilerFactory();

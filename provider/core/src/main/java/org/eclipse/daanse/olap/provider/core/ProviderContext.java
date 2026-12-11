@@ -183,7 +183,13 @@ public class ProviderContext extends AbstractBasicContext<Connection> implements
 
     @Override
     public Optional<String> getDescription() {
-        return Optional.empty();
+        // what the catalog's description says the catalog is, as a client reads it in the catalog's row
+        return Optional.ofNullable(catalog.getDescription());
+    }
+
+    @Override
+    public Optional<String> getDescription(java.util.Locale language) {
+        return Optional.ofNullable(catalog.getDescription(language));
     }
 
     /**
