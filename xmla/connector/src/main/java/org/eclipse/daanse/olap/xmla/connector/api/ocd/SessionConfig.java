@@ -63,4 +63,11 @@ public @interface SessionConfig {
      */
     @AttributeDefinition(name = "%maxSessions.name", description = "%maxSessions.description")
     int maxSessions() default 0;
+
+    /**
+     * The roles and user names that administer the server, {@code *} everybody. An administrator reads the sessions
+     * of every caller in the session rowsets; anyone else only its own.
+     */
+    @AttributeDefinition(name = "%serverAdministrators.name", description = "%serverAdministrators.description")
+    String[] serverAdministrators() default {};
 }

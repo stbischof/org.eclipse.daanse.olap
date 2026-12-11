@@ -73,6 +73,11 @@ public final class ShopWorld implements AutoCloseable {
         this.connector = EmbeddedXmla.connector(group);
     }
 
+    /** The connector the world is asked through, which also holds the sessions callers open. */
+    public OlapXmlaConnector connector() {
+        return connector;
+    }
+
     public static ShopWorld open() {
         return open(UnaryOperator.identity());
     }
@@ -265,7 +270,8 @@ public final class ShopWorld implements AutoCloseable {
                 new XmlaRequest(() -> role.toLowerCase(), Set.of(role), Map.of(), "http://localhost/xmla", "127.0.0.1"));
     }
 
-    private List<EObject> discover(String requestType, Map<String, String> restrictions, XmlaRequest caller) {
+    /** The rows of one schema rowset of the catalog, as this caller asks. */
+    public List<EObject> discover(String requestType, Map<String, String> restrictions, XmlaRequest caller) {
         XmlaFactory factory = XmlaFactory.eINSTANCE;
         Discover request = factory.createDiscover();
         request.setRequestType(RequestTypeEnum.get(requestType));

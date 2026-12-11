@@ -23,6 +23,8 @@ import org.eclipse.daanse.olap.api.ContextGroup;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.query.StatementLanguage;
 import org.eclipse.daanse.olap.xmla.connector.execute.OlapExecute;
+import org.eclipse.daanse.olap.xmla.connector.rowset.provider.core.DaanseschemaSessionRequestsProvider;
+import org.eclipse.daanse.olap.xmla.connector.rowset.provider.core.DiscoverCommandsProvider;
 import org.eclipse.daanse.olap.xmla.connector.session.SessionScenarios;
 import org.eclipse.daanse.xmla.api.RowsetProvider;
 import org.eclipse.daanse.xmla.api.RowsetScope;
@@ -151,6 +153,7 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
     private final SessionScenarios scenarios = new SessionScenarios();
 
     private volatile SessionConfig config;
+    private volatile ServerAdministrators administrators = ServerAdministrators.NONE;
     private ScheduledExecutorService sweeper;
 
     /*
@@ -190,6 +193,12 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
             connector.bindRowsetProvider(fixed(sessionRowset.apply(connector)),
                     Map.of(RowsetProvider.PROPERTY_REQUEST_TYPE, "DISCOVER_SESSIONS"));
         }
+        // what its sessions run is the connector's own, as the sessions are: under OSGi the providers find it as
+        // the connector's XmlaSessionHandler service, here they are handed the connector
+        connector.bindRowsetProvider(fixed(new DiscoverCommandsProvider(connector)),
+                Map.of(RowsetProvider.PROPERTY_REQUEST_TYPE, "DISCOVER_COMMANDS"));
+        connector.bindRowsetProvider(fixed(new DaanseschemaSessionRequestsProvider(connector)),
+                Map.of(RowsetProvider.PROPERTY_REQUEST_TYPE, "DAANSESCHEMA_SESSION_REQUESTS"));
         connector.activate(config);
         return connector;
     }
@@ -216,10 +225,20 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
         };
     }
 
+    /**
+     * Names the administrators of the server, for an embedder that has no configuration: the roles and user names
+     * that read the sessions of every caller, {@code *} everybody.
+     */
+    public OlapXmlaConnector administeredBy(String... names) {
+        this.administrators = ServerAdministrators.of(names);
+        return this;
+    }
+
     @Activate
     void activate(SessionConfig config) {
         this.config = config;
-        this.contexts = new ContextsSupplyerImpl(contextGroup);
+        this.administrators = ServerAdministrators.of(config == null ? null : config.serverAdministrators());
+        this.contexts = new ContextsSupplyerImpl(contextGroup, () -> administrators);
         this.execute = new OlapExecute(contexts, scenarios, lcidService, this::dispatch, languages);
         startSweeper();
     }
@@ -234,6 +253,7 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
     @Modified
     void modified(SessionConfig config) {
         this.config = config;
+        this.administrators = ServerAdministrators.of(config == null ? null : config.serverAdministrators());
         stopSweeper();
         startSweeper();
     }
@@ -299,7 +319,7 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
     @Override
     public List<org.eclipse.emf.ecore.EObject> discover(Discover request, XmlaRequest context) {
         String requestType = request.getRequestType().getLiteral();
-        return dispatch(requestType, request, context);
+        return asCommand(context, requestType, () -> dispatch(requestType, request, context));
     }
 
     /**
@@ -341,7 +361,38 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
 
     @Override
     public org.eclipse.emf.ecore.EObject execute(Execute request, XmlaRequest context) {
-        return execute.execute(request, context);
+        return asCommand(context, commandText(request), () -> execute.execute(request, context));
+    }
+
+    /**
+     * Runs a request of a session as the session's command: its count, its text, its start and its end, which
+     * {@code DISCOVER_SESSIONS} and {@code DISCOVER_COMMANDS} report. A request in no session, or in one this
+     * connector does not hold, counts for no session.
+     *
+     * @param text the request type of a Discover, as Analysis Services reports it, or the text of a command
+     */
+    private <T> T asCommand(XmlaRequest context, String text, java.util.function.Supplier<T> command) {
+        java.util.Optional<XmlaSession> session = context == null || context.sessionId() == null
+                ? java.util.Optional.empty()
+                : session(context.sessionId());
+        session.ifPresent(held -> held.commandStarted(text));
+        try {
+            return command.get();
+        } finally {
+            session.ifPresent(XmlaSession::commandEnded);
+        }
+    }
+
+    /**
+     * The text a session reports for a command: a statement as written, the name of any other command (Analysis
+     * Services writes the command's XML there).
+     */
+    private static String commandText(Execute request) {
+        Object command = request.getCommand();
+        if (command instanceof org.eclipse.daanse.xmla.model.xmla.Statement statement) {
+            return statement.getStatement();
+        }
+        return command instanceof org.eclipse.emf.ecore.EObject object ? object.eClass().getName() : "";
     }
 
     // --- sessions: the id lifecycle is the base's; what a session means is a
