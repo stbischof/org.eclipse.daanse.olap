@@ -938,7 +938,7 @@ public class Util {
             }
         }
         if (fail) {
-            throw new OlapRuntimeException(MessageFormat.format("MDX cube ''{0}'' not found", cubeName));
+            throw new org.eclipse.daanse.olap.exceptions.CubeNotFoundException(cubeName);
         }
         return null;
     }

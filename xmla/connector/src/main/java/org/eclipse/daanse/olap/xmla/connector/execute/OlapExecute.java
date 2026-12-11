@@ -204,8 +204,9 @@ public class OlapExecute {
         }
         Optional<Context<?>> named = catalogName.flatMap(contexts::getContext);
         if (named.isEmpty() && catalogName.isPresent()) {
-            LOGGER.warn("no context found for catalog {}", catalogName.get());
-            return null;
+            // as Analysis Services answers: a catalog the caller may not use reads the same as one that is not there
+            throw org.eclipse.daanse.xmla.api.XmlaRefusedException.noDatabase(context == null ? "" : context.userName(),
+                    catalogName.get());
         }
 
         // Parsing needs a connection, but a DMV does not need *this* one: it asks about
@@ -248,7 +249,14 @@ public class OlapExecute {
                 return statementLanguage(language.get(), connection, mdx, languageProperties, properties,
                         context.sessionId());
             }
-            QueryComponent queryComponent = connection.parseStatement(mdx);
+            QueryComponent queryComponent;
+            try {
+                queryComponent = connection.parseStatement(mdx);
+            } catch (org.eclipse.daanse.olap.exceptions.CubeNotFoundException missing) {
+                throw org.eclipse.daanse.xmla.api.XmlaRefusedException.noCube(missing.cubeName());
+            } catch (org.eclipse.daanse.olap.exceptions.FailedToParseQueryException unparsable) {
+                throw refusalOf(unparsable, mdx);
+            }
 
             String sessionId = context.sessionId();
             if (queryComponent instanceof DmvQuery dmvQuery) {
@@ -284,6 +292,62 @@ public class OlapExecute {
         } finally {
             connection.close();
         }
+    }
+
+    /**
+     * A statement the MDX parser stopped in, refused as Analysis Services refuses it: where the parse stopped, the
+     * token there and the statement. Where the parser names no place, or the place holds no token - the statement
+     * ended too soon - the failure stays as it is: no answer of Analysis Services to that was seen.
+     */
+    static RuntimeException refusalOf(org.eclipse.daanse.olap.exceptions.FailedToParseQueryException unparsable,
+            String statement) {
+        if (unparsable.getCause() instanceof org.eclipse.daanse.mdx.parser.api.MdxParserException where
+                && where.line() > 0 && where.column() > 0) {
+            Optional<String> token = tokenAt(statement, where.line(), where.column());
+            if (token.isPresent()) {
+                return org.eclipse.daanse.xmla.api.XmlaRefusedException.syntaxError(where.line(), where.column(),
+                        token.get(), statement);
+            }
+        }
+        return unparsable;
+    }
+
+    /** The token that begins at a line and column of a statement, both counted from 1. */
+    static Optional<String> tokenAt(String statement, int line, int column) {
+        String[] lines = statement.split("\r\n|\r|\n", -1);
+        if (line > lines.length || column > lines[line - 1].length()) {
+            return Optional.empty();
+        }
+        String text = lines[line - 1];
+        int from = column - 1;
+        char first = text.charAt(from);
+        int to = from + 1;
+        if (first == '[') {
+            // a bracketed name ends at the first ] that is not doubled
+            while (to < text.length()) {
+                boolean doubled = text.charAt(to) == ']' && to + 1 < text.length() && text.charAt(to + 1) == ']';
+                if (text.charAt(to) == ']' && !doubled) {
+                    to++;
+                    break;
+                }
+                to += doubled ? 2 : 1;
+            }
+        } else if (first == '"' || first == '\'') {
+            while (to < text.length() && text.charAt(to) != first) {
+                to++;
+            }
+            to = Math.min(to + 1, text.length());
+        } else if (Character.isLetterOrDigit(first) || first == '_') {
+            while (to < text.length() && (Character.isLetterOrDigit(text.charAt(to)) || text.charAt(to) == '_'
+                    || Character.isDigit(first) && text.charAt(to) == '.')) {
+                to++;
+            }
+        } else if (Character.isWhitespace(first)) {
+            return Optional.empty();
+        } else if (to < text.length() && List.of("<=", ">=", "<>").contains(text.substring(from, to + 1))) {
+            to++;
+        }
+        return Optional.of(text.substring(from, to));
     }
 
     private Optional<StatementLanguage> languageOf(String statement) {
