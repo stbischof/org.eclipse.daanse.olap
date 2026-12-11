@@ -124,14 +124,18 @@ class ProviderRegistrationsAgreeTest {
     }
 
     /**
-     * The one provider not registered from the map: it reports the connector's own
-     * sessions, so it is constructed with the connector and bound by hand.
+     * The providers not registered from the map: they report the connector's own
+     * sessions and what they ran, so they are constructed with the connector and
+     * bound by hand.
      */
-    private static final String BOUND_BY_HAND = "DISCOVER_SESSIONS";
+    private static final List<String> BOUND_BY_HAND = List.of("DISCOVER_SESSIONS", "DISCOVER_COMMANDS",
+            "DAANSESCHEMA_SESSION_REQUESTS");
 
-    private static Map<String, String> annotatedExcept(String requestType) {
+    private static Map<String, String> annotatedExcept(List<String> requestTypes) {
         Map<String, String> without = new LinkedHashMap<>(annotated());
-        assertThat(without.remove(requestType)).as("%s is still an annotated provider", requestType).isNotNull();
+        for (String requestType : requestTypes) {
+            assertThat(without.remove(requestType)).as("%s is still an annotated provider", requestType).isNotNull();
+        }
         return without;
     }
 
@@ -140,8 +144,10 @@ class ProviderRegistrationsAgreeTest {
         Map<String, String> osgi = annotated();
 
         assertThat(osgi).as("the annotations are the registration a running server uses").isNotEmpty();
-        assertThat(read(ASSEMBLY)).as("%s is bound separately, not from the map", BOUND_BY_HAND)
-                .contains("\"" + BOUND_BY_HAND + "\"");
+        for (String requestType : BOUND_BY_HAND) {
+            assertThat(read(ASSEMBLY)).as("%s is bound separately, not from the map", requestType)
+                    .contains("\"" + requestType + "\"");
+        }
         assertThat(matches(EMBEDDED, EMBEDDED_XMLA))
                 .as("EmbeddedXmla must register every annotated provider, and no other")
                 .containsExactlyInAnyOrderEntriesOf(annotatedExcept(BOUND_BY_HAND));
@@ -149,8 +155,8 @@ class ProviderRegistrationsAgreeTest {
 
     @Test
     void theTestsDispatchThroughWhatOsgiWould() {
-        // DISCOVER_SESSIONS needs a session handler, so its own test builds it
-        // directly rather than going through the registry.
+        // The session rowsets need a session handler, so their own tests build
+        // them directly rather than going through the registry.
         assertThat(matches(IN_TESTS, TEST_REGISTRY))
                 .as("a provider the tests do not know is a provider the tests cannot cover")
                 .containsExactlyInAnyOrderEntriesOf(annotatedExcept(BOUND_BY_HAND));

@@ -46,9 +46,9 @@ import org.osgi.service.component.annotations.ServiceScope;
  * unset, which the model allows, because answering {@code 0} would be a
  * statement rather than a silence.
  * <p>
- * A caller sees its own sessions. Analysis Services gates this rowset behind
- * administrator rights and this server has no notion of one, so the narrow rule
- * is the safe one: widening it is a policy decision, not a default.
+ * A caller sees its own sessions; an administrator of the server, as the
+ * configuration names them, sees every session, as the server role of Analysis
+ * Services does.
  */
 @Component(service = RowsetProvider.class, scope = ServiceScope.PROTOTYPE, property = RowsetProvider.PROPERTY_REQUEST_TYPE
         + "=DISCOVER_SESSIONS")
@@ -79,16 +79,23 @@ public class DiscoverSessionsProvider implements RowsetProvider<ContextListSuppl
             return List.of();
         }
         Instant now = Instant.now();
+        boolean everyone = administers(scope);
         List<EObject> rows = new ArrayList<>();
         for (XmlaSession session : held.sessions()) {
-            if (belongsTo(session, scope.caller())) {
+            if (everyone || belongsTo(session, scope.caller())) {
                 rows.add(rowOf(session, now));
             }
         }
         return rows;
     }
 
-    private static boolean belongsTo(XmlaSession session, XmlaRequest caller) {
+    /** Whether the caller administers the server, and so reads the sessions of every caller. */
+    static boolean administers(RowsetScope<ContextListSupplyer> scope) {
+        return scope.backend() != null && scope.backend().administrators().administers(scope.caller());
+    }
+
+    /** Whether a session is the caller's own: the one it is using, or one bound to the same authenticated user. */
+    static boolean belongsTo(XmlaSession session, XmlaRequest caller) {
         if (caller == null) {
             return false;
         }
@@ -109,12 +116,13 @@ public class DiscoverSessionsProvider implements RowsetProvider<ContextListSuppl
         session.lastCommandStartedAt().ifPresent(started -> row.setSessionLastCommandStartTime(utc(started)));
         session.lastCommandEndedAt().ifPresent(ended -> row.setSessionLastCommandEndTime(utc(ended)));
         row.setSessionCommandCount((int) Math.min(session.commandCount(), Integer.MAX_VALUE));
+        session.lastCommand().ifPresent(row::setSessionLastCommand);
         row.setSessionStatus(session.busy() ? ACTIVE : IDLE);
         return row;
     }
 
     /** The specification asks for UTC, and says so for every time column. */
-    private static LocalDateTime utc(Instant instant) {
+    static LocalDateTime utc(Instant instant) {
         return LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
 

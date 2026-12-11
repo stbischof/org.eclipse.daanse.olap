@@ -37,8 +37,22 @@ public class ContextsSupplyerImpl implements ContextListSupplyer {
     // One for discover and execute, so a dropped role is logged once for both.
     private final CallerRoles callerRoles = new CallerRoles();
 
+    private final java.util.function.Supplier<ServerAdministrators> administrators;
+
     public ContextsSupplyerImpl(ContextGroup contextsGroup) {
+        this(contextsGroup, () -> ServerAdministrators.NONE);
+    }
+
+    /** @param administrators asked at each use, so a changed configuration counts at once */
+    public ContextsSupplyerImpl(ContextGroup contextsGroup,
+            java.util.function.Supplier<ServerAdministrators> administrators) {
         this.contextsGroup = contextsGroup;
+        this.administrators = administrators;
+    }
+
+    @Override
+    public ServerAdministrators administrators() {
+        return administrators.get();
     }
 
     @Override

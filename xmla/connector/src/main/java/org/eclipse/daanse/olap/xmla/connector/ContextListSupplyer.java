@@ -75,4 +75,9 @@ public interface ContextListSupplyer {
     default Optional<String> rememberedCube(XmlaRequest caller, String catalogName) {
         return Optional.empty();
     }
+
+    /** The administrators of the server, who read the sessions of every caller; nobody unless configured. */
+    default ServerAdministrators administrators() {
+        return ServerAdministrators.NONE;
+    }
 }
