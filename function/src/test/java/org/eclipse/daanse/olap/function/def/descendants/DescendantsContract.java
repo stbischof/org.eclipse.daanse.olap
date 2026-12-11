@@ -118,6 +118,13 @@ public final class DescendantsContract {
             .value("SetToStr(Descendants([Geo].[All Geo].[North].Parent, [Geo].[All Geo].[North].Level))",
                    "{[Geo].[Geo].[North], [Geo].[Geo].[South]}")
 
+            // An empty level cuts at the member's own level: North together with its cities, and nothing lies
+            // between North and its own level.
+            .value("Count(Descendants([Geo].[All Geo].[North], , SELF))", "1")
+            .value("Count(Descendants([Geo].[All Geo].[North], , AFTER))", "2")
+            .value("Count(Descendants([Geo].[All Geo].[North], , SELF_AND_AFTER))", "3")
+            .value("Count(Descendants([Geo].[All Geo].[North], , BEFORE))", "0")
+
             .dependsOn("Descendants([Geo].[All Geo].[North].Parent, [Geo].[All Geo].[North].Level)")
             .dependsOn("Descendants([Geo].Members, [Geo].[All Geo].[North].Level)")
 

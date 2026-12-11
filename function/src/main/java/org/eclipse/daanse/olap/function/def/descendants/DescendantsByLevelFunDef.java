@@ -31,7 +31,8 @@ import org.eclipse.daanse.olap.api.type.NumericType;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
-import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.calc.base.compiler.CalcAdapters;
+import org.eclipse.daanse.olap.calc.base.constant.ConstantIntegerCalc;
 import org.eclipse.daanse.olap.fun.FunUtil;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 import org.eclipse.daanse.olap.query.component.HierarchyExpressionImpl;
@@ -87,12 +88,13 @@ public class DescendantsByLevelFunDef extends AbstractFunctionDefinition {
             flag = FunUtil.getLiteralArg(call, 2, Flag.SELF, Flag.class);
         }
 
-        if (call.getArgCount() >= 2 && depthEmpty && flag != Flag.LEAVES) {
-            throw Util.newError("depth must be specified unless DESC_FLAG is LEAVES");
-        }
         if ((depthSpecified || depthEmpty) && flag.leaves) {
             final IntegerCalc depthCalc = depthSpecified ? compiler.compileInteger(call.getArg(1)) : null;
             return new DescendantsLeavesByDepthCalc(call.getType(), memberCalc, depthCalc);
+        } else if (depthEmpty) {
+            // an empty level cuts at the member's own level; Mondrian refused it
+            return new DescendantsByDepthCalc(call.getType(), memberCalc,
+                    new ConstantIntegerCalc(CalcAdapters.INTEGER_TYPE, 0), flag);
         } else if (depthSpecified) {
             final IntegerCalc depthCalc = compiler.compileInteger(call.getArg(1));
             final Flag flag1 = flag;
