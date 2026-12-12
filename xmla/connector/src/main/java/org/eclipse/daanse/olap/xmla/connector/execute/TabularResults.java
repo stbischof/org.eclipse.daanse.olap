@@ -158,6 +158,8 @@ public final class TabularResults {
         }
 
         Level[] levels = new Level[dimensionCount];
+        // the All level has a column only where the All member stands on the rows
+        boolean[] allOnTheAxis = new boolean[dimensionCount];
         List<Column> columns = new ArrayList<>();
         int memberOrdinal = 0;
         if (!empty) {
@@ -171,6 +173,9 @@ public final class TabularResults {
                         if (positionIndex == 0 || member.getLevel().getDepth() > levels[memberOrdinal].getDepth()) {
                             levels[memberOrdinal] = member.getLevel();
                         }
+                        if (member.getLevel().isAll()) {
+                            allOnTheAxis[memberOrdinal] = true;
+                        }
                         memberOrdinal++;
                     }
                     positionIndex++;
@@ -183,6 +188,9 @@ public final class TabularResults {
                     Level level = levels[j];
                     for (int k = 0; k <= level.getDepth(); k++) {
                         Level upper = level.getHierarchy().getLevels().get(k);
+                        if (upper.isAll() && !allOnTheAxis[j]) {
+                            continue;
+                        }
                         for (Property property : dimensionProperties) {
                             columns.add(new MemberColumn(property, upper, j));
                         }

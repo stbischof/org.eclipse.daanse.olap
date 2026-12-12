@@ -52,6 +52,11 @@ public final class XmlaWorld {
         return new XmlaWorld(List.of(worlds));
     }
 
+    /** The connector serving the worlds, for a request the readable rowsets do not cover. */
+    public OlapXmlaConnector connector() {
+        return connector;
+    }
+
     /** One rowset, without a Catalog property, as a client asks before it has chosen a catalog. */
     public Rowset discover(String requestType, Map<String, String> restrictions) {
         return discover(requestType, restrictions, null, XmlaRequest.anonymous());

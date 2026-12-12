@@ -90,7 +90,7 @@ public class ResultShepherdImpl implements ResultShepherd {
                 // tasks will be put on an unbounded queue.
                 maximumPoolSize,
                 maximumPoolSize,
-                1000000,
+                60,
                 "daanse.olap.ResultShepherdImpl$executor",
                 new RejectedExecutionHandler() {
                     private final static String queryLimitReached = """
