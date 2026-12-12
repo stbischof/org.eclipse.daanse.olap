@@ -412,4 +412,30 @@ class ModelValidationTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> e.findings().clear()).as("the list carried")
                 .isInstanceOf(UnsupportedOperationException.class);
     }
+
+    /** A named set named like a stored or calculated measure, in any case, is reported; the catalog is built. */
+    @Test
+    void aNamedSetNamedLikeAMeasureIsWorthAWarning() {
+        assertThatModel(() -> Olap.catalog("Shop")
+                .cube("Sales", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City")))
+                        .measure("Amount")
+                        .calculatedMember("Twice", "[Measures].[Amount] * 2")
+                        .namedSet("Amount", "{[Geo].[City].Members}")
+                        .namedSet("twice", "{[Geo].[City].Members}"))
+                .build())
+                .withProblemCount(2)
+                .withWarning(DescriptionRules.M115, SALES + " / named set Amount", "is named like the measure Amount")
+                .withWarning(DescriptionRules.M115, SALES + " / named set twice", "is named like the measure Twice");
+    }
+
+    /** A named set named unlike every measure of its cube is worth nothing. */
+    @Test
+    void aNamedSetNamedUnlikeTheMeasuresIsFine() {
+        assertThatModel(() -> Olap.catalog("Shop")
+                .cube("Sales", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City")))
+                        .measure("Amount")
+                        .namedSet("Every City", "{[Geo].[City].Members}"))
+                .build())
+                .isValid();
+    }
 }

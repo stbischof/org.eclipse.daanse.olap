@@ -242,6 +242,9 @@ final class ModelValidator {
         for (NamedSetDef set : cube.namedSets()) {
             name(path.then("named set", set.name()), set.name());
             text(DescriptionRules.M010, path.then("named set", set.name()), "formula", set.formula());
+            measureNames.stream().filter(measure -> measure.equalsIgnoreCase(set.name())).findFirst()
+                    .ifPresent(measure -> problem(DescriptionRules.M115, path.then("named set", set.name()),
+                            "is named like the measure " + measure + "; an unqualified name could mean either"));
         }
         unique(path, "KPI", cube.kpis(), KpiDef::name);
         for (KpiDef kpi : cube.kpis()) {
