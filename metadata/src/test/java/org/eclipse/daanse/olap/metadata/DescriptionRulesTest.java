@@ -25,14 +25,14 @@ import org.eclipse.daanse.olap.findings.Severity;
 import org.junit.jupiter.api.Test;
 
 /**
- * The rules of the description: each once, of its families, and each an error that stops the build, but for those on
- * a vocabulary that only report.
+ * The rules of the description: each once, of its families, and each an error that stops the build, but for those
+ * that only report.
  */
 class DescriptionRulesTest {
 
-    /** The rules on a vocabulary that only report: bound twice, bound nowhere, an open import. */
-    private static final List<Rule> REPORTING = List.of(DescriptionRules.K14, DescriptionRules.K15,
-            DescriptionRules.K17);
+    /** The rules that only report, in the order of {@link DescriptionRules#ALL}. */
+    private static final List<Rule> REPORTING = List.of(DescriptionRules.M115, DescriptionRules.K14,
+            DescriptionRules.K15, DescriptionRules.K17);
 
     @Test
     void everyRuleHasAnIdOfItsOwn() {
@@ -48,7 +48,7 @@ class DescriptionRulesTest {
     }
 
     @Test
-    void everyRuleButThoseOnAVocabularyIsAnErrorThatStopsTheBuild() {
+    void everyRuleButThoseThatOnlyReportIsAnErrorThatStopsTheBuild() {
         assertThat(DescriptionRules.ALL).as("each rule and the one consequence it allows")
                 .filteredOn(rule -> !REPORTING.contains(rule)).allSatisfy(rule -> {
             assertThat(rule.severity()).as("the weight of %s", rule.id()).isEqualTo(Severity.ERROR);
@@ -58,7 +58,7 @@ class DescriptionRulesTest {
     }
 
     @Test
-    void aVocabularyBoundTwiceOrNowhereAndAnOpenImportAreOnlyReported() {
+    void theRulesThatOnlyReportAreTheWarnings() {
         assertThat(DescriptionRules.ALL).as("the warnings").filteredOn(rule -> rule.severity() == Severity.WARNING)
                 .containsExactlyElementsOf(REPORTING).allSatisfy(rule -> {
                     assertThat(rule.allowed()).as("the consequences of %s", rule.id())

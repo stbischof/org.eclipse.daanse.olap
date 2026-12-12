@@ -79,6 +79,17 @@ public class FindingAssert extends AbstractAssert<FindingAssert, List<Finding>> 
         return this;
     }
 
+    /** Exactly one finding of the rule that only reports sits at this place and says this. */
+    public FindingAssert withWarning(Rule rule, String place, String message) {
+        isNotNull();
+        long matching = actual.stream().filter(is(rule, Severity.WARNING, place, message)).count();
+        if (matching != 1) {
+            failWithMessage("%s", report("one warning " + rule.id() + " at " + quoted(place) + " saying "
+                    + quoted(message), matching == 0 ? "no such warning" : matching + " such warnings"));
+        }
+        return this;
+    }
+
     private static Predicate<Finding> is(Rule rule, Severity severity, String place, String message) {
         return finding -> finding.rule().equals(rule.id()) && finding.severity() == severity
                 && finding.layer() == Layer.DESCRIPTION && finding.place().text().equals(place)
