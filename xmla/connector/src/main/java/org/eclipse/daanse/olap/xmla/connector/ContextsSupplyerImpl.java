@@ -26,6 +26,7 @@ import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.connection.ConnectionProps;
 import org.eclipse.daanse.olap.api.element.Catalog;
 import org.eclipse.daanse.olap.xmla.connector.common.CallerRoles;
+import org.eclipse.daanse.olap.xmla.connector.common.DiscoverScope;
 
 public class ContextsSupplyerImpl implements ContextListSupplyer {
 
@@ -57,8 +58,9 @@ public class ContextsSupplyerImpl implements ContextListSupplyer {
 
     @Override
     public List<Catalog> get(XmlaRequest caller) {
-        return getContexts().stream().map(context -> getConnection(caller, context.getName()))
-                .map(Connection::getCatalog).toList();
+        // a catalog the caller may not open would refuse the whole request
+        return getContexts().stream().filter(context -> DiscoverScope.mayOpen(context, caller))
+                .map(context -> getConnection(caller, context.getName())).map(Connection::getCatalog).toList();
     }
 
     @Override

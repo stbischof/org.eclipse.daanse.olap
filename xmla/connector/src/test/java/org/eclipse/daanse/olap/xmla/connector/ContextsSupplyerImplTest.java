@@ -114,6 +114,22 @@ class ContextsSupplyerImplTest {
         verify(context, never()).getConnection(any(ConnectionProps.class));
     }
 
+    /** A catalog whose roles the caller holds none of is neither listed nor opened, so it refuses nothing. */
+    @Test
+    void aCatalogTheCallerMayNotOpenIsNotListedAndNotOpened() {
+        Context<?> sales = named(CATALOG, "reader");
+        Context<?> ledger = named("Ledger", "clerk");
+        lenient().when(ledger.getConnection(any(ConnectionProps.class)))
+                .thenThrow(new RuntimeException("no roles assigned and no default role"));
+        when(contextGroup.getValidContexts()).thenReturn(List.of(ledger, sales));
+        ContextsSupplyerImpl supplyer = new ContextsSupplyerImpl(contextGroup);
+
+        assertThat(supplyer.get(caller("reader"))).as("the catalogs a reader sees").hasSize(1);
+
+        verify(ledger, never()).getConnection(any(ConnectionProps.class));
+        assertThat(rolesOpenedWith(sales, 1)).containsExactly(List.of("reader"));
+    }
+
     @Test
     void aSessionKeepsTheConnectionItOpened() {
         Context<?> context = context("reader", "admin");
@@ -188,10 +204,14 @@ class ContextsSupplyerImplTest {
         supplyer.getSessionCache().put(sessionId, new ConcurrentHashMap<>());
     }
 
-    @SuppressWarnings({ "rawtypes", "unchecked" })
     private static Context<?> context(String... accessRoles) {
+        return named(CATALOG, accessRoles);
+    }
+
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    private static Context<?> named(String name, String... accessRoles) {
         Context context = mock(Context.class);
-        lenient().when(context.getName()).thenReturn(CATALOG);
+        lenient().when(context.getName()).thenReturn(name);
         lenient().when(context.getAccessRoles()).thenReturn(List.of(accessRoles));
         lenient().when(context.getConnection(any(ConnectionProps.class)))
                 .thenAnswer(invocation -> mock(Connection.class));

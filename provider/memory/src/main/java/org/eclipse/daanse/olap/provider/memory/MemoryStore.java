@@ -1189,11 +1189,30 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
          * source that mixes kinds in one measure has no order of its own to offer.
          */
         private static boolean lessThan(Comparable<Object> one, Comparable<Object> other) {
+            if (one instanceof Number x && other instanceof Number y && one.getClass() != other.getClass()) {
+                return compareNumbers(x, y) < 0;
+            }
             try {
                 return one.compareTo(other) < 0;
             } catch (ClassCastException e) {
                 return false;
             }
+        }
+
+        /** Exact where both are whole or decimal numbers, as doubles where one is a floating point number. */
+        private static int compareNumbers(Number x, Number y) {
+            java.math.BigDecimal a = exact(x);
+            java.math.BigDecimal b = exact(y);
+            return a != null && b != null ? a.compareTo(b) : Double.compare(x.doubleValue(), y.doubleValue());
+        }
+
+        private static java.math.BigDecimal exact(Number number) {
+            return switch (number) {
+            case java.math.BigDecimal decimal -> decimal;
+            case java.math.BigInteger whole -> new java.math.BigDecimal(whole);
+            case Long _, Integer _, Short _, Byte _ -> java.math.BigDecimal.valueOf(number.longValue());
+            default -> null;
+            };
         }
 
         Object result() {

@@ -465,6 +465,14 @@ public class MdSchemaDiscover {
         return result;
     }
 
+    /**
+     * CUSTOM_ROLLUP_SETTINGS of a level ([MS-SSAS] MDSCHEMA_LEVELS): 0x04 where a level may be skipped above its
+     * members, in a ragged hierarchy below its first level; 0 otherwise.
+     */
+    public static int customRollups(Hierarchy hierarchy, Level level) {
+        return !level.isAll() && hierarchy.isRagged() && level.getDepth() > (hierarchy.hasAll() ? 1 : 0) ? 0x04 : 0;
+    }
+
     private static EObject levelRow(Cube cube, String catalogName, String dimensionUniqueName, Hierarchy hierarchy,
             Level level) {
         String description = level.getDescription();
@@ -497,7 +505,7 @@ public class MdSchemaDiscover {
         row.setLevelCardinality((long) cube.getLevelCardinality(level, true, true));
         row.setLevelType(levelType(level));
         row.setDescription(description);
-        row.setCustomRollupSettings(0);
+        row.setCustomRollupSettings(customRollups(hierarchy, level));
         row.setLevelUniqueSettings(uniqueSettings);
         row.setLevelIsVisible(level.isVisible());
         row.setLevelOrigin(0);

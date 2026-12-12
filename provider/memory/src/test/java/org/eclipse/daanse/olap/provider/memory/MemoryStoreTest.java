@@ -152,6 +152,21 @@ class MemoryStoreTest {
                 .containsExactly(Map.entry(List.of("Highest"), 7));
     }
 
+    /**
+     * Values of two number types, an int, a long and an exact decimal, compare by their value for the largest and the
+     * smallest.
+     */
+    @Test
+    void minimumAndMaximumCompareNumbersOfTwoTypesByTheirValue() {
+        store.fact("Sales").at("Store", "IT").value("Highest", 650_000).add();
+        store.fact("Sales").at("Store", "IT").value("Highest", 3_000_000_000L).add();
+        store.fact("Sales").at("Store", "IT").value("Highest", new java.math.BigDecimal("95000000.5")).add();
+        CellFilter italy = new CellFilter.In(STORE, List.of(STORE.level("Country").member("IT")));
+        assertThat(fetch(List.of(new MeasureRef("Sales", "Highest")), List.of(), italy))
+                .as("the long is the largest, though the int came first")
+                .containsExactly(Map.entry(List.of("Highest"), 3_000_000_000L));
+    }
+
     @Test
     void aFactCountsForEveryMemberOfADimensionItDoesNotName() {
         LevelRef channel = CHANNEL.level("Channel");

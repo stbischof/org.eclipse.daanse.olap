@@ -607,4 +607,28 @@ class MdSchemaDiscoverTest {
                 discover("MDSCHEMA_INPUT_DATASOURCES", Map.of("CATALOG_NAME", "foo", "DATASOURCE_NAME", "schema2Name")))
                 .hasSize(1);
     }
+
+    /** CUSTOM_ROLLUP_SETTINGS marks with 0x04 a level of a ragged hierarchy that may be skipped. */
+    @Test
+    void mdSchemaLevelsTellWhereALevelMayBeSkipped() {
+        org.eclipse.daanse.olap.api.element.Hierarchy places = mock(
+                org.eclipse.daanse.olap.api.element.Hierarchy.class);
+        when(places.hasAll()).thenReturn(true);
+        Level all = mock(Level.class);
+        when(all.isAll()).thenReturn(true);
+        Level country = mock(Level.class);
+        when(country.getDepth()).thenReturn(1);
+        Level city = mock(Level.class);
+        when(city.getDepth()).thenReturn(2);
+
+        assertThat(org.eclipse.daanse.olap.xmla.connector.multidimensional.MdSchemaDiscover.customRollups(places,
+                city)).as("a level of a hierarchy that is not ragged").isZero();
+        when(places.isRagged()).thenReturn(true);
+        assertThat(org.eclipse.daanse.olap.xmla.connector.multidimensional.MdSchemaDiscover.customRollups(places,
+                all)).as("the All level").isZero();
+        assertThat(org.eclipse.daanse.olap.xmla.connector.multidimensional.MdSchemaDiscover.customRollups(places,
+                country)).as("the first level of a ragged hierarchy is never skipped to").isZero();
+        assertThat(org.eclipse.daanse.olap.xmla.connector.multidimensional.MdSchemaDiscover.customRollups(places,
+                city)).as("a level below it may be").isEqualTo(0x04);
+    }
 }

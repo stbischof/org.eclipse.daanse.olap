@@ -247,7 +247,7 @@ public class Util {
      * threads to maintain in the pool, even if they are
      * idle.
      * @param keepAliveTime Time, in seconds, for which to
-     * keep alive unused threads.
+     * keep alive unused threads, also those of the core; 0 keeps the core.
      * @param name The name of the threads.
      * @param rejectionPolicy The rejection policy to enforce.
      * @return An executor service preconfigured.
@@ -293,6 +293,11 @@ public class Util {
                 // executor.
                 new LinkedBlockingQueue<>(),
                 factory);
+
+        // idle threads end, the core's too: only the contexts that are asked hold threads
+        if (keepAliveTime > 0) {
+            executor.allowCoreThreadTimeOut(true);
+        }
 
         // Set the rejection policy if required.
         if (rejectionPolicy != null) {
