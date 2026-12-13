@@ -21,7 +21,6 @@ import java.util.Objects;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
-import org.eclipse.daanse.mdx.parser.ccc.CCCMdxParserProvider;
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.Parameter;
 import org.eclipse.daanse.olap.api.aggregator.Aggregator;
@@ -82,6 +81,8 @@ public final class World implements AutoCloseable {
     private org.eclipse.daanse.olap.evaluator.NativeEvaluatorFactory nativeEvaluator;
     private org.eclipse.daanse.mdx.parser.api.MdxParserProvider parser;
     private boolean parserSaid;
+    private org.eclipse.daanse.dmv.parser.api.DmvParserProvider dmvParser;
+    private boolean dmvParserSaid;
     private long maxCachedCells;
     private UnaryOperator<CellSource> cellsThrough = UnaryOperator.identity();
     private UnaryOperator<MemberSource> membersThrough = UnaryOperator.identity();
@@ -205,13 +206,24 @@ public final class World implements AutoCloseable {
     }
 
     /**
-     * The parser this context uses, instead of the one every world has. Passing null leaves the context
+     * The parser this context uses, instead of the one the class path offers. Passing null leaves the context
      * without a parser: it then serves metadata only, which is what a context that answers no MDX is.
      */
     public World parser(org.eclipse.daanse.mdx.parser.api.MdxParserProvider provider) {
         beforeStart();
         this.parser = provider;
         this.parserSaid = true;
+        return this;
+    }
+
+    /**
+     * The DMV parser this context uses, instead of the one the class path offers. Passing null leaves the context
+     * without one: it then answers no DMV statement.
+     */
+    public World dmvParser(org.eclipse.daanse.dmv.parser.api.DmvParserProvider provider) {
+        beforeStart();
+        this.dmvParser = provider;
+        this.dmvParserSaid = true;
         return this;
     }
 
@@ -281,6 +293,23 @@ public final class World implements AutoCloseable {
         return this;
     }
 
+    /**
+     * The MDX parser the class path offers through {@link java.util.ServiceLoader}, the parser api's way outside OSGi;
+     * a world without one fails at once, naming what is missing.
+     */
+    private static org.eclipse.daanse.mdx.parser.api.MdxParserProvider mdxParser() {
+        return java.util.ServiceLoader.load(org.eclipse.daanse.mdx.parser.api.MdxParserProvider.class).findFirst()
+                .orElseThrow(() -> new IllegalStateException("no MDX parser on the class path: add an implementation"
+                        + " of the parser api (org.eclipse.daanse.mdx.parser.ccc) to the test's class path, or give"
+                        + " one with World.parser(...)"));
+    }
+
+    /** The DMV parser the class path offers through {@link java.util.ServiceLoader}; none where it offers none. */
+    private static org.eclipse.daanse.dmv.parser.api.DmvParserProvider dmvParser() {
+        return java.util.ServiceLoader.load(org.eclipse.daanse.dmv.parser.api.DmvParserProvider.class).findFirst()
+                .orElse(null);
+    }
+
     // ---- the started world ---------------------------------------------------------------------
 
     public CatalogDef catalog() {
@@ -313,8 +342,8 @@ public final class World implements AutoCloseable {
             }
             OlapProvider.Starter starter = OlapProvider.context(catalog).members(members).cells(cells)
                     .functions(functions != null ? functions : StandardFunctions.standard())
-                    .parser(parserSaid ? parser : new CCCMdxParserProvider())
-                    .dmvParser(new org.eclipse.daanse.dmv.parser.ccc.CCCDmvParserProvider()).maxCachedCells(maxCachedCells)
+                    .parser(parserSaid ? parser : mdxParser())
+                    .dmvParser(dmvParserSaid ? dmvParser : dmvParser()).maxCachedCells(maxCachedCells)
                     .capabilities(capabilities != null ? capabilities : data)
                     .drillThrough(drillThrough != null ? drillThrough : data)
                     .writeback(writeback != null ? writeback : data);
