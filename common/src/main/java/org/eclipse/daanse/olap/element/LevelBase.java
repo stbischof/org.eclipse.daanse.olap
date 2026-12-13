@@ -167,13 +167,52 @@ public abstract class LevelBase
         if (s.getQuoting() == Quoting.KEY) {
             return memberByKey(schemaReader, s);
         }
-        if (areMembersUnique()
-            && s instanceof NameSegment nameSegment)
-        {
-            return Util.lookupHierarchyRootMember(
-                schemaReader, hierarchy, nameSegment, matchType);
-        } else {
+        // a name under a level is the first member of that name in level order, unique or not
+        if (s instanceof NameSegment nameSegment) {
+            List<Member> members = schemaReader.getLevelMembers(this, true);
+            for (Member member : members) {
+                if (Util.equalName(member.getName(), nameSegment.getName())) {
+                    return member;
+                }
+            }
+            return bestMatch(members, nameSegment.getName(), matchType);
+        }
+        return null;
+    }
+
+    /**
+     * The nearest member where none has the name: FIRST and LAST the first or last, BEFORE the last one before the
+     * name, AFTER the first one after it; names compare as numbers where both are numbers.
+     */
+    private static Member bestMatch(List<Member> members, String wanted, MatchType matchType) {
+        if (matchType == null || matchType.isExact() || members.isEmpty()) {
             return null;
+        }
+        switch (matchType) {
+        case FIRST:
+            return members.get(0);
+        case LAST:
+            return members.get(members.size() - 1);
+        default:
+            break;
+        }
+        Member best = null;
+        for (Member member : members) {
+            int order = compareNames(member.getName(), wanted);
+            if (matchType == MatchType.BEFORE && order < 0) {
+                best = member;   // the last one before: the members come in their order
+            } else if (matchType == MatchType.AFTER && order > 0) {
+                return member;   // the first one after
+            }
+        }
+        return best;
+    }
+
+    private static int compareNames(String a, String b) {
+        try {
+            return Double.compare(Double.parseDouble(a), Double.parseDouble(b));
+        } catch (NumberFormatException notNumbers) {
+            return Util.compareName(a, b);
         }
     }
 
