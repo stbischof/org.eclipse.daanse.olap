@@ -987,7 +987,9 @@ public class FunUtil extends Util {
       // so m becomes [Time].[1997].[Q1].[1]
       CatalogReader reader = evaluator.getCatalogReader();
       m = Util.getFirstDescendantOnLevel( reader, m, member.getLevel() );
-      reader.getMemberRange( level, m, member, members );
+      // the range runs on the level of its two bounds, not on the period level; the member itself lies below the
+      // period, so a first member on its level exists
+      reader.getMemberRange( member.getLevel(), m == null ? member : m, member, members );
     }
     return members;
   }
