@@ -33,7 +33,8 @@ public class NonEmptyCrossJoinCalc extends AbstractNestedTupleListCalc{
     private ResolvedFunCall call;
     private int ctag;
     
-    public NonEmptyCrossJoinCalc(Type type, TupleListCalc listCalc1, TupleListCalc listCalc2, boolean mutable, final ResolvedFunCall call,  int ctag) {
+    public NonEmptyCrossJoinCalc(Type type, TupleListCalc listCalc1, TupleListCalc listCalc2, boolean mutable,
+            final ResolvedFunCall call, int ctag) {
         super(type, new Calc[] {listCalc1, listCalc2}, mutable);
         this.call = call;
         this.ctag = ctag;
@@ -62,8 +63,11 @@ public class NonEmptyCrossJoinCalc extends AbstractNestedTupleListCalc{
             for (Member member
                 : evaluator.getSlicerMembers())
             {
+                // a hierarchy without an All member has none to set; its members come with every tuple anyway, and the
+                // native read leaves it out, so the slicer member stays
                 if (getType().getElementType().usesHierarchy(
-                        member.getHierarchy(), true))
+                        member.getHierarchy(), true)
+                    && member.getHierarchy().getAllMember() != null)
                 {
                     evaluator.setContext(
                         member.getHierarchy().getAllMember());

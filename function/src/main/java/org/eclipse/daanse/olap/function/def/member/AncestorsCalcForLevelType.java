@@ -37,10 +37,15 @@ public class AncestorsCalcForLevelType extends AbstractNestedTupleListCalc{
     public TupleList evaluateInternal(Evaluator evaluator) {
         Level level = getChildCalc(1, LevelCalc.class).evaluate(evaluator);
         Member member = getChildCalc(0, MemberCalc.class).evaluate(evaluator);
+        // the set of the one ancestor on that level, as SSAS answers it; Mondrian gave every ancestor
+        // between the member and the level
         int distance = member.getDepth() - level.getDepth();
         List<Member> ancestors = new ArrayList<>();
-        for (int curDist = 1; curDist <= distance; curDist++) {
-            ancestors.add(FunUtil.ancestor(evaluator, member, curDist, null));
+        if (distance > 0) {
+            Member ancestor = FunUtil.ancestor(evaluator, member, distance, null);
+            if (ancestor != null && !ancestor.isNull()) {
+                ancestors.add(ancestor);
+            }
         }
         return TupleCollections.asTupleList(ancestors);
     }

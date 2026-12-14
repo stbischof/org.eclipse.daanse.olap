@@ -53,9 +53,9 @@ public class DescendantsLeavesByDepthCalc extends AbstractNestedTupleListCalc {
     }
 
     /**
-     * Populates 'result' with the descendants at the leaf level at depth
-     * 'depthLimit' or less. If 'depthLimit' is -1, does not apply a depth
-     * constraint.
+     * Populates 'result' with the edge of the tree below 'member' down to 'depthLimit': the members that many steps
+     * below it and the leaves above them, as Analysis Services answers {@code Descendants(m, n, LEAVES)};
+     * Mondrian answered only leaves down to n + 1 steps. With 'depthLimit' -1, every leaf.
      */
     private void descendantsLeavesByDepth(final Member member, final List<Member> result,
             final CatalogReader schemaReader, final int depthLimit) {
@@ -65,30 +65,23 @@ public class DescendantsLeavesByDepthCalc extends AbstractNestedTupleListCalc {
             }
             return;
         }
-        List<Member> children = new ArrayList<>();
-        children.add(member);
-        for (int depth = 0; depthLimit == -1 || depth <= depthLimit; ++depth) {
-            children = schemaReader.getMemberChildren(children);
-            if (children.isEmpty()) {
-                throw Util.newInternal("drillable member must have children");
-            }
-            List<Member> nextChildren = new ArrayList<>();
-            for (Member child : children) {
-                // TODO: Implement this more efficiently. The current
-                // implementation of isDrillable for a parent-child hierarchy
-                // simply retrieves the children sees whether there are any,
-                // so we end up fetching each member's children twice.
-                if (schemaReader.isDrillable(child)) {
-                    nextChildren.add(child);
+        List<Member> frontier = List.of(member);
+        for (int depth = 0; depthLimit == -1 || depth < depthLimit; ++depth) {
+            List<Member> drillable = new ArrayList<>();
+            for (Member m : frontier) {
+                // a leaf above the depth stands for itself; the depth itself is reached by the rest
+                if (schemaReader.isDrillable(m)) {
+                    drillable.add(m);
                 } else {
-                    result.add(child);
+                    result.add(m);
                 }
             }
-            if (nextChildren.isEmpty()) {
+            if (drillable.isEmpty()) {
                 return;
             }
-            children = nextChildren;
+            frontier = schemaReader.getMemberChildren(drillable);
         }
+        result.addAll(frontier);
     }
 
 }

@@ -25,15 +25,8 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code Ancestors(<Member>, <Level>|<Numeric Expression>)}.
- * {@code AncestorsResolver} is an {@code AbstractFunctionDefinitionMultiResolver} over two
- * declared overloads (by-Level and by-distance), both wrapped in the same {@code
- * AncestorsFunDef} class (constructed with different declared metadata) — {@code resolve()}
- * delegates to the generic {@code FunctionMetaDataMatcher.match}, so there is no hand-written
- * resolver code that could diverge from the declared signature or throw instead of returning
- * empty. {@code compileCall} re-derives which shape to compile from the argument's actual
- * runtime type rather than trusting which of the two registered instances got matched, so
- * both overloads behave identically regardless.
+ * {@code Ancestors(<Member>, <Level>|<Numeric Expression>)} returns the set of the one ancestor of a member on
+ * a level or at a distance, as Analysis Services answers it.
  *
  * <p>{@code AncestorsCalc.evaluateInternal} used to loop {@code for (int curDist = 1; curDist
  * <= distance; ...)} against the compiled {@code Integer} distance directly — {@code
@@ -70,7 +63,8 @@ public final class AncestorsContract {
             .rejects(MEMBER, LEVEL, LEVEL)   // arity 3
 
             .autoEdgeCases()
-            .edgeCaseMdx("level form",        "Ancestors([Geo].[All Geo].[North], [Geo].[All Geo].[North].Parent.Level)")
+            .edgeCaseMdx("level form",
+                    "Ancestors([Geo].[All Geo].[North], [Geo].[All Geo].[North].Parent.Level)")
             .edgeCaseMdx("distance 1",        "Ancestors([Geo].[All Geo].[North], 1)")
             .edgeCaseMdx("distance 0",        "Ancestors([Geo].[All Geo].[North], 0)")
             .edgeCaseMdx("distance negative", "Ancestors([Geo].[All Geo].[North], -1)")
