@@ -29,6 +29,7 @@ package org.eclipse.daanse.olap.element;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
@@ -43,6 +44,7 @@ import org.eclipse.daanse.olap.api.element.Property;
 import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.api.formatter.MemberFormatter;
 import org.eclipse.daanse.olap.api.query.component.Expression;
+import org.eclipse.daanse.olap.common.ExecutionConfig;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.fun.FunUtil;
 
@@ -338,9 +340,22 @@ public MetaData getMetaData() {
     return OlapMetaDataBase.empty();
   }
 
+  /**
+   * Whether a client sees this member at all. A level may hide a member whose name is blank or reads
+   * like the name of its parent, which is how a hierarchy with gaps is told apart from one without.
+   */
   @Override
-public boolean isHidden() {
-    return false;
+  public boolean isHidden() {
+    return switch ( getLevel().getHideMemberCondition() ) {
+      case NEVER -> false;
+      case IF_BLANK_NAME -> getName() == null || getName().isBlank()
+          || getName().equals( ExecutionConfig.current().nullMemberRepresentation() );
+      case IF_PARENTS_NAME -> {
+        Member parent = getParentMember();
+        yield parent != null && Objects.toString( parent.getName(), "" ).equals(
+            Objects.toString( getName(), "" ) );
+      }
+    };
   }
 
   @Override
