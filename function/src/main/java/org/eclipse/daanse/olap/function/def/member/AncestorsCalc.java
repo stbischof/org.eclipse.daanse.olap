@@ -36,10 +36,15 @@ public class AncestorsCalc extends AbstractNestedTupleListCalc {
     public TupleList evaluateInternal(Evaluator evaluator) {
         Member member = getChildCalc(0, MemberCalc.class).evaluate(evaluator);
         Integer distance = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
+        // the set of the one ancestor at that distance, as SSAS answers it ("the ancestor at the specified
+        // distance"); beyond the top, or at no distance, it is empty -- Mondrian gave every ancestor up to
+        // there and filled the steps above the top with nothing
         List<Member> ancestors = new ArrayList<>();
-        final int distanceOrZero = distance == null ? 0 : distance;
-        for (int curDist = 1; curDist <= distanceOrZero; curDist++) {
-            ancestors.add(FunUtil.ancestor(evaluator, member, curDist, null));
+        if (distance != null && distance > 0) {
+            Member ancestor = FunUtil.ancestor(evaluator, member, distance, null);
+            if (ancestor != null && !ancestor.isNull()) {
+                ancestors.add(ancestor);
+            }
         }
         return TupleCollections.asTupleList(ancestors);
     }
