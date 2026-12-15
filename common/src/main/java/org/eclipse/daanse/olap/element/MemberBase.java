@@ -402,6 +402,15 @@ public Object getPropertyValue( String propertyName, boolean matchCase ) {
     if ( property == null ) {
       return null;
     }
+    int part = StandardProperty.keyPartOf( property );
+    if ( part >= 0 ) {
+      // the parts of the key (KEY0, KEY1, ...), the all member's first part zero as its KEY
+      Object key = keyValue();
+      if ( key instanceof List<?> parts && !parts.isEmpty() ) {
+        return part < parts.size() ? parts.get( part ) : null;
+      }
+      return part == 0 && !isCalculated() ? key : null;
+    }
     if ( property == StandardProperty.CAPTION || property == StandardProperty.MEMBER_CAPTION ) {
       return getCaption();
     } else if ( property == StandardProperty.SCHEMA_NAME ) {

@@ -31,6 +31,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 
 import org.eclipse.daanse.olap.api.element.Property;
 import org.eclipse.daanse.olap.api.formatter.MemberPropertyFormatter;
@@ -500,6 +502,15 @@ public final class StandardProperty extends PropertyBase {
 	 * @return Property with given name, or null if not found.
 	 */
 	public static StandardProperty lookup(String name, boolean matchCase) {
+		StandardProperty standard = lookupStandard(name, matchCase);
+		if (standard != null) {
+			return standard;
+		}
+		int part = keyPartNumber(name, matchCase);
+		return part < 0 ? null : keyPart(part);
+	}
+
+	private static StandardProperty lookupStandard(String name, boolean matchCase) {
 		if (matchCase) {
 			StandardProperty property = mapNameToProperty.get(name);
 			if (property != null) {
@@ -510,6 +521,34 @@ public final class StandardProperty extends PropertyBase {
 			// No need to check synonyms separately - the map contains them.
 			return mapUpperNameToProperty.get(name.toUpperCase());
 		}
+	}
+
+	private static final ConcurrentMap<Integer, StandardProperty> KEY_PARTS =
+			new ConcurrentHashMap<>();
+
+	/** KEY0..KEYn: part n of a member's key, as Analysis Services names the parts of a key. */
+	public static StandardProperty keyPart(int part) {
+		return KEY_PARTS.computeIfAbsent(part, n -> new StandardProperty("KEY" + n, Datatype.TYPE_OTHER, false, true,
+				false, "Part " + n + " of the key."));
+	}
+
+	/** @return the part of the key the property names, or -1 where it names none */
+	public static int keyPartOf(Property property) {
+		return property instanceof StandardProperty standard && KEY_PARTS.get(keyPartNumber(standard.getName(), true))
+				== standard ? keyPartNumber(standard.getName(), true) : -1;
+	}
+
+	private static int keyPartNumber(String name, boolean matchCase) {
+		if (name == null || name.length() < 4 || name.length() > 6
+				|| !(matchCase ? name.startsWith("KEY") : name.regionMatches(true, 0, "KEY", 0, 3))) {
+			return -1;
+		}
+		for (int i = 3; i < name.length(); i++) {
+			if (name.charAt(i) < '0' || name.charAt(i) > '9') {
+				return -1;
+			}
+		}
+		return name.length() > 4 && name.charAt(3) == '0' ? -1 : Integer.parseInt(name.substring(3));
 	}
 
 }

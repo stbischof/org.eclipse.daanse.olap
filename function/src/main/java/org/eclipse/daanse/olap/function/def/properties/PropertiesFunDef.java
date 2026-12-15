@@ -13,6 +13,9 @@
  */
 package org.eclipse.daanse.olap.function.def.properties;
 
+import java.util.List;
+import java.util.Optional;
+
 import org.eclipse.daanse.mdx.model.api.expression.operation.MethodOperationAtom;
 import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
 import org.eclipse.daanse.olap.api.DataType;
@@ -30,9 +33,20 @@ public class PropertiesFunDef extends AbstractFunctionDefinition {
     public static final FunctionParameterR[] PARAMETER_TYPES = { FunctionParameterR.param(DataType.MEMBER).describedAs("Member"),
             FunctionParameterR.param(DataType.STRING, "String").describedAs("Value") };
 
+    static final List<String> RESERVED_WORDS = List.of("TYPED");
+    public static final FunctionParameterR[] TYPED_PARAMETER_TYPES = { FunctionParameterR.param(DataType.MEMBER).describedAs("Member"),
+            FunctionParameterR.param(DataType.STRING, "String").describedAs("Value"),
+            new FunctionParameterR(DataType.SYMBOL, "Flag", Optional.of(RESERVED_WORDS))
+                    .describedAs("TYPED: the value in its own type") };
+
     public PropertiesFunDef(DataType returnType) {
+        this(returnType, false);
+    }
+
+    /** With {@code typed} the call is Properties(name, TYPED); this engine answers a property in its type either way. */
+    public PropertiesFunDef(DataType returnType, boolean typed) {
         super(new FunctionMetaDataR(functionAtom, "Returns the value of a member property.",
-                returnType, PARAMETER_TYPES).withTextKey("Member.Properties.Function").caption("Member.Properties Function"));
+                returnType, typed ? TYPED_PARAMETER_TYPES : PARAMETER_TYPES).withTextKey("Member.Properties.Function").caption("Member.Properties Function"));
     }
 
     @Override

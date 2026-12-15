@@ -68,6 +68,15 @@ public class PropertiesResolver  implements FunctionResolver {
             Validator validator)
         {
             List<Conversion> conversions = new ArrayList<>();
+            if (args.length == 3) {
+                if (!matches(args, PropertiesFunDef.TYPED_PARAMETER_TYPES, validator, conversions)
+                        || !(args[2] instanceof Literal<?> flag)
+                        || !"TYPED".equalsIgnoreCase(String.valueOf(flag.getValue()))) {
+                    return Optional.empty();
+                }
+                return Optional.of(FunctionResolutionResultR.of(new PropertiesFunDef(
+                    deducePropertyCategory(args[0], args[1]), true), conversions));
+            }
             if (!matches(args, PropertiesFunDef.PARAMETER_TYPES, validator, conversions)) {
                 return Optional.empty();
             }
@@ -120,10 +129,18 @@ public class PropertiesResolver  implements FunctionResolver {
                 case TYPE_TIME:
                 case TYPE_TIMESTAMP:
                     return DataType.DATE_TIME;
+                case TYPE_OTHER:
+                    // a property of no fixed type, as a part of the key (KEY0..KEYn): its type is known per member
+                    return DataType.VALUE;
                 default:
                     throw Util.badValue(property.getType());
                 }
             }
+        }
+
+        @Override
+        public List<String> getReservedWords() {
+            return PropertiesFunDef.RESERVED_WORDS;
         }
 
         @Override
@@ -141,6 +158,13 @@ public class PropertiesResolver  implements FunctionResolver {
                 DataType.VALUE,
                 param(DataType.MEMBER).describedAs("Member"),
                 param(DataType.STRING, "Property_Name").describedAs("Property Name"))
+                    .withTextKey("Member.Properties.Function").caption("Member.Properties Function"),
+            FunctionMetaDataR.of(PropertiesFunDef.functionAtom, "Returns the value of a member property in its own type.",
+                DataType.VALUE,
+                param(DataType.MEMBER).describedAs("Member"),
+                param(DataType.STRING, "Property_Name").describedAs("Property Name"),
+                new FunctionParameterR(DataType.SYMBOL, "Flag", Optional.of(PropertiesFunDef.RESERVED_WORDS))
+                    .describedAs("TYPED"))
                     .withTextKey("Member.Properties.Function").caption("Member.Properties Function"));
 
         @Override
