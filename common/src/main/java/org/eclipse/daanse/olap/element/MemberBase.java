@@ -46,6 +46,7 @@ import org.eclipse.daanse.olap.api.formatter.MemberFormatter;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.common.ExecutionConfig;
 import org.eclipse.daanse.olap.common.StandardProperty;
+import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.fun.FunUtil;
 
 /**
@@ -454,6 +455,11 @@ public Object getPropertyValue( String propertyName, boolean matchCase ) {
   @Override
 public int compareTo( Object o ) {
     Member other = (Member) o;
+    if ( isNull() != other.isNull() ) {
+      // the null member stands before every other member, whatever key a source gave it ("null is less than not null"),
+      // which Order relies on when the ancestor of a member below a hidden level is the null member
+      return isNull() ? -1 : 1;
+    }
     Comparable thisKey = getOrderKey();
     Comparable otherKey = other.getOrderKey();
     if ( thisKey != null && otherKey != null && thisKey.getClass() == otherKey.getClass() ) {
@@ -463,7 +469,85 @@ public int compareTo( Object o ) {
         return c;
       }
     }
+    Integer byKey = byKeyOf( other );
+    if ( byKey != null ) {
+      return byKey;
+    }
     return getUniqueName().compareTo( other.getUniqueName() );
+  }
+
+  /**
+   * The two members compared by the keys they are built from, or {@code null} when the keys cannot tell
+   * them apart: one of them has no key at all, the keys are of different kinds, or they are equal. Text
+   * is compared first without and then with case, as a key read from a source is.
+   *
+   * @param other the member to compare this one with
+   * @return -1 or 1 when the keys decide, else null
+   */
+  private Integer byKeyOf( Member other ) {
+    if ( !( this instanceof KeyMember mine ) || !( other instanceof KeyMember theirs ) ) {
+      return null;
+    }
+    Object one = mine.getKey();
+    Object another = theirs.getKey();
+    if ( one == null || another == null ) {
+      // A member that says it has no key -- a visual total, for one -- is not to be placed by key at
+      // all. Ordering it before or after everything else would tear it out of its place in the tree.
+      return null;
+    }
+    boolean oneMissing = Util.sqlNullValue.equals( one );
+    boolean anotherMissing = Util.sqlNullValue.equals( another );
+    if ( oneMissing || anotherMissing ) {
+      // A coordinate the data leaves open stands before everything a source really named, which is
+      // where a reader of SQL expects a NULL to be.
+      // Two of them compare by name alone: the next sort key decides between them, not the place of their ancestors.
+      return oneMissing && anotherMissing ? Integer.valueOf( getName().compareTo( other.getName() ) )
+          : ( oneMissing ? -1 : 1 );
+    }
+    Integer compared = compareKeys( one, another );
+    if ( compared == null ) {
+      return null;
+    }
+    int c = compared;
+    // equal keys are an equal place: under different parents the next sort key decides, and a tie keeps the order the
+    // members came in
+    return c == 0 ? 0 : ( c < 0 ? -1 : 1 );
+  }
+
+  /**
+   * Two keys compared, or {@code null} when they are of different kinds: text without and then with case, else by
+   * their natural order; keys of several parts part by part, as Mondrian 4 compares its composite keys.
+   */
+  private static Integer compareKeys( Object one, Object another ) {
+    if ( one instanceof java.util.List<?> parts && another instanceof java.util.List<?> otherParts ) {
+      if ( parts.size() != otherParts.size() ) {
+        return null;
+      }
+      for ( int i = 0; i < parts.size(); i++ ) {
+        Object part = parts.get( i );
+        Object otherPart = otherParts.get( i );
+        if ( part == null || otherPart == null ) {
+          return null;
+        }
+        Integer c = compareKeys( part, otherPart );
+        if ( c == null || c != 0 ) {
+          return c;
+        }
+      }
+      return 0;
+    }
+    if ( one.getClass() != another.getClass() ) {
+      return null;
+    }
+    if ( one instanceof String text && another instanceof String otherText ) {
+      return Util.caseSensitiveCompareName( text, otherText );
+    }
+    if ( one instanceof Comparable<?> ) {
+      @SuppressWarnings( { "unchecked", "rawtypes" } )
+      int compared = ( (Comparable) one ).compareTo( another );
+      return compared;
+    }
+    return null;
   }
 
   @Override
