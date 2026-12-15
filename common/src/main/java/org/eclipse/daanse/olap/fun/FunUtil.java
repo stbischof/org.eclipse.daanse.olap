@@ -315,7 +315,10 @@ public class FunUtil extends Util {
     // only add accessible levels
     for ( Level level : schemaReader.getHierarchyLevels( hierarchy ) ) {
       FunUtil.addMembers( schemaReader, members, level );
-      if (level.isParentChild()) {
+      // Mondrian's one parent-child level holds every member below it; a hierarchy that shows a level per depth
+      // holds one depth per level, the next level parent-child again, so the walk goes on
+      if ( level.isParentChild()
+          && ( level.getChildLevel() == null || !level.getChildLevel().isParentChild() ) ) {
           break;
       }
     }
