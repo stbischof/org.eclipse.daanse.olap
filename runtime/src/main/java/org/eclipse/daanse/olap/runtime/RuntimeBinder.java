@@ -11,6 +11,7 @@
  */
 package org.eclipse.daanse.olap.runtime;
 
+import java.sql.Types;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
@@ -88,6 +89,8 @@ import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.metadata.model.RoleDef;
 import org.eclipse.daanse.olap.metadata.model.ValueKind;
 import org.eclipse.daanse.olap.metadata.model.VirtualCubeDef;
+import org.eclipse.daanse.olap.metadata.relational.ColumnDef;
+import org.eclipse.daanse.olap.metadata.relational.PhysicalColumnDef;
 import org.eclipse.daanse.olap.provider.api.spi.HierarchyRef;
 import org.eclipse.daanse.olap.provider.api.spi.MemberSource;
 import org.eclipse.daanse.olap.provider.api.spi.QueryContext;
@@ -452,6 +455,7 @@ public class RuntimeBinder {
                 level.binding(levelDef);
                 level.declaredUnique(levelDef.uniqueMembers());
                 level.keyType(datatype(levelDef.keyKind()));
+                level.keyColumnType(keyColumnType(levelDef));
                 level.ordered(levelDef.ordered());
                 level.hideMemberCondition(hideCondition(levelDef.hideMember()));
                 annotations(levelDef.info(), level::meta);
@@ -492,6 +496,39 @@ public class RuntimeBinder {
         case IF_BLANK_NAME -> HideMemberCondition.IF_BLANK_NAME;
         case IF_PARENTS_NAME -> HideMemberCondition.IF_PARENTS_NAME;
         };
+    }
+
+    /**
+     * The kind a client is told a level's keys hold (LEVEL_DBTYPE): the one it says, else that of its one key column as
+     * the description types it -- a whole number of 64 bits where the column's SQL type says BIGINT; nothing for a key
+     * of several columns or a column of no type.
+     */
+    private static Property.Datatype keyColumnType(LevelDef levelDef) {
+        ColumnDef key = levelDef.columns()
+                .filter(columns -> columns.keys().size() == 1).map(columns -> columns.keys().get(0)).orElse(null);
+        if (levelDef.keyKind() != null) {
+            // a whole number said by the level, over a column of 64 bits: the column's
+            return levelDef.keyKind() == ValueKind.INTEGER && key != null
+                    && key.type() == ValueKind.INTEGER ? columnDatatype(key)
+                            : datatype(levelDef.keyKind());
+        }
+        return key == null ? datatype(null) : columnDatatype(key);
+    }
+
+    /**
+     * The kind a column of a level holds as a client is told it: as the description types it, a whole number of 64 bits
+     * where its SQL type says BIGINT.
+     */
+    static Property.Datatype columnDatatype(
+            ColumnDef column) {
+        if (column.type() == ValueKind.INTEGER
+                && column instanceof PhysicalColumnDef physical
+                && (physical.jdbcType().filter(type -> type == Types.BIGINT).isPresent()
+                        || physical.sqlType().filter(type -> type.equalsIgnoreCase("BIGINT")
+                                || type.equalsIgnoreCase("INT8")).isPresent())) {
+            return Property.Datatype.TYPE_LONG;
+        }
+        return datatype(column.type());
     }
 
     private static Property.Datatype datatype(

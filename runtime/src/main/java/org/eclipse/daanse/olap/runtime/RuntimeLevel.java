@@ -10,9 +10,13 @@
  *   Stefan Bischof (bipolis.org) - initial
  */
 package org.eclipse.daanse.olap.runtime;
+import org.eclipse.daanse.olap.api.element.Property;
 import org.eclipse.daanse.olap.element.OlapMetaDataBase;
 import org.eclipse.daanse.olap.metadata.model.LevelDef;
 import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
+import org.eclipse.daanse.olap.metadata.relational.ColumnDef;
+import org.eclipse.daanse.olap.metadata.relational.LevelColumns;
+import org.eclipse.daanse.olap.metadata.relational.PhysicalColumnDef;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
@@ -20,13 +24,14 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 
 import org.eclipse.daanse.olap.api.element.HideMemberCondition;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.LevelType;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.MetaData;
-import org.eclipse.daanse.olap.api.element.Property;
 import org.eclipse.daanse.olap.api.formatter.MemberFormatter;
 import org.eclipse.daanse.olap.element.LevelBase;
 
@@ -275,6 +280,89 @@ public class RuntimeLevel extends LevelBase {
     @Override
     public Property.Datatype getKeyType() {
         return template != null ? template.getKeyType() : keyType;
+    }
+
+    private Property.Datatype keyColumnType;
+
+    /** The kind of value a client is told the keys hold: the declared kind, else the key column's. */
+    void keyColumnType(Property.Datatype kind) {
+        this.keyColumnType = kind;
+    }
+
+    @Override
+    public Property.Datatype getKeyColumnType() {
+        if (template != null) {
+            return template.getKeyColumnType();
+        }
+        return keyColumnType != null ? keyColumnType : keyType;
+    }
+
+    /** The columns the model's level reads its members from, where it has them. */
+    public Optional<LevelColumns> levelColumns() {
+        return def().binding instanceof LevelDef level ? level.columns()
+                : Optional.empty();
+    }
+
+    /** {@inheritDoc} The key columns of the model's level, one where the model names none. */
+    @Override
+    public int keyColumnCount() {
+        return levelColumns().map(columns -> Math.max(1, columns.keys().size())).orElse(1);
+    }
+
+    /** {@inheritDoc} Each key column of the model's level of the kind the description types it. */
+    @Override
+    public List<Property.Datatype> keyPartTypes() {
+        List<ColumnDef> keys = levelColumns()
+                .map(LevelColumns::keys).orElse(List.of());
+        if (keys.size() <= 1) {
+            return super.keyPartTypes();
+        }
+        return keys.stream().map(RuntimeBinder::columnDatatype).toList();
+    }
+
+    /** {@inheritDoc} A name column of the model's level other than its one key column. */
+    @Override
+    public boolean namedApartFromKey() {
+        return levelColumns().map(columns -> columns.name() != null
+                && !(columns.keys().size() == 1 && sameColumn(columns.keys().get(0), columns.name()))).orElse(false);
+    }
+
+    /** {@inheritDoc} The model's level orders its members by no column but its keys. */
+    @Override
+    public boolean orderedByKey() {
+        return levelColumns().map(columns -> columns.ordinals().stream()
+                .allMatch(ordinal -> columns.keys().contains(ordinal.column()))).orElse(true);
+    }
+
+    /** {@inheritDoc} A key column of the model's level that may be empty. */
+    @Override
+    public boolean keyMayBeEmpty() {
+        return levelColumns().map(columns -> columns.keys().stream().anyMatch(
+                key -> key instanceof PhysicalColumnDef column
+                        && column.nullable()))
+                .orElse(false);
+    }
+
+    /**
+     * {@inheritDoc} The key columns of the model's level: a level of another hierarchy over the same columns is the
+     * same attribute, and every depth of a parent-child hierarchy is the attribute of the model's one level.
+     */
+    @Override
+    public Object attribute() {
+        return levelColumns().map(LevelColumns::keys)
+                .filter(keys -> !keys.isEmpty()).<Object>map(keys -> keys).orElse(def());
+    }
+
+    /** @return whether both read the same column of the same table */
+    private static boolean sameColumn(ColumnDef a,
+            ColumnDef b) {
+        if (a == b || a.equals(b)) {
+            return true;
+        }
+        return a instanceof PhysicalColumnDef physicalA
+                && b instanceof PhysicalColumnDef physicalB
+                && physicalA.name() != null && physicalA.name().equalsIgnoreCase(physicalB.name())
+                && Objects.equals(physicalA.table(), physicalB.table());
     }
 
     @Override
