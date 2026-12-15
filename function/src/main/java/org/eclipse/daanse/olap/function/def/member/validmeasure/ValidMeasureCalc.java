@@ -77,7 +77,8 @@ public class ValidMeasureCalc extends AbstractNestedUnknownCalc {
 
         final Member vcMeasure = memberList.get(measurePosition);
 
-        if (!(vcMeasure instanceof  VirtualCubeMeasure))
+        // a calculated measure stands for no base measure, also where it is a measure of the virtual cube
+        if (!(vcMeasure instanceof  VirtualCubeMeasure) || vcMeasure.isCalculated())
         {
             // Cannot use calculated members in ValidMeasure.
             throw new OlapRuntimeException(MessageFormat.format(validMeasureUsingCalculatedMember,vcMeasure.getUniqueName()));
