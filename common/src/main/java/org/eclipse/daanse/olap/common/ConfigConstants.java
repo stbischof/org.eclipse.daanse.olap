@@ -176,4 +176,7 @@ public class ConfigConstants {
 
     public static final String DRILL_THROUGH_ON_AMBIGUOUS_VIRTUAL_CUBE = "drillThroughOnAmbiguousVirtualCube";
     public static final String DRILL_THROUGH_ON_AMBIGUOUS_VIRTUAL_CUBE_DEFAULT_VALUE = "NONE";
+
+    public static final String TABLE_VIEW = "tableView";
+    public static final String TABLE_VIEW_DEFAULT_VALUE = "Dimensions";
 }

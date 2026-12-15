@@ -131,6 +131,8 @@ public abstract class AbstractBasicContext<C extends Connection> implements Cont
 
 	protected void updateConfiguration(Map<String, Object> configuration) {
 		this.configuration = configuration;
+		// a setting naming no table view refuses the context at its start, not a client later
+		config.tableView();
 	}
 
 	@Override

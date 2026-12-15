@@ -10,6 +10,7 @@
  *   Stefan Bischof (bipolis.org) - initial
  */
 package org.eclipse.daanse.olap.provider.core;
+import org.eclipse.daanse.olap.common.MapContextConfig;
 import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
 import org.eclipse.daanse.olap.runtime.RuntimeBinder;
 import org.eclipse.daanse.olap.runtime.RuntimeCatalog;
@@ -202,6 +203,8 @@ public final class OlapProvider {
             if (members == null || cells == null) {
                 throw new IllegalStateException("A provider context needs a member source and a cell source");
             }
+            // a setting naming no table view refuses the context before it is built
+            new MapContextConfig(() -> config).tableView();
             // the member source sees the running query as the cell source does - its cancel and its deadline;
             // it got UNBOUNDED, so a query cancelled while its members were read waited for the source.
             // Bound after the context exists; outside an execution nothing runs out.

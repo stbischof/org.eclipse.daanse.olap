@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import org.eclipse.daanse.olap.api.ContextConfig;
+import org.eclipse.daanse.olap.api.tabular.TableView;
 
 /**
  * {@link ContextConfig} over the configuration map a context was activated with.
@@ -533,5 +534,21 @@ public class MapContextConfig implements ContextConfig {
     public String drillThroughOnAmbiguousVirtualCube() {
         return value(ConfigConstants.DRILL_THROUGH_ON_AMBIGUOUS_VIRTUAL_CUBE,
                 ConfigConstants.DRILL_THROUGH_ON_AMBIGUOUS_VIRTUAL_CUBE_DEFAULT_VALUE, String.class);
+    }
+
+    /** @throws IllegalArgumentException where the setting names no view, which refuses the context at its start */
+    @Override
+    public TableView tableView() {
+        Map<String, Object> config = configuration.get();
+        Object value = config == null ? null : config.get(ConfigConstants.TABLE_VIEW);
+        if (value instanceof TableView view) {
+            return view;
+        }
+        try {
+            return TableView.of(value == null ? null : value.toString());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("The setting " + ConfigConstants.TABLE_VIEW + " '" + value
+                    + "' names no table view: Dimensions or Classes.", e);
+        }
     }
 }

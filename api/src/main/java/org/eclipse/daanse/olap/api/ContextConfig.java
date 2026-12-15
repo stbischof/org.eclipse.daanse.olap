@@ -15,6 +15,8 @@ package org.eclipse.daanse.olap.api;
 
 import java.util.concurrent.TimeUnit;
 
+import org.eclipse.daanse.olap.api.tabular.TableView;
+
 /**
  * The tuning and behaviour settings of one {@link Context}.
  *
@@ -871,5 +873,14 @@ public interface ContextConfig {
      */
     default String drillThroughOnAmbiguousVirtualCube() {
         return "NONE";
+    }
+
+    /**
+     * How a cube is shown as tables to a tabular client, the CSDL of DISCOVER_CSDL_METADATA and the tables a DAX query
+     * names ({@code tableView}): {@code Dimensions}, the default, or {@code Classes}. A value naming neither refuses
+     * the context at its start.
+     */
+    default TableView tableView() {
+        return TableView.DIMENSION_TABLES;
     }
 }
