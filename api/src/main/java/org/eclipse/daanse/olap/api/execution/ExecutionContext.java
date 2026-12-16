@@ -232,6 +232,15 @@ public final class ExecutionContext {
     }
 
     /**
+     * The time left before this context's deadline, so that SQL already running can be held to it.
+     *
+     * @return empty when the context has no deadline; zero or negative once it has passed
+     */
+    public Optional<Duration> remaining() {
+        return deadline == null ? Optional.empty() : Optional.of(Duration.between(Instant.now(), deadline));
+    }
+
+    /**
      * Checks if this execution has been canceled or timed out. Throws an exception
      * if the execution has been canceled or exceeded its timeout.
      *
