@@ -102,10 +102,10 @@ class QueryProviderImplTest {
     void selectStatementToQueryTest() {
         String mdx = """
             SELECT [Customer].[Gender].[Gender].Membmers ON COLUMNS,
-                     {[Customer].[Customer].[Aaron A. Allen],
-                      [Customer].[Customer].[Abigail Clark]} ON ROWS
-               FROM [Adventure Works]
-               WHERE [Measures].[Internet Sales Amount]
+                     {[Customer].[Customer].[Anna],
+                      [Customer].[Customer].[Ben]} ON ROWS
+               FROM [Sales]
+               WHERE [Measures].[Revenue]
             """;
 
         SelectStatement selectStatement = mock(SelectStatement.class);
@@ -116,7 +116,7 @@ class QueryProviderImplTest {
         NameObjectIdentifier nameObjectIdentifier = mock(NameObjectIdentifier.class);
         SelectSlicerAxisClause selectSlicerAxisClause = getSelectSlicerAxisClause();
 
-        when(nameObjectIdentifier.name()).thenReturn("Adventure Works");
+        when(nameObjectIdentifier.name()).thenReturn("Sales");
         when(nameObjectIdentifier.quoting()).thenReturn(ObjectIdentifier.Quoting.QUOTED);
 
         when(selectCubeClauseName.cubeName()).thenReturn(nameObjectIdentifier);
@@ -144,7 +144,7 @@ class QueryProviderImplTest {
 
         when(nameObjectIdentifier1.name()).thenReturn("Measures");
         when(nameObjectIdentifier1.quoting()).thenReturn(ObjectIdentifier.Quoting.QUOTED);
-        when(nameObjectIdentifier2.name()).thenReturn("Internet Sales Amount");
+        when(nameObjectIdentifier2.name()).thenReturn("Revenue");
         when(nameObjectIdentifier2.quoting()).thenReturn(ObjectIdentifier.Quoting.QUOTED);
 
 
@@ -177,7 +177,7 @@ class QueryProviderImplTest {
         when(nObjectIdentifier1_1.quoting()).thenReturn(ObjectIdentifier.Quoting.QUOTED);
         when(nObjectIdentifier2_1.name()).thenReturn("Customer");
         when(nObjectIdentifier2_1.quoting()).thenReturn(ObjectIdentifier.Quoting.QUOTED);
-        when(nObjectIdentifier3_1.name()).thenReturn("Aaron A. Allen");
+        when(nObjectIdentifier3_1.name()).thenReturn("Anna");
         when(nObjectIdentifier3_1.quoting()).thenReturn(ObjectIdentifier.Quoting.QUOTED);
 
 
@@ -188,7 +188,7 @@ class QueryProviderImplTest {
         when(nObjectIdentifier1_2.quoting()).thenReturn(ObjectIdentifier.Quoting.QUOTED);
         when(nObjectIdentifier2_2.name()).thenReturn("Customer");
         when(nObjectIdentifier2_2.quoting()).thenReturn(ObjectIdentifier.Quoting.QUOTED);
-        when(nObjectIdentifier3_2.name()).thenReturn("Abigail Clark");
+        when(nObjectIdentifier3_2.name()).thenReturn("Ben");
         when(nObjectIdentifier3_2.quoting()).thenReturn(ObjectIdentifier.Quoting.QUOTED);
 
 
