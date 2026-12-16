@@ -12,6 +12,7 @@
  */
 package org.eclipse.daanse.olap.execution;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -152,5 +153,21 @@ class ExecutionContextDeadlineTest {
         Statement stmt = mock(Statement.class);
         fresh.registerStatement(new GuardedStatement(stmt));
         verify(stmt).cancel();
+    }
+
+    /** The time left is empty without a deadline and counts down to the root's deadline in a child. */
+    @Test
+    void theTimeLeftFollowsTheDeadline() throws Exception {
+        assertThat(ExecutionContext.root(Optional.empty(), meta()).remaining()).as("no deadline").isEmpty();
+
+        ExecutionContext root = ExecutionContext.root(Optional.of(Duration.ofSeconds(30)), meta());
+        ExecutionContext child = root.createChild(meta(), Optional.empty());
+        assertThat(child.remaining()).as("the root's thirty seconds, inherited")
+                .hasValueSatisfying(left -> assertThat(left).isPositive().isLessThanOrEqualTo(Duration.ofSeconds(30)));
+
+        ExecutionContext elapsed = ExecutionContext.root(Optional.of(Duration.ofMillis(20)), meta());
+        Thread.sleep(40);
+        assertThat(elapsed.remaining()).as("past the deadline")
+                .hasValueSatisfying(left -> assertThat(left.isPositive()).isFalse());
     }
 }
