@@ -195,8 +195,8 @@ public class ParameterResolver extends AbstractMetaDataMultiResolver {
 
         String parameterDescription = null;
         if (args.length > 3) {
-            if (args[3] instanceof Literal && args[3].getCategory() == DataType.STRING) {
-                parameterDescription = (String) ((Literal<?>) args[3]).getValue();
+            if (args[3] instanceof Literal<?> literal && args[3].getCategory() == DataType.STRING) {
+                parameterDescription = (String) literal.getValue();
             } else {
                 throw FunUtil.newEvalException(functionMetaData, new StringBuilder("Description of parameter '")
                         .append(parameterName).append("' must be a string constant").toString());

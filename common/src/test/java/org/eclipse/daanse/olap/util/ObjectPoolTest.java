@@ -56,8 +56,8 @@ class ObjectPoolTest{
         }
         @Override
 		public boolean equals(Object o) {
-            return (o instanceof KeyValue)
-                ? (((KeyValue) o).key == this.key)
+            return (o instanceof KeyValue kv)
+                ? (kv.key == this.key)
                 : false;
         }
         @Override

@@ -559,9 +559,9 @@ public int compareTo( Object o ) {
     if ( one instanceof String text && another instanceof String otherText ) {
       return Util.caseSensitiveCompareName( text, otherText );
     }
-    if ( one instanceof Comparable<?> ) {
+    if ( one instanceof Comparable comparable ) {
       @SuppressWarnings( { "unchecked", "rawtypes" } )
-      int compared = ( (Comparable) one ).compareTo( another );
+      int compared = comparable.compareTo( another );
       return compared;
     }
     return null;

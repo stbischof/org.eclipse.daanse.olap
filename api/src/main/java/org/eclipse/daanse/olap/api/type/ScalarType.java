@@ -100,10 +100,10 @@ public class ScalarType implements Type {
             return type;
         } else if (type instanceof ScalarType) {
             return new ScalarType();
-        } else if (type instanceof MemberType) {
-            return computeCommonType(((MemberType) type).getValueType(), conversionCount);
-        } else if (type instanceof TupleType) {
-            return computeCommonType(((TupleType) type).getValueType(), conversionCount);
+        } else if (type instanceof MemberType memberType) {
+            return computeCommonType(memberType.getValueType(), conversionCount);
+        } else if (type instanceof TupleType tupleType) {
+            return computeCommonType(tupleType.getValueType(), conversionCount);
         } else {
             return null;
         }

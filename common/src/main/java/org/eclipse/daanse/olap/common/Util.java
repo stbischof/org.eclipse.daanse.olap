@@ -648,7 +648,7 @@ public class Util {
             if (names.get(i) instanceof NameSegment nameSegment) {
                 name = nameSegment;
                 child = catalogReader.getElementChild(parent, name, matchType);
-            } else if (parent instanceof Level
+            } else if (parent instanceof Level level
                        && names.get(i) instanceof IdImpl.KeySegment
                        && names.get(i).getKeyParts().size() == 1)
             {
@@ -660,7 +660,7 @@ public class Util {
                 name = keySegment.getKeyParts().get(0);
                 final List<Member> levelMembers =
                     catalogReader.getLevelMembers(
-                        (Level) parent, false);
+                        level, false);
                 child = null;
                 for (Member member : levelMembers) {
                     if (((KeyMember) member).getKey().toString().equals(

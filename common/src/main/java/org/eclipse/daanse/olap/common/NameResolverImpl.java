@@ -242,11 +242,11 @@ public final class NameResolverImpl implements NameResolver {
         if (formula.isMember()) {
             final Member formulaMember = formula.getMdxMember();
             if (formulaMember.getParentMember() != null) {
-                if (parent instanceof Member) {
+                if (parent instanceof Member member) {
                     // SSAS matches calc members very loosely. For example,
                     // [Foo].[Z] will match calc member [Foo].[X].[Y].[Z].
                     return formulaMember.getParentMember().isChildOrEqualTo(
-                        (Member) parent);
+                        member);
                 } else if (parent instanceof Hierarchy) {
                     return formulaMember.getParentMember().getHierarchy()
                         .equals(parent);

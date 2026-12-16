@@ -75,8 +75,8 @@ public class SumFunDef extends AbstractAggregateFunDef {
           final Calc<?> calc =
               call.getArgCount() > 1 ? compiler.compileExactScalar(call.getArg( 1 )) : new CurrentValueUnknownCalc( call.getType() );
           // we may have asked for one sort of Calc, but here's what we got.
-          if ( ncalc instanceof TupleListCalc ) {
-            return genListCalc( call, (TupleListCalc) ncalc, calc );
+          if ( ncalc instanceof TupleListCalc listCalc ) {
+            return genListCalc( call, listCalc, calc );
           } else {
             return genIterCalc( call, (TupleIteratorCalc) ncalc, calc );
           }

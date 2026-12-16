@@ -156,8 +156,8 @@ public final class TupleCollections {
      * @return Tuple iterator view onto the cursor
      */
     public static TupleIterator iterator(final TupleCursor cursor) {
-        if (cursor instanceof TupleIterator) {
-            return (TupleIterator) cursor;
+        if (cursor instanceof TupleIterator iterator) {
+            return iterator;
         }
         return new AbstractTupleIterator(cursor.getArity()) {
             private int state = STATE_UNKNOWN;
@@ -351,8 +351,8 @@ public final class TupleCollections {
      * @return Tuple list
      */
     public static TupleList asTupleList(List list) {
-        if (list instanceof TupleList) {
-            return (TupleList) list;
+        if (list instanceof TupleList tupleList) {
+            return tupleList;
         }
         if (list.isEmpty()) {
             return TupleCollections.emptyList(1);
@@ -399,8 +399,8 @@ public final class TupleCollections {
             TupleIterable tupleIterable,
             boolean eager)
     {
-        if (tupleIterable instanceof TupleList) {
-            return (TupleList) tupleIterable;
+        if (tupleIterable instanceof TupleList list) {
+            return list;
         }
         if (!eager) {
             return new MaterializingTupleList(tupleIterable);

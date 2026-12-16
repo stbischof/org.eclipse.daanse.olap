@@ -36,10 +36,10 @@ public class FormatFunDef extends AbstractFunctionDefinition {
             final Expression[] args = call.getArgs();
             final Calc<?> calc = compiler.compileExactScalar(call.getArg(0));
             final Locale locale = compiler.getEvaluator().getConnectionLocale();
-            if (args[1] instanceof Literal) {
+            if (args[1] instanceof Literal<?> literal) {
                 // Constant string expression: optimize by
                 // compiling format string.
-                String formatString = (String) ((Literal<?>) args[1]).getValue();
+                String formatString = (String) literal.getValue();
                 final Format format = new Format(formatString, locale);
                 return new FormatLiteralCalc(call.getType(), calc, format);
             } else {

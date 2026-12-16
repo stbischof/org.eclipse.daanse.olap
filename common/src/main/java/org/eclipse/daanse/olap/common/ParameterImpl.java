@@ -227,7 +227,7 @@ public class ParameterImpl
         assert type instanceof StringType
             || type instanceof NumericType
             || type instanceof MemberType
-            || (type instanceof SetType
+            || (type instanceof SetType st
             && ((SetType) type).getElementType() instanceof MemberType)
             : type;
         this.type = type;

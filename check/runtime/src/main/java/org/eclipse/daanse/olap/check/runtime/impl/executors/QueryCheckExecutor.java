@@ -305,7 +305,7 @@ public class QueryCheckExecutor {
             // indicates it's set)
             if (expectedNumeric != 0.0 || cellCheck.getExpectedValue() == null) {
                 // Numeric comparison with tolerance
-                Double actual = cellValue instanceof Number ? ((Number) cellValue).doubleValue() : null;
+                Double actual = cellValue instanceof Number n ? n.doubleValue() : null;
                 double tolerance = cellCheck.getTolerance();
 
                 matches = actual != null && Math.abs(expectedNumeric - actual) <= tolerance;
@@ -361,7 +361,7 @@ public class QueryCheckExecutor {
             // indicates it's set)
             if (expectedNumeric != 0.0 || cellCheck.getExpectedValue() == null) {
                 // Numeric comparison with tolerance
-                Double actual = cellValue instanceof Number ? ((Number) cellValue).doubleValue() : null;
+                Double actual = cellValue instanceof Number n ? n.doubleValue() : null;
                 double tolerance = cellCheck.getTolerance();
 
                 matches = actual != null && Math.abs(expectedNumeric - actual) <= tolerance;
