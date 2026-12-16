@@ -23,6 +23,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -47,7 +48,7 @@ class AFormatIsSharedBetweenThreadsTest {
     }
 
     private static void assertEveryThreadSeesItsOwnValue(String formatString,
-            java.util.function.IntFunction<Object> valueOf) throws Exception {
+            IntFunction<Object> valueOf) throws Exception {
         Format format = Format.get(formatString, Locale.US);
         String[] alone = new String[THREADS];
         for (int t = 0; t < THREADS; t++) {

@@ -10,7 +10,7 @@
  *   SmartCity Jena - initial
  */
 package org.eclipse.daanse.olap.function.def.caption;
-
+import org.eclipse.daanse.olap.function.def.caption.dimension.CaptionFunDef;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract;
 import static org.eclipse.daanse.olap.api.DataType.DIMENSION;
 import static org.eclipse.daanse.olap.api.DataType.HIERARCHY;
@@ -68,7 +68,7 @@ public final class CaptionContract {
             .returns(STRING)
             .arity(1, 1)
 
-            .resolvesTo(org.eclipse.daanse.olap.function.def.caption.dimension.CaptionFunDef.class, DIMENSION)
+            .resolvesTo(CaptionFunDef.class, DIMENSION)
             .resolvesTo(org.eclipse.daanse.olap.function.def.caption.hierarchy.CaptionFunDef.class, HIERARCHY)
             .resolvesTo(org.eclipse.daanse.olap.function.def.caption.level.CaptionFunDef.class, LEVEL)
             .resolvesTo(org.eclipse.daanse.olap.function.def.caption.member.CaptionFunDef.class, MEMBER)

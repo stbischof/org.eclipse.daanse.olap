@@ -444,8 +444,8 @@ public class IdentifierParser {
         protected final List<IdentifierSegment> segmentList;
 
         public MemberBuilder() {
-            segmentList = new ArrayList<IdentifierSegment>();
-            subSegments = new ArrayList<NameSegmentImpl>();
+            segmentList = new ArrayList<>();
+            subSegments = new ArrayList<>();
         }
 
         public void tupleComplete() {
@@ -492,7 +492,7 @@ public class IdentifierParser {
      */
     public static class MemberListBuilder extends IdentifierParser.MemberBuilder {
         final List<List<IdentifierSegment>> list =
-            new ArrayList<List<IdentifierSegment>>();
+            new ArrayList<>();
 
         public void memberComplete() {
             super.memberComplete();

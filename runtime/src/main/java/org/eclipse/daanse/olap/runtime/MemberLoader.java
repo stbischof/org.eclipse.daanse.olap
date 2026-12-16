@@ -11,13 +11,20 @@
  */
 package org.eclipse.daanse.olap.runtime;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.OptionalLong;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.execution.ExecutionContext;
+import org.eclipse.daanse.olap.api.execution.QueryCanceledException;
+import org.eclipse.daanse.olap.api.execution.QueryTimeoutException;
+import org.eclipse.daanse.olap.element.MemberBase;
+import org.eclipse.daanse.olap.exceptions.ResultLimitExceededException;
+import org.eclipse.daanse.olap.metadata.model.LevelDef;
+import org.eclipse.daanse.olap.metadata.model.ValueKind;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.provider.api.spi.ContextHint;
 import org.eclipse.daanse.olap.provider.api.spi.HierarchyRef;
@@ -46,7 +53,7 @@ public class MemberLoader {
      * One load at a time; a query that waits for another query's load looks at its own cancel while it waits,
      * so it can be cancelled there.
      */
-    private final java.util.concurrent.locks.ReentrantLock lock = new java.util.concurrent.locks.ReentrantLock();
+    private final ReentrantLock lock = new ReentrantLock();
 
     private MemberBudget budget;
 
@@ -83,10 +90,10 @@ public class MemberLoader {
             budget.touched(this);
         }
         try {
-            while (!lock.tryLock(10, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            while (!lock.tryLock(10, TimeUnit.MILLISECONDS)) {
                 if (queryContext.get().isCancelled()) {
-                    org.eclipse.daanse.olap.api.execution.ExecutionContext running =
-                            org.eclipse.daanse.olap.api.execution.ExecutionContext.currentOrNull();
+                    ExecutionContext running =
+                            ExecutionContext.currentOrNull();
                     if (running != null && running.getExecution() != null) {
                         running.getExecution().checkCancelOrTimeout();
                     }
@@ -94,19 +101,19 @@ public class MemberLoader {
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            throw new org.eclipse.daanse.olap.api.execution.QueryCanceledException("Query canceled");
+            throw new QueryCanceledException("Query canceled");
         }
     }
     private final boolean parentChild;
     private List<RuntimeMember> roots;
     /** Every member read so far by its key path, so that no way of reading makes a second object of it. */
-    private final Map<List<Object>, RuntimeMember> byKeyPath = new java.util.HashMap<>();
+    private final Map<List<Object>, RuntimeMember> byKeyPath = new HashMap<>();
     /** In a parent-child hierarchy, every member read so far by its own key, which is unique there. */
-    private final Map<Object, RuntimeMember> byKey = new java.util.HashMap<>();
+    private final Map<Object, RuntimeMember> byKey = new HashMap<>();
     /** Whether a parent-child hierarchy was read in full, so that {@link #byKey} knows every member. */
     private boolean wholeRead;
     /** The members the source counted for a level, by level, forgotten with the members. */
-    private final Map<RuntimeLevel, OptionalLong> memberCounts = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<RuntimeLevel, OptionalLong> memberCounts = new ConcurrentHashMap<>();
 
     MemberLoader(RuntimeHierarchy hierarchy, HierarchyRef ref, MemberSource source, boolean parentChild,
             Supplier<QueryContext> queryContext) {
@@ -240,16 +247,16 @@ public class MemberLoader {
     @SuppressWarnings({ "unchecked", "rawtypes" })
     private static List<RuntimeMember> inLevelOrder(List<RuntimeMember> read) {
         if (read.size() < 2 || !(read.get(0).getLevel() instanceof RuntimeLevel level)
-                || !(level.binding() instanceof org.eclipse.daanse.olap.metadata.model.LevelDef def)
+                || !(level.binding() instanceof LevelDef def)
                 || !def.ordered() || read.stream().allMatch(m -> m.getOrderKey() == null)) {
             return read;
         }
         List<RuntimeMember> sorted = new ArrayList<>(read);
         // the direction the level gives its order key; members without one come last either way
-        java.util.Comparator<Comparable> direction = def.descending() ? java.util.Comparator.reverseOrder()
-                : java.util.Comparator.naturalOrder();
-        java.util.Comparator<RuntimeMember> byOrder = java.util.Comparator.comparing(
-                m -> (Comparable) m.getOrderKey(), java.util.Comparator.nullsLast(direction));
+        Comparator<Comparable> direction = def.descending() ? Comparator.reverseOrder()
+                : Comparator.naturalOrder();
+        Comparator<RuntimeMember> byOrder = Comparator.comparing(
+                m -> m.getOrderKey(), Comparator.nullsLast(direction));
         sorted.sort(byOrder.thenComparing((a, b) -> {
             Object x = a.sourceKey();
             Object y = b.sourceKey();
@@ -260,10 +267,10 @@ public class MemberLoader {
 
     /** A level list in order: the parents as they come, the members of each parent by {@link #inLevelOrder}. */
     private static List<RuntimeMember> inLevelOrderWithinParents(List<RuntimeMember> read) {
-        Map<Object, List<RuntimeMember>> byParent = new java.util.LinkedHashMap<>();
+        Map<Object, List<RuntimeMember>> byParent = new LinkedHashMap<>();
         for (RuntimeMember member : read) {
             Object parent = member.getParentMember() == null ? "" : member.getParentMember();
-            byParent.computeIfAbsent(java.util.Collections.singletonList(parent), k -> new ArrayList<>()).add(member);
+            byParent.computeIfAbsent(Collections.singletonList(parent), k -> new ArrayList<>()).add(member);
         }
         List<RuntimeMember> ordered = new ArrayList<>(read.size());
         byParent.values().forEach(group -> ordered.addAll(inLevelOrder(group)));
@@ -276,16 +283,16 @@ public class MemberLoader {
      * a limit passes as it is.
      */
     private RuntimeException named(RuntimeException e) {
-        if (e instanceof org.eclipse.daanse.olap.api.execution.QueryCanceledException
-                || e instanceof org.eclipse.daanse.olap.api.execution.QueryTimeoutException
-                || e instanceof org.eclipse.daanse.olap.exceptions.ResultLimitExceededException) {
+        if (e instanceof QueryCanceledException
+                || e instanceof QueryTimeoutException
+                || e instanceof ResultLimitExceededException) {
             return e;
         }
         // a source that gives up because it saw the cancel of its query fails with whatever it throws: the query
         // ends as cancelled (or timed out), as the execution says, not as a failure of the source
         if (queryContext.get().isCancelled()) {
-            org.eclipse.daanse.olap.api.execution.ExecutionContext running =
-                    org.eclipse.daanse.olap.api.execution.ExecutionContext.currentOrNull();
+            ExecutionContext running =
+                    ExecutionContext.currentOrNull();
             if (running != null && running.getExecution() != null) {
                 running.getExecution().checkCancelOrTimeout();
             }
@@ -311,7 +318,7 @@ public class MemberLoader {
         acquire();
         try {
             if (!level.isAll()) {
-                java.util.Optional<List<MemberSource.PlacedMember>> direct = source.levelMembers(ref(level),
+                Optional<List<MemberSource.PlacedMember>> direct = source.levelMembers(ref(level),
                         ContextHint.NONE, queryContext.get());
                 if (direct.isPresent()) {
                     List<RuntimeMember> read = new ArrayList<>();
@@ -361,7 +368,7 @@ public class MemberLoader {
     }
 
     private void collect(List<RuntimeMember> members, RuntimeLevel target, List<RuntimeMember> found) {
-        java.util.Set<RuntimeMember> above = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        Set<RuntimeMember> above = Collections.newSetFromMap(new IdentityHashMap<>());
         for (RuntimeMember member : members) {
             if (member.getLevel() == target && !parentChild) {
                 continue;
@@ -399,33 +406,33 @@ public class MemberLoader {
      * The members of a level called by the text, by name or by caption, in level order: read without the others where
      * the source can, each placed under its parent; empty to read the level whole.
      */
-    java.util.Optional<List<RuntimeMember>> levelMembersCalled(RuntimeLevel level, String text, boolean caption) {
+    Optional<List<RuntimeMember>> levelMembersCalled(RuntimeLevel level, String text, boolean caption) {
         if (level.isAll() || parentChild || level.isDepthLevel()) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
         acquire();
         try {
             if (level.membersRead()) {
-                return java.util.Optional.empty();
+                return Optional.empty();
             }
-            java.util.Optional<List<MemberSource.PlacedMember>> read;
+            Optional<List<MemberSource.PlacedMember>> read;
             try {
                 read = source.levelMembersCalled(ref(level), text, caption, queryContext.get());
             } catch (RuntimeException e) {
                 throw named(e);
             }
             if (read.isEmpty()) {
-                return java.util.Optional.empty();
+                return Optional.empty();
             }
             List<RuntimeMember> found = new ArrayList<>();
-            java.util.Set<RuntimeMember> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            Set<RuntimeMember> seen = Collections.newSetFromMap(new IdentityHashMap<>());
             for (MemberSource.PlacedMember row : read.get()) {
                 RuntimeMember created = place(row);
                 if (seen.add(created)) {
                     found.add(created);
                 }
             }
-            return java.util.Optional.of(inLevelOrderWithinParents(found));
+            return Optional.of(inLevelOrderWithinParents(found));
         } finally {
             lock.unlock();
         }
@@ -491,7 +498,7 @@ public class MemberLoader {
      * full (the path of a member is known only from its ancestors); later ones find the member in what was
      * read.
      */
-    public java.util.Optional<RuntimeMember> byKey(Level level, Object key) {
+    public Optional<RuntimeMember> byKey(Level level, Object key) {
         if (!parentChild) {
             throw new IllegalStateException(hierarchy.getUniqueName()
                     + " is not parent-child: a member there is named by its key path (place)");
@@ -499,7 +506,7 @@ public class MemberLoader {
         acquire();
         try {
             readWhole(((RuntimeLevel) level).def());
-            return java.util.Optional.ofNullable(byKey.get(key));
+            return Optional.ofNullable(byKey.get(key));
         } finally {
             lock.unlock();
         }
@@ -557,7 +564,7 @@ public class MemberLoader {
     }
 
     /** The member a name path leads to, when the source answers that itself. */
-    java.util.Optional<RuntimeMember> byNamePath(List<String> namePath) {
+    Optional<RuntimeMember> byNamePath(List<String> namePath) {
         acquire();
         try {
             return source.byNamePath(ref, namePath, queryContext.get()).map(this::place);
@@ -567,7 +574,7 @@ public class MemberLoader {
     }
 
     /** The members from one to another, when the source answers that itself. */
-    java.util.Optional<List<Member>> range(RuntimeMember from, RuntimeMember to) {
+    Optional<List<Member>> range(RuntimeMember from, RuntimeMember to) {
         acquire();
         try {
             return source.range(ref(from), ref(to), queryContext.get())
@@ -578,7 +585,7 @@ public class MemberLoader {
     }
 
     /** The member some places after another; the outer Optional is empty when the source leaves it to us. */
-    java.util.Optional<java.util.Optional<RuntimeMember>> lead(RuntimeMember member, int places) {
+    Optional<Optional<RuntimeMember>> lead(RuntimeMember member, int places) {
         acquire();
         try {
             return source.lead(ref(member), places, queryContext.get()).map(answer -> answer.map(this::place));
@@ -591,8 +598,8 @@ public class MemberLoader {
     private static String nameOf(MemberSpec spec, RuntimeLevel level) {
         // a truth-value level names its members false and true, whatever the source keys them by: 0/1,
         // "0"/"1" or a Boolean
-        if (spec.name() == null && level.binding() instanceof org.eclipse.daanse.olap.metadata.model.LevelDef def
-                && def.keyKind() == org.eclipse.daanse.olap.metadata.model.ValueKind.BOOLEAN) {
+        if (spec.name() == null && level.binding() instanceof LevelDef def
+                && def.keyKind() == ValueKind.BOOLEAN) {
             Object key = spec.key();
             String text = String.valueOf(key).trim();
             if (key instanceof Boolean b) {
@@ -609,7 +616,7 @@ public class MemberLoader {
             }
         }
         return spec.name() != null ? spec.name()
-                : org.eclipse.daanse.olap.element.MemberBase.nameOfKey(
+                : MemberBase.nameOfKey(
                         RuntimeMember.keyForEngine(spec.key()));
     }
 

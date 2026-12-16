@@ -16,6 +16,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.eclipse.daanse.olap.api.cache.CacheControl;
+
+import java.util.List;
 import org.eclipse.daanse.olap.api.cache.CacheControl.CellRegion;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Member;
@@ -56,7 +58,7 @@ class WhatARegionOfCellsNamesTest {
         });
     }
 
-    private static java.util.List<String> namesOf(CellRegion region) {
+    private static List<String> namesOf(CellRegion region) {
         return region.getDimensionality().stream().map(Dimension::getName).toList();
     }
 

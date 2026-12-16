@@ -17,13 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.BracesOperationAtom;
 import org.eclipse.daanse.mdx.model.api.expression.operation.CaseOperationAtom;
@@ -435,7 +429,7 @@ class FunctionMetaDataExportTest {
         int maxParams = sorted.get(sorted.size() - 1).parameters().size();
 
         List<MergedParam> result = new ArrayList<>();
-        Set<String> usedNames = new java.util.HashSet<>();
+        Set<String> usedNames = new HashSet<>();
 
         for (int i = 0; i < maxParams; i++) {
             boolean optional = i >= minParams;

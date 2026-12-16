@@ -91,7 +91,7 @@ public class SetItemStringResolver extends NoExpressionRequiredFunctionResolver 
         return SetItemFunDef.functionAtom;
     }
 
-    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
             FunctionMetaDataR.of(SetItemFunDef.functionAtom,
                     "Returns a tuple from the set specified in <Set>. The tuple to be returned is specified by the member name (or names) in <String>.",
                     DataType.TUPLE,

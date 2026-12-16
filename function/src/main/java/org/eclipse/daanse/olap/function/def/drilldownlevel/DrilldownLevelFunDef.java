@@ -21,6 +21,8 @@ import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.Literal;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
+import org.eclipse.daanse.olap.api.type.EmptyType;
+import org.eclipse.daanse.olap.api.type.LevelType;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 
 public class DrilldownLevelFunDef extends AbstractFunctionDefinition {
@@ -38,13 +40,13 @@ public class DrilldownLevelFunDef extends AbstractFunctionDefinition {
         final LevelCalc levelCalc =
             call.getArgCount() > 1
                 && call.getArg(1).getType()
-                instanceof org.eclipse.daanse.olap.api.type.LevelType
+                instanceof LevelType
                 ? compiler.compileLevel(call.getArg(1))
                 : null;
         final IntegerCalc indexCalc =
             call.getArgCount() > 2
                 && call.getArg(2) != null
-                && !(call.getArg(2).getType() instanceof org.eclipse.daanse.olap.api.type.EmptyType)
+                && !(call.getArg(2).getType() instanceof EmptyType)
                 ? compiler.compileInteger(call.getArg(2))
                 : null;
         final int arity = tupleListCalc.getType().getArity();

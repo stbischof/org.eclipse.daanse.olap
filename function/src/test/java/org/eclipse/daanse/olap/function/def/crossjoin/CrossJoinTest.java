@@ -91,13 +91,13 @@ public class CrossJoinTest {
   private ExecutionImpl excMock = mock( ExecutionImpl.class );
 
   static List<List<Member>> m3 = Arrays.asList(
-    Arrays.<Member>asList( new TestMember( "k" ), new TestMember( "l" ) ),
-    Arrays.<Member>asList( new TestMember( "m" ), new TestMember( "n" ) ) );
+    Arrays.asList( new TestMember( "k" ), new TestMember( "l" ) ),
+    Arrays.asList( new TestMember( "m" ), new TestMember( "n" ) ) );
 
   static List<List<Member>> m4 = Arrays.asList(
-    Arrays.<Member>asList( new TestMember( "U" ), new TestMember( "V" ) ),
-    Arrays.<Member>asList( new TestMember( "W" ), new TestMember( "X" ) ),
-    Arrays.<Member>asList( new TestMember( "Y" ), new TestMember( "Z" ) ) );
+    Arrays.asList( new TestMember( "U" ), new TestMember( "V" ) ),
+    Arrays.asList( new TestMember( "W" ), new TestMember( "X" ) ),
+    Arrays.asList( new TestMember( "Y" ), new TestMember( "Z" ) ) );
 
   static final Comparator<List<Member>> memberComparator =
     new Comparator<>() {

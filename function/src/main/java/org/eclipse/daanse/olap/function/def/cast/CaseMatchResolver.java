@@ -85,7 +85,7 @@ public class CaseMatchResolver extends NoExpressionRequiredFunctionResolver {
         return CaseMatchFunDef.functionAtom;
     }
 
-    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
             FunctionMetaDataR.of(CaseMatchFunDef.functionAtom, CaseMatchFunDef.DESCRIPTION, DataType.VALUE,
                     param(DataType.VALUE, "Match_Expression").describedAs("Match Expression"),
                     param(DataType.VALUE, "Case_Value").repeatable(1).describedAs("Case Value"),

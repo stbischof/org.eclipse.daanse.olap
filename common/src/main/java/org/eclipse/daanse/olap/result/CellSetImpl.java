@@ -16,6 +16,8 @@ package org.eclipse.daanse.olap.result;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.query.component.AxisOrdinal;
@@ -75,8 +77,8 @@ public class CellSetImpl extends ExecutionImpl implements CellSet {
     }
 
     @Override
-    public org.eclipse.daanse.olap.api.element.Member slicerMember(
-            org.eclipse.daanse.olap.api.element.Hierarchy hierarchy) {
+    public Member slicerMember(
+            Hierarchy hierarchy) {
         return result == null ? hierarchy.getDefaultMember() : result.slicerMember(hierarchy);
     }
 
@@ -151,7 +153,7 @@ public class CellSetImpl extends ExecutionImpl implements CellSet {
                 this);
 
         // initialize axes
-        org.eclipse.daanse.olap.api.result.Axis[] axes = result.getAxes();
+        Axis[] axes = result.getAxes();
         QueryAxis[] queryAxes = result.getQuery().getAxes();
         assert axes.length == queryAxes.length;
         for (int i = 0; i < axes.length; i++) {

@@ -22,7 +22,6 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
  * The contract of the MDX property {@code Ordinal}: {@code <Level>.Ordinal} — the zero-based

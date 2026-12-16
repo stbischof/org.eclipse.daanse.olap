@@ -14,18 +14,22 @@ package org.eclipse.daanse.olap.testkit.world;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Isolated;
 
 /**
  * The export puts a world's source and what a run of it asked into one line: the rule of its Javadoc, its rows, its
  * catalog once, and per test its statements, each with its question or the reason it has none, and its runs.
  */
-@org.junit.jupiter.api.parallel.Isolated
+@Isolated
 class TheWorldsExportJoinsSourcesAndLedgerTest {
 
     private static final String WORLD = """
@@ -321,16 +325,16 @@ class TheWorldsExportJoinsSourcesAndLedgerTest {
         Path sources = worldWithLedger(dir, LEDGER + quizLine("ROLAP", "Thuringia 11") + quizLine("PROVIDER",
                 "Thuringia 10"));
         Path out = dir.resolve("out/worlds.jsonl");
-        java.io.PrintStream before = System.out;
-        java.io.ByteArrayOutputStream printed = new java.io.ByteArrayOutputStream();
-        System.setOut(new java.io.PrintStream(printed, true, java.nio.charset.StandardCharsets.UTF_8));
+        PrintStream before = System.out;
+        ByteArrayOutputStream printed = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
         try {
             WorldsExport.write(sources, dir.resolve("ledger"), out);
         } finally {
             System.setOut(before);
         }
 
-        assertThat(printed.toString(java.nio.charset.StandardCharsets.UTF_8))
+        assertThat(printed.toString(StandardCharsets.UTF_8))
                 .contains("quiz: 1 questions, 1 pairs, 1 kinds; arts disagree: 1");
         assertThat(Files.readAllLines(out).get(0)).contains("\"result\":\"Thuringia 10\"")
                 .doesNotContain("Thuringia 11");

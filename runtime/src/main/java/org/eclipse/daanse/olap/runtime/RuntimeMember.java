@@ -10,19 +10,27 @@
  *   Stefan Bischof (bipolis.org) - initial
  */
 package org.eclipse.daanse.olap.runtime;
-
+import org.eclipse.daanse.olap.metadata.model.MembersWithData;
+import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
+import org.eclipse.daanse.olap.provider.api.spi.MemberKeys;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-
+import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.element.MetaData;
+import org.eclipse.daanse.olap.api.query.component.Formula;
 import org.eclipse.daanse.olap.common.StandardProperty;
+import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.element.CalculableMemberBase;
-import org.eclipse.daanse.olap.evaluator.EvaluatorImpl;
+import org.eclipse.daanse.olap.element.OlapMetaDataBase;
 import org.eclipse.daanse.olap.evaluator.EvaluatorRoot;
 
 /**
@@ -60,7 +68,7 @@ public class RuntimeMember extends CalculableMemberBase {
     private volatile boolean childrenLoaded;
     private final Map<String, Object> properties = new ConcurrentHashMap<>();
     private int ordinal;
-    private org.eclipse.daanse.olap.api.query.component.Formula formula;
+    private Formula formula;
 
     RuntimeMember(String name, RuntimeLevel level, RuntimeMember parent, Member.MemberType memberType) {
         this(name, name, level, parent, memberType);
@@ -101,7 +109,7 @@ public class RuntimeMember extends CalculableMemberBase {
         // MDX still reaches the member through the All member.
         // A calculated member keeps the path it was defined with, [Geo].[All Geo].[Average].
         // a ] in the name is doubled, as the parser reads a unique name (SetToStr and back)
-        String quoted = org.eclipse.daanse.olap.common.Util.quoteMdxIdentifier(name);
+        String quoted = Util.quoteMdxIdentifier(name);
         // The unique name holds only visible ancestors: a step the data does not take (a hidden member of a
         // ragged hierarchy) is no part of it, [Geo].[Geo].[DE].[Berlin] and not [Geo].[Geo].[DE].[].[Berlin].
         RuntimeMember named = parent;
@@ -112,7 +120,7 @@ public class RuntimeMember extends CalculableMemberBase {
         // [Product].[Product].[Drink].[Drink], so that [Product].[Product].[Drink] stays the level
         boolean top = named == null || (named.isAll() && memberType != Member.MemberType.FORMULA);
         String above = top && name != null && name.equals(level.getName())
-                ? level.getHierarchy().getUniqueName() + "." + org.eclipse.daanse.olap.common.Util.quoteMdxIdentifier(name)
+                ? level.getHierarchy().getUniqueName() + "." + Util.quoteMdxIdentifier(name)
                 : top ? level.getHierarchy().getUniqueName() : named.getUniqueName();
         this.uniqueName = above + "." + quoted;
         // A calculated member belongs to the query or cube that defines it, a null member to
@@ -121,7 +129,7 @@ public class RuntimeMember extends CalculableMemberBase {
         if (stored && parent != null) {
             // A member whose coordinate the data leaves open is the oldest of its siblings: it stands
             // before everything a source really named, which is where a reader of SQL expects it.
-            parent.adopt(this, org.eclipse.daanse.olap.provider.api.spi.MemberKeys.MISSING.equals(key));
+            parent.adopt(this, MemberKeys.MISSING.equals(key));
         }
         // Without a loader the member belongs to its level from the moment it exists. With one,
         // the level is filled as a whole, in hierarchical order.
@@ -185,8 +193,8 @@ public class RuntimeMember extends CalculableMemberBase {
     /** Whether this member's hierarchy shows a parent's data member among its children. */
     boolean dataMembersVisible() {
         return getHierarchy() instanceof RuntimeHierarchy h
-                && h.binding() instanceof org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef pc
-                && pc.membersWithData() == org.eclipse.daanse.olap.metadata.model.MembersWithData.NON_LEAF_DATA_VISIBLE;
+                && h.binding() instanceof ParentChildHierarchyDef pc
+                && pc.membersWithData() == MembersWithData.NON_LEAF_DATA_VISIBLE;
     }
 
     /** Takes a child in, at the front when it is the oldest sibling; the snapshot follows on the next read. */
@@ -251,7 +259,7 @@ public class RuntimeMember extends CalculableMemberBase {
             synchronized (this) {
                 known = dataMember;
                 if (known == null) {
-                    org.eclipse.daanse.olap.api.element.Level below = getLevel().getChildLevel();
+                    Level below = getLevel().getChildLevel();
                     known = new RuntimeDataMember(this, below instanceof RuntimeLevel level ? level
                             : (RuntimeLevel) getLevel());
                     dataMember = known;
@@ -276,11 +284,11 @@ public class RuntimeMember extends CalculableMemberBase {
      * where it was created, before its siblings; a child the source did not name keeps its place after them.
      */
     synchronized void childrenInSourceOrder(List<RuntimeMember> read) {
-        java.util.Set<RuntimeMember> named = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        Set<RuntimeMember> named = Collections.newSetFromMap(new IdentityHashMap<>());
         named.addAll(read);
         List<RuntimeMember> ordered = new ArrayList<>(building.size());
         for (RuntimeMember child : read) {
-            if (org.eclipse.daanse.olap.provider.api.spi.MemberKeys.MISSING.equals(child.sourceKey())) {
+            if (MemberKeys.MISSING.equals(child.sourceKey())) {
                 ordered.add(0, child);   // the open coordinate stays the oldest sibling
             } else {
                 ordered.add(child);
@@ -400,7 +408,7 @@ public class RuntimeMember extends CalculableMemberBase {
     @Override
     protected Object declaredVisibility() {
         return (faceOf != null ? faceOf.properties : properties)
-                .get(org.eclipse.daanse.olap.common.StandardProperty.VISIBLE.getName());
+                .get(StandardProperty.VISIBLE.getName());
     }
 
     private Comparable<?> orderKey;
@@ -425,10 +433,10 @@ public class RuntimeMember extends CalculableMemberBase {
      * of the connection; a face says what the member it stands for says.
      */
     @Override
-    public org.eclipse.daanse.olap.api.element.MetaData getMetaData() {
+    public MetaData getMetaData() {
         Map<String, Object> said = faceOf != null ? faceOf.meta : meta;
-        return said.isEmpty() ? org.eclipse.daanse.olap.element.OlapMetaDataBase.empty()
-                : new org.eclipse.daanse.olap.element.OlapMetaDataBase(Map.copyOf(said));
+        return said.isEmpty() ? OlapMetaDataBase.empty()
+                : new OlapMetaDataBase(Map.copyOf(said));
     }
 
     @Override
@@ -546,12 +554,12 @@ public class RuntimeMember extends CalculableMemberBase {
 
     /** {@inheritDoc} Where this art keeps it: a field the binder fills after the member is made. */
     @Override
-    protected org.eclipse.daanse.olap.api.query.component.Formula formula() {
+    protected Formula formula() {
         return formula;
     }
 
     /** Attaches the formula that makes this a calculated member. */
-    void formula(org.eclipse.daanse.olap.api.query.component.Formula value) {
+    void formula(Formula value) {
         this.formula = value;
     }
 
@@ -581,8 +589,8 @@ public class RuntimeMember extends CalculableMemberBase {
      * again -- stays in the words of the source; only what the engine is handed comes through here.
      */
     static Object keyForEngine(Object key) {
-        return org.eclipse.daanse.olap.provider.api.spi.MemberKeys.MISSING.equals(key)
-                ? org.eclipse.daanse.olap.common.Util.sqlNullValue : key;
+        return MemberKeys.MISSING.equals(key)
+                ? Util.sqlNullValue : key;
     }
 
     /**

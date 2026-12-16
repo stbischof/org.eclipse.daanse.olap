@@ -18,6 +18,7 @@ import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedIntegerCalc;
+import org.eclipse.daanse.olap.common.ExecutionConfig;
 import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
 
 public class InStrRevCalc extends AbstractNestedIntegerCalc {
@@ -47,7 +48,7 @@ public class InStrRevCalc extends AbstractNestedIntegerCalc {
             }
             String lwStringCheck = stringCheck;
             String lwStringMatch = stringMatch;
-            if(!org.eclipse.daanse.olap.common.ExecutionConfig.current().caseSensitiveMdxInstr()) {
+            if(!ExecutionConfig.current().caseSensitiveMdxInstr()) {
                 if(stringCheck != null) {
                     lwStringCheck = stringCheck.toLowerCase();
                 }

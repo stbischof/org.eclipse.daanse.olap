@@ -56,6 +56,7 @@ import org.eclipse.daanse.olap.api.evaluator.NativeEvaluator;
 import org.eclipse.daanse.olap.api.function.FunctionDefinition;
 import org.eclipse.daanse.olap.api.query.NameSegment;
 import org.eclipse.daanse.olap.api.query.component.Expression;
+import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
 
 /**
  * A CatalogReader queries schema objects ( Catalog}, Cube}, Dimension},
@@ -385,7 +386,7 @@ public interface CatalogReader {
      * bound to elements it sees, and the sections of what it sees; relations only to what it sees
      * ({@link org.eclipse.daanse.olap.knowledge.CatalogKnowledge#seenBy}). A reader that knows no role gives the whole.
      */
-    default org.eclipse.daanse.olap.knowledge.CatalogKnowledge getKnowledge() {
+    default CatalogKnowledge getKnowledge() {
         return getCatalog().getKnowledge();
     }
     List<Member> getLevelMembers(Level level, boolean includeCalculated, Evaluator context);
@@ -529,8 +530,8 @@ public interface CatalogReader {
      * @param a    a member of one hierarchy
      * @param b    a member of another hierarchy of the same dimension
      */
-    default boolean standTogether(org.eclipse.daanse.olap.api.element.Cube cube,
-            org.eclipse.daanse.olap.api.element.Member a, org.eclipse.daanse.olap.api.element.Member b) {
+    default boolean standTogether(Cube cube,
+            Member a, Member b) {
         return true;
     }
 }

@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.stream.Stream;
 
+import org.assertj.core.data.Offset;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.NumericType;
@@ -55,15 +56,15 @@ class LogCalcTest {
             assertThat(result).isEqualTo(expectedValue);
             break;
         case "close":
-            assertThat(result).isCloseTo(expectedValue, org.assertj.core.data.Offset.offset(1e-10));
+            assertThat(result).isCloseTo(expectedValue, Offset.offset(1e-10));
             break;
         case "positive":
             assertThat(result).isPositive();
-            assertThat(result).isCloseTo(expectedValue, org.assertj.core.data.Offset.offset(1e-10));
+            assertThat(result).isCloseTo(expectedValue, Offset.offset(1e-10));
             break;
         case "negative":
             assertThat(result).isNegative();
-            assertThat(result).isCloseTo(expectedValue, org.assertj.core.data.Offset.offset(1e-10));
+            assertThat(result).isCloseTo(expectedValue, Offset.offset(1e-10));
             break;
         case "nan":
             assertThat(result).isNaN();

@@ -12,7 +12,9 @@
 package org.eclipse.daanse.olap.provider.memory;
 
 import java.time.LocalDate;
+import java.time.Month;
 import java.time.format.TextStyle;
+import java.util.List;
 import java.util.Locale;
 
 /** The parts of a date that make the levels of a time hierarchy, and the key each gives a member. */
@@ -38,7 +40,7 @@ public enum TimeLevel {
 
     /** The number of the month a MONTH key names, 1 to 12; 13 for any other key, which then sorts after the months. */
     static int monthNumber(Object key) {
-        for (java.time.Month month : java.time.Month.values()) {
+        for (Month month : Month.values()) {
             if (month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).equals(key)) {
                 return month.getValue();
             }
@@ -49,7 +51,7 @@ public enum TimeLevel {
     /** The key path of a date under the levels, as a fact names it: {@code fact.at("Time", keyPath(day, ...))}. */
     public static Object[] keyPath(LocalDate date, TimeLevel... levels) {
         // a day is a day of a month: without the month above it, the same day number would stand for twelve days
-        java.util.List<TimeLevel> named = java.util.List.of(levels);
+        List<TimeLevel> named = List.of(levels);
         if (named.contains(DAY) && !named.contains(MONTH)) {
             throw new IllegalArgumentException("A key path with DAY needs MONTH above it, was " + named);
         }

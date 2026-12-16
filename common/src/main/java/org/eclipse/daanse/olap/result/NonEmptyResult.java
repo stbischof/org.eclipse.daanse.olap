@@ -27,6 +27,7 @@
 
 package org.eclipse.daanse.olap.result;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +47,7 @@ import org.eclipse.daanse.olap.execution.ExecutionImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-  /**
+/**
    * A NonEmptyResult filters a result by removing empty rows
    * on a particular axis.
    */
@@ -63,7 +64,7 @@ import org.slf4j.LoggerFactory;
      * @param axes the axes of the query, in their order
      */
     public static Result ofAxes( Result result, Execution execution, QueryAxis[] axes ) {
-      if ( java.util.Arrays.stream( axes ).noneMatch( QueryAxis::isNonEmpty ) ) {
+      if ( Arrays.stream( axes ).noneMatch( QueryAxis::isNonEmpty ) ) {
         return result;
       }
       final ExecutionImpl reporting = execution instanceof ExecutionImpl own ? own : null;

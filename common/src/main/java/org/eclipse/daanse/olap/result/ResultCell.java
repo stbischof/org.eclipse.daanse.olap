@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 import org.eclipse.daanse.olap.api.access.Role;
+import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.OlapElement;
@@ -360,8 +361,8 @@ public class ResultCell implements Cell {
      * every provider; what differs is whether anyone can deliver the rows, which {@link
      * #rowsLieBehind(Member[])} answers.
      */
-    protected Optional<org.eclipse.daanse.olap.api.element.Cube> cubeBehind(Member[] coordinates) {
-        org.eclipse.daanse.olap.api.element.Cube queried =
+    protected Optional<Cube> cubeBehind(Member[] coordinates) {
+        Cube queried =
                 result.getQuery() == null ? null : result.getQuery().getCube();
         return DrillThroughCubeChoice.cubeBehind(coordinates, queried, ambiguityMode());
     }

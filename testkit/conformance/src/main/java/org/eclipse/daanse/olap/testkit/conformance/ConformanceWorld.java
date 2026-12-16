@@ -11,6 +11,9 @@
  */
 package org.eclipse.daanse.olap.testkit.conformance;
 
+import java.util.List;
+import java.util.Optional;
+
 import org.eclipse.daanse.olap.api.connection.Connection;
 
 /**
@@ -35,8 +38,8 @@ public interface ConformanceWorld {
      *
      * @return the view, or nothing when this art brings no role that bounds a hierarchy
      */
-    default java.util.Optional<RestrictedView> restrictedView() {
-        return java.util.Optional.empty();
+    default Optional<RestrictedView> restrictedView() {
+        return Optional.empty();
     }
 
     /**
@@ -45,8 +48,8 @@ public interface ConformanceWorld {
      *
      * @return the view, or nothing when this art brings no role that rolls up other than in full
      */
-    default java.util.Optional<RollupView> rollupView() {
-        return java.util.Optional.empty();
+    default Optional<RollupView> rollupView() {
+        return Optional.empty();
     }
 
     /**
@@ -54,8 +57,8 @@ public interface ConformanceWorld {
      *
      * @return the view, or nothing when this art brings no set above the cubes
      */
-    default java.util.Optional<CatalogSetView> catalogSetView() {
-        return java.util.Optional.empty();
+    default Optional<CatalogSetView> catalogSetView() {
+        return Optional.empty();
     }
 
     /**
@@ -67,7 +70,7 @@ public interface ConformanceWorld {
      * @param unknownSetName a name no set of this catalog carries, so that the answer is not a yes to
      *        everything
      */
-    record CatalogSetView(Connection connection, String setName, java.util.List<String> cubeNames,
+    record CatalogSetView(Connection connection, String setName, List<String> cubeNames,
             String unknownSetName) {
     }
 
@@ -76,8 +79,8 @@ public interface ConformanceWorld {
      *
      * @return the view, or nothing when this art brings no level that hides members
      */
-    default java.util.Optional<RaggedView> raggedView() {
-        return java.util.Optional.empty();
+    default Optional<RaggedView> raggedView() {
+        return Optional.empty();
     }
 
     /**

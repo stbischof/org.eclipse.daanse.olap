@@ -15,11 +15,20 @@ package org.eclipse.daanse.olap.testkit.world;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
+import org.eclipse.daanse.olap.metadata.Olap;
+import org.eclipse.daanse.olap.metadata.model.CatalogDef;
+import org.eclipse.daanse.olap.metadata.model.LevelKind;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Isolated;
@@ -40,8 +49,8 @@ class AWorldWritesWhatItAskedTest {
             return files.flatMap(f -> {
                 try {
                     return Files.readAllLines(f).stream();
-                } catch (java.io.IOException e) {
-                    throw new java.io.UncheckedIOException(e);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
                 }
             }).toList();
         }
@@ -83,16 +92,15 @@ class AWorldWritesWhatItAskedTest {
     @Test
     void theCatalogLineCarriesItsTermsAsTheTermsRowsetGivesThem(@TempDir Path dir) throws Exception {
         System.setProperty(WorldLedger.PROPERTY, dir.toString());
-        org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Target amount = org.eclipse.daanse.olap.knowledge
-                .CatalogKnowledge.Target.in("Sales", org.eclipse.daanse.olap.knowledge.CatalogKnowledge.ElementType.MEASURE,
+        CatalogKnowledge.Target amount = CatalogKnowledge.Target.in("Sales", CatalogKnowledge.ElementType.MEASURE,
                         "[Measures].[Amount]");
-        try (World world = World.of(org.eclipse.daanse.olap.metadata.Olap.catalog("Shop")
+        try (World world = World.of(Olap.catalog("Shop")
                 .cube("Sales", c -> c.measure("Amount"))
                 .knowledge(k -> k
-                        .term(new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Term("takings", "takings", "en",
+                        .term(new CatalogKnowledge.Term("takings", "takings", "en",
                                 "Shop words", "Money taken at the tills.", null, null, null, false, List.of(),
                                 List.of(), List.of()), amount)
-                        .term(new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Term("till money", "till money",
+                        .term(new CatalogKnowledge.Term("till money", "till money",
                                 "en", "Shop words", null, null, null, "takings", false, List.of(), List.of(),
                                 List.of())))
                 .build(), store -> store.fact("Sales").value("Amount", 7).add())) {
@@ -119,14 +127,13 @@ class AWorldWritesWhatItAskedTest {
     @Test
     void theCatalogLineCarriesItsTextsAsTheDescriptionsRowsetGivesThem(@TempDir Path dir) throws Exception {
         System.setProperty(WorldLedger.PROPERTY, dir.toString());
-        org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Target shop = org.eclipse.daanse.olap.knowledge
-                .CatalogKnowledge.Target.catalog("Shop");
-        try (World world = World.of(org.eclipse.daanse.olap.metadata.Olap.catalog("Shop")
+        CatalogKnowledge.Target shop = CatalogKnowledge.Target.catalog("Shop");
+        try (World world = World.of(Olap.catalog("Shop")
                 .cube("Sales", c -> c.measure("Amount"))
                 .knowledge(k -> k
-                        .description(new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Description("handbook", null, 0,
+                        .description(new CatalogKnowledge.Description("handbook", null, 0,
                                 "Handbook", "chapter", "en", "How to read the shop.", List.of()), shop)
-                        .description(new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Description("tills", "handbook", 1,
+                        .description(new CatalogKnowledge.Description("tills", "handbook", 1,
                                 "Tills", "section", "en", "The amount is what the tills took.", List.of())))
                 .build(), store -> store.fact("Sales").value("Amount", 7).add())) {
             world.run(Ask.of("Takings", "How much money did the shop take?", "takings",
@@ -409,9 +416,9 @@ class AWorldWritesWhatItAskedTest {
     /** The unique names a list of a level holds: its samples, or the first of its members. */
     private static List<String> names(String level, String list, int limit) {
         String from = level.substring(level.indexOf("\"" + list + "\":[") + list.length() + 4);
-        java.util.regex.Matcher name = java.util.regex.Pattern
+        Matcher name = Pattern
                 .compile(list.equals("members") ? "\\{\"uniqueName\":\"([^\"]*)\"" : "\"([^\"]*)\"").matcher(from);
-        List<String> names = new java.util.ArrayList<>();
+        List<String> names = new ArrayList<>();
         while (names.size() < limit && name.find() && (list.equals("members") || name.start() < from.indexOf("\"]"))) {
             names.add(name.group(1));
         }
@@ -424,12 +431,12 @@ class AWorldWritesWhatItAskedTest {
      */
     @Test
     void theCatalogLineNamesTheKindCountAndFirstMembersOfEachLevel(@TempDir Path dir) throws Exception {
-        org.eclipse.daanse.olap.metadata.model.CatalogDef calendar = org.eclipse.daanse.olap.metadata.Olap
+        CatalogDef calendar = Olap
                 .catalog("Calendar").cube("Sales", c -> c
                         .dimension("Time", d -> d.time().hierarchy(h -> h
-                                .level("Year", l -> l.kind(org.eclipse.daanse.olap.metadata.model.LevelKind.TIME_YEARS))
+                                .level("Year", l -> l.kind(LevelKind.TIME_YEARS))
                                 .level("Month", l -> l.kind(
-                                        org.eclipse.daanse.olap.metadata.model.LevelKind.TIME_MONTHS))))
+                                        LevelKind.TIME_MONTHS))))
                         .dimension("Store", d -> d.hierarchy(h -> h.level("City")))
                         .measure("Amount"))
                 .build();

@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
@@ -88,7 +89,7 @@ class OperatorNullSemanticsTest {
     }
 
     private Double evaluateBinary(Double v0, Double v1,
-            java.util.function.BiFunction<DoubleCalc, DoubleCalc, DoubleCalc> factory) {
+            BiFunction<DoubleCalc, DoubleCalc, DoubleCalc> factory) {
         when(calc0.evaluate(evaluator)).thenReturn(v0);
         when(calc1.evaluate(evaluator)).thenReturn(v1);
         return factory.apply(calc0, calc1).evaluate(evaluator);

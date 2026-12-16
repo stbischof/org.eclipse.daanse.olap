@@ -12,6 +12,7 @@
 package org.eclipse.daanse.olap.testkit.function;
 
 import java.util.ArrayList;
+import java.util.ConcurrentModificationException;
 import java.util.List;
 
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
@@ -26,7 +27,7 @@ public final class CrashPolicy {
             NumberFormatException.class,
             ArithmeticException.class,
             UnsupportedOperationException.class,
-            java.util.ConcurrentModificationException.class,
+            ConcurrentModificationException.class,
             StackOverflowError.class,
             OutOfMemoryError.class);
 

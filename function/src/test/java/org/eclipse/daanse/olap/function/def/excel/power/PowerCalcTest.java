@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.stream.Stream;
 
+import org.assertj.core.data.Offset;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.NumericType;
@@ -53,7 +54,7 @@ class PowerCalcTest {
 
         Double result = powerCalc.evaluate(evaluator);
 
-        assertThat(result).isCloseTo(expected, org.assertj.core.data.Offset.offset(1e-10));
+        assertThat(result).isCloseTo(expected, Offset.offset(1e-10));
     }
 
     static Stream<Arguments> validArguments() {

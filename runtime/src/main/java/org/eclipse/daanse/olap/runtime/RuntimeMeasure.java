@@ -11,18 +11,35 @@
  */
 package org.eclipse.daanse.olap.runtime;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
 import org.eclipse.daanse.olap.aggregator.SumAggregator;
 import org.eclipse.daanse.olap.api.aggregator.Aggregator;
-import org.eclipse.daanse.olap.api.element.Measure;
+import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Dimension;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.element.VirtualCubeMeasure;
+import org.eclipse.daanse.olap.cellformatter.FormatStringCellFormatter;
 import org.eclipse.daanse.olap.common.StandardProperty;
+import org.eclipse.daanse.olap.metadata.model.DimensionUsageDef;
+import org.eclipse.daanse.olap.metadata.model.MeasureGroupDef;
+import org.eclipse.daanse.olap.metadata.model.MeasureUsageDef;
+import org.eclipse.daanse.olap.metadata.relational.UsageJoin;
+import org.eclipse.daanse.olap.provider.api.spi.CubeRef;
+import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
 
 /**
  * A member of the measures hierarchy, stored or calculated. The engine tells a measure from any
  * other member by this type, not by the dimension it sits in.
  */
 public class RuntimeMeasure extends RuntimeMember
-        implements org.eclipse.daanse.olap.api.element.VirtualCubeMeasure {
+        implements VirtualCubeMeasure {
 
     /**
      * The cube this measure's facts are read from: in a virtual cube the base cube of its usage, else the
@@ -30,13 +47,13 @@ public class RuntimeMeasure extends RuntimeMember
      * emptiness rules of a virtual cube ask.
      */
     @Override
-    public org.eclipse.daanse.olap.api.element.Cube getCube() {
+    public Cube getCube() {
         if (isCalculated()) {
             return null;
         }
-        if (binding() instanceof org.eclipse.daanse.olap.metadata.model.MeasureUsageDef usage
+        if (binding() instanceof MeasureUsageDef usage
                 && getDimension().getCube() instanceof RuntimeCube own && own.getCatalog() != null) {
-            java.util.Optional<? extends org.eclipse.daanse.olap.api.element.Cube> base = own.getCatalog().lookupCube(usage.cube().name());
+            Optional<? extends Cube> base = own.getCatalog().lookupCube(usage.cube().name());
             return base.isPresent() ? base.get() : own;
         }
         return getDimension().getCube();
@@ -61,15 +78,15 @@ public class RuntimeMeasure extends RuntimeMember
     }
 
     private Object binding;
-    private org.eclipse.daanse.olap.metadata.model.MeasureGroupDef measureGroup;
-    private org.eclipse.daanse.olap.cellformatter.FormatStringCellFormatter formatter;
+    private MeasureGroupDef measureGroup;
+    private FormatStringCellFormatter formatter;
 
     /** Turns the value of a cell of this measure into text, when a format string is not enough. */
-    public org.eclipse.daanse.olap.cellformatter.FormatStringCellFormatter formatter() {
+    public FormatStringCellFormatter formatter() {
         return formatter;
     }
 
-    void formatter(org.eclipse.daanse.olap.cellformatter.FormatStringCellFormatter value) {
+    void formatter(FormatStringCellFormatter value) {
         this.formatter = value;
     }
 
@@ -84,14 +101,14 @@ public class RuntimeMeasure extends RuntimeMember
      * <p>The group is the granularity its measures share, and with it the facts they are read from.
      */
     @Override
-    public java.util.Optional<String> measureGroup() {
-        return java.util.Optional.ofNullable(measureGroup != null ? measureGroup : baseGroup()).map(
-                org.eclipse.daanse.olap.metadata.model.MeasureGroupDef::name);
+    public Optional<String> measureGroup() {
+        return Optional.ofNullable(measureGroup != null ? measureGroup : baseGroup()).map(
+                MeasureGroupDef::name);
     }
 
     /** For a measure a virtual cube takes over: the group of its base cube it is read in, else null. */
-    private org.eclipse.daanse.olap.metadata.model.MeasureGroupDef baseGroup() {
-        if (!(binding() instanceof org.eclipse.daanse.olap.metadata.model.MeasureUsageDef usage)
+    private MeasureGroupDef baseGroup() {
+        if (!(binding() instanceof MeasureUsageDef usage)
                 || usage.cube() == null) {
             return null;
         }
@@ -99,12 +116,12 @@ public class RuntimeMeasure extends RuntimeMember
                 .findFirst().orElse(null);
     }
 
-    void measureGroup(org.eclipse.daanse.olap.metadata.model.MeasureGroupDef group) {
+    void measureGroup(MeasureGroupDef group) {
         this.measureGroup = group;
     }
 
     /** The group as the description wrote it, or null when the catalog speaks of no group. */
-    org.eclipse.daanse.olap.metadata.model.MeasureGroupDef groupDef() {
+    MeasureGroupDef groupDef() {
         return measureGroup;
     }
 
@@ -116,20 +133,20 @@ public class RuntimeMeasure extends RuntimeMember
      * cube with a single group means.
      */
     @Override
-    public java.util.Set<org.eclipse.daanse.olap.api.element.Dimension> dimensionsNotReached(
-            org.eclipse.daanse.olap.api.element.Member[] tuple) {
+    public Set<Dimension> dimensionsNotReached(
+            Member[] tuple) {
         if (tuple == null) {
-            return java.util.Set.of();
+            return Set.of();
         }
         if (measureGroup == null || measureGroup.dimensions().isEmpty()) {
             // A group that names no dimensions varies by every dimension of its cube, and by no other: the base cube
             // decides. Answering nothing here would let a measure of the other base cube of a virtual cube count where
             // ignoreMeasureForNonJoiningDimension has to leave it out.
-            return getCube() instanceof RuntimeCube base ? base.nonJoiningDimensions(tuple) : java.util.Set.of();
+            return getCube() instanceof RuntimeCube base ? base.nonJoiningDimensions(tuple) : Set.of();
         }
-        java.util.Set<org.eclipse.daanse.olap.api.element.Dimension> beyond = new java.util.LinkedHashSet<>();
-        for (org.eclipse.daanse.olap.api.element.Member member : tuple) {
-            org.eclipse.daanse.olap.api.element.Dimension dimension = member.getDimension();
+        Set<Dimension> beyond = new LinkedHashSet<>();
+        for (Member member : tuple) {
+            Dimension dimension = member.getDimension();
             if (!dimension.isMeasures() && !measureGroup.varies(dimension.getName())) {
                 beyond.add(dimension);
             }
@@ -144,7 +161,7 @@ public class RuntimeMeasure extends RuntimeMember
      * measures dimension is not one a group could leave out.
      */
     @Override
-    public boolean varies(org.eclipse.daanse.olap.api.element.Dimension dimension) {
+    public boolean varies(Dimension dimension) {
         if (dimension.isMeasures()) {
             return true;
         }
@@ -152,7 +169,7 @@ public class RuntimeMeasure extends RuntimeMember
             // a group that names no dimensions varies by the dimensions of its base cube, and by no other -- the
             // same answer dimensionsNotReached gives; answering yes to everything let ValidMeasure and the
             // shortening of a virtual cube treat a measure of one base cube as varying by the other's dimensions
-            return !(getCube() instanceof RuntimeCube base) || base.nonJoiningDimensions(java.util.Set.of(dimension)).isEmpty();
+            return !(getCube() instanceof RuntimeCube base) || base.nonJoiningDimensions(Set.of(dimension)).isEmpty();
         }
         return measureGroup.varies(dimension.getName());
     }
@@ -164,41 +181,41 @@ public class RuntimeMeasure extends RuntimeMember
      * dimension. A group that names none reaches as deep as the dimension goes, and answers with nothing.
      */
     @Override
-    public java.util.Optional<org.eclipse.daanse.olap.api.element.Level> granularityIn(
-            org.eclipse.daanse.olap.api.element.Dimension dimension) {
-        org.eclipse.daanse.olap.metadata.model.MeasureGroupDef group =
+    public Optional<Level> granularityIn(
+            Dimension dimension) {
+        MeasureGroupDef group =
                 measureGroup != null ? measureGroup : baseGroup();
-        java.util.Optional<String> named = group == null ? java.util.Optional.empty()
+        Optional<String> named = group == null ? Optional.empty()
                 : group.granularityOf(dimension.getName());
-        if (named.isEmpty() && binding() instanceof org.eclipse.daanse.olap.metadata.model.MeasureUsageDef usage
+        if (named.isEmpty() && binding() instanceof MeasureUsageDef usage
                 && usage.cube() != null) {
             // a measure a virtual cube takes over reaches what it reaches in its base cube: the level the base
             // cube's usage of that name joins at
             named = usage.cube().dimensions().stream().filter(d -> d.name().equals(dimension.getName())).findFirst()
-                    .map(org.eclipse.daanse.olap.metadata.model.DimensionUsageDef::join)
-                    .map(org.eclipse.daanse.olap.metadata.relational.UsageJoin::level);
+                    .map(DimensionUsageDef::join)
+                    .map(UsageJoin::level);
         }
         if (named.isEmpty() && dimension instanceof RuntimeDimension provider) {
             // a catalog that keeps its tables names the level the facts join to on the usage itself
-            named = provider.usage().map(org.eclipse.daanse.olap.metadata.model.DimensionUsageDef::join)
-                    .map(org.eclipse.daanse.olap.metadata.relational.UsageJoin::level);
+            named = provider.usage().map(DimensionUsageDef::join)
+                    .map(UsageJoin::level);
         }
         return named.flatMap(name -> levelNamed(dimension, name));
     }
 
     /** The level of that name in any hierarchy of the dimension. */
-    private static java.util.Optional<org.eclipse.daanse.olap.api.element.Level> levelNamed(
-            org.eclipse.daanse.olap.api.element.Dimension dimension, String name) {
-        java.util.List<? extends org.eclipse.daanse.olap.api.element.Hierarchy> hierarchies =
-                dimension.getHierarchies() == null ? java.util.List.of() : dimension.getHierarchies();
-        for (org.eclipse.daanse.olap.api.element.Hierarchy hierarchy : hierarchies) {
-            for (org.eclipse.daanse.olap.api.element.Level level : hierarchy.getLevels()) {
+    private static Optional<Level> levelNamed(
+            Dimension dimension, String name) {
+        List<? extends Hierarchy> hierarchies =
+                dimension.getHierarchies() == null ? List.of() : dimension.getHierarchies();
+        for (Hierarchy hierarchy : hierarchies) {
+            for (Level level : hierarchy.getLevels()) {
                 if (name.equals(level.getName())) {
-                    return java.util.Optional.of(level);
+                    return Optional.of(level);
                 }
             }
         }
-        return java.util.Optional.empty();
+        return Optional.empty();
     }
 
     void binding(Object value) {
@@ -225,8 +242,8 @@ public class RuntimeMeasure extends RuntimeMember
             RuntimeMeasure blocking = addsUp() ? sibling(cube) : this;
             return writes.takesWrites() && (blocking == null || writes.takesWritesBeside(blocking));
         }
-        org.eclipse.daanse.olap.provider.api.spi.WritebackSink sink = cube.sink();
-        return sink != null && sink.takes(new org.eclipse.daanse.olap.provider.api.spi.CubeRef(originCube(cube)),
+        WritebackSink sink = cube.sink();
+        return sink != null && sink.takes(new CubeRef(originCube(cube)),
                 originGroup(cube)) && sibling(cube) == null;
     }
 
@@ -237,15 +254,15 @@ public class RuntimeMeasure extends RuntimeMember
      * cube, or, for a measure taken over into another cube, the cube it was taken from.
      */
     @Override
-    public java.util.Optional<org.eclipse.daanse.olap.api.element.Cube> factCube() {
+    public Optional<Cube> factCube() {
         if (isCalculated() || !(getDimension().getCube() instanceof RuntimeCube cube)) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
         String named = originCube(cube);
         if (named.equals(cube.getName())) {
-            return java.util.Optional.of(cube);
+            return Optional.of(cube);
         }
-        return cube.getCatalog().lookupCube(named).map(org.eclipse.daanse.olap.api.element.Cube.class::cast);
+        return cube.getCatalog().lookupCube(named).map(Cube.class::cast);
     }
 
     /**
@@ -253,22 +270,22 @@ public class RuntimeMeasure extends RuntimeMember
      * measures of other cubes, and a value written through it lands where the measure comes from.
      */
     public String originCube(RuntimeCube cube) {
-        return binding() instanceof org.eclipse.daanse.olap.metadata.model.MeasureUsageDef usage
+        return binding() instanceof MeasureUsageDef usage
                 ? usage.cube().name() : cube.getName();
     }
 
     /** The name this measure has in the cube the facts live in; a virtual cube may rename it. */
     public String originMeasure() {
-        return binding() instanceof org.eclipse.daanse.olap.metadata.model.MeasureUsageDef usage
+        return binding() instanceof MeasureUsageDef usage
                 ? usage.measure().name() : getName();
     }
 
     /** The measure group a written value belongs to, in the cube the facts live in. */
     String originGroup(RuntimeCube cube) {
-        if (binding() instanceof org.eclipse.daanse.olap.metadata.model.MeasureUsageDef usage) {
+        if (binding() instanceof MeasureUsageDef usage) {
             return usage.cube().measureGroups().stream()
                     .filter(g -> g.measures().contains(usage.measure())).findFirst()
-                    .map(org.eclipse.daanse.olap.metadata.model.MeasureGroupDef::name)
+                    .map(MeasureGroupDef::name)
                     .orElse(usage.cube().name());
         }
         return measureGroup().orElse(cube.getName());
@@ -276,9 +293,9 @@ public class RuntimeMeasure extends RuntimeMember
 
     /** The measure of this group that does not add up, or null when every one of them does. */
     RuntimeMeasure sibling(RuntimeCube cube) {
-        for (org.eclipse.daanse.olap.api.element.Member member : cube.getMeasures()) {
+        for (Member member : cube.getMeasures()) {
             if (member instanceof RuntimeMeasure other && !other.isCalculated()
-                    && java.util.Objects.equals(other.measureGroup(), measureGroup()) && !other.addsUp()) {
+                    && Objects.equals(other.measureGroup(), measureGroup()) && !other.addsUp()) {
                 return other;
             }
         }

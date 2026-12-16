@@ -15,6 +15,7 @@ package org.eclipse.daanse.olap.metadata;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import org.eclipse.daanse.olap.findings.FindingException;
 import org.eclipse.daanse.olap.metadata.builder.CatalogBuilder;
 import org.eclipse.daanse.olap.metadata.model.Access;
 import org.junit.jupiter.api.Test;
@@ -45,13 +46,13 @@ class AUnionOfRolesIsCheckedWhenTheCatalogIsBuiltTest {
     @Test
     void aUnionNamingAnUnknownRoleFailsTheBuild() {
         assertThatThrownBy(() -> shop().unionRole("U", "R1", "Ghost").build())
-                .isInstanceOf(org.eclipse.daanse.olap.findings.FindingException.class).hasMessageContaining("U").hasMessageContaining("Ghost");
+                .isInstanceOf(FindingException.class).hasMessageContaining("U").hasMessageContaining("Ghost");
     }
 
     /** A name that is a role with grants of its own cannot be a union as well. */
     @Test
     void aRoleWithGrantsOfItsOwnCannotBeAUnionAsWell() {
         assertThatThrownBy(() -> shop().role("U", r -> r.catalog(Access.Catalog.ALL)).unionRole("U", "R1").build())
-                .isInstanceOf(org.eclipse.daanse.olap.findings.FindingException.class).hasMessageContaining("U");
+                .isInstanceOf(FindingException.class).hasMessageContaining("U");
     }
 }

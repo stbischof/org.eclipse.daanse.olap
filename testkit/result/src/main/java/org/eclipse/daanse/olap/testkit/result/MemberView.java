@@ -9,8 +9,10 @@
  */
 package org.eclipse.daanse.olap.testkit.result;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -95,7 +97,7 @@ public final class MemberView {
      * the unique name has.
      */
     public String pathName(boolean withAll) {
-        java.util.List<String> names = new java.util.ArrayList<>();
+        List<String> names = new ArrayList<>();
         for (Member m = source; m != null; m = quietly(m::getParentMember)) {
             if (Boolean.TRUE.equals(quietly(m::isAll)) && !withAll) {
                 break;

@@ -13,6 +13,7 @@ package org.eclipse.daanse.olap.provider.core.testkit;
 
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
+import org.eclipse.daanse.olap.provider.memory.MemoryStore;
 
 /**
  * The catalog the tests of this testkit share: two cubes over one shared geography, as in
@@ -37,7 +38,7 @@ public final class Shop {
     }
 
     /** The facts of both cubes. */
-    public static void facts(org.eclipse.daanse.olap.provider.memory.MemoryStore store) {
+    public static void facts(MemoryStore store) {
         store.fact("Sales").at("Store", "DE", "Berlin").value("Amount", 10).add()
                 .fact("Sales").at("Store", "DE", "Jena").value("Amount", 20).add()
                 .fact("Sales").at("Store", "FR", "Paris").value("Amount", 40).add()

@@ -12,6 +12,10 @@
 package org.eclipse.daanse.olap.metadata.model;
 
 import java.util.List;
+import java.util.Optional;
+
+import org.eclipse.daanse.olap.metadata.relational.HierarchyRows;
+import org.eclipse.daanse.olap.metadata.relational.ParentChildColumns;
 
 /**
  * A hierarchy whose members nest within one level, each naming its parent, as employees do.
@@ -20,7 +24,7 @@ import java.util.List;
 public final class ParentChildHierarchyDef extends HierarchyDef {
 
     private final LevelDef level;
-    private final org.eclipse.daanse.olap.metadata.relational.ParentChildColumns columns;
+    private final ParentChildColumns columns;
 
     public ParentChildHierarchyDef(String name, String allMemberName, String allLevelName, String defaultMember,
             LevelDef level, ElementInfo info) {
@@ -33,21 +37,21 @@ public final class ParentChildHierarchyDef extends HierarchyDef {
     }
 
     public ParentChildHierarchyDef(String name, String allMemberName, LocalizedText allMemberCaption, String allLevelName,
-            String defaultMember, LevelDef level, ElementInfo info, org.eclipse.daanse.olap.metadata.relational.HierarchyRows rows,
-            org.eclipse.daanse.olap.metadata.relational.ParentChildColumns columns) {
+            String defaultMember, LevelDef level, ElementInfo info, HierarchyRows rows,
+            ParentChildColumns columns) {
         this(name, allMemberName, allMemberCaption, allLevelName, defaultMember, level, info, rows, columns, false);
     }
 
     public ParentChildHierarchyDef(String name, String allMemberName, LocalizedText allMemberCaption, String allLevelName,
-            String defaultMember, LevelDef level, ElementInfo info, org.eclipse.daanse.olap.metadata.relational.HierarchyRows rows,
-            org.eclipse.daanse.olap.metadata.relational.ParentChildColumns columns, boolean namedAfterUsage) {
+            String defaultMember, LevelDef level, ElementInfo info, HierarchyRows rows,
+            ParentChildColumns columns, boolean namedAfterUsage) {
         this(name, allMemberName, allMemberCaption, allLevelName, defaultMember, level, info, rows, columns,
                 namedAfterUsage, MembersWithData.NON_LEAF_DATA_HIDDEN, null);
     }
 
     public ParentChildHierarchyDef(String name, String allMemberName, LocalizedText allMemberCaption, String allLevelName,
-            String defaultMember, LevelDef level, ElementInfo info, org.eclipse.daanse.olap.metadata.relational.HierarchyRows rows,
-            org.eclipse.daanse.olap.metadata.relational.ParentChildColumns columns, boolean namedAfterUsage,
+            String defaultMember, LevelDef level, ElementInfo info, HierarchyRows rows,
+            ParentChildColumns columns, boolean namedAfterUsage,
             MembersWithData membersWithData, String dataMemberCaption) {
         super(name, allMemberName, allMemberCaption, allLevelName, defaultMember, info, rows, namedAfterUsage);
         this.level = level;
@@ -65,13 +69,13 @@ public final class ParentChildHierarchyDef extends HierarchyDef {
     }
 
     /** The {@link String#format} pattern over the parent's name a visible data member is named by; empty for the name. */
-    public java.util.Optional<String> dataMemberCaption() {
-        return java.util.Optional.ofNullable(dataMemberCaption);
+    public Optional<String> dataMemberCaption() {
+        return Optional.ofNullable(dataMemberCaption);
     }
 
     /** How a row points at its parent; empty for a hierarchy whose members come through a source of its own. */
-    public java.util.Optional<org.eclipse.daanse.olap.metadata.relational.ParentChildColumns> columns() {
-        return java.util.Optional.ofNullable(columns);
+    public Optional<ParentChildColumns> columns() {
+        return Optional.ofNullable(columns);
     }
 
     /** The one level all members are on; {@code null} when the description names none. */

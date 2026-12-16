@@ -16,7 +16,6 @@ package org.eclipse.daanse.olap.execution;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.execution.Execution;
 import org.eclipse.daanse.olap.api.execution.Statement;
-import org.eclipse.daanse.olap.execution.ExecutionImpl;
 
 /**
  * A statement that can be used for all of the various internal

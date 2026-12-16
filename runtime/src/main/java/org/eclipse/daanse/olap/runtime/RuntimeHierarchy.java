@@ -10,16 +10,27 @@
  *   Stefan Bischof (bipolis.org) - initial
  */
 package org.eclipse.daanse.olap.runtime;
-
+import org.eclipse.daanse.olap.element.OlapMetaDataBase;
+import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
+import org.eclipse.daanse.olap.query.component.IdImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
 
+import org.eclipse.daanse.olap.api.catalog.CatalogReader;
+import org.eclipse.daanse.olap.api.element.HideMemberCondition;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.LevelType;
+import org.eclipse.daanse.olap.api.element.MatchType;
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.element.MetaData;
+import org.eclipse.daanse.olap.api.element.OlapElement;
+import org.eclipse.daanse.olap.api.query.NameSegment;
+import org.eclipse.daanse.olap.api.query.Segment;
+import org.eclipse.daanse.olap.api.query.component.Formula;
+import org.eclipse.daanse.olap.common.ExecutionConfig;
+import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.element.HierarchyBase;
 
 public class RuntimeHierarchy extends HierarchyBase {
@@ -131,11 +142,11 @@ public class RuntimeHierarchy extends HierarchyBase {
     }
 
     /** The levels a parent-child hierarchy derived per depth so far, by depth; empty for any other. */
-    private final List<RuntimeLevel> depthLevels = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<RuntimeLevel> depthLevels = new CopyOnWriteArrayList<>();
 
     /** Whether this hierarchy nests its members within one level of the model. */
     public boolean isParentChildHierarchy() {
-        return binding instanceof org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
+        return binding instanceof ParentChildHierarchyDef;
     }
 
     /** The model's level of a parent-child hierarchy, below the All level. */
@@ -202,7 +213,7 @@ public class RuntimeHierarchy extends HierarchyBase {
     @Override
     public boolean isRagged() {
         return ragged || raggedBySource || ownLevels.stream().anyMatch(
-                level -> level.getHideMemberCondition() != org.eclipse.daanse.olap.api.element.HideMemberCondition.NEVER);
+                level -> level.getHideMemberCondition() != HideMemberCondition.NEVER);
     }
 
     /**
@@ -232,30 +243,30 @@ public class RuntimeHierarchy extends HierarchyBase {
      * though it is not listed; a key without a level names a member of that level.
      */
     @Override
-    public org.eclipse.daanse.olap.api.element.OlapElement lookupChild(
-            org.eclipse.daanse.olap.api.catalog.CatalogReader schemaReader,
-            org.eclipse.daanse.olap.api.query.Segment s, org.eclipse.daanse.olap.api.element.MatchType matchType) {
+    public OlapElement lookupChild(
+            CatalogReader schemaReader,
+            Segment s, MatchType matchType) {
         if (isParentChildHierarchy() && loader != null) {
-            if (s instanceof org.eclipse.daanse.olap.api.query.NameSegment name
-                    && org.eclipse.daanse.olap.common.Util.equalName(parentChildLevel().getName(), name.getName())
+            if (s instanceof NameSegment name
+                    && Util.equalName(parentChildLevel().getName(), name.getName())
                     && !hasDepthLevelNamed(name.getName())) {
                 return parentChildLevel();
             }
-            if (s instanceof org.eclipse.daanse.olap.query.component.IdImpl.KeySegment) {
+            if (s instanceof IdImpl.KeySegment) {
                 return parentChildLevel().lookupChild(schemaReader, s, matchType);
             }
         }
-        org.eclipse.daanse.olap.api.element.OlapElement found = super.lookupChild(schemaReader, s, matchType);
-        if (found == null && !formulaOnly.isEmpty() && s instanceof org.eclipse.daanse.olap.api.query.NameSegment name
+        OlapElement found = super.lookupChild(schemaReader, s, matchType);
+        if (found == null && !formulaOnly.isEmpty() && s instanceof NameSegment name
                 && formulaOnly.contains(name.getName())) {
             // a measure a virtual cube holds for its formulas only: in no list, but a name finds it
             for (Member member : ownLevels.get(0).getMembers()) {
-                if (org.eclipse.daanse.olap.common.Util.equalName(member.getName(), name.getName())) {
+                if (Util.equalName(member.getName(), name.getName())) {
                     return member;
                 }
             }
             for (Member member : schemaReader.getCalculatedMembers(this)) {
-                if (org.eclipse.daanse.olap.common.Util.equalName(member.getName(), name.getName())) {
+                if (Util.equalName(member.getName(), name.getName())) {
                     return member;
                 }
             }
@@ -264,7 +275,7 @@ public class RuntimeHierarchy extends HierarchyBase {
     }
 
     private boolean hasDepthLevelNamed(String name) {
-        return depthLevels.stream().anyMatch(level -> org.eclipse.daanse.olap.common.Util.equalName(level.getName(), name));
+        return depthLevels.stream().anyMatch(level -> Util.equalName(level.getName(), name));
     }
 
     /**
@@ -285,7 +296,7 @@ public class RuntimeHierarchy extends HierarchyBase {
         return hiddenAll();
     }
 
-    private final java.util.Set<String> formulaOnly = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    private final Set<String> formulaOnly = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
 
     /**
      * Marks a measure of a virtual cube as one its formulas name but its list does not hold: a stored measure
@@ -342,7 +353,7 @@ public class RuntimeHierarchy extends HierarchyBase {
         if (nullMember == null) {
             // named as the context says (nullMemberRepresentation), read from the execution that first asks
             nullMember = new RuntimeMember(
-                    org.eclipse.daanse.olap.common.ExecutionConfig.current().nullMemberRepresentation(),
+                    ExecutionConfig.current().nullMemberRepresentation(),
                     ownLevels.get(0), null, Member.MemberType.NULL);
         }
         return nullMember;
@@ -402,11 +413,11 @@ public class RuntimeHierarchy extends HierarchyBase {
      * and therefore answers {@code isCalculated()} with {@code true}.
      */
     @Override
-    public org.eclipse.daanse.olap.api.element.Member createMember(
-            org.eclipse.daanse.olap.api.element.Member parent,
-            org.eclipse.daanse.olap.api.element.Level level,
+    public Member createMember(
+            Member parent,
+            Level level,
             String name,
-            org.eclipse.daanse.olap.api.query.component.Formula formula) {
+            Formula formula) {
         RuntimeLevel target = level != null ? (RuntimeLevel) level
                 : (RuntimeLevel) (parent != null ? parent.getLevel() : ownLevels.get(0));
         RuntimeMember member = ownDimension.isMeasures()
@@ -417,15 +428,15 @@ public class RuntimeHierarchy extends HierarchyBase {
     }
 
 
-    private final java.util.Map<String, Object> meta = new java.util.LinkedHashMap<>();
+    private final Map<String, Object> meta = new LinkedHashMap<>();
 
     void meta(String key, Object value) {
         meta.put(key, value);
     }
 
     @Override
-    public org.eclipse.daanse.olap.api.element.MetaData getMetaData() {
-        return new org.eclipse.daanse.olap.element.OlapMetaDataBase(meta);
+    public MetaData getMetaData() {
+        return new OlapMetaDataBase(meta);
     }
 
 

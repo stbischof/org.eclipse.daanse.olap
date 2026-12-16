@@ -12,6 +12,9 @@
 package org.eclipse.daanse.olap.metadata.model;
 
 import java.util.List;
+import java.util.Optional;
+
+import org.eclipse.daanse.olap.metadata.relational.HierarchyRows;
 
 /**
  * A hierarchy of a dimension: either {@link ExplicitHierarchyDef}, with one level per depth, or
@@ -25,7 +28,7 @@ public abstract sealed class HierarchyDef permits ExplicitHierarchyDef, ParentCh
     private final String defaultMember;
     private final ElementInfo info;
     private final LocalizedText allMemberCaption;
-    private final org.eclipse.daanse.olap.metadata.relational.HierarchyRows rows;
+    private final HierarchyRows rows;
     private final boolean namedAfterUsage;
 
     HierarchyDef(String name, String allMemberName, String allLevelName, String defaultMember, ElementInfo info) {
@@ -38,12 +41,12 @@ public abstract sealed class HierarchyDef permits ExplicitHierarchyDef, ParentCh
     }
 
     HierarchyDef(String name, String allMemberName, LocalizedText allMemberCaption, String allLevelName, String defaultMember,
-            ElementInfo info, org.eclipse.daanse.olap.metadata.relational.HierarchyRows rows) {
+            ElementInfo info, HierarchyRows rows) {
         this(name, allMemberName, allMemberCaption, allLevelName, defaultMember, info, rows, false);
     }
 
     HierarchyDef(String name, String allMemberName, LocalizedText allMemberCaption, String allLevelName, String defaultMember,
-            ElementInfo info, org.eclipse.daanse.olap.metadata.relational.HierarchyRows rows, boolean namedAfterUsage) {
+            ElementInfo info, HierarchyRows rows, boolean namedAfterUsage) {
         this.namedAfterUsage = namedAfterUsage;
         this.rows = rows;
         this.allMemberCaption = allMemberCaption;
@@ -68,8 +71,8 @@ public abstract sealed class HierarchyDef permits ExplicitHierarchyDef, ParentCh
     }
 
     /** Where the members lie in tables; empty for a hierarchy whose members come through a source of its own. */
-    public java.util.Optional<org.eclipse.daanse.olap.metadata.relational.HierarchyRows> rows() {
-        return java.util.Optional.ofNullable(rows);
+    public Optional<HierarchyRows> rows() {
+        return Optional.ofNullable(rows);
     }
 
     /** The name of the All member; {@code null} when the hierarchy has none. */

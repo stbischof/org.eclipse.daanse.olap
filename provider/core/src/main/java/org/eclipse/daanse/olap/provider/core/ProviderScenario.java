@@ -28,6 +28,7 @@ import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.result.AllocationPolicy;
+import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.provider.api.spi.CellFilter;
 import org.eclipse.daanse.olap.provider.api.spi.CellQuery;
 import org.eclipse.daanse.olap.provider.api.spi.CubeRef;
@@ -169,7 +170,7 @@ public class ProviderScenario extends ScenarioBase {
         // A measure that counts whole things takes whole shares; the measure says which it is, the same
         // way a client reads it, and the shares are then handed out so that they still add up.
         boolean wholeThings = "Integer".equalsIgnoreCase(String.valueOf(
-                measure.getPropertyValue(org.eclipse.daanse.olap.common.StandardProperty.DATATYPE.getName())));
+                measure.getPropertyValue(StandardProperty.DATATYPE.getName())));
         AllocationShares.Shares<List<RuntimeMember>> shares =
                 AllocationShares.of(held, number.doubleValue(), allocationPolicy, wholeThings);
         shares.additions().forEach((leaf, shouldHold) -> {

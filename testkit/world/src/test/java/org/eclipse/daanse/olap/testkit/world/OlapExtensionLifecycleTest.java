@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.eclipse.daanse.olap.api.connection.Connection;
+import org.eclipse.daanse.olap.api.result.Scenario;
 import org.eclipse.daanse.olap.testkit.result.MdxRun;
 import org.eclipse.daanse.olap.testkit.result.QueryOutcome;
 import org.eclipse.daanse.olap.api.result.AllocationPolicy;
@@ -176,7 +177,7 @@ class OlapExtensionLifecycleTest {
      */
     private static void writeHundred(Connection connection) {
         assertThatMdx(run(connection, TOTAL)).cell(on("Measures", "Amount")).hasValue(70);
-        org.eclipse.daanse.olap.api.result.Scenario stand = connection.createScenario();
+        Scenario stand = connection.createScenario();
         connection.setScenario(stand);
         MdxRun.on(connection).mdx(TOTAL + " WHERE [Store].[DE].[Berlin]").onlyCell()
                 .setValue(stand, 100, AllocationPolicy.EQUAL_ALLOCATION);

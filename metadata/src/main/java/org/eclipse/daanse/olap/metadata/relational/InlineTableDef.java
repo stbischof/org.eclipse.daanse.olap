@@ -13,6 +13,7 @@
 package org.eclipse.daanse.olap.metadata.relational;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -28,8 +29,8 @@ public record InlineTableDef(TableDef table, List<List<Object>> rows) {
                 throw new IllegalArgumentException("inline table " + table.name() + ": a row holds " + row.size()
                         + " values for " + table.columns().size() + " columns");
             }
-            copy.add(java.util.Collections.unmodifiableList(new ArrayList<>(row)));
+            copy.add(Collections.unmodifiableList(new ArrayList<>(row)));
         }
-        rows = java.util.Collections.unmodifiableList(copy);
+        rows = Collections.unmodifiableList(copy);
     }
 }

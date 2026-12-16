@@ -15,6 +15,8 @@ import static org.eclipse.daanse.olap.metadata.FindingAssert.assertThatModel;
 
 import java.util.List;
 
+import org.assertj.core.api.Assertions;
+import org.eclipse.daanse.olap.findings.FindingException;
 import org.eclipse.daanse.olap.metadata.model.Access;
 import org.eclipse.daanse.olap.metadata.model.AggregatorDef;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
@@ -396,20 +398,20 @@ class ModelValidationTest {
 
     @Test
     void allProblemsComeInOneExceptionWithTheirCountAndPathsAndAnUnchangeableList() {
-        org.eclipse.daanse.olap.findings.FindingException e = org.assertj.core.api.Assertions.catchThrowableOfType(
-                org.eclipse.daanse.olap.findings.FindingException.class, () -> Olap.catalog("Bad")
+        FindingException e = Assertions.catchThrowableOfType(
+                FindingException.class, () -> Olap.catalog("Bad")
                         .cube("Sales", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("A").level("A")))
                                 .measure("Amount").measure("amount"))
                         .cube("Empty", c -> { })
                         .build());
-        org.assertj.core.api.Assertions.assertThat(e).as("the build stops").isNotNull();
-        org.assertj.core.api.Assertions.assertThat(e.findings()).as("the findings, by rule")
+        Assertions.assertThat(e).as("the build stops").isNotNull();
+        Assertions.assertThat(e.findings()).as("the findings, by rule")
                 .extracting(f -> f.rule().toString())
                 .contains("description/M029", "description/M025", "description/M039");
-        org.assertj.core.api.Assertions.assertThat(e.getMessage()).as("the message")
+        Assertions.assertThat(e.getMessage()).as("the message")
                 .contains(e.findings().size() + " finding(s)")
                 .contains("catalog Bad / cube Sales / dimension Geo / hierarchy Geo");
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> e.findings().clear()).as("the list carried")
+        Assertions.assertThatThrownBy(() -> e.findings().clear()).as("the list carried")
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 

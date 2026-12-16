@@ -24,9 +24,17 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Supplier;
 
+import org.eclipse.daanse.dmv.model.api.DmvLiteral;
+import org.eclipse.daanse.dmv.model.api.DmvStatement;
+import org.eclipse.daanse.dmv.model.api.NumericLiteral;
+import org.eclipse.daanse.dmv.model.api.Restriction;
+import org.eclipse.daanse.dmv.model.api.StringLiteral;
 import org.eclipse.daanse.lcid.api.LcidService;
 import org.eclipse.daanse.mdx.model.api.select.Allocation;
+import org.eclipse.daanse.mdx.parser.api.MdxParserException;
 import org.eclipse.daanse.olap.api.Command;
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.cache.CacheControl;
@@ -54,11 +62,20 @@ import org.eclipse.daanse.olap.api.result.CellSetAxis;
 import org.eclipse.daanse.olap.api.result.Scenario;
 import org.eclipse.daanse.olap.xmla.connector.session.SessionScenarios;
 import org.eclipse.daanse.xmla.api.XmlaCommandFailedException;
+import org.eclipse.daanse.xmla.api.XmlaRefusedException;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.core.AbstractBasicContext;
+import org.eclipse.daanse.olap.exceptions.CubeNotFoundException;
+import org.eclipse.daanse.olap.exceptions.FailedToParseQueryException;
 import org.eclipse.daanse.olap.query.component.QueryPrintWriter;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
+import org.eclipse.daanse.xmla.model.empty.EmptyFactory;
 import org.eclipse.daanse.xmla.model.io.RowsetCatalog;
+import org.eclipse.daanse.xmla.model.mddataset.MdDataset;
+import org.eclipse.daanse.xmla.model.mddataset.MdDatasetFactory;
+import org.eclipse.daanse.xmla.model.multipleresults.MultipleResultsFactory;
+import org.eclipse.daanse.xmla.model.multipleresults.Results;
+import org.eclipse.daanse.xmla.model.xmla.Alter;
 import org.eclipse.daanse.xmla.model.xmla.Batch;
 import org.eclipse.daanse.xmla.model.xmla.Cancel;
 import org.eclipse.daanse.xmla.model.xmla.ClearCache;
@@ -68,10 +85,14 @@ import org.eclipse.daanse.xmla.model.xmla.PropertyList;
 import org.eclipse.daanse.xmla.model.xmla.Discover;
 import org.eclipse.daanse.xmla.model.xmla.Parameter;
 import org.eclipse.daanse.xmla.model.xmla.RequestTypeEnum;
+import org.eclipse.daanse.xmla.model.xmla.RestrictionEntry;
+import org.eclipse.daanse.xmla.model.xmla.RowsetResult;
 import org.eclipse.daanse.xmla.model.xmla.Statement;
 import org.eclipse.daanse.xmla.model.xmla.XmlaFactory;
+import org.eclipse.emf.ecore.EClass;
 import org.eclipse.daanse.xmla.api.XmlaRequest;
 import org.eclipse.emf.ecore.EObject;
+import org.eclipse.emf.ecore.util.EcoreUtil;
 import org.eclipse.emf.ecore.util.ExtendedMetaData;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -145,7 +166,7 @@ public class OlapExecute {
         if (request.getCommand() instanceof Batch batch) {
             return batch(batch, request, context);
         }
-        if (request.getCommand() instanceof org.eclipse.daanse.xmla.model.xmla.Alter
+        if (request.getCommand() instanceof Alter
                 || request.getCommand() instanceof ClearCache) {
             // The bridge answered both with an empty result: Alter because the schema comes
             // from a provider it cannot change, ClearCache because old mondrian never had
@@ -175,7 +196,7 @@ public class OlapExecute {
                 } finally {
                     connection.close();
                 }
-            } catch (java.sql.SQLException e) {
+            } catch (SQLException e) {
                 throw new RuntimeException("Cancel failed against " + olapContext.getName(), e);
             }
         }
@@ -205,7 +226,7 @@ public class OlapExecute {
         Optional<Context<?>> named = catalogName.flatMap(contexts::getContext);
         if (named.isEmpty() && catalogName.isPresent()) {
             // as Analysis Services answers: a catalog the caller may not use reads the same as one that is not there
-            throw org.eclipse.daanse.xmla.api.XmlaRefusedException.noDatabase(context == null ? "" : context.userName(),
+            throw XmlaRefusedException.noDatabase(context == null ? "" : context.userName(),
                     catalogName.get());
         }
 
@@ -252,9 +273,9 @@ public class OlapExecute {
             QueryComponent queryComponent;
             try {
                 queryComponent = connection.parseStatement(mdx);
-            } catch (org.eclipse.daanse.olap.exceptions.CubeNotFoundException missing) {
-                throw org.eclipse.daanse.xmla.api.XmlaRefusedException.noCube(missing.cubeName());
-            } catch (org.eclipse.daanse.olap.exceptions.FailedToParseQueryException unparsable) {
+            } catch (CubeNotFoundException missing) {
+                throw XmlaRefusedException.noCube(missing.cubeName());
+            } catch (FailedToParseQueryException unparsable) {
                 throw refusalOf(unparsable, mdx);
             }
 
@@ -299,13 +320,13 @@ public class OlapExecute {
      * token there and the statement. Where the parser names no place, or the place holds no token - the statement
      * ended too soon - the failure stays as it is: no answer of Analysis Services to that was seen.
      */
-    static RuntimeException refusalOf(org.eclipse.daanse.olap.exceptions.FailedToParseQueryException unparsable,
+    static RuntimeException refusalOf(FailedToParseQueryException unparsable,
             String statement) {
-        if (unparsable.getCause() instanceof org.eclipse.daanse.mdx.parser.api.MdxParserException where
+        if (unparsable.getCause() instanceof MdxParserException where
                 && where.line() > 0 && where.column() > 0) {
             Optional<String> token = tokenAt(statement, where.line(), where.column());
             if (token.isPresent()) {
-                return org.eclipse.daanse.xmla.api.XmlaRefusedException.syntaxError(where.line(), where.column(),
+                return XmlaRefusedException.syntaxError(where.line(), where.column(),
                         token.get(), statement);
             }
         }
@@ -389,7 +410,7 @@ public class OlapExecute {
             if (rowsets.size() == 1) {
                 return rowsets.get(0);
             }
-            org.eclipse.daanse.xmla.model.multipleresults.Results results = org.eclipse.daanse.xmla.model.multipleresults.MultipleResultsFactory.eINSTANCE
+            Results results = MultipleResultsFactory.eINSTANCE
                     .createResults();
             results.getResults().addAll(rowsets);
             return results;
@@ -431,7 +452,7 @@ public class OlapExecute {
             return null;
         }
         if (!tabular && "Schema".equalsIgnoreCase(content)) {
-            return org.eclipse.daanse.xmla.model.mddataset.MdDatasetFactory.eINSTANCE.createMdDataset();
+            return MdDatasetFactory.eINSTANCE.createMdDataset();
         }
         Cube cube = query.getCube();
         // A writeback session's pending values take part in every query of that
@@ -457,7 +478,7 @@ public class OlapExecute {
                 return applyContent(TabularResults.fromCellSet(cellSet, schemaIncluded(properties)), properties);
             }
             Long optimizeResponse = properties == null ? null : properties.getDbpropMsmdOptimizeResponse();
-            org.eclipse.daanse.xmla.model.mddataset.MdDataset dataset = CellSetToMdDataset.toMdDataset(cellSet,
+            MdDataset dataset = CellSetToMdDataset.toMdDataset(cellSet,
                     optimizeResponse == null ? 0L : optimizeResponse);
             if ("Metadata".equalsIgnoreCase(content)) {
                 // the OlapInfo, the slicer's included, without the axes and the cells
@@ -671,7 +692,7 @@ public class OlapExecute {
     // -----------------------------------------------------
 
     /** The values of the Content property ([MS-SSAS] 3.1.4.2.2.1.2.1), taken in any case. */
-    private static final java.util.Set<String> CONTENT_VALUES = java.util.Set.of("none", "schema", "data",
+    private static final Set<String> CONTENT_VALUES = Set.of("none", "schema", "data",
             "schemadata", "metadata");
 
     /**
@@ -681,7 +702,7 @@ public class OlapExecute {
     static void checkContent(PropertyList properties) {
         String content = properties == null ? null : properties.getContent();
         if (content != null && !CONTENT_VALUES.contains(content.toLowerCase(Locale.ROOT))) {
-            throw org.eclipse.daanse.xmla.api.XmlaRefusedException.invalidPropertyValue("Content", content);
+            throw XmlaRefusedException.invalidPropertyValue("Content", content);
         }
     }
 
@@ -717,8 +738,8 @@ public class OlapExecute {
      * they were built wastes the work but keeps one rule in one place; the four
      * builders differ too much to each carry the flag.
      */
-    private static org.eclipse.daanse.xmla.model.xmla.RowsetResult applyContent(
-            org.eclipse.daanse.xmla.model.xmla.RowsetResult result, PropertyList properties) {
+    private static RowsetResult applyContent(
+            RowsetResult result, PropertyList properties) {
         if (!dataIncluded(properties)) {
             result.getRows().clear();
         }
@@ -733,10 +754,10 @@ public class OlapExecute {
      * dispatch replaces.
      */
     private EObject dmv(DmvQuery dmvQuery, Execute request, XmlaRequest context) {
-        org.eclipse.daanse.dmv.model.api.DmvStatement statement = dmvQuery.statement();
+        DmvStatement statement = dmvQuery.statement();
         String tableName = statement.table().toUpperCase(Locale.ROOT);
         RequestTypeEnum requestType = RequestTypeEnum.getByName(tableName);
-        java.util.Optional<org.eclipse.emf.ecore.EClass> rowClass = RowsetCatalog.forRequestType(tableName);
+        Optional<EClass> rowClass = RowsetCatalog.forRequestType(tableName);
         if (requestType == null || rowClass.isEmpty()) {
             throw new UnsupportedOperationException("the DMV table " + statement.table() + " is not served");
         }
@@ -744,7 +765,7 @@ public class OlapExecute {
         Discover discover = XmlaFactory.eINSTANCE.createDiscover();
         discover.setRequestType(requestType);
         if (request.getProperties() != null) {
-            discover.setProperties(org.eclipse.emf.ecore.util.EcoreUtil.copy(request.getProperties()));
+            discover.setProperties(EcoreUtil.copy(request.getProperties()));
         }
         // SYSTEMRESTRICTSCHEMA restrictions become the Discover's restriction list -
         // the
@@ -752,8 +773,8 @@ public class OlapExecute {
         // apply to a DMV exactly as they do to a Discover.
         if (!statement.restrictions().isEmpty()) {
             discover.setRestrictions(XmlaFactory.eINSTANCE.createRestrictions());
-            for (org.eclipse.daanse.dmv.model.api.Restriction restriction : statement.restrictions()) {
-                org.eclipse.daanse.xmla.model.xmla.RestrictionEntry entry = XmlaFactory.eINSTANCE
+            for (Restriction restriction : statement.restrictions()) {
+                RestrictionEntry entry = XmlaFactory.eINSTANCE
                         .createRestrictionEntry();
                 entry.setName(restriction.name());
                 entry.setValue(literalText(restriction.value()));
@@ -769,11 +790,11 @@ public class OlapExecute {
                 properties);
     }
 
-    private static String literalText(org.eclipse.daanse.dmv.model.api.DmvLiteral literal) {
-        if (literal instanceof org.eclipse.daanse.dmv.model.api.StringLiteral text) {
+    private static String literalText(DmvLiteral literal) {
+        if (literal instanceof StringLiteral text) {
             return text.value();
         }
-        return ((org.eclipse.daanse.dmv.model.api.NumericLiteral) literal).value().toPlainString();
+        return ((NumericLiteral) literal).value().toPlainString();
     }
 
     private EObject drillThrough(DrillThrough drillThrough, PropertyList properties, String sessionId) {
@@ -787,23 +808,23 @@ public class OlapExecute {
                 scenario = connection.createScenario();
             }
             connection.setScenario(scenario);
-            java.util.function.Supplier<EObject> run = () -> {
-                java.sql.ResultSet resultSet = null;
+            Supplier<EObject> run = () -> {
+                ResultSet resultSet = null;
                 try {
                     // The model carries no TableFields property (the api had one); nothing is
                     // passed.
-                    resultSet = connection.createStatement().executeQuery(drillThrough, java.util.Optional.empty(),
+                    resultSet = connection.createStatement().executeQuery(drillThrough, Optional.empty(),
                             rowCountSlot);
                     int rowCount = enableRowCount ? rowCountSlot[0] : -1;
                     return applyContent(RowsetResults.fromResultSet(resultSet, rowCount, schemaIncluded(properties)),
                             properties);
-                } catch (java.sql.SQLException e) {
+                } catch (SQLException e) {
                     throw new RuntimeException("Drill through SQL failed", e);
                 } finally {
                     if (resultSet != null) {
                         try {
                             resultSet.close();
-                        } catch (java.sql.SQLException ignored) {
+                        } catch (SQLException ignored) {
                             // closing is best effort, as it was in the bridge
                         }
                     }
@@ -826,12 +847,12 @@ public class OlapExecute {
      * on this side - one leaked pooled connection per statement otherwise.
      */
     private EObject sql(SqlQuery sqlQuery, PropertyList properties) {
-        try (java.sql.ResultSet rows = sqlQuery.execute()) {
+        try (ResultSet rows = sqlQuery.execute()) {
             java.sql.Statement statement = rows.getStatement();
             try (java.sql.Connection connection = statement == null ? null : statement.getConnection()) {
                 return applyContent(RowsetResults.fromResultSet(rows, -1, schemaIncluded(properties)), properties);
             }
-        } catch (java.sql.SQLException e) {
+        } catch (SQLException e) {
             throw new RuntimeException(e);
         }
     }
@@ -842,18 +863,18 @@ public class OlapExecute {
      * {@code Emptyresult}, because a list cannot carry null.
      */
     private EObject batch(Batch batch, Execute request, XmlaRequest context) {
-        org.eclipse.daanse.xmla.model.multipleresults.Results results = org.eclipse.daanse.xmla.model.multipleresults.MultipleResultsFactory.eINSTANCE
+        Results results = MultipleResultsFactory.eINSTANCE
                 .createResults();
         List<org.eclipse.daanse.xmla.model.xmla.Command> commands = batch.getCommand();
         for (org.eclipse.daanse.xmla.model.xmla.Command command : commands) {
             Execute single = XmlaFactory.eINSTANCE.createExecute();
-            single.setCommand(org.eclipse.emf.ecore.util.EcoreUtil.copy(command));
+            single.setCommand(EcoreUtil.copy(command));
             if (request.getProperties() != null) {
-                single.setProperties(org.eclipse.emf.ecore.util.EcoreUtil.copy(request.getProperties()));
+                single.setProperties(EcoreUtil.copy(request.getProperties()));
             }
             EObject result = execute(single, context);
             results.getResults().add(result != null ? result
-                    : org.eclipse.daanse.xmla.model.empty.EmptyFactory.eINSTANCE.createEmptyresult());
+                    : EmptyFactory.eINSTANCE.createEmptyresult());
         }
         return results;
     }

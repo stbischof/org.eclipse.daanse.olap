@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.cdate;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -56,7 +57,7 @@ public class CDateCalc extends AbstractNestedDateTimeCalc {
             // Try parsing as time with various formats
             LocalTime time = parseTime(str);
             if (time != null) {
-                return time.atDate(java.time.LocalDate.of(1970, 1, 1));
+                return time.atDate(LocalDate.of(1970, 1, 1));
             }
             // Try parsing as ISO LocalDateTime
             try {
@@ -64,7 +65,7 @@ public class CDateCalc extends AbstractNestedDateTimeCalc {
             } catch (DateTimeParseException ex1) {
                 // Try parsing as ISO LocalDate
                 try {
-                    return java.time.LocalDate.parse(str).atStartOfDay();
+                    return LocalDate.parse(str).atStartOfDay();
                 } catch (DateTimeParseException ex2) {
                     throw new InvalidArgumentException(
                         new StringBuilder("Invalid parameter. ")

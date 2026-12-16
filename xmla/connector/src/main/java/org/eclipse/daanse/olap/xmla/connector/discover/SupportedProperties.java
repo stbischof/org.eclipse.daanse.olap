@@ -13,6 +13,9 @@
  */
 package org.eclipse.daanse.olap.xmla.connector.discover;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -85,7 +88,7 @@ public final class SupportedProperties {
 
     /** Applies the system-property overrides over the built-in values. */
     private static Map<String, String> withOverrides(Map<String, String> built) {
-        Map<String, String> resolved = new java.util.HashMap<>(built);
+        Map<String, String> resolved = new HashMap<>(built);
         for (String name : NAMES) {
             String override = System.getProperty(OVERRIDE_PREFIX + name);
             if (override != null) {
@@ -106,8 +109,8 @@ public final class SupportedProperties {
      */
     static String serverName() {
         try {
-            return java.net.InetAddress.getLocalHost().getHostName();
-        } catch (java.net.UnknownHostException unresolved) {
+            return InetAddress.getLocalHost().getHostName();
+        } catch (UnknownHostException unresolved) {
             return "Daanse";
         }
     }

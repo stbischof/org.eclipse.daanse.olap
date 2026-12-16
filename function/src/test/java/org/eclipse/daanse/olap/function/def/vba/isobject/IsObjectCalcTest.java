@@ -17,6 +17,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Arrays;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.stream.Stream;
 
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
@@ -58,8 +61,8 @@ class IsObjectCalcTest {
                 Arguments.of("double value", 123.45, false), Arguments.of("boolean value", true, false),
                 Arguments.of("null value", null, false), Arguments.of("empty string", "", false),
                 Arguments.of("java object", new Object(), false),
-                Arguments.of("java list", java.util.Arrays.asList(1, 2, 3), false),
-                Arguments.of("java map", new java.util.HashMap<String, Object>(), false));
+                Arguments.of("java list", Arrays.asList(1, 2, 3), false),
+                Arguments.of("java map", new HashMap<String, Object>(), false));
     }
 
     @Test
@@ -85,10 +88,10 @@ class IsObjectCalcTest {
         when(varNameCalc.evaluate(evaluator)).thenReturn(new StringBuilder("test"));
         assertThat(isObjectCalc.evaluate(evaluator)).isFalse();
 
-        when(varNameCalc.evaluate(evaluator)).thenReturn(java.util.Arrays.asList(1, 2, 3));
+        when(varNameCalc.evaluate(evaluator)).thenReturn(Arrays.asList(1, 2, 3));
         assertThat(isObjectCalc.evaluate(evaluator)).isFalse();
 
-        when(varNameCalc.evaluate(evaluator)).thenReturn(new java.util.Date());
+        when(varNameCalc.evaluate(evaluator)).thenReturn(new Date());
         assertThat(isObjectCalc.evaluate(evaluator)).isFalse();
     }
 }

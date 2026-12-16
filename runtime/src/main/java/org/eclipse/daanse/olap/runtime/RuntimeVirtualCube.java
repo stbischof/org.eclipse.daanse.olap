@@ -11,7 +11,8 @@
  */
 package org.eclipse.daanse.olap.runtime;
 
-import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Measure;
+import org.eclipse.daanse.olap.api.element.StoredMeasure;
 import org.eclipse.daanse.olap.api.element.VirtualCube;
 import org.eclipse.daanse.olap.metadata.model.VirtualCubeDef;
 
@@ -42,8 +43,8 @@ public class RuntimeVirtualCube extends RuntimeCube implements VirtualCube {
      * measures by cube can name. This one does, so it asks the measure where it is stored.
      */
     @Override
-    public boolean unrelatedDimensionsStayFor(org.eclipse.daanse.olap.api.element.Measure measure) {
-        if (!(measure instanceof org.eclipse.daanse.olap.api.element.StoredMeasure stored)
+    public boolean unrelatedDimensionsStayFor(Measure measure) {
+        if (!(measure instanceof StoredMeasure stored)
                 || stored.getCube() == null) {
             return false;
         }

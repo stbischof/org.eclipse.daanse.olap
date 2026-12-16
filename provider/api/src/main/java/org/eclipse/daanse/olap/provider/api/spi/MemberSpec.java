@@ -11,6 +11,7 @@
  */
 package org.eclipse.daanse.olap.provider.api.spi;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -35,7 +36,7 @@ public record MemberSpec(Object key, String name, String caption, String level, 
         if (properties == null) {
             properties = Map.of();
         } else {
-            java.util.Map<String, Object> given = new java.util.LinkedHashMap<>();
+            Map<String, Object> given = new LinkedHashMap<>();
             properties.forEach((property, value) -> {
                 if (property != null && value != null) {
                     given.put(property, value);

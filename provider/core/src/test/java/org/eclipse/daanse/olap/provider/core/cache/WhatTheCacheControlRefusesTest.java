@@ -21,6 +21,7 @@ import java.util.List;
 import org.eclipse.daanse.olap.api.cache.CacheControl;
 import org.eclipse.daanse.olap.api.cache.CacheControl.CellRegion;
 import org.eclipse.daanse.olap.api.cache.CacheControl.MemberSet;
+import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
@@ -107,7 +108,7 @@ class WhatTheCacheControlRefusesTest {
             CellRegion foreign = new CellRegion() {
 
                 @Override
-                public List<org.eclipse.daanse.olap.api.element.Dimension> getDimensionality() {
+                public List<Dimension> getDimensionality() {
                     return List.of();
                 }
 

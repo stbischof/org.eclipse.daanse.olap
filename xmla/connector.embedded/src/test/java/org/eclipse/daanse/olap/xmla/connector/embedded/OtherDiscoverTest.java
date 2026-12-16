@@ -36,6 +36,7 @@ import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
 import org.eclipse.daanse.xmla.api.RowsetProvider;
 import org.eclipse.daanse.xmla.api.RowsetScope;
 import org.eclipse.daanse.xmla.api.XmlaRequest;
+import org.eclipse.daanse.xmla.model.io.RowsetCatalog;
 import org.eclipse.daanse.xmla.model.rowset.core.DiscoverDatasourcesRow;
 import org.eclipse.daanse.xmla.model.rowset.core.DiscoverKeywordsRow;
 import org.eclipse.daanse.xmla.model.rowset.core.DiscoverLiteralsRow;
@@ -44,7 +45,9 @@ import org.eclipse.emf.ecore.EObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -174,10 +177,10 @@ class OtherDiscoverTest {
      */
     @Test
     void theServerDefinitionIsTheEngineModelsInItsNamespace() {
-        org.eclipse.daanse.olap.api.element.Catalog catalog = org.mockito.Mockito
-                .mock(org.eclipse.daanse.olap.api.element.Catalog.class);
+        Catalog catalog = Mockito
+                .mock(Catalog.class);
         when(catalog.getName()).thenReturn("FoodMart");
-        when(contexts.get(org.mockito.ArgumentMatchers.any(org.eclipse.daanse.xmla.api.XmlaRequest.class)))
+        when(contexts.get(ArgumentMatchers.any(XmlaRequest.class)))
                 .thenReturn(List.of(catalog));
 
         List<EObject> rows = discover("DISCOVER_XML_METADATA", Map.of());
@@ -195,12 +198,12 @@ class OtherDiscoverTest {
      */
     @Test
     void aDatabaseIdMakesTheDatabaseTheRoot() {
-        org.eclipse.daanse.olap.api.element.Catalog catalog = org.mockito.Mockito
-                .mock(org.eclipse.daanse.olap.api.element.Catalog.class);
+        Catalog catalog = Mockito
+                .mock(Catalog.class);
         when(catalog.getName()).thenReturn("FoodMart");
-        when(contexts.tryGetFirstByName(org.mockito.ArgumentMatchers.eq("FoodMart"),
-                org.mockito.ArgumentMatchers.any(org.eclipse.daanse.xmla.api.XmlaRequest.class)))
-                .thenReturn(java.util.Optional.of(catalog));
+        when(contexts.tryGetFirstByName(ArgumentMatchers.eq("FoodMart"),
+                ArgumentMatchers.any(XmlaRequest.class)))
+                .thenReturn(Optional.of(catalog));
 
         List<EObject> rows = discover("DISCOVER_XML_METADATA", Map.of("DatabaseID", "FoodMart"));
         String document = (String) rows.get(0).eGet(rows.get(0).eClass().getEStructuralFeature("metaData"));
@@ -220,10 +223,10 @@ class OtherDiscoverTest {
      */
     @Test
     void referenceOnlyStillCarriesTheDatabases() {
-        org.eclipse.daanse.olap.api.element.Catalog catalog = org.mockito.Mockito
-                .mock(org.eclipse.daanse.olap.api.element.Catalog.class);
+        Catalog catalog = Mockito
+                .mock(Catalog.class);
         when(catalog.getName()).thenReturn("FoodMart");
-        when(contexts.get(org.mockito.ArgumentMatchers.any(org.eclipse.daanse.xmla.api.XmlaRequest.class)))
+        when(contexts.get(ArgumentMatchers.any(XmlaRequest.class)))
                 .thenReturn(List.of(catalog));
 
         String document = documentOf(discover("DISCOVER_XML_METADATA", Map.of("ObjectExpansion", "ReferenceOnly")));
@@ -233,10 +236,10 @@ class OtherDiscoverTest {
     /** ObjectProperties is the one expansion that keeps them out. */
     @Test
     void objectPropertiesCarriesNoDatabases() {
-        org.eclipse.daanse.olap.api.element.Catalog catalog = org.mockito.Mockito
-                .mock(org.eclipse.daanse.olap.api.element.Catalog.class);
+        Catalog catalog = Mockito
+                .mock(Catalog.class);
         when(catalog.getName()).thenReturn("FoodMart");
-        when(contexts.get(org.mockito.ArgumentMatchers.any(org.eclipse.daanse.xmla.api.XmlaRequest.class)))
+        when(contexts.get(ArgumentMatchers.any(XmlaRequest.class)))
                 .thenReturn(List.of(catalog));
 
         String document = documentOf(discover("DISCOVER_XML_METADATA", Map.of("ObjectExpansion", "ObjectProperties")));
@@ -255,10 +258,10 @@ class OtherDiscoverTest {
      */
     @Test
     void theCatalogPropertyDoesNotMakeTheDatabaseTheRoot() {
-        org.eclipse.daanse.olap.api.element.Catalog catalog = org.mockito.Mockito
-                .mock(org.eclipse.daanse.olap.api.element.Catalog.class);
+        Catalog catalog = Mockito
+                .mock(Catalog.class);
         when(catalog.getName()).thenReturn("FoodMart");
-        when(contexts.get(org.mockito.ArgumentMatchers.any(org.eclipse.daanse.xmla.api.XmlaRequest.class)))
+        when(contexts.get(ArgumentMatchers.any(XmlaRequest.class)))
                 .thenReturn(List.of(catalog));
 
         String document = documentOf(
@@ -292,8 +295,8 @@ class OtherDiscoverTest {
         assertThat(rows).hasSize(1);
         EObject row = rows.get(0);
         assertThat(row.eGet(row.eClass().getEStructuralFeature("restrictionsMask")))
-                .isEqualTo(org.eclipse.daanse.xmla.model.io.RowsetCatalog
-                        .restrictionsMaskOf(org.eclipse.daanse.xmla.model.io.RowsetCatalog
+                .isEqualTo(RowsetCatalog
+                        .restrictionsMaskOf(RowsetCatalog
                                 .forRequestType("MDSCHEMA_MEMBERS").orElseThrow()));
         @SuppressWarnings("unchecked")
         List<EObject> restrictions = (List<EObject>) row.eGet(row.eClass().getEStructuralFeature("restrictions"));

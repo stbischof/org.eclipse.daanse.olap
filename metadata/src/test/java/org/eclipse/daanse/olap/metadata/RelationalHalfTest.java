@@ -15,13 +15,18 @@ package org.eclipse.daanse.olap.metadata;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Arrays;
 import java.util.List;
 
+import org.eclipse.daanse.olap.metadata.model.Access;
 import org.eclipse.daanse.olap.metadata.model.AggregatorDef;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
 import org.eclipse.daanse.olap.metadata.model.ExplicitHierarchyDef;
+import org.eclipse.daanse.olap.metadata.model.Grants;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.metadata.model.ValueKind;
+import org.eclipse.daanse.olap.metadata.relational.AggregationExcludeDef;
+import org.eclipse.daanse.olap.metadata.relational.AggregationTableDef;
 import org.eclipse.daanse.olap.metadata.relational.ColumnDef;
 import org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef;
 import org.eclipse.daanse.olap.metadata.relational.InlineTableDef;
@@ -29,6 +34,7 @@ import org.eclipse.daanse.olap.metadata.relational.LevelColumns;
 import org.eclipse.daanse.olap.metadata.relational.RelationalSource;
 import org.eclipse.daanse.olap.metadata.relational.TableDef;
 import org.eclipse.daanse.olap.metadata.relational.UsageJoin;
+import org.eclipse.daanse.olap.metadata.relational.WritebackTableDef;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -74,7 +80,7 @@ class RelationalHalfTest {
     @Test
     void anInlineTableHoldsAValueForEveryColumnOfEachRow() {
         TableDef colours = TableDef.build("colour", t -> t.column("id", ValueKind.INTEGER).column("name", ValueKind.STRING));
-        assertThat(new InlineTableDef(colours, List.of(List.of(1, "red"), java.util.Arrays.asList(2, null))).rows())
+        assertThat(new InlineTableDef(colours, List.of(List.of(1, "red"), Arrays.asList(2, null))).rows())
                 .hasSize(2);
         assertThatThrownBy(() -> new InlineTableDef(colours, List.of(List.of(1))))
                 .hasMessageContaining("holds 1 values for 2 columns");
@@ -110,13 +116,13 @@ class RelationalHalfTest {
     @Test
     void aggregationTablesAndTheWritebackTableHangOnTheFacts() {
         TableDef sales = SHOP.table("sales").orElseThrow();
-        var noCount = new org.eclipse.daanse.olap.metadata.relational.AggregationTableDef.ByName(sales, null,
-                new org.eclipse.daanse.olap.metadata.relational.AggregationTableDef.Columns(null, List.of(), List.of(),
+        var noCount = new AggregationTableDef.ByName(sales, null,
+                new AggregationTableDef.Columns(null, List.of(), List.of(),
                         List.of(), List.of(), List.of()));
-        var writeback = new org.eclipse.daanse.olap.metadata.relational.WritebackTableDef("sales_wb", null,
-                List.of(new org.eclipse.daanse.olap.metadata.relational.WritebackTableDef.Attribute("Shelf",
+        var writeback = new WritebackTableDef("sales_wb", null,
+                List.of(new WritebackTableDef.Attribute("Shelf",
                         sales.columnNamed("store_id"))),
-                List.of(new org.eclipse.daanse.olap.metadata.relational.WritebackTableDef.Measure("Price",
+                List.of(new WritebackTableDef.Measure("Price",
                         sales.columnNamed("amount"), true)));
         assertThatThrownBy(() -> Olap.catalog("Shop").cube("Sales", c -> c.facts(RelationalSource.Table.of(sales))
                 .aggregationTable(noCount).writeback(writeback).measure("Amount")).build())
@@ -127,7 +133,7 @@ class RelationalHalfTest {
                 .build()).hasMessageContaining("names aggregation tables or a writeback table, but no facts");
         PhysicalCubeDef cube = (PhysicalCubeDef) Olap.catalog("Shop").cube("Sales", c -> c
                 .facts(RelationalSource.Table.of(sales)).aggregationExclude(
-                        new org.eclipse.daanse.olap.metadata.relational.AggregationExcludeDef(null, "agg_.*_old", true))
+                        new AggregationExcludeDef(null, "agg_.*_old", true))
                 .measure("Amount")).build().cubes().get(0);
         assertThat(cube.facts().orElseThrow().aggregationExcludes()).hasSize(1);
     }
@@ -136,18 +142,18 @@ class RelationalHalfTest {
     void aRoleSaysWhatItMayReadOfSchemasTablesAndColumns() {
         TableDef sales = SHOP.table("sales").orElseThrow();
         CatalogDef catalog = Olap.catalog("Shop").schema(SHOP).cube("Sales", c -> c.measure("Amount"))
-                .role("Clerk", r -> r.databaseSchema(SHOP, org.eclipse.daanse.olap.metadata.model.Access.Database.CUSTOM,
-                        List.of(new org.eclipse.daanse.olap.metadata.model.Grants.TableGrant(sales,
-                                org.eclipse.daanse.olap.metadata.model.Access.Database.CUSTOM,
-                                List.of(new org.eclipse.daanse.olap.metadata.model.Grants.ColumnGrant(
+                .role("Clerk", r -> r.databaseSchema(SHOP, Access.Database.CUSTOM,
+                        List.of(new Grants.TableGrant(sales,
+                                Access.Database.CUSTOM,
+                                List.of(new Grants.ColumnGrant(
                                         sales.columnNamed("amount"),
-                                        org.eclipse.daanse.olap.metadata.model.Access.Database.NONE))))))
+                                        Access.Database.NONE))))))
                 .build();
         var grant = catalog.roles().get(0).databaseGrants().get(0);
         assertThat(grant.schema()).isSameAs(SHOP);
         assertThat(grant.tables().get(0).columns().get(0).column()).isSameAs(sales.columnNamed("amount"));
-        assertThatThrownBy(() -> new org.eclipse.daanse.olap.metadata.model.Grants.ColumnGrant(sales.columnNamed("amount"),
-                org.eclipse.daanse.olap.metadata.model.Access.Database.CUSTOM)).hasMessageContaining("CUSTOM says nothing");
+        assertThatThrownBy(() -> new Grants.ColumnGrant(sales.columnNamed("amount"),
+                Access.Database.CUSTOM)).hasMessageContaining("CUSTOM says nothing");
     }
 
     @Test

@@ -11,10 +11,18 @@
  */
 package org.eclipse.daanse.olap.runtime;
 
+import org.eclipse.daanse.olap.api.access.HierarchyAccess;
 import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.execution.Execution;
+import org.eclipse.daanse.olap.api.formatter.CellFormatter;
+import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.result.Cell;
 import org.eclipse.daanse.olap.api.result.CellReader;
+import org.eclipse.daanse.olap.cellformatter.FormatStringCellFormatter;
+import org.eclipse.daanse.olap.cellformatter.UserDefinedCellFormatter;
+import org.eclipse.daanse.olap.format.FormatterCreateContext;
+import org.eclipse.daanse.olap.format.FormatterFactory;
 import org.eclipse.daanse.olap.result.CellInfo;
 import org.eclipse.daanse.olap.result.ResultImpl;
 
@@ -36,8 +44,8 @@ public class RuntimeResult extends ResultImpl {
 
     /** A member above the members a subselect keeps becomes a {@link RuntimeSubcubeRollupMember}. */
     @Override
-    protected org.eclipse.daanse.olap.api.element.Member limitedRollupMember(org.eclipse.daanse.olap.api.element.Member source,
-            org.eclipse.daanse.olap.api.query.component.Expression exp, org.eclipse.daanse.olap.api.access.HierarchyAccess access) {
+    protected Member limitedRollupMember(Member source,
+            Expression exp, HierarchyAccess access) {
         return source instanceof RuntimeMember member && !(source instanceof RuntimeLimitedMember)
                 ? new RuntimeSubcubeRollupMember(member, exp, access) : source;
     }
@@ -76,8 +84,8 @@ public class RuntimeResult extends ResultImpl {
      * class gets an instance of it ({@link #calculatedMeasureFormatter}).
      */
     @Override
-    protected org.eclipse.daanse.olap.cellformatter.FormatStringCellFormatter formatterFor(
-            org.eclipse.daanse.olap.api.element.Member measure) {
+    protected FormatStringCellFormatter formatterFor(
+            Member measure) {
         // a calculated measure of a query is a RuntimeMeasure too, without a formatter of its own: only a
         // formatter the catalog gave settles it here
         if (measure instanceof RuntimeMeasure providerMeasure && providerMeasure.formatter() != null) {
@@ -93,12 +101,12 @@ public class RuntimeResult extends ResultImpl {
     }
 
     @Override
-    protected org.eclipse.daanse.olap.cellformatter.FormatStringCellFormatter cellFormatterNamed(
-            org.eclipse.daanse.olap.api.element.Member measure, String className) {
-        org.eclipse.daanse.olap.api.formatter.CellFormatter made = org.eclipse.daanse.olap.format.FormatterFactory
-                .instance().createCellFormatter(new org.eclipse.daanse.olap.format.FormatterCreateContext.Builder(
+    protected FormatStringCellFormatter cellFormatterNamed(
+            Member measure, String className) {
+        CellFormatter made = FormatterFactory
+                .instance().createCellFormatter(new FormatterCreateContext.Builder(
                         measure.getUniqueName()).formatterAttr(className).build());
-        return made == null ? null : new org.eclipse.daanse.olap.cellformatter.UserDefinedCellFormatter(made);
+        return made == null ? null : new UserDefinedCellFormatter(made);
     }
 
     @Override

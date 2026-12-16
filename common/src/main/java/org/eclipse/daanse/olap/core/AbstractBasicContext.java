@@ -18,12 +18,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.ContextConfig;
 import org.eclipse.daanse.olap.api.agg.OlapAggregationManager;
 import org.eclipse.daanse.olap.api.cache.CatalogCache;
+import org.eclipse.daanse.olap.api.calc.profile.ProfilingControl;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.execution.Statement;
@@ -37,6 +39,7 @@ import org.eclipse.daanse.olap.api.monitor.event.MdxStatementEventCommon;
 import org.eclipse.daanse.olap.api.monitor.event.MdxStatementStartEvent;
 import org.eclipse.daanse.olap.api.monitor.event.ServertEventCommon;
 import org.eclipse.daanse.olap.api.result.ResultShepherd;
+import org.eclipse.daanse.olap.calc.base.profile.ProfilingScopes;
 import org.eclipse.daanse.olap.common.MapContextConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -89,11 +92,11 @@ public abstract class AbstractBasicContext<C extends Connection> implements Cont
 	 */
 	private static final java.lang.ref.Cleaner CLEANER = java.lang.ref.Cleaner.create();
 	private java.lang.ref.Cleaner.Cleanable cleanable;
-	private java.util.concurrent.atomic.AtomicBoolean teardownDone;
+	private AtomicBoolean teardownDone;
 
 	/** The orphan teardown, deliberately without a reference to the context. */
 	private record OrphanAction(ResultShepherd shepherd, Runnable aggOrphanCleanup,
-			java.util.concurrent.atomic.AtomicBoolean done) implements Runnable {
+			AtomicBoolean done) implements Runnable {
 		@Override
 		public void run() {
 			if (!done.compareAndSet(false, true)) {
@@ -122,8 +125,8 @@ public abstract class AbstractBasicContext<C extends Connection> implements Cont
 	private final ContextConfig config = new MapContextConfig(() -> configuration);
 
 	/** The profiling scopes of this context, read through the live configuration. */
-	private final org.eclipse.daanse.olap.calc.base.profile.ProfilingScopes profilingScopes =
-			new org.eclipse.daanse.olap.calc.base.profile.ProfilingScopes(this::getConfig);
+	private final ProfilingScopes profilingScopes =
+			new ProfilingScopes(this::getConfig);
 
 
 	protected void updateConfiguration(Map<String, Object> configuration) {
@@ -137,7 +140,7 @@ public abstract class AbstractBasicContext<C extends Connection> implements Cont
 
 	/** Arms the orphaned-context safety net; call once resources exist. */
 	protected void registerCleanup() {
-		this.teardownDone = new java.util.concurrent.atomic.AtomicBoolean(false);
+		this.teardownDone = new AtomicBoolean(false);
 		this.cleanable = CLEANER.register(this,
 				new OrphanAction(shepherd, aggMgr.orphanCleanup(), teardownDone));
 	}
@@ -275,7 +278,7 @@ public abstract class AbstractBasicContext<C extends Connection> implements Cont
 
 
 	@Override
-	public List<Statement> getStatements(org.eclipse.daanse.olap.api.connection.Connection connection) {
+	public List<Statement> getStatements(Connection connection) {
 		// a synchronized list locks each call, not a walk: the walk holds the list's lock itself
 		synchronized (statements) {
 			return statements.stream().filter(stmnt -> stmnt.getDaanseConnection().equals(connection))
@@ -285,7 +288,7 @@ public abstract class AbstractBasicContext<C extends Connection> implements Cont
 
 
 	@Override
-	public org.eclipse.daanse.olap.api.calc.profile.ProfilingControl getProfilingControl() {
+	public ProfilingControl getProfilingControl() {
 		return profilingScopes;
 	}
 

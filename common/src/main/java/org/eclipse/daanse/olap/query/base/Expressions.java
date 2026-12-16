@@ -14,9 +14,13 @@
 package org.eclipse.daanse.olap.query.base;
 
 import java.io.PrintWriter;
+import java.util.List;
 import java.util.stream.Stream;
 
 import org.eclipse.daanse.olap.api.DataType;
+import org.eclipse.daanse.olap.api.function.ArgumentBinding;
+import org.eclipse.daanse.olap.api.function.FunctionMetaData;
+import org.eclipse.daanse.olap.api.function.FunctionParameter;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 
@@ -56,16 +60,16 @@ public class Expressions {
      * binding is available for an argument.
      */
     public static FunctionParameterR[] boundParametersOf(Expression[] expressions,
-            org.eclipse.daanse.olap.api.function.FunctionMetaData matched,
-            java.util.List<org.eclipse.daanse.olap.api.function.ArgumentBinding> bindings) {
+            FunctionMetaData matched,
+            List<ArgumentBinding> bindings) {
         FunctionParameterR[] result = new FunctionParameterR[expressions.length];
-        org.eclipse.daanse.olap.api.function.FunctionParameter[] declared = matched.parameters();
-        for (org.eclipse.daanse.olap.api.function.ArgumentBinding binding : bindings) {
+        FunctionParameter[] declared = matched.parameters();
+        for (ArgumentBinding binding : bindings) {
             int argIndex = binding.argumentIndex();
             if (argIndex < 0 || argIndex >= result.length) {
                 continue;
             }
-            org.eclipse.daanse.olap.api.function.FunctionParameter parameter = declared[binding.parameterIndex()];
+            FunctionParameter parameter = declared[binding.parameterIndex()];
             result[argIndex] = new FunctionParameterR(expressions[argIndex].getCategory(), parameter.name(),
                     parameter.description(), parameter.reservedWords(), parameter.optional(), parameter.repeatable(),
                     parameter.repeatGroup(), parameter.skippable(), parameter.textKey());

@@ -15,6 +15,7 @@ package org.eclipse.daanse.olap.xmla.connector.relational;
 
 import java.math.BigInteger;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -28,6 +29,7 @@ import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.element.db.DatabaseColumn;
 import org.eclipse.daanse.olap.api.element.db.DatabaseSchema;
 import org.eclipse.daanse.olap.api.element.db.DatabaseTable;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
@@ -175,7 +177,7 @@ public class DbSchemaDiscover {
                 if (table.getDbColumns() == null) {
                     continue;
                 }
-                for (org.eclipse.daanse.olap.api.element.db.DatabaseColumn column : table.getDbColumns()) {
+                for (DatabaseColumn column : table.getDbColumns()) {
                     if (columnName.isPresent() && !columnName.get().equals(column.getName())) {
                         continue;
                     }
@@ -312,7 +314,7 @@ public class DbSchemaDiscover {
         }
         // UTC: a client converts DATE_MODIFIED to local time itself, so a local time
         // written here would be shifted twice.
-        row.setDateModified(LocalDateTime.now(java.time.ZoneOffset.UTC));
+        row.setDateModified(LocalDateTime.now(ZoneOffset.UTC));
         // Both are numbers, and a number a client asks for must be there. A client
         // listing databases reads COMPATIBILITY_LEVEL into a value type, and a column
         // left out of the row arrives as null and throws before one catalog is shown.

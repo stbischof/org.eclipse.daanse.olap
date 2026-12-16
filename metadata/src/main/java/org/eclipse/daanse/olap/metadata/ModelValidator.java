@@ -11,11 +11,7 @@
  */
 package org.eclipse.daanse.olap.metadata;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 
 import org.eclipse.daanse.olap.findings.Finding;
@@ -24,6 +20,7 @@ import org.eclipse.daanse.olap.findings.Findings;
 import org.eclipse.daanse.olap.findings.Layer;
 import org.eclipse.daanse.olap.findings.Place;
 import org.eclipse.daanse.olap.findings.Rule;
+import org.eclipse.daanse.olap.metadata.model.ActionDef;
 import org.eclipse.daanse.olap.metadata.model.AggregatorDef;
 import org.eclipse.daanse.olap.metadata.model.CalculatedMemberDef;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
@@ -45,6 +42,12 @@ import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.metadata.model.RoleDef;
 import org.eclipse.daanse.olap.metadata.model.VirtualCubeDef;
+import org.eclipse.daanse.olap.metadata.relational.AggregationTableDef;
+import org.eclipse.daanse.olap.metadata.relational.ColumnDef;
+import org.eclipse.daanse.olap.metadata.relational.HierarchyRows;
+import org.eclipse.daanse.olap.metadata.relational.PhysicalColumnDef;
+import org.eclipse.daanse.olap.metadata.relational.RelationalSource;
+import org.eclipse.daanse.olap.metadata.relational.TableDef;
 
 /** Holds a catalog description to the {@link DescriptionRules}; finds every breach, never stops at the first. */
 final class ModelValidator {
@@ -143,7 +146,7 @@ final class ModelValidator {
             Set<String> levelNames = new HashSet<>();
             Set<String> reportedLevels = new HashSet<>();
             for (LevelDef level : hierarchy.levels()) {
-                String key = level.name() == null ? null : level.name().toLowerCase(java.util.Locale.ROOT);
+                String key = level.name() == null ? null : level.name().toLowerCase(Locale.ROOT);
                 if (key != null && !levelNames.add(key) && reportedLevels.add(key)) {
                     problem(DescriptionRules.M029, hierarchyPath,
                             "Level names within hierarchy '" + hierarchyUniqueName(dimension, hierarchy)
@@ -271,7 +274,7 @@ final class ModelValidator {
             }
         });
         long defaults = cube.actions().stream()
-                .filter(a -> a instanceof org.eclipse.daanse.olap.metadata.model.ActionDef.DrillThrough d
+                .filter(a -> a instanceof ActionDef.DrillThrough d
                         && d.isDefault())
                 .count();
         if (defaults > 1) {
@@ -279,10 +282,10 @@ final class ModelValidator {
                     "has " + defaults + " default drill-through actions; at most one is the default");
         }
         unique(path, "action", cube.actions(), a -> a.name());
-        for (org.eclipse.daanse.olap.metadata.model.ActionDef action : cube.actions()) {
+        for (ActionDef action : cube.actions()) {
             Place at = path.then("action", action.name());
             name(at, action.name());
-            if (action instanceof org.eclipse.daanse.olap.metadata.model.ActionDef.DrillThrough drill) {
+            if (action instanceof ActionDef.DrillThrough drill) {
                 drillThroughReturns(at, drill, cube);
             }
         }
@@ -293,7 +296,7 @@ final class ModelValidator {
      * when the cube is bound: a stored measure, a level or a level property of the cube.
      */
     private void drillThroughReturns(Place at,
-            org.eclipse.daanse.olap.metadata.model.ActionDef.DrillThrough drill, PhysicalCubeDef cube) {
+            ActionDef.DrillThrough drill, PhysicalCubeDef cube) {
         if (drill.returns() == null) {
             problem(DescriptionRules.M049, at, "has no list of what it returns");
             return;
@@ -380,7 +383,7 @@ final class ModelValidator {
 
     /** KPIs whose parents lead back to one of themselves; a client can draw none of them. */
     private void kpiRings(Place path, List<KpiDef> kpis) {
-        java.util.Map<String, KpiDef> byName = new java.util.LinkedHashMap<>();
+        Map<String, KpiDef> byName = new LinkedHashMap<>();
         kpis.forEach(kpi -> byName.putIfAbsent(kpi.name(), kpi));
         Set<Set<String>> reported = new HashSet<>();
         for (KpiDef start : kpis) {
@@ -459,10 +462,10 @@ final class ModelValidator {
         Set<String> seen = new HashSet<>();
         Set<String> reported = new HashSet<>();
         for (String name : names) {
-            String key = name == null ? null : name.toLowerCase(java.util.Locale.ROOT);
+            String key = name == null ? null : name.toLowerCase(Locale.ROOT);
             if (key != null && !seen.add(key) && reported.add(key)) {
                 // a parameter in Mondrian's words, the rest in ours
-                problem(java.util.Objects.requireNonNull(TWICE.get(what), what), path,
+                problem(Objects.requireNonNull(TWICE.get(what), what), path,
                         "parameter".equals(what) ? "Duplicate parameter '" + name + "' in schema"
                         : "has more than one " + what + " named " + name);
             }
@@ -476,7 +479,7 @@ final class ModelValidator {
      * A cube without any binding reads no tables and is not checked.
      */
     private void relational(Place path, PhysicalCubeDef cube) {
-        Set<org.eclipse.daanse.olap.metadata.relational.TableDef> facts = cube.facts().map(f -> tablesOf(f.source())).orElse(null);
+        Set<TableDef> facts = cube.facts().map(f -> tablesOf(f.source())).orElse(null);
         boolean factsNamed = cube.facts().isPresent();
         for (DimensionUsageDef usage : cube.dimensions()) {
             Place usagePath = path.then("dimension", usage.name());
@@ -492,9 +495,9 @@ final class ModelValidator {
             }
             for (HierarchyDef hierarchy : usage.dimension().hierarchies()) {
                 Place hierarchyPath = usagePath.then("hierarchy", hierarchy.name());
-                var own = hierarchy.rows().flatMap(org.eclipse.daanse.olap.metadata.relational.HierarchyRows::ownSource);
+                var own = hierarchy.rows().flatMap(HierarchyRows::ownSource);
                 // not own.map(tablesOf): SQL text has no known tables (null), which must not fall back to the facts
-                Set<org.eclipse.daanse.olap.metadata.relational.TableDef> rows = own.isPresent() ? tablesOf(own.get()) : facts;
+                Set<TableDef> rows = own.isPresent() ? tablesOf(own.get()) : facts;
                 boolean rowsNamed = own.isPresent() || factsNamed;
                 if (hierarchy instanceof ParentChildHierarchyDef parentChild) {
                     parentChild.columns().ifPresent(c -> inTables(hierarchyPath, "parent column", c.parent(), rows));
@@ -521,7 +524,7 @@ final class ModelValidator {
             }
         }
         for (MeasureGroupDef group : cube.measureGroups()) {
-            Set<org.eclipse.daanse.olap.metadata.relational.TableDef> source = group.facts() == null ? facts
+            Set<TableDef> source = group.facts() == null ? facts
                     : tablesOf(group.facts().source());
             for (MeasureDef measure : group.measures()) {
                 measure.column().ifPresent(c -> inTables(path.then("measure", measure.name()), "column", c, source));
@@ -529,7 +532,7 @@ final class ModelValidator {
         }
         cube.facts().ifPresent(f -> {
             for (var table : f.aggregationTables()) {
-                if (table instanceof org.eclipse.daanse.olap.metadata.relational.AggregationTableDef.ByName byName
+                if (table instanceof AggregationTableDef.ByName byName
                         && (byName.columns() == null || byName.columns().factCount() == null)) {
                     problem(DescriptionRules.M085, path.then("aggregation table", String.valueOf(byName.table())),
                             "has no fact count column");
@@ -554,23 +557,23 @@ final class ModelValidator {
     }
 
     /** The tables a source reads; {@code null} for SQL text, whose tables are not known. */
-    private static Set<org.eclipse.daanse.olap.metadata.relational.TableDef> tablesOf(org.eclipse.daanse.olap.metadata.relational.RelationalSource source) {
-        Set<org.eclipse.daanse.olap.metadata.relational.TableDef> tables = new HashSet<>();
+    private static Set<TableDef> tablesOf(RelationalSource source) {
+        Set<TableDef> tables = new HashSet<>();
         return collect(source, tables) ? tables : null;
     }
 
-    private static boolean collect(org.eclipse.daanse.olap.metadata.relational.RelationalSource source, Set<org.eclipse.daanse.olap.metadata.relational.TableDef> tables) {
+    private static boolean collect(RelationalSource source, Set<TableDef> tables) {
         return switch (source) {
-        case org.eclipse.daanse.olap.metadata.relational.RelationalSource.Table t -> tables.add(t.table()) || true;
-        case org.eclipse.daanse.olap.metadata.relational.RelationalSource.Inline i -> tables.add(i.table().table()) || true;
-        case org.eclipse.daanse.olap.metadata.relational.RelationalSource.Join j -> collect(j.left().source(), tables) && collect(j.right().source(), tables);
-        case org.eclipse.daanse.olap.metadata.relational.RelationalSource.SqlSelect s -> false;
+        case RelationalSource.Table t -> tables.add(t.table()) || true;
+        case RelationalSource.Inline i -> tables.add(i.table().table()) || true;
+        case RelationalSource.Join j -> collect(j.left().source(), tables) && collect(j.right().source(), tables);
+        case RelationalSource.SqlSelect s -> false;
         };
     }
 
     /** A column of a table must lie in one of the tables; an expression or a field without table is not checked. */
-    private void inTables(Place path, String what, org.eclipse.daanse.olap.metadata.relational.ColumnDef column, Set<org.eclipse.daanse.olap.metadata.relational.TableDef> tables) {
-        if (tables != null && column instanceof org.eclipse.daanse.olap.metadata.relational.PhysicalColumnDef physical && physical.table() != null
+    private void inTables(Place path, String what, ColumnDef column, Set<TableDef> tables) {
+        if (tables != null && column instanceof PhysicalColumnDef physical && physical.table() != null
                 && !tables.contains(physical.table())) {
             // a level's column outside its hierarchy's tables, in Mondrian's words too
             String mondrian = what.endsWith(" column") && path.passes("level")

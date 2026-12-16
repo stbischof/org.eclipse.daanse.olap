@@ -50,6 +50,7 @@ import static org.eclipse.daanse.olap.util.format.internal.FormatConstants.INTL_
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.text.DateFormat;
 import java.text.DateFormatSymbols;
 import java.text.DecimalFormatSymbols;
 import java.text.NumberFormat;
@@ -287,7 +288,7 @@ public class Format {
 
         final Date date = Date.from(LocalDate.of(1969, 12, 31).atStartOfDay(ZoneId.systemDefault()).toInstant());
 
-        final java.text.DateFormat dateFormat = java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT,
+        final DateFormat dateFormat = DateFormat.getDateInstance(DateFormat.SHORT,
                 locale);
         String dateSeparator = null;
         if (dateFormat instanceof SimpleDateFormat sdf) {
@@ -298,7 +299,7 @@ public class Format {
             dateSeparator = dateValue.substring(2, 3);
         }
 
-        final java.text.DateFormat timeFormat = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT,
+        final DateFormat timeFormat = DateFormat.getTimeInstance(DateFormat.SHORT,
                 locale);
         String timeSeparator = null;
         if (timeFormat instanceof SimpleDateFormat sdf) {
@@ -529,7 +530,7 @@ public class Format {
         case LocalDate ld -> formatValue.format(ld, sb);
         case Instant instant -> formatValue.format(instant, sb);
         // includes java.sql.Date, java.sql.Time and java.sql.Timestamp
-        case java.util.Date d -> formatValue.format(d, sb);
+        case Date d -> formatValue.format(d, sb);
         case Calendar c -> formatValue.format(c, sb);
         default -> sb.append(o);
         }

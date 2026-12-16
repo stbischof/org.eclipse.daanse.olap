@@ -38,6 +38,7 @@ import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.function.def.set.SetListCalc;
 import org.eclipse.daanse.olap.query.component.ResolvedFunCallImpl;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -71,10 +72,10 @@ class IifFunDefTest {
     try {
       actualResStyle = calc.getResultStyle();
     } catch ( Exception e ) {
-      org.junit.jupiter.api.Assertions.fail( "Should not have thrown any exception." );
+      Assertions.fail( "Should not have thrown any exception." );
     }
-    org.junit.jupiter.api.Assertions.assertNotNull( actualResStyle );
-    org.junit.jupiter.api.Assertions.assertEquals( expectedResStyle, actualResStyle );
+    Assertions.assertNotNull( actualResStyle );
+    Assertions.assertEquals( expectedResStyle, actualResStyle );
 
   }
 

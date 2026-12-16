@@ -14,6 +14,7 @@ package org.eclipse.daanse.olap.runtime;
 import java.util.List;
 
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
 
 /**
  * The data member of a parent in a parent-child hierarchy: the facts written to the parent itself, not to its
@@ -34,7 +35,7 @@ public final class RuntimeDataMember extends RuntimeMember {
     private static String nameOf(RuntimeMember owner) {
         if (owner.dataMembersVisible()
                 && ((RuntimeHierarchy) owner.getHierarchy()).binding()
-                        instanceof org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef pc
+                        instanceof ParentChildHierarchyDef pc
                 && pc.dataMemberCaption().isPresent()) {
             return String.format(pc.dataMemberCaption().get(), owner.getName());
         }

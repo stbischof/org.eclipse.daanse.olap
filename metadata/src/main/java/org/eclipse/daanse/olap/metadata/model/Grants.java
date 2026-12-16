@@ -13,6 +13,10 @@ package org.eclipse.daanse.olap.metadata.model;
 
 import java.util.List;
 
+import org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef;
+import org.eclipse.daanse.olap.metadata.relational.PhysicalColumnDef;
+import org.eclipse.daanse.olap.metadata.relational.TableDef;
+
 /** What a role grants, from the catalog down to members. All names are MDX text. */
 public final class Grants {
 
@@ -47,7 +51,7 @@ public final class Grants {
     }
 
     /** What a role may read of a database schema, and below it of its tables. */
-    public record DatabaseSchemaGrant(org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef schema, Access.Database access,
+    public record DatabaseSchemaGrant(DatabaseSchemaDef schema, Access.Database access,
             List<TableGrant> tables) {
 
         public DatabaseSchemaGrant {
@@ -56,7 +60,7 @@ public final class Grants {
     }
 
     /** What a role may read of a table, and below it of its columns. */
-    public record TableGrant(org.eclipse.daanse.olap.metadata.relational.TableDef table, Access.Database access, List<ColumnGrant> columns) {
+    public record TableGrant(TableDef table, Access.Database access, List<ColumnGrant> columns) {
 
         public TableGrant {
             columns = List.copyOf(columns);
@@ -64,7 +68,7 @@ public final class Grants {
     }
 
     /** Whether a role may read a column; {@code CUSTOM} is no answer for a column. */
-    public record ColumnGrant(org.eclipse.daanse.olap.metadata.relational.PhysicalColumnDef column, Access.Database access) {
+    public record ColumnGrant(PhysicalColumnDef column, Access.Database access) {
 
         public ColumnGrant {
             if (access == Access.Database.CUSTOM) {

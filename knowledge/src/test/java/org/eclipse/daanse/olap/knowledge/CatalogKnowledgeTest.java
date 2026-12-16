@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.eclipse.daanse.olap.knowledge.CatalogKnowledge.About;
 import org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Concept;
@@ -209,12 +210,12 @@ class CatalogKnowledgeTest {
 
         assertThat(knowledge.terms("YEAR", null)).as("year, in every language").extracting(Term::id)
                 .containsExactly("change-en");
-        assertThat(knowledge.terms("vorjahr", java.util.Locale.GERMAN)).as("Vorjahr in German").extracting(Term::id)
+        assertThat(knowledge.terms("vorjahr", Locale.GERMAN)).as("Vorjahr in German").extracting(Term::id)
                 .containsExactly("change-de");
-        assertThat(knowledge.terms("vorjahr", java.util.Locale.ENGLISH)).as("Vorjahr in English").isEmpty();
-        assertThat(knowledge.terms("", java.util.Locale.UK)).as("everything in British English").extracting(Term::id)
+        assertThat(knowledge.terms("vorjahr", Locale.ENGLISH)).as("Vorjahr in English").isEmpty();
+        assertThat(knowledge.terms("", Locale.UK)).as("everything in British English").extracting(Term::id)
                 .containsExactly("change-en", "yoy", "passenger");
-        assertThat(knowledge.terms("", java.util.Locale.US)).as("everything in American English")
+        assertThat(knowledge.terms("", Locale.US)).as("everything in American English")
                 .extracting(Term::id).containsExactly("change-en", "passenger");
         assertThat(knowledge.terms("o", null, TermKind.ABBREVIATION)).as("the abbreviations").extracting(Term::id)
                 .containsExactly("yoy");

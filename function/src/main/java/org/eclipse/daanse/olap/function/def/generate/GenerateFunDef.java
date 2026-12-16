@@ -32,6 +32,7 @@ import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.constant.ConstantStringCalc;
 import org.eclipse.daanse.olap.fun.FunUtil;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
+import org.eclipse.daanse.olap.query.component.UnresolvedFunCallImpl;
 import org.eclipse.daanse.olap.util.type.TypeUtil;
 
 public class GenerateFunDef extends AbstractFunctionDefinition {
@@ -64,7 +65,7 @@ public class GenerateFunDef extends AbstractFunctionDefinition {
                     stringCalc = compiler.compileString(call.getArg(1));
                 } else {
                     //NumericType
-                    org.eclipse.daanse.olap.query.component.UnresolvedFunCallImpl unresolvedFunCall = new org.eclipse.daanse.olap.query.component.UnresolvedFunCallImpl(
+                    UnresolvedFunCallImpl unresolvedFunCall = new UnresolvedFunCallImpl(
                             new FunctionOperationAtom("str"),
                             new Expression[] {call.getArg(1)});
                     stringCalc = compiler.compileString(unresolvedFunCall.accept(compiler.getValidator()));

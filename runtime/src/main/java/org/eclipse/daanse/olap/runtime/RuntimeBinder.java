@@ -11,13 +11,14 @@
  */
 package org.eclipse.daanse.olap.runtime;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
+import org.eclipse.daanse.olap.access.RoleBinder;
 import org.eclipse.daanse.olap.aggregator.AvgAggregator;
 import org.eclipse.daanse.olap.aggregator.CountAggregator;
 import org.eclipse.daanse.olap.aggregator.DistinctCountAggregator;
@@ -25,23 +26,40 @@ import org.eclipse.daanse.olap.aggregator.MaxAggregator;
 import org.eclipse.daanse.olap.aggregator.MinAggregator;
 import org.eclipse.daanse.olap.aggregator.NoneAggregator;
 import org.eclipse.daanse.olap.aggregator.SumAggregator;
-import org.eclipse.daanse.olap.access.RoleImpl;
-import org.eclipse.daanse.olap.api.access.AccessCatalog;
-import org.eclipse.daanse.olap.api.access.AccessCube;
-import org.eclipse.daanse.olap.api.access.AccessDimension;
-import org.eclipse.daanse.olap.api.access.AccessHierarchy;
-import org.eclipse.daanse.olap.api.access.AccessMember;
+import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.access.Role;
-import org.eclipse.daanse.olap.api.access.RollupPolicy;
 import org.eclipse.daanse.olap.api.aggregator.Aggregator;
+import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
+import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.DimensionType;
+import org.eclipse.daanse.olap.api.element.HideMemberCondition;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.LevelType;
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.element.NamedSet;
+import org.eclipse.daanse.olap.api.element.OlapElement;
+import org.eclipse.daanse.olap.api.element.Property;
+import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
+import org.eclipse.daanse.olap.api.formatter.CellFormatter;
+import org.eclipse.daanse.olap.api.formatter.MemberFormatter;
+import org.eclipse.daanse.olap.api.formatter.MemberPropertyFormatter;
+import org.eclipse.daanse.olap.api.function.FunctionService;
+import org.eclipse.daanse.olap.api.query.NameSegment;
+import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.query.component.Formula;
 import org.eclipse.daanse.olap.api.query.component.Query;
+import org.eclipse.daanse.olap.cellformatter.UserDefinedCellFormatter;
+import org.eclipse.daanse.olap.common.ParameterTypes;
 import org.eclipse.daanse.olap.common.StandardProperty;
+import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.element.CatalogNamedSet;
 import org.eclipse.daanse.olap.element.KPIImpl;
+import org.eclipse.daanse.olap.element.OlapMetaDataBase;
+import org.eclipse.daanse.olap.element.SetBase;
+import org.eclipse.daanse.olap.function.core.resolver.ParametersCheckingFunctionDefinitionResolver;
+import org.eclipse.daanse.olap.metadata.model.ActionDef;
 import org.eclipse.daanse.olap.metadata.model.AggregatorDef;
 import org.eclipse.daanse.olap.metadata.model.CalculatedMemberDef;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
@@ -49,13 +67,20 @@ import org.eclipse.daanse.olap.metadata.model.CubeDef;
 import org.eclipse.daanse.olap.metadata.model.CubeUsageDef;
 import org.eclipse.daanse.olap.metadata.model.DimensionKind;
 import org.eclipse.daanse.olap.metadata.model.DimensionUsageDef;
+import org.eclipse.daanse.olap.metadata.model.ElementInfo;
+import org.eclipse.daanse.olap.metadata.model.ExplicitHierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.FormatterSpec;
-import org.eclipse.daanse.olap.metadata.model.Grants;
+import org.eclipse.daanse.olap.metadata.model.FunctionDef;
+import org.eclipse.daanse.olap.metadata.model.HideMember;
 import org.eclipse.daanse.olap.metadata.model.HierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.KpiDef;
 import org.eclipse.daanse.olap.metadata.model.LevelDef;
+import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 import org.eclipse.daanse.olap.metadata.model.MeasureDef;
+import org.eclipse.daanse.olap.metadata.model.MeasureGroupDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureUsageDef;
+import org.eclipse.daanse.olap.metadata.model.MemberPropertyDef;
+import org.eclipse.daanse.olap.metadata.model.MetaItem;
 import org.eclipse.daanse.olap.metadata.model.NamedSetDef;
 import org.eclipse.daanse.olap.metadata.model.ParameterDef;
 import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
@@ -67,6 +92,8 @@ import org.eclipse.daanse.olap.provider.api.spi.HierarchyRef;
 import org.eclipse.daanse.olap.provider.api.spi.MemberSource;
 import org.eclipse.daanse.olap.provider.api.spi.QueryContext;
 import org.eclipse.daanse.olap.query.component.StringLiteralImpl;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Turns a catalog description into the runtime elements the engine works with, and attaches to each what it
@@ -82,7 +109,7 @@ import org.eclipse.daanse.olap.query.component.StringLiteralImpl;
  */
 public class RuntimeBinder {
 
-    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(RuntimeBinder.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(RuntimeBinder.class);
 
     private static final String ALL_LEVEL = "(All)";
     private static final String MEASURES = "Measures";
@@ -92,7 +119,7 @@ public class RuntimeBinder {
     protected final Supplier<QueryContext> queryContext;
 
     private boolean invalidMembersPassOver;
-    private final java.util.Map<String, Aggregator> customAggregators = new java.util.LinkedHashMap<>();
+    private final Map<String, Aggregator> customAggregators = new LinkedHashMap<>();
 
     /** An aggregator a measure names with {@code AggregatorDef.Custom}; the cell source has to know it too. */
     public void aggregator(String name, Aggregator aggregator) {
@@ -105,8 +132,8 @@ public class RuntimeBinder {
         this.queryContext = queryContext;
     }
 
-    private final java.util.concurrent.atomic.AtomicReference<RuntimeCatalog> bound =
-            new java.util.concurrent.atomic.AtomicReference<>();
+    private final AtomicReference<RuntimeCatalog> bound =
+            new AtomicReference<>();
     /** The members the loaders of the bound catalog may hold together, read from its context when enforced. */
     private final MemberBudget budget = new MemberBudget(() -> {
         RuntimeCatalog catalog = bound.get();
@@ -133,21 +160,20 @@ public class RuntimeBinder {
             catalog.parameter(new RuntimeCatalogParameter(parameter.name(), parameter.defaultValue(),
                     parameter.info().description() == null ? null : parameter.info().description().text(),
                     // the rule every art shares (common), member parameter included
-                    org.eclipse.daanse.olap.common.ParameterTypes.of(parameter.kind()), parameter.modifiable()));
+                    ParameterTypes.of(parameter.kind()), parameter.modifiable()));
         }
         return catalog;
     }
 
     /** The functions shared by all, with the functions of this catalog on top. */
-    public org.eclipse.daanse.olap.api.function.FunctionService functions(
-            org.eclipse.daanse.olap.api.function.FunctionService shared) {
+    public FunctionService functions(
+            FunctionService shared) {
         if (shared == null || catalogDef.functions().isEmpty()) {
             return shared;
         }
         LayeredFunctionService layered = new LayeredFunctionService(shared);
-        for (org.eclipse.daanse.olap.metadata.model.FunctionDef function : catalogDef.functions()) {
-            layered.addResolver(new org.eclipse.daanse.olap.function.core.resolver
-                    .ParametersCheckingFunctionDefinitionResolver(new LambdaFunctionDefinition(function)));
+        for (FunctionDef function : catalogDef.functions()) {
+            layered.addResolver(new ParametersCheckingFunctionDefinitionResolver(new LambdaFunctionDefinition(function)));
         }
         return layered;
     }
@@ -162,7 +188,7 @@ public class RuntimeBinder {
         return cube;
     }
 
-    private static String text(org.eclipse.daanse.olap.metadata.model.LocalizedText localized, String fallback) {
+    private static String text(LocalizedText localized, String fallback) {
         return localized == null ? fallback : localized.text();
     }
 
@@ -171,20 +197,20 @@ public class RuntimeBinder {
         RuntimeHierarchy measures = cube.measures().hierarchy(MEASURES, false);
         measures.level("MeasuresLevel");
         // the measures in the order their ordinals give (MEMBER_ORDINAL), the others where the description puts them
-        java.util.List<java.util.Map.Entry<org.eclipse.daanse.olap.metadata.model.MeasureGroupDef, MeasureDef>> ordered =
-                new java.util.ArrayList<>();
-        for (org.eclipse.daanse.olap.metadata.model.MeasureGroupDef group : def.measureGroups()) {
+        List<Map.Entry<MeasureGroupDef, MeasureDef>> ordered =
+                new ArrayList<>();
+        for (MeasureGroupDef group : def.measureGroups()) {
             for (MeasureDef measureDef : group.measures()) {
-                ordered.add(java.util.Map.entry(group, measureDef));
+                ordered.add(Map.entry(group, measureDef));
             }
         }
-        java.util.List<java.util.Map.Entry<org.eclipse.daanse.olap.metadata.model.MeasureGroupDef, MeasureDef>> declared =
-                java.util.List.copyOf(ordered);
-        ordered.sort(java.util.Comparator.comparingInt(e -> e.getValue().ordinal() != null ? e.getValue().ordinal()
+        List<Map.Entry<MeasureGroupDef, MeasureDef>> declared =
+                List.copyOf(ordered);
+        ordered.sort(Comparator.comparingInt(e -> e.getValue().ordinal() != null ? e.getValue().ordinal()
                 : declared.indexOf(e)));
         for (var entry : ordered) {
             {
-                org.eclipse.daanse.olap.metadata.model.MeasureGroupDef group = entry.getKey();
+                MeasureGroupDef group = entry.getKey();
                 MeasureDef measureDef = entry.getValue();
                 RuntimeMeasure measure = (RuntimeMeasure) measures.member(measureDef.name());
                 if (measureDef.ordinal() != null) {
@@ -230,7 +256,7 @@ public class RuntimeBinder {
         if (measureDef.formatter() instanceof FormatterSpec.ByInstance byInstance) {
             measure.formatter((value, formatString) -> value == null ? "" : byInstance.formatter().apply(value));
         } else if (measureDef.formatter() instanceof FormatterSpec.ByName byName) {
-            measure.formatter(new org.eclipse.daanse.olap.cellformatter.UserDefinedCellFormatter(
+            measure.formatter(new UserDefinedCellFormatter(
                     cellFormatterNamed(byName.name(), measureDef.name())));
         }
         if (!measureDef.info().visible()) {
@@ -311,9 +337,9 @@ public class RuntimeBinder {
                     // a dimension the cube does not declare restricts none of its cells: it stands at its All member --
                     // the hidden one where it shows none -- and a query may still name it
                     {
-                        for (org.eclipse.daanse.olap.api.element.Dimension drawn : cube.getDimensions()) {
+                        for (Dimension drawn : cube.getDimensions()) {
                             if (drawn.getName().equals(usage.name())) {
-                                for (org.eclipse.daanse.olap.api.element.Hierarchy h : drawn.getHierarchies()) {
+                                for (Hierarchy h : drawn.getHierarchies()) {
                                     ((RuntimeHierarchy) h).defaultMember(h.getAllMember());
                                 }
                             }
@@ -361,9 +387,9 @@ public class RuntimeBinder {
                         : DimensionType.STANDARD_DIMENSION);
         // A usage that describes itself shows its own caption, description and visibility instead of the
         // shared dimension's; without, the dimension's own hold.
-        org.eclipse.daanse.olap.metadata.model.ElementInfo own = usage.dimension().info();
-        org.eclipse.daanse.olap.metadata.model.ElementInfo said = usage.info() == null
-                ? org.eclipse.daanse.olap.metadata.model.ElementInfo.DEFAULT : usage.info();
+        ElementInfo own = usage.dimension().info();
+        ElementInfo said = usage.info() == null
+                ? ElementInfo.DEFAULT : usage.info();
         caption(said.caption() != null ? said.caption() : own.caption(), dimension::setCaption, dimension::meta);
         annotations(own, dimension::meta);
         annotations(said, dimension::meta);
@@ -388,7 +414,7 @@ public class RuntimeBinder {
             annotations(hierarchyDef.info(), hierarchy::meta);
             hierarchy.describeAs(text(hierarchyDef.info().description(), null));
             hierarchy.showTo(hierarchyDef.info().visible());
-            hierarchy.ragged(hierarchyDef instanceof org.eclipse.daanse.olap.metadata.model.ExplicitHierarchyDef e
+            hierarchy.ragged(hierarchyDef instanceof ExplicitHierarchyDef e
                     && e.ragged());
             RuntimeLevel level = null;
             if (hierarchyDef.hasAll()) {
@@ -413,7 +439,7 @@ public class RuntimeBinder {
                                 p.info().description() == null ? null : p.info().description().text(),
                                 propertyFormatter(p))
                                 .captioned(p.info().caption() == null ? null : p.info().caption().text()))
-                        .toArray(org.eclipse.daanse.olap.api.element.Property[]::new));
+                        .toArray(Property[]::new));
                 caption(levelDef.info().caption(), level::setCaption, level::meta);
                 level.describeAs(text(levelDef.info().description(), null));
                 level.showTo(levelDef.info().visible());
@@ -433,29 +459,29 @@ public class RuntimeBinder {
     }
 
     /** When the engine hides a member of a level, as the description asked for it. */
-    private static org.eclipse.daanse.olap.api.element.HideMemberCondition hideCondition(
-            org.eclipse.daanse.olap.metadata.model.HideMember when) {
-        return switch (when == null ? org.eclipse.daanse.olap.metadata.model.HideMember.NEVER : when) {
-        case NEVER -> org.eclipse.daanse.olap.api.element.HideMemberCondition.NEVER;
-        case IF_BLANK_NAME -> org.eclipse.daanse.olap.api.element.HideMemberCondition.IF_BLANK_NAME;
-        case IF_PARENTS_NAME -> org.eclipse.daanse.olap.api.element.HideMemberCondition.IF_PARENTS_NAME;
+    private static HideMemberCondition hideCondition(
+            HideMember when) {
+        return switch (when == null ? HideMember.NEVER : when) {
+        case NEVER -> HideMemberCondition.NEVER;
+        case IF_BLANK_NAME -> HideMemberCondition.IF_BLANK_NAME;
+        case IF_PARENTS_NAME -> HideMemberCondition.IF_PARENTS_NAME;
         };
     }
 
-    private static org.eclipse.daanse.olap.api.element.Property.Datatype datatype(
-            org.eclipse.daanse.olap.metadata.model.ValueKind kind) {
+    private static Property.Datatype datatype(
+            ValueKind kind) {
         if (kind == null) {
             // a catalog that says nothing about its keys is not read as saying "text"
-            return org.eclipse.daanse.olap.api.element.Property.Datatype.TYPE_OTHER;
+            return Property.Datatype.TYPE_OTHER;
         }
         return switch (kind) {
-        case STRING -> org.eclipse.daanse.olap.api.element.Property.Datatype.TYPE_STRING;
-        case BOOLEAN -> org.eclipse.daanse.olap.api.element.Property.Datatype.TYPE_BOOLEAN;
-        case INTEGER -> org.eclipse.daanse.olap.api.element.Property.Datatype.TYPE_INTEGER;
-        case NUMERIC -> org.eclipse.daanse.olap.api.element.Property.Datatype.TYPE_NUMERIC;
-        case DATE -> org.eclipse.daanse.olap.api.element.Property.Datatype.TYPE_DATE;
-        case TIME -> org.eclipse.daanse.olap.api.element.Property.Datatype.TYPE_TIME;
-        case TIMESTAMP -> org.eclipse.daanse.olap.api.element.Property.Datatype.TYPE_TIMESTAMP;
+        case STRING -> Property.Datatype.TYPE_STRING;
+        case BOOLEAN -> Property.Datatype.TYPE_BOOLEAN;
+        case INTEGER -> Property.Datatype.TYPE_INTEGER;
+        case NUMERIC -> Property.Datatype.TYPE_NUMERIC;
+        case DATE -> Property.Datatype.TYPE_DATE;
+        case TIME -> Property.Datatype.TYPE_TIME;
+        case TIMESTAMP -> Property.Datatype.TYPE_TIMESTAMP;
         };
     }
 
@@ -481,7 +507,7 @@ public class RuntimeBinder {
             // the message names what there is: the standard aggregators and the ones given
             List<String> known = new ArrayList<>();
             for (AggregatorDef.Standard standard : AggregatorDef.Standard.values()) {
-                known.add(standard.name().toLowerCase(java.util.Locale.ROOT));
+                known.add(standard.name().toLowerCase(Locale.ROOT));
             }
             known.addAll(customAggregators.keySet());
             throw new IllegalStateException("The catalog uses the aggregator " + def.name()
@@ -494,9 +520,9 @@ public class RuntimeBinder {
      * The caption of an element and the captions it carries per locale. The engine looks the latter
      * up as {@code caption.<locale>}, so that is where they go.
      */
-    private static void caption(org.eclipse.daanse.olap.metadata.model.LocalizedText text,
-            java.util.function.Consumer<String> plain,
-            java.util.function.BiConsumer<String, Object> localized) {
+    private static void caption(LocalizedText text,
+            Consumer<String> plain,
+            BiConsumer<String, Object> localized) {
         if (text == null) {
             return;
         }
@@ -511,9 +537,9 @@ public class RuntimeBinder {
      * What a definition says about an element beyond its name and its captions: every annotation the
      * catalog declared reaches the element, so a client reads it as metadata.
      */
-    private static void annotations(org.eclipse.daanse.olap.metadata.model.ElementInfo info,
-            java.util.function.BiConsumer<String, Object> meta) {
-        for (org.eclipse.daanse.olap.metadata.model.MetaItem item : info.meta()) {
+    private static void annotations(ElementInfo info,
+            BiConsumer<String, Object> meta) {
+        for (MetaItem item : info.meta()) {
             meta.accept(item.key(), item.value());
         }
     }
@@ -522,8 +548,8 @@ public class RuntimeBinder {
      * The formatter a level gave one of its properties: a function is used as it is, a class name goes to
      * {@link #propertyFormatterNamed}.
      */
-    private org.eclipse.daanse.olap.api.formatter.MemberPropertyFormatter propertyFormatter(
-            org.eclipse.daanse.olap.metadata.model.MemberPropertyDef def) {
+    private MemberPropertyFormatter propertyFormatter(
+            MemberPropertyDef def) {
         if (def.formatter() instanceof FormatterSpec.ByInstance byInstance) {
             return (member, property, value) -> byInstance.formatter().apply(value);
         }
@@ -537,20 +563,20 @@ public class RuntimeBinder {
      * The cell formatter a measure names by its class. This runtime looks none up and refuses it rather than
      * passing it over; a source family that loads classes answers it.
      */
-    protected org.eclipse.daanse.olap.api.formatter.CellFormatter cellFormatterNamed(String className,
+    protected CellFormatter cellFormatterNamed(String className,
             String measureName) {
         throw new UnsupportedOperationException("The provider runtime looks up no formatter by name: " + className);
     }
 
     /** The member formatter a level names by its class; refused here, as {@link #cellFormatterNamed}. */
-    protected org.eclipse.daanse.olap.api.formatter.MemberFormatter memberFormatterNamed(String className,
+    protected MemberFormatter memberFormatterNamed(String className,
             String levelName) {
         throw new UnsupportedOperationException("The provider runtime looks up no formatter by name: " + className
                 + " on level " + levelName);
     }
 
     /** The formatter a property names by its class; refused here, as {@link #cellFormatterNamed}. */
-    protected org.eclipse.daanse.olap.api.formatter.MemberPropertyFormatter propertyFormatterNamed(String className,
+    protected MemberPropertyFormatter propertyFormatterNamed(String className,
             String propertyName) {
         throw new UnsupportedOperationException("The provider runtime looks up no formatter by name: " + className
                 + " on property " + propertyName);
@@ -573,8 +599,8 @@ public class RuntimeBinder {
     public void compile(RuntimeCatalog catalog, Connection connection) {
         for (NamedSetDef set : catalogDef.namedSets()) {
             try {
-                org.eclipse.daanse.olap.api.element.NamedSet bound =
-                        org.eclipse.daanse.olap.element.CatalogNamedSet.of(connection, set.name(), set.formula());
+                NamedSet bound =
+                        CatalogNamedSet.of(connection, set.name(), set.formula());
                 describe(bound, set);
                 catalog.namedSet(bound);
             } catch (RuntimeException e) {
@@ -613,7 +639,7 @@ public class RuntimeBinder {
     public void bindRoles(RuntimeCatalog catalog, boolean invalidMembersPassOver) {
         this.invalidMembersPassOver = invalidMembersPassOver;
         // the roles are bound by the binder every art shares (common), not by provider code of their own
-        org.eclipse.daanse.olap.access.RoleBinder binder = new org.eclipse.daanse.olap.access.RoleBinder(catalog,
+        RoleBinder binder = new RoleBinder(catalog,
                 invalidMembersPassOver);
         for (RoleDef roleDef : catalogDef.roles()) {
             catalog.role(roleDef.name(), binder.bind(roleDef));
@@ -625,18 +651,18 @@ public class RuntimeBinder {
 
     /** A role that is not part of the description, for an {@code AccessSource}. */
     public Role role(RuntimeCatalog catalog, RoleDef roleDef) {
-        return new org.eclipse.daanse.olap.access.RoleBinder(catalog, invalidMembersPassOver).bind(roleDef);
+        return new RoleBinder(catalog, invalidMembersPassOver).bind(roleDef);
     }
 
     protected void compileCube(RuntimeCube cube, CubeDef def, Connection connection) {
         // a parent that is not there fails the start; written into the MDX, the missing step would be taken for a
         // calculated member of its own and the message would speak of that
-        org.eclipse.daanse.olap.api.catalog.CatalogReader parents = cube.getCatalogReader(null);
+        CatalogReader parents = cube.getCatalogReader(null);
         for (CalculatedMemberDef member : def.calculatedMembers()) {
             if (member.parent() != null && !member.parent().isBlank()
-                    && parents.getMemberByUniqueName(org.eclipse.daanse.olap.common.Util.parseIdentifier(member.parent()),
+                    && parents.getMemberByUniqueName(Util.parseIdentifier(member.parent()),
                             false) == null) {
-                throw new org.eclipse.daanse.olap.api.exception.OlapRuntimeException("Cannot find a parent with name '" + member.parent()
+                throw new OlapRuntimeException("Cannot find a parent with name '" + member.parent()
                         + "' for calculated member '" + member.name() + "' in cube '" + cube.getName() + "'");
             }
             // a parent in another hierarchy than the one the member is defined for fails the start too; written into
@@ -644,11 +670,11 @@ public class RuntimeBinder {
             // asked
             if (member.parent() != null && !member.parent().isBlank() && member.hierarchy() != null
                     && !member.hierarchy().isBlank()) {
-                org.eclipse.daanse.olap.api.element.Member parent = parents.getMemberByUniqueName(
-                        org.eclipse.daanse.olap.common.Util.parseIdentifier(member.parent()), false);
-                org.eclipse.daanse.olap.api.element.Hierarchy defined = hierarchyNamed(cube, member.hierarchy());
+                Member parent = parents.getMemberByUniqueName(
+                        Util.parseIdentifier(member.parent()), false);
+                Hierarchy defined = hierarchyNamed(cube, member.hierarchy());
                 if (defined != null && !defined.equals(parent.getHierarchy())) {
-                    throw new org.eclipse.daanse.olap.api.exception.OlapRuntimeException("The calculated member '"
+                    throw new OlapRuntimeException("The calculated member '"
                             + member.name() + "' in cube '" + cube.getName() + "' is defined for hierarchy '"
                             + defined.getUniqueName() + "' but its parent member is not part of that hierarchy");
                 }
@@ -675,7 +701,7 @@ public class RuntimeBinder {
         Set<String> measureNames = new LinkedHashSet<>(def.measureNames());
         def.calculatedMembers().stream().filter(m -> "[Measures]".equalsIgnoreCase(m.hierarchy().trim()))
                 .forEach(m -> measureNames.add(m.name()));
-        java.util.Map<String, KPIImpl> kpisByName = new java.util.LinkedHashMap<>();
+        Map<String, KPIImpl> kpisByName = new LinkedHashMap<>();
         for (KpiDef kpiDef : def.kpis()) {
             KPIImpl kpi = new KPIImpl();
             kpi.setName(kpiDef.name());
@@ -713,7 +739,7 @@ public class RuntimeBinder {
                 query.resolve();
             } catch (RuntimeException e) {
                 // naming the cube, with the cause and the MDX after it
-                throw new org.eclipse.daanse.olap.api.exception.OlapRuntimeException("Named set in cube '"
+                throw new OlapRuntimeException("Named set in cube '"
                         + cube.getName() + "' has bad formula: " + e.getMessage() + "\n" + mdx, e);
             }
             for (Formula formula : query.getFormulas()) {
@@ -734,14 +760,14 @@ public class RuntimeBinder {
         }
         bindCatalogSets(cube, def, connection);
         if (def instanceof PhysicalCubeDef physical) {
-            org.eclipse.daanse.olap.api.catalog.CatalogReader reader = cube.getCatalogReader(null);
-            for (org.eclipse.daanse.olap.metadata.model.ActionDef action : physical.actions()) {
-                if (action instanceof org.eclipse.daanse.olap.metadata.model.ActionDef.DrillThrough drill) {
-                    List<org.eclipse.daanse.olap.api.element.OlapElement> elements = new ArrayList<>();
+            CatalogReader reader = cube.getCatalogReader(null);
+            for (ActionDef action : physical.actions()) {
+                if (action instanceof ActionDef.DrillThrough drill) {
+                    List<OlapElement> elements = new ArrayList<>();
                     for (String mdx : drill.returns()) {
-                        org.eclipse.daanse.olap.api.element.OlapElement element = reader.lookupCompound(cube,
-                                org.eclipse.daanse.olap.common.Util.parseIdentifier(mdx), false,
-                                org.eclipse.daanse.olap.api.DataType.UNKNOWN);
+                        OlapElement element = reader.lookupCompound(cube,
+                                Util.parseIdentifier(mdx), false,
+                                DataType.UNKNOWN);
                         if (element == null) {
                             throw new IllegalStateException("The drill-through action " + drill.name() + " of cube "
                                     + cube.getName() + " returns " + mdx + ", which the cube does not have");
@@ -754,7 +780,7 @@ public class RuntimeBinder {
                 }
             }
         }
-        for (org.eclipse.daanse.olap.api.element.Hierarchy hierarchy : cube.getHierarchies()) {
+        for (Hierarchy hierarchy : cube.getHierarchies()) {
             if (hierarchy instanceof RuntimeHierarchy ph && ph.binding() instanceof HierarchyDef hd
                     && hd.defaultMember() != null) {
                 Member member;
@@ -771,7 +797,7 @@ public class RuntimeBinder {
         // A default measure that is a formula exists only now: the stored measures were looked at while
         // binding, the calculated ones are found here (a calculated default measure acts).
         String defaultMeasure = def.defaultMeasure();
-        org.eclipse.daanse.olap.api.element.Hierarchy measures = cube.getHierarchies().get(0);
+        Hierarchy measures = cube.getHierarchies().get(0);
         if (defaultMeasure != null && measures instanceof RuntimeHierarchy mh
                 && (mh.getDefaultMember() == null || !mh.getDefaultMember().getName().equalsIgnoreCase(defaultMeasure))) {
             cube.getCatalogReader(null).getCalculatedMembers(measures).stream()
@@ -821,10 +847,10 @@ public class RuntimeBinder {
      * together.
      */
     private static void oneGroupOnly(RuntimeCube cube,
-            org.eclipse.daanse.olap.metadata.model.ActionDef.DrillThrough drill,
-            List<org.eclipse.daanse.olap.api.element.OlapElement> elements) {
-        java.util.Set<String> groups = new java.util.LinkedHashSet<>();
-        for (org.eclipse.daanse.olap.api.element.OlapElement element : elements) {
+            ActionDef.DrillThrough drill,
+            List<OlapElement> elements) {
+        Set<String> groups = new LinkedHashSet<>();
+        for (OlapElement element : elements) {
             if (element instanceof RuntimeMeasure measure) {
                 measure.measureGroup().ifPresent(groups::add);
             }
@@ -838,7 +864,7 @@ public class RuntimeBinder {
 
     /** Gives a named set of the cube the folder and the texts of its description. */
     private static void describe(Formula formula, CubeDef def) {
-        if (!(formula.getNamedSet() instanceof org.eclipse.daanse.olap.element.SetBase set)) {
+        if (!(formula.getNamedSet() instanceof SetBase set)) {
             return;
         }
         for (NamedSetDef setDef : def.namedSets()) {
@@ -854,21 +880,21 @@ public class RuntimeBinder {
      * default is resolved in the shared hierarchy and carried over to each use.
      */
     private static Member defaultMemberOf(RuntimeCube cube, RuntimeHierarchy hierarchy, String path) {
-        java.util.List<org.eclipse.daanse.olap.api.query.Segment> segments = org.eclipse.daanse.olap.common.Util.parseIdentifier(path);
-        org.eclipse.daanse.olap.api.catalog.CatalogReader reader = cube.getCatalogReader(null);
+        List<Segment> segments = Util.parseIdentifier(path);
+        CatalogReader reader = cube.getCatalogReader(null);
         // first among the hierarchy's own members: an unqualified name ([USA]) is one of this hierarchy's, not the
         // first USA of the cube
-        Member own = reader.getMemberByUniqueName(org.eclipse.daanse.olap.common.Util.parseIdentifier(
-                hierarchy.getUniqueName() + "." + org.eclipse.daanse.olap.common.Util.quoteMdxIdentifier(segments)), false);
+        Member own = reader.getMemberByUniqueName(Util.parseIdentifier(
+                hierarchy.getUniqueName() + "." + Util.quoteMdxIdentifier(segments)), false);
         if (own != null && own.getHierarchy() == hierarchy) {
             return own;
         }
         String usage = hierarchy.getDimension().getName();
-        if (segments.size() > 1 && segments.get(0) instanceof org.eclipse.daanse.olap.api.query.NameSegment first
+        if (segments.size() > 1 && segments.get(0) instanceof NameSegment first
                 && !first.getName().equalsIgnoreCase(usage)) {
-            String inThisUse = org.eclipse.daanse.olap.common.Util.quoteMdxIdentifier(usage) + "."
-                    + org.eclipse.daanse.olap.common.Util.quoteMdxIdentifier(segments.subList(1, segments.size()));
-            Member member = reader.getMemberByUniqueName(org.eclipse.daanse.olap.common.Util.parseIdentifier(inThisUse), false);
+            String inThisUse = Util.quoteMdxIdentifier(usage) + "."
+                    + Util.quoteMdxIdentifier(segments.subList(1, segments.size()));
+            Member member = reader.getMemberByUniqueName(Util.parseIdentifier(inThisUse), false);
             if (member != null) {
                 return ownMember(reader, hierarchy, member);
             }
@@ -882,12 +908,12 @@ public class RuntimeBinder {
      * place there; as the default of the virtual cube it would take the place of a different hierarchy in
      * every cell, and a measure of one base cube would lose its filter on its own hierarchy.
      */
-    private static Member ownMember(org.eclipse.daanse.olap.api.catalog.CatalogReader reader, RuntimeHierarchy hierarchy,
+    private static Member ownMember(CatalogReader reader, RuntimeHierarchy hierarchy,
             Member found) {
         if (found == null || found.getHierarchy() == hierarchy) {
             return found;
         }
-        org.eclipse.daanse.olap.api.element.Level level = hierarchy.getLevels().get(found.getLevel().getDepth());
+        Level level = hierarchy.getLevels().get(found.getLevel().getDepth());
         for (Member member : reader.getLevelMembers(level, false)) {
             if (member.getUniqueName().equals(found.getUniqueName())) {
                 return member;
@@ -897,8 +923,8 @@ public class RuntimeBinder {
     }
 
     /** The same for a set of the catalog, once bound. */
-    private static void describe(org.eclipse.daanse.olap.api.element.NamedSet bound, NamedSetDef setDef) {
-        if (!(bound instanceof org.eclipse.daanse.olap.element.SetBase set)) {
+    private static void describe(NamedSet bound, NamedSetDef setDef) {
+        if (!(bound instanceof SetBase set)) {
             return;
         }
         set.setDisplayFolder(text(setDef.displayFolder(), null));
@@ -910,9 +936,9 @@ public class RuntimeBinder {
         }
         // the annotations the set declares, as every other element carries them
         if (!setDef.info().meta().isEmpty()) {
-            java.util.Map<String, Object> meta = new java.util.LinkedHashMap<>();
+            Map<String, Object> meta = new LinkedHashMap<>();
             annotations(setDef.info(), meta::put);
-            set.setMetadata(new org.eclipse.daanse.olap.element.OlapMetaDataBase(meta));
+            set.setMetadata(new OlapMetaDataBase(meta));
         }
     }
 
@@ -995,27 +1021,27 @@ public class RuntimeBinder {
      * and is not read as quoted expression text ({@code 'an ''apos'' in apos'}).
      */
     private static String formula(String text) {
-        return org.eclipse.daanse.olap.common.Util.singleQuoteString(text);
+        return Util.singleQuoteString(text);
     }
 
     /**
      * The hierarchy of a cube a calculated member names: {@code [Dim].[Hier]}, or {@code [Dim]} for the dimension's
      * hierarchy of the same name (else its first); null when the cube has none of that name.
      */
-    private static org.eclipse.daanse.olap.api.element.Hierarchy hierarchyNamed(RuntimeCube cube, String name) {
-        List<String> names = org.eclipse.daanse.olap.common.Util.parseIdentifier(name).stream()
-                .map(segment -> segment instanceof org.eclipse.daanse.olap.api.query.NameSegment n ? n.getName() : null)
+    private static Hierarchy hierarchyNamed(RuntimeCube cube, String name) {
+        List<String> names = Util.parseIdentifier(name).stream()
+                .map(segment -> segment instanceof NameSegment n ? n.getName() : null)
                 .toList();
         if (names.isEmpty() || names.size() > 2 || names.contains(null)) {
             return null;
         }
-        org.eclipse.daanse.olap.api.element.Hierarchy first = null;
-        for (org.eclipse.daanse.olap.api.element.Hierarchy hierarchy : cube.getHierarchies()) {
-            if (!org.eclipse.daanse.olap.common.Util.equalName(hierarchy.getDimension().getName(), names.get(0))) {
+        Hierarchy first = null;
+        for (Hierarchy hierarchy : cube.getHierarchies()) {
+            if (!Util.equalName(hierarchy.getDimension().getName(), names.get(0))) {
                 continue;
             }
             String wanted = names.size() == 2 ? names.get(1) : names.get(0);
-            if (org.eclipse.daanse.olap.common.Util.equalName(hierarchy.getName(), wanted)) {
+            if (Util.equalName(hierarchy.getName(), wanted)) {
                 return hierarchy;
             }
             if (first == null) {
@@ -1065,11 +1091,11 @@ public class RuntimeBinder {
      * over itself, and those they name in turn.
      */
     private static List<CalculatedMemberDef> borrowedMembers(VirtualCubeDef virtual) {
-        Set<String> known = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        Set<String> known = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         known.addAll(virtual.measureNames());
         virtual.calculatedMembers().forEach(m -> known.add(m.name()));
-        java.util.Map<String, CalculatedMemberDef> candidates = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (org.eclipse.daanse.olap.metadata.model.CubeUsageDef usage : virtual.cubes()) {
+        Map<String, CalculatedMemberDef> candidates = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (CubeUsageDef usage : virtual.cubes()) {
             for (CalculatedMemberDef member : usage.cube().calculatedMembers()) {
                 if ("[Measures]".equalsIgnoreCase(member.hierarchy().trim()) && !known.contains(member.name())) {
                     candidates.putIfAbsent(member.name(), member);
@@ -1077,11 +1103,11 @@ public class RuntimeBinder {
             }
         }
         List<CalculatedMemberDef> borrowed = new ArrayList<>();
-        java.util.Deque<String> formulas = new java.util.ArrayDeque<>();
+        Deque<String> formulas = new ArrayDeque<>();
         virtual.calculatedMembers().forEach(m -> formulas.add(m.formula()));
         while (!formulas.isEmpty() && !candidates.isEmpty()) {
             String formula = formulas.pop();
-            for (java.util.Iterator<CalculatedMemberDef> it = candidates.values().iterator(); it.hasNext(); ) {
+            for (Iterator<CalculatedMemberDef> it = candidates.values().iterator(); it.hasNext(); ) {
                 CalculatedMemberDef candidate = it.next();
                 if (namesMeasure(formula, candidate.name())) {
                     it.remove();
@@ -1095,9 +1121,9 @@ public class RuntimeBinder {
 
     /** Whether a formula names the measure, as {@code [Measures].[name]} in any case and spacing. */
     private static boolean namesMeasure(String formula, String name) {
-        return java.util.regex.Pattern.compile("\\[Measures\\]\\s*\\.\\s*\\["
-                + java.util.regex.Pattern.quote(name.replace("]", "]]")) + "\\]",
-                java.util.regex.Pattern.CASE_INSENSITIVE).matcher(formula).find();
+        return Pattern.compile("\\[Measures\\]\\s*\\.\\s*\\["
+                + Pattern.quote(name.replace("]", "]]")) + "\\]",
+                Pattern.CASE_INSENSITIVE).matcher(formula).find();
     }
 
     private static String quote(String name) {

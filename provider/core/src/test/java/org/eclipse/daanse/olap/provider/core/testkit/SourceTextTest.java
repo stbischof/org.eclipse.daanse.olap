@@ -18,6 +18,7 @@ import java.util.List;
 import org.eclipse.daanse.olap.provider.api.spi.CellFilter;
 import org.eclipse.daanse.olap.provider.api.spi.HierarchyRef;
 import org.eclipse.daanse.olap.provider.api.spi.LevelRef;
+import org.eclipse.daanse.olap.provider.api.spi.MemberRef;
 import org.junit.jupiter.api.Test;
 
 /** Every form a filter takes has a short text, so that a call contract reads as one line. */
@@ -41,7 +42,7 @@ class SourceTextTest {
 
     @Test
     void theIncludingAndTheExcludingFormAreToldApart() {
-        List<org.eclipse.daanse.olap.provider.api.spi.MemberRef> berlin = List.of(CITY.member("DE", "Berlin"));
+        List<MemberRef> berlin = List.of(CITY.member("DE", "Berlin"));
 
         assertThat(SourceText.of(new CellFilter.In(STORE, berlin))).isEqualTo("[Store].[Geo] in [DE.Berlin]");
         assertThat(SourceText.of(new CellFilter.NotIn(STORE, berlin))).isEqualTo("[Store].[Geo] not in [DE.Berlin]");

@@ -14,6 +14,7 @@ package org.eclipse.daanse.olap.function.def;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -25,9 +26,13 @@ import org.eclipse.daanse.olap.api.function.FunctionResolver;
 import org.eclipse.daanse.olap.function.def.crossjoin.StarCrossJoinResolver;
 import org.eclipse.daanse.olap.function.def.member.members.NonFunctionMembersResolver;
 import org.eclipse.daanse.olap.function.def.operators.multiply.MultiplyResolver;
+import org.eclipse.daanse.olap.function.def.set.level.AllMembersFunDef;
 import org.eclipse.daanse.olap.function.def.set.level.LevelMembersCalc;
 import org.eclipse.daanse.olap.function.def.set.level.LevelMembersFunDef;
 import org.eclipse.daanse.olap.function.def.set.level.LevelMembersResolver;
+import org.eclipse.daanse.olap.function.def.set.members.MembersCalc;
+import org.eclipse.daanse.olap.function.def.set.members.MembersFunDef;
+import org.eclipse.daanse.olap.function.def.set.members.MembersResolver;
 import org.eclipse.daanse.olap.function.def.vba.round.RoundFunDef;
 import org.junit.jupiter.api.Test;
 
@@ -75,7 +80,7 @@ class FunctionGroupTest {
     @Test
     void theMembersOfALevelAndOfAHierarchyAreNavigationWhateverTheOrder() {
         FunctionResolver ofALevel = new LevelMembersResolver();
-        FunctionResolver ofAHierarchy = new org.eclipse.daanse.olap.function.def.set.members.MembersResolver();
+        FunctionResolver ofAHierarchy = new MembersResolver();
         FunctionResolver ofADimension = new NonFunctionMembersResolver();
         List<FunctionResolver> resolvers = List.of(ofALevel, ofAHierarchy, ofADimension);
         for (List<FunctionResolver> order : List.of(resolvers, resolvers.reversed())) {
@@ -88,13 +93,13 @@ class FunctionGroupTest {
             }
         }
         for (Class<?> definition : List.of(LevelMembersFunDef.class, LevelMembersCalc.class,
-                org.eclipse.daanse.olap.function.def.set.members.MembersFunDef.class,
-                org.eclipse.daanse.olap.function.def.set.members.MembersCalc.class)) {
+                MembersFunDef.class,
+                MembersCalc.class)) {
             assertThat(FunctionGroup.of(definition)).as("a call defined by %s", definition.getName())
                     .contains(FunctionGroup.NAVIGATION);
         }
 
-        assertThat(FunctionGroup.of(org.eclipse.daanse.olap.function.def.set.level.AllMembersFunDef.class))
+        assertThat(FunctionGroup.of(AllMembersFunDef.class))
                 .as("<Level>.AllMembers").contains(FunctionGroup.SET);
         assertThat(FunctionGroup.of(org.eclipse.daanse.olap.function.def.set.hierarchy.AllMembersFunDef.class))
                 .as("<Hierarchy>.AllMembers").contains(FunctionGroup.SET);
@@ -113,7 +118,7 @@ class FunctionGroupTest {
         List<String> names;
         try (Stream<Path> walked = Files.walk(def)) {
             names = walked.filter(p -> p.toString().endsWith(".java"))
-                    .map(p -> def.relativize(p).toString().replace(java.io.File.separatorChar, '.')).toList();
+                    .map(p -> def.relativize(p).toString().replace(File.separatorChar, '.')).toList();
         }
         for (FunctionGroup group : FunctionGroup.values()) {
             for (String taken : group.taken()) {

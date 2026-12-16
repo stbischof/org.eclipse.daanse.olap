@@ -13,6 +13,10 @@
 */
 package org.eclipse.daanse.olap.api.cache;
 
+import java.util.List;
+
+import org.eclipse.daanse.olap.api.element.Catalog;
+
 public interface CatalogCache {
 
     void clear();
@@ -26,8 +30,8 @@ public interface CatalogCache {
      * catalogs must override this, or priming and event fan-out silently
      * see nothing.
      */
-    default java.util.List<? extends org.eclipse.daanse.olap.api.element.Catalog> getCachedCatalogs() {
-        return java.util.List.of();
+    default List<? extends Catalog> getCachedCatalogs() {
+        return List.of();
     }
 
 }

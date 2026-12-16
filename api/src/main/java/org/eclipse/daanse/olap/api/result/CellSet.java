@@ -15,6 +15,8 @@ package org.eclipse.daanse.olap.api.result;
 
 import java.util.List;
 
+import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.execution.Statement;
 
 public interface CellSet {
@@ -26,8 +28,8 @@ public interface CellSet {
     CellSetAxis getFilterAxis();
 
     /** The member the slicer decides for a hierarchy on no axis; see {@link Result#slicerMember}. */
-    default org.eclipse.daanse.olap.api.element.Member slicerMember(
-            org.eclipse.daanse.olap.api.element.Hierarchy hierarchy) {
+    default Member slicerMember(
+            Hierarchy hierarchy) {
         return hierarchy.getDefaultMember();
     }
 

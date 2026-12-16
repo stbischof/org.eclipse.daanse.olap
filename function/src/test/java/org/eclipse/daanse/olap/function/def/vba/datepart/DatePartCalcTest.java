@@ -22,6 +22,7 @@ import java.util.Calendar;
 import java.util.stream.Stream;
 
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
+import org.eclipse.daanse.olap.api.type.NumericType;
 import org.eclipse.daanse.olap.api.calc.DateTimeCalc;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
@@ -50,7 +51,7 @@ class DatePartCalcTest {
         firstDayOfWeekCalc = mock(IntegerCalc.class);
         firstWeekOfYearCalc = mock(IntegerCalc.class);
         evaluator = mock(Evaluator.class);
-        datePartCalc = new DatePartCalc(org.eclipse.daanse.olap.api.type.NumericType.INSTANCE, stringCalc, dateTimeCalc,
+        datePartCalc = new DatePartCalc(NumericType.INSTANCE, stringCalc, dateTimeCalc,
                 firstDayOfWeekCalc, firstWeekOfYearCalc);
 
         // Set up test date: March 15, 2024 14:30:45 (Friday)
@@ -178,7 +179,7 @@ class DatePartCalcTest {
     @Test
     @DisplayName("Should preserve type information")
     void shouldPreserveTypeInformation() {
-        assertThat(datePartCalc.getType()).isEqualTo(org.eclipse.daanse.olap.api.type.NumericType.INSTANCE);
+        assertThat(datePartCalc.getType()).isEqualTo(NumericType.INSTANCE);
     }
 
     @Test

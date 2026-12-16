@@ -15,13 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
-import org.eclipse.daanse.olap.metadata.model.ElementInfo;
-import org.eclipse.daanse.olap.metadata.model.FormatterSpec;
-import org.eclipse.daanse.olap.metadata.model.HideMember;
-import org.eclipse.daanse.olap.metadata.model.LevelDef;
-import org.eclipse.daanse.olap.metadata.model.LevelKind;
-import org.eclipse.daanse.olap.metadata.model.MemberPropertyDef;
-import org.eclipse.daanse.olap.metadata.model.ValueKind;
+import org.eclipse.daanse.olap.metadata.model.*;
+import org.eclipse.daanse.olap.metadata.relational.ColumnDef;
+import org.eclipse.daanse.olap.metadata.relational.LevelColumns;
 
 public final class LevelBuilder extends ElementBuilder<LevelBuilder> {
 
@@ -92,9 +88,9 @@ public final class LevelBuilder extends ElementBuilder<LevelBuilder> {
      */
     public LevelBuilder property(String propertyName, ValueKind propertyKind, String caption, String description) {
         properties.add(new MemberPropertyDef(propertyName, propertyKind,
-                new ElementInfo(caption == null ? null : org.eclipse.daanse.olap.metadata.model.LocalizedText.of(caption),
-                        description == null ? null : org.eclipse.daanse.olap.metadata.model.LocalizedText.of(description),
-                        true, java.util.List.of()),
+                new ElementInfo(caption == null ? null : LocalizedText.of(caption),
+                        description == null ? null : LocalizedText.of(description),
+                        true, List.of()),
                 null));
         return this;
     }
@@ -138,24 +134,24 @@ public final class LevelBuilder extends ElementBuilder<LevelBuilder> {
         return this;
     }
 
-    private org.eclipse.daanse.olap.metadata.relational.LevelColumns columns;
+    private LevelColumns columns;
 
     /** A property every member carries, read from a column. */
     public LevelBuilder property(String propertyName, ValueKind propertyKind,
-            org.eclipse.daanse.olap.metadata.relational.ColumnDef column) {
+            ColumnDef column) {
         properties.add(new MemberPropertyDef(propertyName, propertyKind, ElementInfo.DEFAULT, null, column));
         return this;
     }
 
     /** A property read from a column and shown through a formatter named by class, as a catalog file names both. */
     public LevelBuilder propertyFormattedBy(String propertyName, ValueKind propertyKind,
-            org.eclipse.daanse.olap.metadata.relational.ColumnDef column, String formatterName) {
+            ColumnDef column, String formatterName) {
         return propertyFormattedBy(propertyName, propertyKind, column, formatterName, null);
     }
 
     /** As {@link #propertyFormattedBy(String, ValueKind, org.eclipse.daanse.olap.metadata.relational.ColumnDef, String)}, with a description (or {@code null}). */
     public LevelBuilder propertyFormattedBy(String propertyName, ValueKind propertyKind,
-            org.eclipse.daanse.olap.metadata.relational.ColumnDef column, String formatterName, String description) {
+            ColumnDef column, String formatterName, String description) {
         properties.add(new MemberPropertyDef(propertyName, propertyKind, described(description),
                 formatterName == null ? null : new FormatterSpec.ByName(formatterName), column));
         return this;
@@ -164,8 +160,8 @@ public final class LevelBuilder extends ElementBuilder<LevelBuilder> {
     /** The info of a property that shows its name and says what it is, if anything. */
     private static ElementInfo described(String description) {
         return description == null ? ElementInfo.DEFAULT
-                : new ElementInfo(null, org.eclipse.daanse.olap.metadata.model.LocalizedText.of(description), true,
-                        java.util.List.of());
+                : new ElementInfo(null, LocalizedText.of(description), true,
+                        List.of());
     }
 
     /**
@@ -173,26 +169,26 @@ public final class LevelBuilder extends ElementBuilder<LevelBuilder> {
      * through a formatter named by class where one is given.
      */
     public LevelBuilder propertyDependingOnLevelValue(String propertyName, ValueKind propertyKind,
-            org.eclipse.daanse.olap.metadata.relational.ColumnDef column, String formatterName) {
+            ColumnDef column, String formatterName) {
         return propertyDependingOnLevelValue(propertyName, propertyKind, column, formatterName, null);
     }
 
     /** As {@link #propertyDependingOnLevelValue(String, ValueKind, org.eclipse.daanse.olap.metadata.relational.ColumnDef, String)}, with a description. */
     public LevelBuilder propertyDependingOnLevelValue(String propertyName, ValueKind propertyKind,
-            org.eclipse.daanse.olap.metadata.relational.ColumnDef column, String formatterName, String description) {
+            ColumnDef column, String formatterName, String description) {
         properties.add(new MemberPropertyDef(propertyName, propertyKind, described(description),
                 formatterName == null ? null : new FormatterSpec.ByName(formatterName), column, true));
         return this;
     }
 
     /** The column the members' keys are read from. */
-    public LevelBuilder column(org.eclipse.daanse.olap.metadata.relational.ColumnDef key) {
-        this.columns = org.eclipse.daanse.olap.metadata.relational.LevelColumns.of(key);
+    public LevelBuilder column(ColumnDef key) {
+        this.columns = LevelColumns.of(key);
         return this;
     }
 
     /** The columns the members are read from: key, name, caption, order. */
-    public LevelBuilder columns(org.eclipse.daanse.olap.metadata.relational.LevelColumns columns) {
+    public LevelBuilder columns(LevelColumns columns) {
         this.columns = columns;
         return this;
     }

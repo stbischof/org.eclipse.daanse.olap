@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.eclipse.daanse.olap.api.action.Action;
+import org.eclipse.daanse.olap.api.action.DrillThroughAction;
 import org.eclipse.daanse.olap.api.action.ReportAction;
 import org.eclipse.daanse.olap.api.action.UrlAction;
 import org.eclipse.daanse.olap.xmla.connector.multidimensional.MdSchemaDiscover;
@@ -60,11 +61,11 @@ public class MdschemaActionsProvider implements RowsetProvider<ContextListSupply
     }
 
     @Reference(cardinality = ReferenceCardinality.MULTIPLE, policy = ReferencePolicy.DYNAMIC)
-    void bindDrillThroughAction(org.eclipse.daanse.olap.api.action.DrillThroughAction action) {
+    void bindDrillThroughAction(DrillThroughAction action) {
         actions.add(action);
     }
 
-    void unbindDrillThroughAction(org.eclipse.daanse.olap.api.action.DrillThroughAction action) {
+    void unbindDrillThroughAction(DrillThroughAction action) {
         actions.remove(action);
     }
 

@@ -30,6 +30,7 @@
 package org.eclipse.daanse.olap.key;
 
 import java.io.Serializable;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.function.IntConsumer;
 
@@ -1412,7 +1413,7 @@ public interface BitKey
 
         @Override
 		public long[] toLongArray() {
-            return java.util.Arrays.copyOf(bits, effectiveSize());
+            return Arrays.copyOf(bits, effectiveSize());
         }
 
 

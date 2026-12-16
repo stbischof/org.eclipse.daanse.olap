@@ -11,7 +11,6 @@
  */
 package org.eclipse.daanse.olap.testkit.function;
 
-import org.eclipse.daanse.olap.testkit.function.FunctionContract;
 import org.eclipse.daanse.olap.function.def.vba.abs.AbsContract;
 import org.eclipse.daanse.olap.function.def.set.addcalculatedmembers.AddCalculatedMembersContract;
 import org.eclipse.daanse.olap.function.def.set.hierarchy.AllMembersContract;

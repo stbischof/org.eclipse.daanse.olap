@@ -13,22 +13,16 @@
  */
 package org.eclipse.daanse.olap.xmla.connector.execute;
 
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
 
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.PseudoLeafMember;
 import org.eclipse.daanse.olap.api.execution.Statement;
@@ -43,8 +37,10 @@ import org.eclipse.daanse.olap.api.result.IDaanseOlap4jProperty;
 import org.eclipse.daanse.olap.api.result.Position;
 import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.exceptions.CurrentMemberWithCompoundSlicerException;
 import org.eclipse.daanse.xmla.api.OptimizeResponse;
 import org.eclipse.daanse.xmla.model.io.ElementNames;
+import org.eclipse.daanse.xmla.model.io.NormalisedAxes;
 import org.eclipse.daanse.xmla.model.io.ValueInfo;
 import org.eclipse.daanse.xmla.model.mddataset.Axes;
 import org.eclipse.daanse.xmla.model.mddataset.AxesInfo;
@@ -64,6 +60,7 @@ import org.eclipse.daanse.xmla.model.mddataset.MdDatasetFactory;
 import org.eclipse.daanse.xmla.model.mddataset.MemberType;
 import org.eclipse.daanse.xmla.model.mddataset.OlapInfo;
 import org.eclipse.daanse.xmla.model.mddataset.OlapInfoCube;
+import org.eclipse.daanse.xmla.model.mddataset.SetType;
 import org.eclipse.daanse.xmla.model.mddataset.TupleType;
 import org.eclipse.daanse.xmla.model.mddataset.TuplesType;
 import org.slf4j.Logger;
@@ -94,7 +91,7 @@ public final class CellSetToMdDataset {
      * minute and correct the other fifty-nine seconds, which is what makes it hard
      * to see.
      */
-    private static final java.time.format.DateTimeFormatter XSD_DATE_TIME = java.time.format.DateTimeFormatter
+    private static final DateTimeFormatter XSD_DATE_TIME = DateTimeFormatter
             .ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
     public static final String SLICER_AXIS = "SlicerAxis";
@@ -187,7 +184,7 @@ public final class CellSetToMdDataset {
         // same cube timestamps from both. Formatted without a trailing Z or fractional
         // digits, as SSAS writes it.
         String startOfToday = XSD_DATE_TIME
-                .format(java.time.LocalDate.now(java.time.ZoneOffset.UTC).atStartOfDay());
+                .format(LocalDate.now(ZoneOffset.UTC).atStartOfDay());
         infoCube.setLastDataUpdate(startOfToday);
         infoCube.setLastSchemaUpdate(startOfToday);
         CubeInfo cubeInfo = FACTORY.createCubeInfo();
@@ -329,11 +326,11 @@ public final class CellSetToMdDataset {
      */
     private static void normalise(Axes axes) {
         for (Axis axis : axes.getAxis()) {
-            List<org.eclipse.daanse.xmla.model.mddataset.SetType> sets = axis.getSetType();
+            List<SetType> sets = axis.getSetType();
             for (int index = 0; index < sets.size(); index++) {
                 if (sets.get(index) instanceof TuplesType tuples && !tuples.getTuple().isEmpty()
                         && tuples.getTuple().getFirst().getMember().size() > 1) {
-                    sets.set(index, org.eclipse.daanse.xmla.model.io.NormalisedAxes.normalised(tuples));
+                    sets.set(index, NormalisedAxes.normalised(tuples));
                 }
             }
         }
@@ -541,17 +538,17 @@ public final class CellSetToMdDataset {
     private static final long CURRENT_MEMBER_OF_A_SET = 0xC10A00D3L;
 
     /** The number of a failed cell, where Analysis Services was seen to give the same failure one. */
-    private static java.util.Optional<Long> codeOf(Object value) {
+    private static Optional<Long> codeOf(Object value) {
         for (Throwable failure = value instanceof Throwable thrown ? thrown : null; failure != null; failure = failure
                 .getCause()) {
-            if (failure instanceof org.eclipse.daanse.olap.exceptions.CurrentMemberWithCompoundSlicerException) {
-                return java.util.Optional.of(CURRENT_MEMBER_OF_A_SET);
+            if (failure instanceof CurrentMemberWithCompoundSlicerException) {
+                return Optional.of(CURRENT_MEMBER_OF_A_SET);
             }
             if (failure.getCause() == failure) {
                 break;
             }
         }
-        return java.util.Optional.empty();
+        return Optional.empty();
     }
 
     private static String reasonOf(Object value) {
@@ -712,9 +709,9 @@ public final class CellSetToMdDataset {
      * that measure not having been read at that member, whatever the other measures do. The All member names
      * nothing to ignore. A calculated measure says nothing either way.
      */
-    private static boolean whereIsIgnored(CellSet cellSet, java.util.Collection<Member> where, CatalogReader reader) {
+    private static boolean whereIsIgnored(CellSet cellSet, Collection<Member> where, CatalogReader reader) {
         Cube cube = cellSet.getMetaData().getCube();
-        List<org.eclipse.daanse.olap.api.element.Measure> measures = measuresRead(cellSet, where, reader);
+        List<Measure> measures = measuresRead(cellSet, where, reader);
         if (measures.isEmpty()) {
             return false;
         }
@@ -732,9 +729,9 @@ public final class CellSetToMdDataset {
     }
 
     /** The stored measures the cells are read with: those on the axes, else the WHERE's, else the default. */
-    private static List<org.eclipse.daanse.olap.api.element.Measure> measuresRead(CellSet cellSet,
-            java.util.Collection<Member> where, CatalogReader reader) {
-        Set<Member> found = new java.util.LinkedHashSet<>();
+    private static List<Measure> measuresRead(CellSet cellSet,
+            Collection<Member> where, CatalogReader reader) {
+        Set<Member> found = new LinkedHashSet<>();
         for (CellSetAxis axis : cellSet.getAxes()) {
             if (hierarchiesOf(axis).stream().noneMatch(hierarchy -> hierarchy.getDimension().isMeasures())) {
                 continue;
@@ -762,8 +759,8 @@ public final class CellSetToMdDataset {
                 }
             }
         }
-        return found.stream().filter(org.eclipse.daanse.olap.api.element.Measure.class::isInstance)
-                .map(org.eclipse.daanse.olap.api.element.Measure.class::cast).toList();
+        return found.stream().filter(Measure.class::isInstance)
+                .map(Measure.class::cast).toList();
     }
 
     static List<String> queryCellPropertyNames(CellSet cellSet) {

@@ -21,6 +21,7 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.eclipse.daanse.olap.api.cache.CacheControl;
@@ -294,7 +295,7 @@ public class ProviderCacheControl implements CacheControl {
     }
 
     @Override
-    public MemberEditCommand createSetPropertyCommand(MemberSet set, java.util.Map<String, Object> propertyValues) {
+    public MemberEditCommand createSetPropertyCommand(MemberSet set, Map<String, Object> propertyValues) {
         throw editing();
     }
 

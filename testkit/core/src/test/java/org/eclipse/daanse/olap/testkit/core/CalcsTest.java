@@ -17,6 +17,7 @@ import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.calc.MemberCalc;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.BooleanType;
 import org.eclipse.daanse.olap.api.type.MemberType;
@@ -48,7 +49,7 @@ class CalcsTest {
         assertThat(a.getType()).isInstanceOf(MemberType.class);
         assertThat(a.getType().getHierarchy()).isSameAs(geo);
         assertThat(Calcs.of(geo.level("City")).evaluate(token)).isSameAs(geo.level("City"));
-        assertThat(Calcs.of((org.eclipse.daanse.olap.api.element.Hierarchy) geo).evaluate(token)).isSameAs(geo);
+        assertThat(Calcs.of((Hierarchy) geo).evaluate(token)).isSameAs(geo);
         assertThat(Calcs.of(geo.getDimension()).evaluate(token)).isSameAs(geo.getDimension());
     }
 

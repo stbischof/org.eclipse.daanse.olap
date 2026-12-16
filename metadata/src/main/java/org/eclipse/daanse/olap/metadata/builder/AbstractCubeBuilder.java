@@ -12,7 +12,9 @@
 package org.eclipse.daanse.olap.metadata.builder;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -24,7 +26,9 @@ import org.eclipse.daanse.olap.metadata.model.DimensionDef;
 import org.eclipse.daanse.olap.metadata.model.DimensionUsageDef;
 import org.eclipse.daanse.olap.metadata.model.ElementInfo;
 import org.eclipse.daanse.olap.metadata.model.KpiDef;
+import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 import org.eclipse.daanse.olap.metadata.model.NamedSetDef;
+import org.eclipse.daanse.olap.metadata.relational.UsageJoin;
 
 /** What a physical and a virtual cube have in common: dimensions, calculated members, sets, KPIs. */
 public abstract class AbstractCubeBuilder<B extends AbstractCubeBuilder<B>> extends ElementBuilder<B> {
@@ -36,14 +40,14 @@ public abstract class AbstractCubeBuilder<B extends AbstractCubeBuilder<B>> exte
     final List<Finding> problems;
     final Place path;
     private final List<PendingUsage> usages = new ArrayList<>();
-    private final java.util.Map<String, org.eclipse.daanse.olap.metadata.relational.UsageJoin> joins = new java.util.HashMap<>();
+    private final Map<String, UsageJoin> joins = new HashMap<>();
 
     /**
      * How the cube's facts reach a dimension it uses: the fact column that holds the member key, and where the facts
      * stop above the leaves, the level.
      */
     @SuppressWarnings("unchecked")
-    public B join(String usageName, org.eclipse.daanse.olap.metadata.relational.UsageJoin join) {
+    public B join(String usageName, UsageJoin join) {
         joins.put(usageName, join);
         return (B) this;
     }
@@ -101,8 +105,8 @@ public abstract class AbstractCubeBuilder<B extends AbstractCubeBuilder<B>> exte
         return namedSet(setName, formula, (String) null);
     }
 
-    static org.eclipse.daanse.olap.metadata.model.LocalizedText folder(String displayFolder) {
-        return displayFolder == null ? null : org.eclipse.daanse.olap.metadata.model.LocalizedText.of(displayFolder);
+    static LocalizedText folder(String displayFolder) {
+        return displayFolder == null ? null : LocalizedText.of(displayFolder);
     }
 
     /** A named set that clients show in a folder. */
@@ -114,8 +118,8 @@ public abstract class AbstractCubeBuilder<B extends AbstractCubeBuilder<B>> exte
     /** A named set in a folder with a description a client shows. */
     public B namedSet(String setName, String formula, String displayFolder, String description) {
         namedSets.add(new NamedSetDef(setName, formula, folder(displayFolder), description == null ? ElementInfo.DEFAULT
-                : new ElementInfo(null, org.eclipse.daanse.olap.metadata.model.LocalizedText.of(description), true,
-                        java.util.List.of())));
+                : new ElementInfo(null, LocalizedText.of(description), true,
+                        List.of())));
         return self();
     }
 

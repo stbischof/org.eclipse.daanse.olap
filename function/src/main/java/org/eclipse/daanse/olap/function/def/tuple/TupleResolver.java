@@ -97,7 +97,7 @@ public class TupleResolver extends NoExpressionRequiredFunctionResolver {
         }
     }
 
-    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
         FunctionMetaDataR.of(TupleFunDef.functionAtom,
             "Parenthesis operator constructs a tuple.  If there is only one member, the expression is equivalent to the member expression.",
             DataType.TUPLE,

@@ -21,7 +21,6 @@ import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.function.FunctionDefinition;
-import org.eclipse.daanse.olap.testkit.function.FunctionRegistryIndex;
 
 /**
  * What one MDX function promises. A contract is data; {@code AbstractFunctionContractTest}

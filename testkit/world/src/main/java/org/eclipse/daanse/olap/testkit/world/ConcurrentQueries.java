@@ -23,6 +23,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import org.eclipse.daanse.olap.api.cache.CacheControl;
 import org.eclipse.daanse.olap.api.element.Cube;
@@ -72,7 +73,7 @@ public final class ConcurrentQueries {
     private long seed = 20260921L;
     private boolean flushing;
     /** What a thread does between two readings; the rounds take turns through these. */
-    private final List<java.util.function.Consumer<World>> forgettings = new ArrayList<>();
+    private final List<Consumer<World>> forgettings = new ArrayList<>();
 
     private ConcurrentQueries(World world) {
         this.world = Objects.requireNonNull(world, "world");
@@ -110,7 +111,7 @@ public final class ConcurrentQueries {
      *
      * @param what something a client may do to a world between two readings
      */
-    public ConcurrentQueries forgettingBetweenRounds(java.util.function.Consumer<World> what) {
+    public ConcurrentQueries forgettingBetweenRounds(Consumer<World> what) {
         forgettings.add(Objects.requireNonNull(what, "what"));
         return this;
     }

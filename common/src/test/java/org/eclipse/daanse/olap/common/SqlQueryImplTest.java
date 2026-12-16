@@ -32,6 +32,7 @@ import javax.sql.DataSource;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.mockito.InOrder;
 
 /**
@@ -63,7 +64,7 @@ class SqlQueryImplTest {
 
         verify(connection).setReadOnly(true);
         verify(statement).setQueryTimeout(20);
-        verify(statement, never()).setMaxRows(org.mockito.ArgumentMatchers.anyInt());
+        verify(statement, never()).setMaxRows(ArgumentMatchers.anyInt());
         verify(connection, never()).close();
 
         result.close();
@@ -156,7 +157,7 @@ class SqlQueryImplTest {
 
         verify(statement).executeQuery("SELECT 1");
         result.close();
-        verify(connection, never()).setReadOnly(org.mockito.ArgumentMatchers.anyBoolean());
+        verify(connection, never()).setReadOnly(ArgumentMatchers.anyBoolean());
         verify(connection).close();
     }
 }

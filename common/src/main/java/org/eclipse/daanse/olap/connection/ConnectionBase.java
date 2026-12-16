@@ -25,6 +25,7 @@
 package org.eclipse.daanse.olap.connection;
 
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,6 +33,7 @@ import javax.sql.DataSource;
 
 import org.eclipse.daanse.mdx.model.api.MdxStatement;
 import org.eclipse.daanse.mdx.parser.api.MdxParser;
+import org.eclipse.daanse.olap.api.ContextConfig;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.db.DatabaseSchema;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
@@ -52,6 +54,7 @@ import org.eclipse.daanse.olap.query.base.StatementRouter;
 import org.eclipse.daanse.olap.query.component.DmvQueryImpl;
 import org.eclipse.daanse.sql.guard.api.SqlGuard;
 import org.eclipse.daanse.sql.guard.api.SqlGuardFactory;
+import org.eclipse.daanse.sql.guard.api.elements.DatabaseCatalog;
 import org.eclipse.daanse.sql.guard.api.exception.GuardException;
 import org.eclipse.daanse.sql.guard.api.exception.UnparsableStatementGuardException;
 import org.slf4j.Logger;
@@ -163,13 +166,13 @@ public abstract class ConnectionBase implements Connection {
         String schemaName = currentSchemaName(relational, ds);
         // the database's catalog, not the OLAP catalog's name: the guard reads a dot in it as a qualifier
         String catalogName = currentDatabaseCatalog;
-        org.eclipse.daanse.sql.guard.api.elements.DatabaseCatalog dc = new GuardDatabaseCatalog(catalogName, schemaName,
+        DatabaseCatalog dc = new GuardDatabaseCatalog(catalogName, schemaName,
                 ds);
         SqlGuard guard = oSqlGuardFactory.get().create(catalogName, schemaName, dc, sqlFunctions(),
                 relational.getDialect());
         try {
             String sanetizedSql = guard.guard(queryToParse);
-            org.eclipse.daanse.olap.api.ContextConfig config = getContext().getConfig();
+            ContextConfig config = getContext().getConfig();
             return new SqlQueryImpl(sanetizedSql, relational.getDataSource(),
                     sqlTimeout(), config == null ? 0 : config.resultLimit());
         } catch (UnparsableStatementGuardException uex) {
@@ -195,7 +198,7 @@ public abstract class ConnectionBase implements Connection {
         if (configured == null) {
             configured = SQL_FUNCTIONS_DEFAULT;
         }
-        return java.util.Arrays.stream(configured.split(",")).map(String::trim).filter(s -> !s.isEmpty())
+        return Arrays.stream(configured.split(",")).map(String::trim).filter(s -> !s.isEmpty())
                 .toList();
     }
 

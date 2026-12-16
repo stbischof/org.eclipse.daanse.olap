@@ -89,7 +89,6 @@ import org.eclipse.daanse.olap.api.Parameter;
 import org.eclipse.daanse.olap.api.access.Role;
 import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.calc.Calc;
-import org.eclipse.daanse.olap.api.calc.profile.CalculationProfile;
 import org.eclipse.daanse.olap.api.calc.profile.ProfileHandler;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Cube;
@@ -103,7 +102,6 @@ import org.eclipse.daanse.olap.api.element.NamedSet;
 import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.api.element.Property;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
-import org.eclipse.daanse.olap.api.execution.ExecutionContext;
 import org.eclipse.daanse.olap.api.execution.QueryTiming;
 import org.eclipse.daanse.olap.api.function.FunctionDefinition;
 import org.eclipse.daanse.olap.api.function.FunctionResolver;
@@ -111,6 +109,7 @@ import org.eclipse.daanse.olap.api.function.FunctionService;
 import org.eclipse.daanse.olap.api.query.IdentifierSegment;
 import org.eclipse.daanse.olap.api.query.KeyIdentifierSegment;
 import org.eclipse.daanse.olap.api.query.NameIdentifierSegment;
+import org.eclipse.daanse.olap.api.query.NameSegment;
 import org.eclipse.daanse.olap.api.query.Quoting;
 import org.eclipse.daanse.olap.api.query.Validator;
 import org.eclipse.daanse.olap.api.query.component.DimensionExpression;
@@ -125,12 +124,14 @@ import org.eclipse.daanse.olap.api.query.component.QueryAxis;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.result.CellSet;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.exceptions.CubeNotFoundException;
 import org.eclipse.daanse.olap.exceptions.MdxCantFindMemberException;
 import org.eclipse.daanse.olap.exceptions.MdxChildObjectNotFoundException;
 import org.eclipse.daanse.olap.exceptions.MemberNotFoundException;
 import org.eclipse.daanse.olap.exceptions.ResourceLimitExceededException;
 import org.eclipse.daanse.olap.execution.ExecutionCatalogReaderWrapper;
 import org.eclipse.daanse.olap.execution.ExecutionImpl;
+import org.eclipse.daanse.olap.execution.StatementImpl;
 import org.eclipse.daanse.olap.fun.FunUtil;
 import org.eclipse.daanse.olap.fun.sort.Sorter;
 import org.eclipse.daanse.olap.api.function.ValidMeasureFunction;
@@ -535,8 +536,8 @@ public class Util {
             //   names.get(i).toString(sb);
             // but that causes some tests to fail
             Segment segment = names.get(i);
-            if (org.eclipse.daanse.olap.api.query.Quoting.UNQUOTED.equals(segment.getQuoting())) {
-                segment = new IdImpl.NameSegmentImpl(((org.eclipse.daanse.olap.api.query.NameSegment) segment).getName());
+            if (Quoting.UNQUOTED.equals(segment.getQuoting())) {
+                segment = new IdImpl.NameSegmentImpl(((NameSegment) segment).getName());
             }
             segment.toString(sb);
         }
@@ -643,8 +644,8 @@ public class Util {
         // Now resolve the name one part at a time.
         for (int i = 0; i < names.size(); i++) {
             OlapElement child;
-            org.eclipse.daanse.olap.api.query.NameSegment name;
-            if (names.get(i) instanceof org.eclipse.daanse.olap.api.query.NameSegment nameSegment) {
+            NameSegment name;
+            if (names.get(i) instanceof NameSegment nameSegment) {
                 name = nameSegment;
                 child = catalogReader.getElementChild(parent, name, matchType);
             } else if (parent instanceof Level
@@ -851,7 +852,7 @@ public class Util {
                     segments.subList(0, segments.size() - 1);
             final Segment lastSegment = last(segments);
             final String propertyName =
-                    lastSegment instanceof org.eclipse.daanse.olap.api.query.NameSegment nameSegment
+                    lastSegment instanceof NameSegment nameSegment
                             ? nameSegment.getName()
                             : null;
             final Member member =
@@ -943,7 +944,7 @@ public class Util {
             }
         }
         if (fail) {
-            throw new org.eclipse.daanse.olap.exceptions.CubeNotFoundException(cubeName);
+            throw new CubeNotFoundException(cubeName);
         }
         return null;
     }
@@ -981,7 +982,7 @@ public class Util {
     public static Member lookupHierarchyRootMember(
         CatalogReader reader,
         Hierarchy hierarchy,
-        org.eclipse.daanse.olap.api.query.NameSegment memberName,
+        NameSegment memberName,
         MatchType matchType)
     {
         // Lookup member at first level.
@@ -1383,9 +1384,9 @@ public class Util {
 
     private static IdImpl.KeySegment convertKs(final KeyIdentifierSegment keySegment) {
         return new IdImpl.KeySegment(
-            new AbstractList<org.eclipse.daanse.olap.api.query.NameSegment>() {
+            new AbstractList<NameSegment>() {
                 @Override
-				public org.eclipse.daanse.olap.api.query.NameSegment get(int index) {
+				public NameSegment get(int index) {
                     return convertNS(keySegment.getKeyParts().get(index));
                 }
 
@@ -1396,7 +1397,7 @@ public class Util {
             });
     }
 
-    private static org.eclipse.daanse.olap.api.query.NameSegment convertNS(NameIdentifierSegment nameSegment) {
+    private static NameSegment convertNS(NameIdentifierSegment nameSegment) {
         return new IdImpl.NameSegmentImpl(
             nameSegment.getName(),
             nameSegment.getQuoting());
@@ -1420,10 +1421,10 @@ public class Util {
     }
 
     public static IdentifierSegment toOlap4j(Segment segment) {
-        if (org.eclipse.daanse.olap.api.query.Quoting.KEY.equals(segment.getQuoting())) {
+        if (Quoting.KEY.equals(segment.getQuoting())) {
             return toOlap4j((IdImpl.KeySegment) segment);
         } else {
-            return toOlap4j((org.eclipse.daanse.olap.api.query.NameSegment) segment);
+            return toOlap4j((NameSegment) segment);
         }
     }
 
@@ -1442,14 +1443,14 @@ public class Util {
             });
     }
 
-    private static NameSegmentImpl toOlap4j(org.eclipse.daanse.olap.api.query.NameSegment nameSegment) {
+    private static NameSegmentImpl toOlap4j(NameSegment nameSegment) {
         return new NameSegmentImpl(
             null,
             nameSegment.getName(),
             toOlap4j(nameSegment.getQuoting()));
     }
 
-    public static Quoting toOlap4j(org.eclipse.daanse.olap.api.query.Quoting quoting) {
+    public static Quoting toOlap4j(Quoting quoting) {
         return Quoting.valueOf(quoting.name());
     }
 
@@ -1681,7 +1682,7 @@ public class Util {
 
     public static SQLException close(
         CellSet resultSet,
-        org.eclipse.daanse.olap.execution.StatementImpl statement,
+        StatementImpl statement,
         org.eclipse.daanse.olap.api.connection.Connection connection)
     {
         SQLException firstException = null;
@@ -1854,8 +1855,8 @@ public class Util {
  */
     public static String getErrorMessage(Throwable err) {
         boolean prependClassName =
-            !(err instanceof java.sql.SQLException
-              || err.getClass() == java.lang.Exception.class);
+            !(err instanceof SQLException
+              || err.getClass() == Exception.class);
         return getErrorMessage(err, prependClassName);
     }
 

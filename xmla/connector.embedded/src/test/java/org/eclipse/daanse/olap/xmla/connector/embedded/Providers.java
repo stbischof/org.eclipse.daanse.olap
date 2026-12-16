@@ -14,6 +14,7 @@
 package org.eclipse.daanse.olap.xmla.connector.embedded;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -177,7 +178,7 @@ final class Providers {
             // A rowset nothing provides: the tests that ask for one want the empty answer,
             // the connector itself refuses - that difference is the whiteboard test's
             // subject.
-            return scope -> java.util.List.of();
+            return scope -> List.of();
         }
         return supplier.get();
     }

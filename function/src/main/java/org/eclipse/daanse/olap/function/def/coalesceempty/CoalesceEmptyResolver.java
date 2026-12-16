@@ -79,7 +79,7 @@ public class CoalesceEmptyResolver implements FunctionResolver {
     private static final String DESCRIPTION =
         "Coalesces an empty cell value to a different value. All of the expressions must be of the same type (number or string).";
 
-    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
         FunctionMetaDataR.of(CoalesceEmptyFunDef.functionAtom, DESCRIPTION, DataType.NUMERIC,
             param(DataType.NUMERIC, canonicalNameOf(DataType.NUMERIC) + 1).describedAs("Numeric Expression 1"),
             param(DataType.NUMERIC, canonicalNameOf(DataType.NUMERIC) + 2).describedAs("Numeric Expression 2").repeatable(1)).withTextKey("CoalesceEmpty.Numeric.Function").caption("CoalesceEmpty Function"),

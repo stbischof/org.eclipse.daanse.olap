@@ -15,7 +15,9 @@ package org.eclipse.daanse.olap.xmla.connector;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.eclipse.daanse.lcid.api.LcidService;
@@ -30,6 +32,10 @@ import org.eclipse.daanse.xmla.api.RowsetProvider;
 import org.eclipse.daanse.xmla.api.RowsetScope;
 import org.eclipse.daanse.xmla.model.xmla.Discover;
 import org.eclipse.daanse.xmla.model.xmla.Execute;
+import org.eclipse.daanse.xmla.model.xmla.PropertyList;
+import org.eclipse.daanse.xmla.model.xmla.Statement;
+import org.eclipse.emf.ecore.EObject;
+import org.osgi.framework.ServiceReference;
 import org.eclipse.daanse.xmla.api.XmlaConnector;
 import org.eclipse.daanse.xmla.api.XmlaRefusedException;
 import org.eclipse.daanse.xmla.api.XmlaRequest;
@@ -43,6 +49,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 import org.osgi.namespace.unresolvable.UnresolvableNamespace;
 import org.osgi.service.component.ComponentServiceObjects;
@@ -183,7 +191,7 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
      */
     public static OlapXmlaConnector assemble(ContextGroup contextGroup,
             Map<String, RowsetProvider<ContextListSupplyer>> providers,
-            java.util.function.Function<OlapXmlaConnector, RowsetProvider<ContextListSupplyer>> sessionRowset,
+            Function<OlapXmlaConnector, RowsetProvider<ContextListSupplyer>> sessionRowset,
             SessionConfig config) {
         OlapXmlaConnector connector = new OlapXmlaConnector();
         connector.bindContextGroup(contextGroup);
@@ -219,7 +227,7 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
             }
 
             @Override
-            public org.osgi.framework.ServiceReference<RowsetProvider<ContextListSupplyer>> getServiceReference() {
+            public ServiceReference<RowsetProvider<ContextListSupplyer>> getServiceReference() {
                 return null;
             }
         };
@@ -317,22 +325,22 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
     }
 
     @Override
-    public List<org.eclipse.emf.ecore.EObject> discover(Discover request, XmlaRequest context) {
+    public List<EObject> discover(Discover request, XmlaRequest context) {
         String requestType = request.getRequestType().getLiteral();
-        org.eclipse.daanse.xmla.model.xmla.PropertyList properties = request.getProperties() == null ? null
+        PropertyList properties = request.getProperties() == null ? null
                 : request.getProperties().getPropertyList();
         // the rowsets answer their texts in the language of the request (LocaleIdentifier)
-        java.util.Locale language = language(properties);
+        Locale language = language(properties);
         return asCommand(context, requestType,
                 () -> RequestLanguage.in(language, () -> dispatch(requestType, request, context)));
     }
 
     /** The language a request's properties name (LocaleIdentifier); {@code null} where they name none known. */
-    private java.util.Locale language(org.eclipse.daanse.xmla.model.xmla.PropertyList properties) {
+    private Locale language(PropertyList properties) {
         if (properties == null || properties.getLocaleIdentifier() == null || lcidService == null) {
             return null;
         }
-        return lcidService.lcidToLocale(java.util.Optional.of(properties.getLocaleIdentifier())).orElse(null);
+        return lcidService.lcidToLocale(Optional.of(properties.getLocaleIdentifier())).orElse(null);
     }
 
     /**
@@ -344,7 +352,7 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
      * the way a live server says it rather than answering an empty rowset, which a
      * client would read as "there is no such data".
      */
-    private List<org.eclipse.emf.ecore.EObject> dispatch(String requestType, Discover request, XmlaRequest context) {
+    private List<EObject> dispatch(String requestType, Discover request, XmlaRequest context) {
         ComponentServiceObjects<RowsetProvider<ContextListSupplyer>> registered = providers.get(requestType);
         if (registered == null) {
             throw XmlaRefusedException.unknownRequestType(requestType);
@@ -373,7 +381,7 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
     }
 
     @Override
-    public org.eclipse.emf.ecore.EObject execute(Execute request, XmlaRequest context) {
+    public EObject execute(Execute request, XmlaRequest context) {
         return asCommand(context, commandText(request), () -> execute.execute(request, context));
     }
 
@@ -384,9 +392,9 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
      *
      * @param text the request type of a Discover, as Analysis Services reports it, or the text of a command
      */
-    private <T> T asCommand(XmlaRequest context, String text, java.util.function.Supplier<T> command) {
-        java.util.Optional<XmlaSession> session = context == null || context.sessionId() == null
-                ? java.util.Optional.empty()
+    private <T> T asCommand(XmlaRequest context, String text, Supplier<T> command) {
+        Optional<XmlaSession> session = context == null || context.sessionId() == null
+                ? Optional.empty()
                 : session(context.sessionId());
         session.ifPresent(held -> held.commandStarted(text));
         try {
@@ -402,10 +410,10 @@ public class OlapXmlaConnector extends SimpleSessionHandler implements XmlaConne
      */
     private static String commandText(Execute request) {
         Object command = request.getCommand();
-        if (command instanceof org.eclipse.daanse.xmla.model.xmla.Statement statement) {
+        if (command instanceof Statement statement) {
             return statement.getStatement();
         }
-        return command instanceof org.eclipse.emf.ecore.EObject object ? object.eClass().getName() : "";
+        return command instanceof EObject object ? object.eClass().getName() : "";
     }
 
     // --- sessions: the id lifecycle is the base's; what a session means is a

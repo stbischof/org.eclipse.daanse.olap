@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.xmla.connector.execute;
 
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -311,7 +312,7 @@ public final class TabularResults {
     }
 
     /** A live view of the coordinate array, as the cell lookup wants it. */
-    private static final class PositionList extends java.util.AbstractList<Integer> {
+    private static final class PositionList extends AbstractList<Integer> {
 
         private final int[] values;
 

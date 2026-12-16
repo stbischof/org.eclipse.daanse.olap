@@ -14,6 +14,7 @@ package org.eclipse.daanse.olap.itests.function.nonempty;
 import static org.eclipse.daanse.olap.testkit.result.ResultAssertions.assertThatMdx;
 
 import org.eclipse.daanse.olap.metadata.Olap;
+import org.eclipse.daanse.olap.testkit.result.ResultAssertions;
 import org.eclipse.daanse.olap.testkit.world.World;
 import org.junit.jupiter.api.Test;
 
@@ -37,7 +38,7 @@ class NonEmptyCrossJoinOverASlicedHierarchyWithoutAllTest {
             assertThatMdx(world.run("WITH MEMBER [Measures].[Pairs] AS 'Count(NonEmptyCrossJoin("
                     + "[Geo].[Geo].[Country].Members, {[Year].[Year].[2024], [Year].[Year].[2025]}))'"
                     + " SELECT {[Measures].[Pairs]} ON 0 FROM [Sales] WHERE [Year].[Year].[2025]"))
-                    .cell(org.eclipse.daanse.olap.testkit.result.ResultAssertions.on("Measures", "Pairs")).hasValue(2);
+                    .cell(ResultAssertions.on("Measures", "Pairs")).hasValue(2);
         }
     }
 }

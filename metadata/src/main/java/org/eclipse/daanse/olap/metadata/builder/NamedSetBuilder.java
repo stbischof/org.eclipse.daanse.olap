@@ -11,6 +11,7 @@
  */
 package org.eclipse.daanse.olap.metadata.builder;
 
+import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 import org.eclipse.daanse.olap.metadata.model.NamedSetDef;
 
 /**
@@ -19,7 +20,7 @@ import org.eclipse.daanse.olap.metadata.model.NamedSetDef;
 public final class NamedSetBuilder extends ElementBuilder<NamedSetBuilder> {
 
     private final String formula;
-    private org.eclipse.daanse.olap.metadata.model.LocalizedText displayFolder;
+    private LocalizedText displayFolder;
 
     NamedSetBuilder(String setName, String formula) {
         super(setName);
@@ -28,7 +29,7 @@ public final class NamedSetBuilder extends ElementBuilder<NamedSetBuilder> {
 
     /** The folder clients show the set in. */
     public NamedSetBuilder displayFolder(String folder) {
-        this.displayFolder = folder == null ? null : org.eclipse.daanse.olap.metadata.model.LocalizedText.of(folder);
+        this.displayFolder = folder == null ? null : LocalizedText.of(folder);
         return this;
     }
 

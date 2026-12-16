@@ -23,6 +23,7 @@ import org.eclipse.daanse.olap.api.Parameter;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
+import org.eclipse.daanse.olap.api.calc.profile.ProfileHandler;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Cube;
@@ -116,7 +117,7 @@ public non-sealed interface Query extends QueryComponent {
      * The handler the profiling scopes chose for this query (context, cube, connection), or {@code null}. The
      * statement falls back to it when it has no handler of its own, so the choice holds for this query only.
      */
-    default org.eclipse.daanse.olap.api.calc.profile.ProfileHandler getProfileHandler() {
+    default ProfileHandler getProfileHandler() {
         return null;
     }
 }

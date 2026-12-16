@@ -12,6 +12,7 @@
 package org.eclipse.daanse.olap.testkit.world;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -123,7 +124,7 @@ public final class FakeNativeEvaluator implements NativeEvaluator {
         }
 
         @Override
-        public java.util.Iterator<List<Member>> iterator() {
+        public Iterator<List<Member>> iterator() {
             return tuples.iterator();
         }
     }

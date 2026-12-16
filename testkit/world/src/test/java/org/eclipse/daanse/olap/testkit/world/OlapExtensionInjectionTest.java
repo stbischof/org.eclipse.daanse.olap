@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.daanse.olap.testkit.result.ResultAssertions.assertThatMdx;
 import static org.eclipse.daanse.olap.testkit.result.ResultAssertions.on;
 
+import org.assertj.core.api.Assertions;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.testkit.result.MdxRun;
 import org.eclipse.daanse.olap.testkit.result.QueryOutcome;
@@ -59,7 +60,7 @@ class OlapExtensionInjectionTest {
     /** A role the catalog does not declare is refused, naming the role and the roles there are. */
     @Test
     void anUnknownRoleIsRefusedNamingTheRolesThereAre(World world) {
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> world.connection("Nobody")).hasMessageContaining("Nobody")
+        Assertions.assertThatThrownBy(() -> world.connection("Nobody")).hasMessageContaining("Nobody")
                 .hasMessageContaining("Germany");
     }
 

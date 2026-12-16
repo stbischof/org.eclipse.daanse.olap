@@ -18,21 +18,24 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Supplier;
 
+import org.assertj.core.api.Assertions;
 import org.eclipse.daanse.olap.findings.Finding;
 import org.eclipse.daanse.olap.findings.FindingException;
-import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.model.Access;
 import org.eclipse.daanse.olap.metadata.model.AggregatorDef;
 import org.eclipse.daanse.olap.metadata.model.CachePolicyDef;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
 import org.eclipse.daanse.olap.metadata.model.CubeDef;
+import org.eclipse.daanse.olap.metadata.model.ElementInfo;
 import org.eclipse.daanse.olap.metadata.model.HierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.LevelDef;
 import org.eclipse.daanse.olap.metadata.model.LevelKind;
 import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 import org.eclipse.daanse.olap.metadata.model.MeasureDef;
+import org.eclipse.daanse.olap.metadata.model.MetaItem;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.metadata.model.RoleDef;
 import org.eclipse.daanse.olap.metadata.model.ValueKind;
@@ -110,7 +113,7 @@ class BuilderContractTest {
                 .measure("Amount")).build());
         assertThat(found).as("the usage of a shared dimension the catalog does not declare")
                 .extracting(f -> f.rule().toString(), f -> f.place().text())
-                .contains(org.assertj.core.api.Assertions.tuple("description/M112",
+                .contains(Assertions.tuple("description/M112",
                         "catalog Cube / cube Sales / dimension Nowhere"));
     }
 
@@ -216,7 +219,7 @@ class BuilderContractTest {
         assertThat(pair.solveOrder()).isEqualTo(4);
         assertThat(pair.parent()).isEqualTo("[Geo].[Geo].[DE]");
         assertThat(pair.properties()).as("in order, the later A overwriting the first").containsExactly(
-                java.util.Map.entry("A", "3"), java.util.Map.entry("B", "2"));
+                Map.entry("A", "3"), Map.entry("B", "2"));
         var hit = sales.kpis().get(0);
         assertThat(List.of(hit.value(), hit.goal(), hit.status(), hit.trend(), hit.weight(), hit.currentTimeMember(),
                 hit.statusGraphic(), hit.trendGraphic(), hit.displayFolder().text()))
@@ -224,7 +227,7 @@ class BuilderContractTest {
         assertThat(problems(() -> Olap.catalog("Kpi").cube("Sales", c -> c.measure("Amount")
                 .kpi("Empty", k -> k.goal("1"))).build())).as("a KPI without a value")
                 .extracting(f -> f.rule().toString(), f -> f.place().text())
-                .containsExactly(org.assertj.core.api.Assertions.tuple("description/M014",
+                .containsExactly(Assertions.tuple("description/M014",
                         "catalog Kpi / cube Sales / KPI Empty"));
     }
 
@@ -293,9 +296,9 @@ class BuilderContractTest {
                 .build());
         assertThat(found).as("a cube not there, a measure not there, a measure of a cube not drawn from")
                 .extracting(f -> f.rule().toString(), f -> f.place().text())
-                .contains(org.assertj.core.api.Assertions.tuple("description/M077", "catalog V / cube Both"),
-                        org.assertj.core.api.Assertions.tuple("olap/O10", "catalog V / cube Both / measure Nope"),
-                        org.assertj.core.api.Assertions.tuple("description/M078", "catalog V / cube Both / measure OnHand"));
+                .contains(Assertions.tuple("description/M077", "catalog V / cube Both"),
+                        Assertions.tuple("olap/O10", "catalog V / cube Both / measure Nope"),
+                        Assertions.tuple("description/M078", "catalog V / cube Both / measure OnHand"));
     }
 
     // ---- 008 model objects without the builder ----------------------------------------------------------------
@@ -314,8 +317,8 @@ class BuilderContractTest {
                 .containsExactly("Budget", "Target", "Spent");
         assertThat(sales.dimensions().get(0).dimension().hierarchies().get(0).hasAll()).isFalse();
         List<String> names = new ArrayList<>(List.of("x"));
-        var info = new org.eclipse.daanse.olap.metadata.model.ElementInfo(null, null, true,
-                new ArrayList<>(List.of(new org.eclipse.daanse.olap.metadata.model.MetaItem("k", "v"))));
+        var info = new ElementInfo(null, null, true,
+                new ArrayList<>(List.of(new MetaItem("k", "v"))));
         assertThat(info.meta()).hasSize(1);
         assertThat(names).hasSize(1);
         assertThat(new CachePolicyDef(true, true)).isEqualTo(CachePolicyDef.DEFAULT);

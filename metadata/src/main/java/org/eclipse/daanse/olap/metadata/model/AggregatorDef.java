@@ -11,6 +11,15 @@
  */
 package org.eclipse.daanse.olap.metadata.model;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+
+import org.eclipse.daanse.olap.metadata.relational.OrderedColumnDef;
+
 /**
  * How a measure aggregates. The engine derives from it whether and how it may roll cells up
  * itself; an average never rolls up, a count rolls up as a sum.
@@ -38,10 +47,10 @@ public sealed interface AggregatorDef permits AggregatorDef.Standard, Aggregator
     sealed interface OverOrderedValues extends AggregatorDef permits TextAgg, NthValue, BitAgg, Percentile {
 
         /** The columns the values are ordered by, first one first; empty for the order the facts come in. */
-        java.util.List<org.eclipse.daanse.olap.metadata.relational.OrderedColumnDef> orderBy();
+        List<OrderedColumnDef> orderBy();
 
         /** The cell's value from the values of its facts, already in order; {@code null} values included. */
-        Object aggregate(java.util.List<Object> valuesInOrder);
+        Object aggregate(List<Object> valuesInOrder);
     }
 
     /**
@@ -53,11 +62,11 @@ public sealed interface AggregatorDef permits AggregatorDef.Standard, Aggregator
      * @param onOverflowTruncate what the database appends when the text is cut, where it cuts; {@code null} for none
      */
     record TextAgg(boolean distinct, String separator, String coalesce, String onOverflowTruncate,
-            java.util.List<org.eclipse.daanse.olap.metadata.relational.OrderedColumnDef> orderBy)
+            List<OrderedColumnDef> orderBy)
             implements OverOrderedValues {
 
         public TextAgg {
-            orderBy = java.util.List.copyOf(orderBy);
+            orderBy = List.copyOf(orderBy);
         }
 
         @Override
@@ -66,11 +75,11 @@ public sealed interface AggregatorDef permits AggregatorDef.Standard, Aggregator
         }
 
         @Override
-        public Object aggregate(java.util.List<Object> valuesInOrder) {
+        public Object aggregate(List<Object> valuesInOrder) {
             // a distinct text over values in an order of other columns keeps every value, as the SQL databases do
             // where DISTINCT and an ORDER BY of another column do not combine
-            java.util.Collection<String> texts = distinct && orderBy.isEmpty() ? new java.util.LinkedHashSet<>()
-                    : new java.util.ArrayList<>();
+            Collection<String> texts = distinct && orderBy.isEmpty() ? new LinkedHashSet<>()
+                    : new ArrayList<>();
             for (Object value : valuesInOrder) {
                 Object text = value != null ? value : coalesce;
                 if (text != null) {
@@ -88,12 +97,12 @@ public sealed interface AggregatorDef permits AggregatorDef.Standard, Aggregator
      * @param ignoreNulls whether facts without a value are skipped in the count
      */
     record NthValue(int n, boolean ignoreNulls,
-            java.util.List<org.eclipse.daanse.olap.metadata.relational.OrderedColumnDef> orderBy)
+            List<OrderedColumnDef> orderBy)
             implements OverOrderedValues {
 
         public NthValue {
             n = Math.max(1, n);
-            orderBy = java.util.List.copyOf(orderBy);
+            orderBy = List.copyOf(orderBy);
         }
 
         @Override
@@ -102,9 +111,9 @@ public sealed interface AggregatorDef permits AggregatorDef.Standard, Aggregator
         }
 
         @Override
-        public Object aggregate(java.util.List<Object> valuesInOrder) {
-            java.util.List<Object> candidates = ignoreNulls
-                    ? valuesInOrder.stream().filter(java.util.Objects::nonNull).toList() : valuesInOrder;
+        public Object aggregate(List<Object> valuesInOrder) {
+            List<Object> candidates = ignoreNulls
+                    ? valuesInOrder.stream().filter(Objects::nonNull).toList() : valuesInOrder;
             return candidates.size() < n ? null : candidates.get(n - 1);
         }
     }
@@ -124,12 +133,12 @@ public sealed interface AggregatorDef permits AggregatorDef.Standard, Aggregator
         }
 
         @Override
-        public java.util.List<org.eclipse.daanse.olap.metadata.relational.OrderedColumnDef> orderBy() {
-            return java.util.List.of();
+        public List<OrderedColumnDef> orderBy() {
+            return List.of();
         }
 
         @Override
-        public Object aggregate(java.util.List<Object> valuesInOrder) {
+        public Object aggregate(List<Object> valuesInOrder) {
             Long result = null;
             for (Object value : valuesInOrder) {
                 if (!(value instanceof Number number)) {
@@ -155,7 +164,7 @@ public sealed interface AggregatorDef permits AggregatorDef.Standard, Aggregator
      * @param column     the column the numbers are read and ordered by, where the facts are read from tables
      */
     record Percentile(double fraction, boolean continuous,
-            org.eclipse.daanse.olap.metadata.relational.OrderedColumnDef column) implements OverOrderedValues {
+            OrderedColumnDef column) implements OverOrderedValues {
 
         @Override
         public String name() {
@@ -163,14 +172,14 @@ public sealed interface AggregatorDef permits AggregatorDef.Standard, Aggregator
         }
 
         @Override
-        public java.util.List<org.eclipse.daanse.olap.metadata.relational.OrderedColumnDef> orderBy() {
-            return java.util.List.of();
+        public List<OrderedColumnDef> orderBy() {
+            return List.of();
         }
 
         @Override
-        public Object aggregate(java.util.List<Object> valuesInOrder) {
-            java.util.List<Number> numbers = valuesInOrder.stream().filter(v -> v instanceof Number).map(v -> (Number) v)
-                    .sorted(java.util.Comparator.comparingDouble(Number::doubleValue)).toList();
+        public Object aggregate(List<Object> valuesInOrder) {
+            List<Number> numbers = valuesInOrder.stream().filter(v -> v instanceof Number).map(v -> (Number) v)
+                    .sorted(Comparator.comparingDouble(Number::doubleValue)).toList();
             if (numbers.isEmpty()) {
                 return null;
             }

@@ -27,52 +27,43 @@
 
 package org.eclipse.daanse.olap.result;
 
-import org.eclipse.daanse.olap.cellformatter.UserDefinedCellFormatter;
-import org.eclipse.daanse.olap.cellformatter.LocaleCellFormatter;
 import org.eclipse.daanse.olap.cellformatter.FormatStringCellFormatter;
 import java.io.PrintWriter;
-import java.text.MessageFormat;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.List;
-import java.util.ListIterator;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.InternalOperationAtom;
 import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
+import org.eclipse.daanse.olap.access.RoleImpl;
 import org.eclipse.daanse.olap.api.result.CellValue;
 import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.api.result.NullValue;
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.access.HierarchyAccess;
 import org.eclipse.daanse.olap.api.calc.Calc;
+import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleCursor;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIterable;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIterator;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIteratorCalc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
+import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.DimensionType;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.LimitedMember;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.exception.CellRequestQuantumExceededException;
 import org.eclipse.daanse.olap.api.execution.Execution;
 import org.eclipse.daanse.olap.api.execution.ExecutionContext;
-import org.eclipse.daanse.olap.api.formatter.CellFormatter;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.NameSegment;
 import org.eclipse.daanse.olap.api.query.component.DimensionExpression;
 import org.eclipse.daanse.olap.api.query.component.Expression;
+import org.eclipse.daanse.olap.api.query.component.Formula;
 import org.eclipse.daanse.olap.api.query.component.HierarchyExpression;
 import org.eclipse.daanse.olap.api.query.component.MemberExpression;
 import org.eclipse.daanse.olap.api.query.component.Query;
@@ -82,22 +73,26 @@ import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.result.Axis;
 import org.eclipse.daanse.olap.api.result.Cell;
 import org.eclipse.daanse.olap.api.result.Position;
+import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.NumericType;
 import org.eclipse.daanse.olap.api.type.ScalarType;
 import org.eclipse.daanse.olap.api.type.SetType;
+import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.cache.CacheCalc;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedUnknownCalc;
+import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.DelegatingTupleList;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.ListTupleList;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
+import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
 import org.eclipse.daanse.olap.calc.base.value.CurrentValueUnknownCalc;
 import org.eclipse.daanse.olap.common.ExpCacheDescriptorImpl;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.common.Util;
-import org.eclipse.daanse.olap.exceptions.ResourceLimitExceededException;
 import org.eclipse.daanse.olap.exceptions.ResultLimitExceededException;
 import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.fun.sort.Sorter;
+import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 import org.eclipse.daanse.olap.function.core.AbstractAggregateFunDef;
@@ -295,22 +290,22 @@ public abstract class ResultImpl extends ResultBase {
 
       for(Map.Entry<Hierarchy, Calc> entry : query.getSubcubeHierarchyCalcs().entrySet()) {
         Hierarchy hierarchy = entry.getKey();
-        List<? extends org.eclipse.daanse.olap.api.element.Level> levels = hierarchy.getLevels();
-        org.eclipse.daanse.olap.api.element.Level lastLevel = levels.getLast();
+        List<? extends Level> levels = hierarchy.getLevels();
+        Level lastLevel = levels.getLast();
 
         Calc calc = entry.getValue();
 
         HashMap<Member, Member> subcubeHierarchyMembers = new HashMap<>();
 
-        org.eclipse.daanse.olap.api.type.Type memberType1 =
-                new org.eclipse.daanse.olap.api.type.MemberType(
+        Type memberType1 =
+                new MemberType(
                         hierarchy.getDimension(),
                         hierarchy,
                         null,
                         null);
         SetType setType = new SetType(memberType1);
-        org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc tupleListCalc =
-                new org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc(
+        TupleListCalc tupleListCalc =
+                new AbstractNestedTupleListCalc(
                         setType, new Calc[0])
                 {
                   @Override
@@ -330,7 +325,7 @@ public abstract class ResultImpl extends ResultBase {
                       }
                     }
 
-                    return new org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList(children);
+                    return new UnaryTupleList(children);
                   }
 
                   @Override
@@ -338,7 +333,7 @@ public abstract class ResultImpl extends ResultBase {
                     return true;
                   }
                 };
-        final org.eclipse.daanse.olap.api.type.NumericType returnType =NumericType.INSTANCE;
+        final NumericType returnType =NumericType.INSTANCE;
         final Calc partialCalc =
                 new AggregateCalc( returnType, tupleListCalc, new CurrentValueUnknownCalc( returnType ) );
 
@@ -348,10 +343,10 @@ public abstract class ResultImpl extends ResultBase {
                 DataType.NUMERIC, new FunctionParameterR[] { });
         Expression partialExp =
                 new ResolvedFunCallImpl(
-                        new org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition(functionMetaData) {
+                        new AbstractFunctionDefinition(functionMetaData) {
                           @Override
 						public Calc compileCall(
-                                  ResolvedFunCall call, org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler compiler)
+                                  ResolvedFunCall call, ExpressionCompiler compiler)
                           {
                             return partialCalc;
                           }
@@ -372,7 +367,7 @@ public abstract class ResultImpl extends ResultBase {
           // Iterable
           cursor = iterable.tupleCursor();
         }
-        HierarchyAccess hierarchyAccess = org.eclipse.daanse.olap.access.RoleImpl.createAllAccess(hierarchy);
+        HierarchyAccess hierarchyAccess = RoleImpl.createAllAccess(hierarchy);
         int currentIteration = 0;
         while ( cursor.forward() ) {
           CancellationChecker.checkCancelOrTimeout( currentIteration++, execution );
@@ -647,7 +642,7 @@ public abstract class ResultImpl extends ResultBase {
       QueryComponent[] cellProperties = query.getCellProperties();
       if(!(cellProperties.length == 1
               && ((NameSegment)
-              org.eclipse.daanse.olap.common.Util.parseIdentifier(cellProperties[0].toString()).getFirst()).getName().equalsIgnoreCase(
+              Util.parseIdentifier(cellProperties[0].toString()).getFirst()).getName().equalsIgnoreCase(
             		  StandardProperty.CELL_ORDINAL.getName()    ))) {
         final EvaluatorImpl finalInternalSlicerEvaluator = internalSlicerEvaluator;
         ExecutionContext.where(execution.asContext(), () -> {
@@ -1644,7 +1639,7 @@ public Cell getCell( int[] pos ) {
    * The formatters of calculated measures that name a formatter class, made once per result; an empty
    * entry for a measure that names none.
    */
-  private java.util.Map<Member, java.util.Optional<FormatStringCellFormatter>> calculatedFormatters;
+  private Map<Member, Optional<FormatStringCellFormatter>> calculatedFormatters;
 
   /**
    * The formatter a calculated measure names by its class -- {@code CELL_FORMATTER = 'org.example.Formatter'} in the
@@ -1657,7 +1652,7 @@ public Cell getCell( int[] pos ) {
     }
     synchronized ( this ) {
       if ( calculatedFormatters == null ) {
-        calculatedFormatters = new java.util.HashMap<>();
+        calculatedFormatters = new HashMap<>();
       }
       return calculatedFormatters.computeIfAbsent( measure, this::cellFormatterOf ).orElse( null );
     }
@@ -1669,7 +1664,7 @@ public Cell getCell( int[] pos ) {
    * value shown.
    */
   protected final void makeQueryMeasureFormatters() {
-    for ( org.eclipse.daanse.olap.api.query.component.Formula formula
+    for ( Formula formula
         : execution.getDaanseStatement().getQuery().getFormulas() ) {
       if ( formula.isMember() && formula.getMdxMember() != null && formula.getMdxMember().isMeasure() ) {
         formatterFor( formula.getMdxMember() );
@@ -1677,13 +1672,13 @@ public Cell getCell( int[] pos ) {
     }
   }
 
-  private java.util.Optional<FormatStringCellFormatter> cellFormatterOf( Member measure ) {
+  private Optional<FormatStringCellFormatter> cellFormatterOf( Member measure ) {
     Object className = measure.getPropertyValue(
-        org.eclipse.daanse.olap.common.StandardProperty.CELL_FORMATTER.getName() );
+        StandardProperty.CELL_FORMATTER.getName() );
     if ( !( className instanceof String name ) || name.isBlank() ) {
-      return java.util.Optional.empty();
+      return Optional.empty();
     }
-    return java.util.Optional.ofNullable( cellFormatterNamed( measure, name ) );
+    return Optional.ofNullable( cellFormatterNamed( measure, name ) );
   }
 
   /**

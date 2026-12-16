@@ -19,10 +19,10 @@ import static org.mockito.Mockito.when;
 
 import java.util.stream.Stream;
 
+import org.assertj.core.data.Offset;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.NumericType;
-import org.eclipse.daanse.olap.fun.FunUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,7 +51,7 @@ class SqrtPiCalcTest {
 
         Double result = sqrtPiCalc.evaluate(evaluator);
 
-        assertThat(result).isCloseTo(expected, org.assertj.core.data.Offset.offset(1e-10));
+        assertThat(result).isCloseTo(expected, Offset.offset(1e-10));
     }
 
     static Stream<Arguments> validArguments() {
@@ -109,12 +109,12 @@ class SqrtPiCalcTest {
         // For input 1, result should be sqrt(Pi)
         when(doubleCalc.evaluate(evaluator)).thenReturn(1.0);
         Double resultFor1 = sqrtPiCalc.evaluate(evaluator);
-        assertThat(resultFor1 * resultFor1).isCloseTo(Math.PI, org.assertj.core.data.Offset.offset(1e-10));
+        assertThat(resultFor1 * resultFor1).isCloseTo(Math.PI, Offset.offset(1e-10));
 
         // For input 4, result should be 2 * sqrt(Pi)
         when(doubleCalc.evaluate(evaluator)).thenReturn(4.0);
         Double resultFor4 = sqrtPiCalc.evaluate(evaluator);
-        assertThat(resultFor4).isCloseTo(2.0 * Math.sqrt(Math.PI), org.assertj.core.data.Offset.offset(1e-10));
+        assertThat(resultFor4).isCloseTo(2.0 * Math.sqrt(Math.PI), Offset.offset(1e-10));
     }
 
     @Test

@@ -18,8 +18,6 @@ import static org.eclipse.daanse.olap.api.DataType.LEVEL;
 import static org.eclipse.daanse.olap.api.DataType.MEMBER;
 import static org.eclipse.daanse.olap.api.DataType.SET;
 
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
-
 /**
  * The contract of the MDX function {@code Cousin(<Member>, <Ancestor Member>)} — the member
  * under {@code <Ancestor Member>} at the same relative position {@code <Member>} has under its

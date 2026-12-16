@@ -14,9 +14,12 @@ package org.eclipse.daanse.olap.metadata.builder;
 import java.util.function.Function;
 
 import org.eclipse.daanse.olap.metadata.model.AggregatorDef;
+import org.eclipse.daanse.olap.metadata.model.FactRow;
 import org.eclipse.daanse.olap.metadata.model.FormatterSpec;
+import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 import org.eclipse.daanse.olap.metadata.model.MeasureDef;
 import org.eclipse.daanse.olap.metadata.model.ValueKind;
+import org.eclipse.daanse.olap.metadata.relational.ColumnDef;
 
 /** Builds a stored measure. It sums numeric values unless told otherwise. */
 public final class MeasureBuilder extends ElementBuilder<MeasureBuilder> {
@@ -26,7 +29,7 @@ public final class MeasureBuilder extends ElementBuilder<MeasureBuilder> {
     private ValueKind kind;
     private String formatString;
     private FormatterSpec formatter;
-    private org.eclipse.daanse.olap.metadata.model.LocalizedText displayFolder;
+    private LocalizedText displayFolder;
 
     MeasureBuilder(String name) {
         super(name);
@@ -60,7 +63,7 @@ public final class MeasureBuilder extends ElementBuilder<MeasureBuilder> {
 
     /** The folder clients show the measure in. */
     public MeasureBuilder displayFolder(String folder) {
-        this.displayFolder = folder == null ? null : org.eclipse.daanse.olap.metadata.model.LocalizedText.of(folder);
+        this.displayFolder = folder == null ? null : LocalizedText.of(folder);
         return this;
     }
 
@@ -72,21 +75,21 @@ public final class MeasureBuilder extends ElementBuilder<MeasureBuilder> {
         return this;
     }
 
-    private Function<org.eclipse.daanse.olap.metadata.model.FactRow, Object> derived;
+    private Function<FactRow, Object> derived;
 
     /**
      * The value each fact gives this measure, computed from its other values before the cells aggregate it -- a
      * margin {@code row -> price - cost}; the facts then need no value under the measure's name.
      */
-    public MeasureBuilder derived(Function<org.eclipse.daanse.olap.metadata.model.FactRow, Object> derived) {
+    public MeasureBuilder derived(Function<FactRow, Object> derived) {
         this.derived = derived;
         return this;
     }
 
-    private org.eclipse.daanse.olap.metadata.relational.ColumnDef column;
+    private ColumnDef column;
 
     /** The column (or SQL expression) the facts give this measure from. */
-    public MeasureBuilder column(org.eclipse.daanse.olap.metadata.relational.ColumnDef column) {
+    public MeasureBuilder column(ColumnDef column) {
         this.column = column;
         return this;
     }

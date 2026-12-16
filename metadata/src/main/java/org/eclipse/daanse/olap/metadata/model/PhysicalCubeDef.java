@@ -12,6 +12,10 @@
 package org.eclipse.daanse.olap.metadata.model;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Predicate;
+
+import org.eclipse.daanse.olap.metadata.relational.CubeFacts;
 
 /** A cube with facts of its own. */
 public final class PhysicalCubeDef extends CubeDef {
@@ -20,8 +24,8 @@ public final class PhysicalCubeDef extends CubeDef {
     private final List<ActionDef> actions;
     private final CachePolicyDef cachePolicy;
     private final String factSet;
-    private final java.util.function.Predicate<FactRow> factFilter;
-    private final org.eclipse.daanse.olap.metadata.relational.CubeFacts facts;
+    private final Predicate<FactRow> factFilter;
+    private final CubeFacts facts;
 
     public PhysicalCubeDef(String name, List<DimensionUsageDef> dimensions, List<MeasureGroupDef> measureGroups,
             List<CalculatedMemberDef> calculatedMembers, List<NamedSetDef> namedSets, List<KpiDef> kpis,
@@ -33,7 +37,7 @@ public final class PhysicalCubeDef extends CubeDef {
     public PhysicalCubeDef(String name, List<DimensionUsageDef> dimensions, List<MeasureGroupDef> measureGroups,
             List<CalculatedMemberDef> calculatedMembers, List<NamedSetDef> namedSets, List<KpiDef> kpis,
             List<ActionDef> actions, String defaultMeasure, CachePolicyDef cachePolicy, ElementInfo info,
-            String factSet, java.util.function.Predicate<FactRow> factFilter) {
+            String factSet, Predicate<FactRow> factFilter) {
         this(name, dimensions, measureGroups, calculatedMembers, namedSets, kpis, actions, defaultMeasure, cachePolicy,
                 info, factSet, factFilter, null);
     }
@@ -41,7 +45,7 @@ public final class PhysicalCubeDef extends CubeDef {
     public PhysicalCubeDef(String name, List<DimensionUsageDef> dimensions, List<MeasureGroupDef> measureGroups,
             List<CalculatedMemberDef> calculatedMembers, List<NamedSetDef> namedSets, List<KpiDef> kpis,
             List<ActionDef> actions, String defaultMeasure, CachePolicyDef cachePolicy, ElementInfo info,
-            String factSet, java.util.function.Predicate<FactRow> factFilter, org.eclipse.daanse.olap.metadata.relational.CubeFacts facts) {
+            String factSet, Predicate<FactRow> factFilter, CubeFacts facts) {
         super(name, dimensions, calculatedMembers, namedSets, kpis, defaultMeasure, info);
         this.facts = facts;
         this.factSet = factSet == null ? name : factSet;
@@ -73,13 +77,13 @@ public final class PhysicalCubeDef extends CubeDef {
     }
 
     /** Which facts of its set the cube reads; {@code null} for all of them. */
-    public java.util.function.Predicate<FactRow> factFilter() {
+    public Predicate<FactRow> factFilter() {
         return factFilter;
     }
 
     /** Where the cube's facts lie in tables; empty for a cube whose facts come through a source of its own. */
-    public java.util.Optional<org.eclipse.daanse.olap.metadata.relational.CubeFacts> facts() {
-        return java.util.Optional.ofNullable(facts);
+    public Optional<CubeFacts> facts() {
+        return Optional.ofNullable(facts);
     }
 
     public CachePolicyDef cachePolicy() {

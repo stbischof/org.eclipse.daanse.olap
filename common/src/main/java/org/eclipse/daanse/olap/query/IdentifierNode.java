@@ -175,7 +175,7 @@ public class IdentifierNode
         final List<? extends IdentifierSegment> segments)
     {
         return ParseRegionR.sum(
-            new AbstractList<ParseRegion>() {
+            new AbstractList<>() {
                 public ParseRegion get(int index) {
                     return segments.get(index).getRegion();
                 }

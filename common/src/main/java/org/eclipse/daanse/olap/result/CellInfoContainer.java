@@ -25,6 +25,8 @@
  */
 package org.eclipse.daanse.olap.result;
 
+import org.eclipse.daanse.olap.key.CellKey;
+
 /**
  * Creation and lookup of {@link CellInfo} objects by cell position. Two
  * implementations: {@link CellInfoMap} over a map, {@link CellInfoPool} over an
@@ -63,7 +65,7 @@ public interface CellInfoContainer {
      * The container for a result with {@code axisCount} axes: pooled with a long
      * key up to four axes, map-backed beyond that.
      */
-    static CellInfoContainer forAxes(int axisCount, org.eclipse.daanse.olap.key.CellKey point) {
+    static CellInfoContainer forAxes(int axisCount, CellKey point) {
         return axisCount <= 4 ? new CellInfoPool(axisCount) : new CellInfoMap(point);
     }
 }

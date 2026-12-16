@@ -40,7 +40,10 @@ import org.eclipse.daanse.olap.api.calc.tuple.TupleIterator;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
+import org.eclipse.daanse.olap.api.execution.Execution;
+import org.eclipse.daanse.olap.api.execution.ExecutionContext;
 import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.util.CancellationChecker;
 
 /**
  * Utility methods for tuple collections and iterators.
@@ -624,7 +627,7 @@ public final class TupleCollections {
 
     /** The cross join of two tuple lists, as a fresh mutable list. */
     public static TupleList mutableCrossJoin(TupleList list1, TupleList list2) {
-        return mutableCrossJoin(java.util.Arrays.asList(list1, list2));
+        return mutableCrossJoin(Arrays.asList(list1, list2));
     }
 
     /** The cross join of any number of tuple lists, as a fresh mutable list. */
@@ -638,10 +641,10 @@ public final class TupleCollections {
         if (size == 0L) {
             return emptyList(arity);
         }
-        org.eclipse.daanse.olap.common.Util.checkCJResultLimit(size);
+        Util.checkCJResultLimit(size);
         List<Member> result = new ArrayList<>((int) size * arity);
         final Member[] partialArray = new Member[arity];
-        final List<Member> partial = java.util.Arrays.asList(partialArray);
+        final List<Member> partial = Arrays.asList(partialArray);
         cartesianProductRecurse(0, lists, partial, partialArray, 0, result);
         return new ListTupleList(arity, result);
     }
@@ -653,10 +656,10 @@ public final class TupleCollections {
         final int iNext = i + 1;
         final TupleCursor cursor = tupleList.tupleCursor();
         int currentIteration = 0;
-        org.eclipse.daanse.olap.api.execution.Execution execution =
-                org.eclipse.daanse.olap.api.execution.ExecutionContext.current().getExecution();
+        Execution execution =
+                ExecutionContext.current().getExecution();
         while (cursor.forward()) {
-            org.eclipse.daanse.olap.util.CancellationChecker.checkCancelOrTimeout(currentIteration++, execution);
+            CancellationChecker.checkCancelOrTimeout(currentIteration++, execution);
             cursor.currentToArray(partialArray, partialSize);
             if (i == lists.size() - 1) {
                 result.addAll(partial);

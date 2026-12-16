@@ -11,16 +11,19 @@
  */
 package org.eclipse.daanse.olap.runtime;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
+import org.eclipse.daanse.olap.api.aggregator.Aggregator;
+import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.api.result.AllocationPolicy;
+import org.eclipse.daanse.olap.api.result.Axis;
 import org.eclipse.daanse.olap.api.result.DrillThroughRows;
+import org.eclipse.daanse.olap.api.result.Position;
 import org.eclipse.daanse.olap.api.result.Scenario;
+import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.provider.api.spi.CellFilter;
 import org.eclipse.daanse.olap.provider.api.spi.CellQuery;
 import org.eclipse.daanse.olap.provider.api.spi.CubeRef;
@@ -30,6 +33,7 @@ import org.eclipse.daanse.olap.provider.api.spi.MemberRef;
 import org.eclipse.daanse.olap.provider.api.spi.QueryContext;
 import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
 import org.eclipse.daanse.olap.result.CellInfo;
+import org.eclipse.daanse.olap.result.DrillThroughCubeChoice;
 import org.eclipse.daanse.olap.result.ResultCell;
 import org.slf4j.Logger;
 
@@ -65,7 +69,7 @@ public class RuntimeCell extends ResultCell {
                 return measure;
             }
         }
-        for (Member behind : org.eclipse.daanse.olap.result.DrillThroughCubeChoice
+        for (Member behind : DrillThroughCubeChoice
                 .storedMeasuresBehind(coordinates)) {
             if (behind instanceof RuntimeMeasure stored && !stored.isCalculated()) {
                 return stored;
@@ -101,13 +105,13 @@ public class RuntimeCell extends ResultCell {
      * hierarchies selects pairs and not their product: {@code WHERE {(A1, X), (B, Y)}} does not reach the
      * facts of A1 under Y.
      */
-    private java.util.Optional<CellFilter> slicerPositions() {
-        org.eclipse.daanse.olap.api.result.Axis slicer = result.getSlicerAxis();
+    private Optional<CellFilter> slicerPositions() {
+        Axis slicer = result.getSlicerAxis();
         if (slicer == null || slicer.getPositions().size() <= 1) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
         List<List<MemberRef>> tuples = new ArrayList<>();
-        for (org.eclipse.daanse.olap.api.result.Position position : slicer.getPositions()) {
+        for (Position position : slicer.getPositions()) {
             List<MemberRef> tuple = new ArrayList<>();
             for (Member member : position) {
                 if (member instanceof RuntimeMember pm && !(member instanceof RuntimeMeasure) && !pm.isAll()
@@ -118,11 +122,11 @@ public class RuntimeCell extends ResultCell {
             if (tuple.isEmpty()) {
                 // a position of only default (All), calculated or measure members restricts nothing, and the
                 // union of the positions is then every fact; skipping it would read the other positions only
-                return java.util.Optional.empty();
+                return Optional.empty();
             }
             tuples.add(tuple);
         }
-        return java.util.Optional.of(new CellFilter.AnyTuple(tuples));
+        return Optional.of(new CellFilter.AnyTuple(tuples));
     }
 
     /**
@@ -134,7 +138,7 @@ public class RuntimeCell extends ResultCell {
      * at all.
      */
     private CellQuery address(RuntimeMeasure measure) {
-        String cube = cubeBehind(drillThroughCoordinates()).map(org.eclipse.daanse.olap.api.element.Cube::getName)
+        String cube = cubeBehind(drillThroughCoordinates()).map(Cube::getName)
                 .orElseGet(() -> providerResult.getCube().getName());
         List<CellFilter> filters = new ArrayList<>();
         for (RuntimeMember member : restricting()) {
@@ -257,7 +261,7 @@ public class RuntimeCell extends ResultCell {
             // a scenario the slicer names is the one written to, over the connection's, as
             // ResultCell.prepareForWriteback has it
             if (member.getHierarchy().isScenario() && member.getPropertyValue(
-                    org.eclipse.daanse.olap.common.StandardProperty.SCENARIO.getName()) instanceof Scenario inSlicer) {
+                    StandardProperty.SCENARIO.getName()) instanceof Scenario inSlicer) {
                 named = inSlicer;
             }
             if (member.isCalculated() && !member.getHierarchy().isScenario()) {
@@ -303,12 +307,12 @@ public class RuntimeCell extends ResultCell {
      * slicer is therefore read as it was written.
      */
     private void refuseUnlessTheSlicerNamesOneStoredMember() {
-        java.util.Map<org.eclipse.daanse.olap.api.element.Hierarchy, java.util.Set<Member>> named =
-                new java.util.LinkedHashMap<>();
-        for (org.eclipse.daanse.olap.api.result.Position position : providerResult.getSlicerAxis().getPositions()) {
+        Map<Hierarchy, Set<Member>> named =
+                new LinkedHashMap<>();
+        for (Position position : providerResult.getSlicerAxis().getPositions()) {
             for (Member member : position) {
                 named.computeIfAbsent(member.getHierarchy(),
-                        h -> java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>())).add(member);
+                        h -> Collections.newSetFromMap(new IdentityHashMap<>())).add(member);
             }
         }
         for (var entry : named.entrySet()) {
@@ -370,8 +374,8 @@ public class RuntimeCell extends ResultCell {
     /** How a measure is worked out, as the catalog names it. */
     private static String aggregatorOf(RuntimeMeasure measure) {
         Object aggregator = measure.getPropertyValue(
-                org.eclipse.daanse.olap.common.StandardProperty.AGGREGATION_TYPE.getName());
-        return aggregator instanceof org.eclipse.daanse.olap.api.aggregator.Aggregator named ? named.getName()
+                StandardProperty.AGGREGATION_TYPE.getName());
+        return aggregator instanceof Aggregator named ? named.getName()
                 : "something other than a sum";
     }
 

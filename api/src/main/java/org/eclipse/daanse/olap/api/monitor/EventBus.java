@@ -13,9 +13,11 @@
 */
 package org.eclipse.daanse.olap.api.monitor;
 
+import java.util.function.Consumer;
+
 import org.eclipse.daanse.olap.api.monitor.event.Event;
 
-public interface EventBus extends java.util.function.Consumer<Event> {
+public interface EventBus extends Consumer<Event> {
 
     /**
      * Accepts an Event

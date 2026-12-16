@@ -14,6 +14,7 @@ package org.eclipse.daanse.olap.spi;
 
 import java.io.Serializable;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /**
@@ -42,7 +43,7 @@ public sealed interface SegmentPredicate extends Serializable
      * {@link #canonical()} string, no separator inside an expression or
      * value can make two different predicates digest identically.
      */
-    default void digest(java.util.function.Consumer<String> sink) {
+    default void digest(Consumer<String> sink) {
         switch (this) {
         case Value v -> {
             sink.accept("V");
@@ -94,7 +95,7 @@ public sealed interface SegmentPredicate extends Serializable
         }
     }
 
-    private static void digestValue(java.util.function.Consumer<String> sink, Comparable value) {
+    private static void digestValue(Consumer<String> sink, Comparable value) {
         if (value == null) {
             sink.accept("0");
         } else {

@@ -23,7 +23,7 @@ import org.eclipse.daanse.xmla.model.csdl.v2.bi.KpiTrendType;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.TDocumentation;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.TKpi;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.TMeasure;
-import org.eclipse.daanse.xmla.model.csdl.v2.bi.TProperty;
+import org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyRef;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.EdmFactory;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.TEntityProperty;
 
@@ -61,7 +61,7 @@ public final class KpiEmitter {
         Optional<TEntityProperty> valueProp = measures.resolveMeasureProperty(ctx.names().encode(kpi.getValue()));
         TEntityProperty anchor = valueProp.orElseGet(
                 () -> emitSupportMeasure(ctx.mangle("v_" + kpi.getName() + "_Value"), getMeasureName(kpi.getValue()), kpi.getName()));
-        TMeasure anchorMeasure = (TMeasure) anchor.getBiMeasure();
+        TMeasure anchorMeasure = anchor.getBiMeasure();
         anchorMeasure.setHidden(false);
         TKpi tKpi;
         if (anchorMeasure.getKpi() != null) {
@@ -104,11 +104,11 @@ public final class KpiEmitter {
         return uniqueName.replaceAll("^.*[\\.\\[]([^\\]\\.]+)\\]?$", "$1");
 	}
 
-	private org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyRef supportRef(TEntityProperty anchor, String measureUnicalName, String role) {
+	private TPropertyRef supportRef(TEntityProperty anchor, String measureUnicalName, String role) {
         Optional<TEntityProperty> oProp = measures.resolveMeasureProperty(ctx.names().encode(measureUnicalName));
         TEntityProperty prop = oProp.orElseGet(
                 () -> emitSupportMeasure(ctx.mangle("v_" + anchor.getName() + role), getMeasureName(measureUnicalName), role));
-        org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyRef ref = bi.createTPropertyRef();
+        TPropertyRef ref = bi.createTPropertyRef();
         ref.setName(prop.getName());
         return ref;
     }
@@ -126,19 +126,19 @@ public final class KpiEmitter {
         return p;
     }
 
-    private KpiGoalType goalOf(org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyRef r) {
+    private KpiGoalType goalOf(TPropertyRef r) {
         KpiGoalType g = bi.createKpiGoalType();
         g.setPropertyRef(r);
         return g;
     }
 
-    private KpiStatusType statusOf(org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyRef r) {
+    private KpiStatusType statusOf(TPropertyRef r) {
         KpiStatusType s = bi.createKpiStatusType();
         s.setPropertyRef(r);
         return s;
     }
 
-    private KpiTrendType trendOf(org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyRef r) {
+    private KpiTrendType trendOf(TPropertyRef r) {
         KpiTrendType t = bi.createKpiTrendType();
         t.setPropertyRef(r);
         return t;

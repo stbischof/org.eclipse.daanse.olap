@@ -29,9 +29,7 @@
 package org.eclipse.daanse.olap.evaluator;
 
 import org.eclipse.daanse.olap.api.element.Cube;
-import org.eclipse.daanse.olap.api.element.CubeLevel;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
-import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.StoredMeasure;
@@ -55,13 +53,9 @@ import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.compiler.ParameterSlot;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
-import org.eclipse.daanse.olap.api.element.Dimension;
-import org.eclipse.daanse.olap.api.element.Hierarchy;
-import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.NamedSet;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.execution.QueryTiming;
-import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.Query;
@@ -631,7 +625,7 @@ public final int hashCode() {
       }
       // A dimension the measure does not reach says nothing about its cells, so it goes too
       if ( !removeMember[i] && dropWhatTheMeasureDoesNotReach && currentMembers[0] instanceof Measure measure
-          && measure.levelReached( (Level) slicerTuples.get( 0 ).get( i ).getLevel() ).isEmpty() ) {
+          && measure.levelReached( slicerTuples.get( 0 ).get( i ).getLevel() ).isEmpty() ) {
         toRemove++;
         removeMember[i] = true;
       }

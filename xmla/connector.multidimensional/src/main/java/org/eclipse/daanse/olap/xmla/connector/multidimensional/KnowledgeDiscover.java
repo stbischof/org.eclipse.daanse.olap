@@ -17,10 +17,12 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -29,6 +31,7 @@ import org.eclipse.daanse.olap.api.element.Catalog;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
 import org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Binding;
 import org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Concept;
@@ -349,8 +352,8 @@ public final class KnowledgeDiscover {
             if (target.cube() == null || !cube.equalsIgnoreCase(target.cube())) {
                 return false;
             }
-            String name = target.uniqueName() == null ? "" : target.uniqueName().toLowerCase(java.util.Locale.ROOT);
-            String start = uniqueName.toLowerCase(java.util.Locale.ROOT);
+            String name = target.uniqueName() == null ? "" : target.uniqueName().toLowerCase(Locale.ROOT);
+            String start = uniqueName.toLowerCase(Locale.ROOT);
             return switch (type) {
             case CUBE -> true;
             // below a dimension or hierarchy is what its unique name starts with: the measures below [Measures]
@@ -383,7 +386,7 @@ public final class KnowledgeDiscover {
     }
 
     private static String spoken(ContainerKind kind) {
-        return kind.name().toLowerCase(java.util.Locale.ROOT);
+        return kind.name().toLowerCase(Locale.ROOT);
     }
 
     /** Who uses a container: its owner and bindings, then those of the containers it lies in; else the catalog. */
@@ -534,15 +537,15 @@ public final class KnowledgeDiscover {
     private static Optional<Member> member(CubeScope scope, String uniqueName) {
         try {
             return Optional.ofNullable(scope.reader().getMemberByUniqueName(
-                    org.eclipse.daanse.olap.common.Util.parseIdentifier(uniqueName), false));
+                    Util.parseIdentifier(uniqueName), false));
         } catch (RuntimeException notAName) {
             return Optional.empty();
         }
     }
 
-    private static void target(Hit hit, java.util.function.Consumer<String> catalog,
-            java.util.function.Consumer<String> cube, java.util.function.Consumer<String> type,
-            java.util.function.Consumer<String> uniqueName, java.util.function.Consumer<String> reachedBy) {
+    private static void target(Hit hit, Consumer<String> catalog,
+            Consumer<String> cube, Consumer<String> type,
+            Consumer<String> uniqueName, Consumer<String> reachedBy) {
         Target target = hit.found().target();
         catalog.accept(hit.catalog());
         set(target.cube(), cube);
@@ -553,7 +556,7 @@ public final class KnowledgeDiscover {
     }
 
     /** Sets a column that has a value; a column without one is left out of the row, not written empty. */
-    private static void set(String value, java.util.function.Consumer<String> setter) {
+    private static void set(String value, Consumer<String> setter) {
         if (value != null) {
             setter.accept(value);
         }

@@ -12,12 +12,7 @@
  */
 package org.eclipse.daanse.olap.findings;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 
 /**
@@ -90,7 +85,7 @@ public record FindingPolicy(List<PolicyEntry> entries) {
             } else if (!rule.get().allows(entry.consequence())) {
                 problems.add(new Problem(entry, Problem.Kind.NOT_ALLOWED));
             }
-            if (!seen.add(java.util.Arrays.asList(entry.rule(), entry.scope()))) {
+            if (!seen.add(Arrays.asList(entry.rule(), entry.scope()))) {
                 problems.add(new Problem(entry, Problem.Kind.TWICE));
             }
         }

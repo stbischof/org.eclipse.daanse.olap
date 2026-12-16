@@ -15,6 +15,8 @@ package org.eclipse.daanse.olap.testkit.world;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -64,8 +66,8 @@ class AQueryFromAThreadOfTheTestIsTheTestsTest {
             return files.flatMap(f -> {
                 try {
                     return Files.readAllLines(f).stream();
-                } catch (java.io.IOException e) {
-                    throw new java.io.UncheckedIOException(e);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
                 }
             }).filter(line -> line.startsWith("{\"record\":\"query\"") && line.contains("\"skip\":\"" + OWN_THREAD))
                     .map(line -> line.substring(0, line.indexOf(",\"art\":"))).sorted().toList();

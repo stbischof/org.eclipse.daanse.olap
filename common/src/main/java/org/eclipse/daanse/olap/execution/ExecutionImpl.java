@@ -46,6 +46,7 @@ import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.monitor.event.ConnectionEventCommon;
 import org.eclipse.daanse.olap.api.monitor.event.EventCommon;
 import org.eclipse.daanse.olap.api.monitor.event.ExecutionEndEvent;
+import org.eclipse.daanse.olap.api.monitor.event.ExecutionEvent;
 import org.eclipse.daanse.olap.api.monitor.event.ExecutionEventCommon;
 import org.eclipse.daanse.olap.api.monitor.event.ExecutionPhaseEvent;
 import org.eclipse.daanse.olap.api.monitor.event.ExecutionStartEvent;
@@ -467,7 +468,7 @@ public class ExecutionImpl implements Execution {
     }
 
     /** Hands an event of this execution to its context's monitor. */
-    public void report(org.eclipse.daanse.olap.api.monitor.event.ExecutionEvent event) {
+    public void report(ExecutionEvent event) {
         statement.getDaanseConnection().getContext().getMonitor().accept(event);
     }
 

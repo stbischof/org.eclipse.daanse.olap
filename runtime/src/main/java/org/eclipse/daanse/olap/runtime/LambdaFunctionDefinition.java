@@ -18,10 +18,14 @@ import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
+import org.eclipse.daanse.olap.api.execution.QueryCanceledException;
+import org.eclipse.daanse.olap.api.execution.QueryTimeoutException;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedUnknownCalc;
+import org.eclipse.daanse.olap.exceptions.ResultLimitExceededException;
+import org.eclipse.daanse.olap.fun.FunUtil;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
@@ -78,13 +82,13 @@ public class LambdaFunctionDefinition extends AbstractFunctionDefinition {
                 }
                 try {
                     return def.body().apply(values);
-                } catch (org.eclipse.daanse.olap.exceptions.ResultLimitExceededException
-                        | org.eclipse.daanse.olap.api.execution.QueryCanceledException
-                        | org.eclipse.daanse.olap.api.execution.QueryTimeoutException e) {
+                } catch (ResultLimitExceededException
+                        | QueryCanceledException
+                        | QueryTimeoutException e) {
                     throw e; // a cancel or a timeout ends the query, not the cell
                 } catch (RuntimeException e) {
                     // the body's failure is this cell's error, with the body's words
-                    throw org.eclipse.daanse.olap.fun.FunUtil.newEvalException(null,
+                    throw FunUtil.newEvalException(null,
                             def.name() + ": " + (e.getMessage() == null ? e.toString() : e.getMessage()));
                 }
             }

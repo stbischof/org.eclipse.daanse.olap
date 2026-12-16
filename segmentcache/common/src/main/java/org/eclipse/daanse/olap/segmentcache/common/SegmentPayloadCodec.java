@@ -16,7 +16,14 @@ import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.sql.Date;
+import java.sql.Time;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
@@ -443,13 +450,13 @@ final class SegmentPayloadCodec {
         if (value instanceof Boolean) {
             return V_BOOLEAN;
         }
-        if (value instanceof java.sql.Timestamp) {
+        if (value instanceof Timestamp) {
             return V_SQL_TIMESTAMP;
         }
-        if (value instanceof java.sql.Date) {
+        if (value instanceof Date) {
             return V_SQL_DATE;
         }
-        if (value instanceof java.sql.Time) {
+        if (value instanceof Time) {
             return V_SQL_TIME;
         }
         if (value instanceof Short) {
@@ -461,16 +468,16 @@ final class SegmentPayloadCodec {
         if (value instanceof Float) {
             return V_FLOAT;
         }
-        if (value instanceof java.math.BigInteger) {
+        if (value instanceof BigInteger) {
             return V_BIG_INTEGER;
         }
-        if (value instanceof java.time.LocalDate) {
+        if (value instanceof LocalDate) {
             return V_LOCAL_DATE;
         }
-        if (value instanceof java.time.LocalTime) {
+        if (value instanceof LocalTime) {
             return V_LOCAL_TIME;
         }
-        if (value instanceof java.time.LocalDateTime) {
+        if (value instanceof LocalDateTime) {
             return V_LOCAL_DATE_TIME;
         }
         throw new UnknownWireTypeException(value.getClass().getName());
@@ -491,21 +498,21 @@ final class SegmentPayloadCodec {
         case V_DOUBLE -> out.writeDouble((Double) value);
         case V_BIG_DECIMAL -> writeString(value.toString(), out);
         case V_BOOLEAN -> out.writeBoolean((Boolean) value);
-        case V_SQL_DATE -> out.writeLong(((java.sql.Date) value).getTime());
-        case V_SQL_TIME -> out.writeLong(((java.sql.Time) value).getTime());
+        case V_SQL_DATE -> out.writeLong(((Date) value).getTime());
+        case V_SQL_TIME -> out.writeLong(((Time) value).getTime());
         case V_SQL_TIMESTAMP -> {
-            java.sql.Timestamp timestamp = (java.sql.Timestamp) value;
+            Timestamp timestamp = (Timestamp) value;
             out.writeLong(timestamp.getTime());
             out.writeInt(timestamp.getNanos());
         }
         case V_SHORT -> out.writeShort((Short) value);
         case V_BYTE -> out.writeByte((Byte) value);
         case V_FLOAT -> out.writeFloat((Float) value);
-        case V_BIG_INTEGER -> writeBytes(((java.math.BigInteger) value).toByteArray(), out);
-        case V_LOCAL_DATE -> out.writeLong(((java.time.LocalDate) value).toEpochDay());
-        case V_LOCAL_TIME -> out.writeLong(((java.time.LocalTime) value).toNanoOfDay());
+        case V_BIG_INTEGER -> writeBytes(((BigInteger) value).toByteArray(), out);
+        case V_LOCAL_DATE -> out.writeLong(((LocalDate) value).toEpochDay());
+        case V_LOCAL_TIME -> out.writeLong(((LocalTime) value).toNanoOfDay());
         case V_LOCAL_DATE_TIME -> {
-            java.time.LocalDateTime dateTime = (java.time.LocalDateTime) value;
+            LocalDateTime dateTime = (LocalDateTime) value;
             out.writeLong(dateTime.toLocalDate().toEpochDay());
             out.writeLong(dateTime.toLocalTime().toNanoOfDay());
         }
@@ -535,22 +542,22 @@ final class SegmentPayloadCodec {
         case V_BOOLEAN -> in.readBoolean();
         case V_SQL_NULL -> Util.sqlNullValue;
         case V_MDX_NULL -> NullValue.INSTANCE;
-        case V_SQL_DATE -> new java.sql.Date(in.readLong());
-        case V_SQL_TIME -> new java.sql.Time(in.readLong());
+        case V_SQL_DATE -> new Date(in.readLong());
+        case V_SQL_TIME -> new Time(in.readLong());
         case V_SQL_TIMESTAMP -> {
-            java.sql.Timestamp timestamp = new java.sql.Timestamp(in.readLong());
+            Timestamp timestamp = new Timestamp(in.readLong());
             timestamp.setNanos(in.readInt());
             yield timestamp;
         }
         case V_SHORT -> in.readShort();
         case V_BYTE -> in.readByte();
         case V_FLOAT -> in.readFloat();
-        case V_BIG_INTEGER -> new java.math.BigInteger(readBytes(in));
-        case V_LOCAL_DATE -> java.time.LocalDate.ofEpochDay(in.readLong());
-        case V_LOCAL_TIME -> java.time.LocalTime.ofNanoOfDay(in.readLong());
-        case V_LOCAL_DATE_TIME -> java.time.LocalDateTime.of(
-                java.time.LocalDate.ofEpochDay(in.readLong()),
-                java.time.LocalTime.ofNanoOfDay(in.readLong()));
+        case V_BIG_INTEGER -> new BigInteger(readBytes(in));
+        case V_LOCAL_DATE -> LocalDate.ofEpochDay(in.readLong());
+        case V_LOCAL_TIME -> LocalTime.ofNanoOfDay(in.readLong());
+        case V_LOCAL_DATE_TIME -> LocalDateTime.of(
+                LocalDate.ofEpochDay(in.readLong()),
+                LocalTime.ofNanoOfDay(in.readLong()));
         default -> throw new IllegalStateException("Unknown value tag " + tag);
         };
     }
@@ -600,16 +607,16 @@ final class SegmentPayloadCodec {
         case V_DOUBLE -> new Double[count];
         case V_BIG_DECIMAL -> new BigDecimal[count];
         case V_BOOLEAN -> new Boolean[count];
-        case V_SQL_DATE -> new java.sql.Date[count];
-        case V_SQL_TIME -> new java.sql.Time[count];
-        case V_SQL_TIMESTAMP -> new java.sql.Timestamp[count];
+        case V_SQL_DATE -> new Date[count];
+        case V_SQL_TIME -> new Time[count];
+        case V_SQL_TIMESTAMP -> new Timestamp[count];
         case V_SHORT -> new Short[count];
         case V_BYTE -> new Byte[count];
         case V_FLOAT -> new Float[count];
-        case V_BIG_INTEGER -> new java.math.BigInteger[count];
-        case V_LOCAL_DATE -> new java.time.LocalDate[count];
-        case V_LOCAL_TIME -> new java.time.LocalTime[count];
-        case V_LOCAL_DATE_TIME -> new java.time.LocalDateTime[count];
+        case V_BIG_INTEGER -> new BigInteger[count];
+        case V_LOCAL_DATE -> new LocalDate[count];
+        case V_LOCAL_TIME -> new LocalTime[count];
+        case V_LOCAL_DATE_TIME -> new LocalDateTime[count];
         default -> throw new IllegalStateException("Unknown array tag " + elemTag);
         };
         for (int i = 0; i < count; i++) {

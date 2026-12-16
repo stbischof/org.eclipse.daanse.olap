@@ -57,7 +57,7 @@ public class NativizeSetFunDef extends AbstractFunctionDefinition {
     static final String MEMBER_NAME_PREFIX = "_Nativized_Member_";
     static final String SET_NAME_PREFIX = "_Nativized_Set_";
     static final List<Class<? extends FunctionDefinition>> functionWhitelist =
-        Arrays.<Class<? extends FunctionDefinition>>asList(
+        Arrays.asList(
             CacheFunDef.class,
             SetFunDef.class,
             CrossJoinFunDef.class,

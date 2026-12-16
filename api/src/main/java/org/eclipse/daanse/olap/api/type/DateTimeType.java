@@ -24,6 +24,8 @@
 
 package org.eclipse.daanse.olap.api.type;
 
+import java.util.Date;
+
 public class DateTimeType extends ScalarType {
 
     public static final DateTimeType INSTANCE = new DateTimeType();
@@ -44,6 +46,6 @@ public class DateTimeType extends ScalarType {
 
     @Override
     public boolean isInstance(Object value) {
-        return value instanceof java.util.Date;
+        return value instanceof Date;
     }
 }

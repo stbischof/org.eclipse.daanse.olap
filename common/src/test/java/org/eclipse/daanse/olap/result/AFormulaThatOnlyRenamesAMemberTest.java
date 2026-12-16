@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.PrintWriter;
 import java.math.BigDecimal;
+import java.util.Optional;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.BracesOperationAtom;
 import org.eclipse.daanse.mdx.model.api.expression.operation.FunctionOperationAtom;
@@ -72,7 +73,7 @@ class AFormulaThatOnlyRenamesAMemberTest {
         assertThat(behind(NumericLiteralImpl.create(BigDecimal.ONE))).isEmpty();
     }
 
-    private static java.util.Optional<Member> behind(Expression formula) {
+    private static Optional<Member> behind(Expression formula) {
         Member calculated = new TestMember("[Geo].[Named]") {
             @Override
             public boolean isCalculated() {

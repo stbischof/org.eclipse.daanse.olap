@@ -95,7 +95,7 @@ public class OrderResolver  extends NoExpressionRequiredFunctionResolver {
         return OrderFunDef.functionAtom;
     }
 
-    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
         FunctionMetaDataR.of(OrderFunDef.functionAtom,
             "Arranges members of a set, optionally preserving or breaking the hierarchy.", DataType.SET,
             param(DataType.SET).describedAs("Set"),

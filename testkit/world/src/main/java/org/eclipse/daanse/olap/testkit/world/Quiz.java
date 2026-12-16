@@ -12,7 +12,9 @@
  */
 package org.eclipse.daanse.olap.testkit.world;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -51,7 +53,7 @@ public record Quiz(Optional<String> explanation, Optional<String> hint, List<Err
 
         /** The value in words: {@code true}, {@code acceptable}, {@code false}. */
         public String spoken() {
-            return name().toLowerCase(java.util.Locale.ROOT);
+            return name().toLowerCase(Locale.ROOT);
         }
     }
 
@@ -87,13 +89,13 @@ public record Quiz(Optional<String> explanation, Optional<String> hint, List<Err
     }
 
     Quiz withAnswer(Answer answer) {
-        List<Answer> more = new java.util.ArrayList<>(answers);
+        List<Answer> more = new ArrayList<>(answers);
         more.add(answer);
         return new Quiz(explanation, hint, counters, more, uniqueNames);
     }
 
     Quiz withDirection(String way) {
-        List<Answer> more = new java.util.ArrayList<>(answers);
+        List<Answer> more = new ArrayList<>(answers);
         more.set(more.size() - 1, more.get(more.size() - 1).toward(way));
         return new Quiz(explanation, hint, counters, more, uniqueNames);
     }
@@ -107,7 +109,7 @@ public record Quiz(Optional<String> explanation, Optional<String> hint, List<Err
     }
 
     Quiz withCounter(ErrorKind kind) {
-        List<ErrorKind> more = new java.util.ArrayList<>(counters);
+        List<ErrorKind> more = new ArrayList<>(counters);
         more.add(kind);
         return new Quiz(explanation, hint, more, answers, uniqueNames);
     }

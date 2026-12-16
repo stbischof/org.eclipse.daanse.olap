@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.eclipse.daanse.olap.metadata.model.MeasureGroupDimensionDef;
+import org.eclipse.daanse.olap.metadata.relational.CubeFacts;
+import org.eclipse.daanse.olap.metadata.relational.RelationalSource;
 
 /**
  * Describes a measure group: the dimensions its measures vary by, and what a cell says where they do not. A group
@@ -67,20 +69,20 @@ public final class MeasureGroupBuilder {
         return List.copyOf(dimensions);
     }
 
-    private org.eclipse.daanse.olap.metadata.relational.CubeFacts facts;
+    private CubeFacts facts;
 
     /** Where the group's facts lie in tables, where they are not the cube's (a measure group per fact table). */
-    public MeasureGroupBuilder facts(org.eclipse.daanse.olap.metadata.relational.CubeFacts facts) {
+    public MeasureGroupBuilder facts(CubeFacts facts) {
         this.facts = facts;
         return this;
     }
 
     /** The table or join the group's fact rows are read from. */
-    public MeasureGroupBuilder facts(org.eclipse.daanse.olap.metadata.relational.RelationalSource source) {
-        return facts(org.eclipse.daanse.olap.metadata.relational.CubeFacts.of(source));
+    public MeasureGroupBuilder facts(RelationalSource source) {
+        return facts(CubeFacts.of(source));
     }
 
-    org.eclipse.daanse.olap.metadata.relational.CubeFacts facts() {
+    CubeFacts facts() {
         return facts;
     }
 

@@ -69,7 +69,7 @@ public class ExtractResolver extends NoExpressionRequiredFunctionResolver {
         return ExtractFunDef.functionAtom;
     }
 
-    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
         FunctionMetaDataR.of(ExtractFunDef.functionAtom,
             "Returns a set of tuples from extracted hierarchy elements. The opposite of Crossjoin.", DataType.SET,
             param(DataType.SET).describedAs("Set"),

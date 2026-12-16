@@ -21,8 +21,6 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import static org.eclipse.daanse.olap.api.DataType.VALUE;
 
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
-
 /**
  * The contract of the VBA-compatible MDX function {@code Str(<Value>)} — a Variant-String
  * representation of a number: a leading space (reserving the sign position) for a

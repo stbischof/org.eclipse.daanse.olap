@@ -15,6 +15,7 @@ package org.eclipse.daanse.olap.result;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
@@ -22,6 +23,8 @@ import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.VirtualCube;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Which cube carries the rows behind a cell.
@@ -42,8 +45,8 @@ import org.eclipse.daanse.olap.api.element.VirtualCube;
 public final class DrillThroughCubeChoice {
 
     /** Says which way a decision went, for the question "why is no drill-through offered here?". */
-    private static final org.slf4j.Logger LOGGER =
-            org.slf4j.LoggerFactory.getLogger(DrillThroughCubeChoice.class);
+    private static final Logger LOGGER =
+            LoggerFactory.getLogger(DrillThroughCubeChoice.class);
 
     /** What to answer where a virtual cube draws on more than one set of facts. */
     public enum Mode {
@@ -62,7 +65,7 @@ public final class DrillThroughCubeChoice {
             if (name == null) {
                 return NONE;
             }
-            return switch (name.trim().toUpperCase(java.util.Locale.ROOT)) {
+            return switch (name.trim().toUpperCase(Locale.ROOT)) {
             case "FIRST_FACT_SET", "FIRSTFACTSET", "FIRST" -> FIRST_FACT_SET;
             default -> NONE;
             };

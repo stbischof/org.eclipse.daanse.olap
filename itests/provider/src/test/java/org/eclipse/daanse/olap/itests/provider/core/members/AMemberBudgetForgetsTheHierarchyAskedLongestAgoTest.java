@@ -19,6 +19,7 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
 import org.eclipse.daanse.olap.testkit.world.World;
+import org.eclipse.daanse.olap.util.MemoryWatch;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -92,7 +93,7 @@ class AMemberBudgetForgetsTheHierarchyAskedLongestAgoTest {
             world.run(CITIES);
             world.run(ITEMS);
             int afterBoth = world.memberTrace().calls().size();
-            org.eclipse.daanse.olap.util.MemoryWatch.relieve();
+            MemoryWatch.relieve();
             world.run(ITEMS);
             assertThat(world.memberTrace().callsSince(afterBoth)).as("read again after the relief").isNotEmpty();
         }

@@ -74,7 +74,7 @@ public class StarCrossJoinResolver extends AbstractFunctionDefinitionMultiResolv
         return super.resolve(args, validator);
     }
 
-    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
             FunctionMetaDataR.of(atom, "Returns the cross product of two sets.", DataType.SET,
                     param(DataType.SET, "Set1").describedAs("First Set"),
                     param(DataType.SET, "Set2").describedAs("Second Set").repeatable(1)).withTextKey("StarCrossJoin.Set.Set"));

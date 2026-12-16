@@ -31,6 +31,7 @@ package org.eclipse.daanse.olap.api.result;
 
 import java.io.PrintWriter;
 
+import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.execution.Execution;
 import org.eclipse.daanse.olap.api.query.component.Query;
@@ -56,8 +57,8 @@ public interface Result {
      * from a sister hierarchy the slicer sets (auto-exists: a subcategory in WHERE decides its category), else the
      * default. Analysis Services names these on the slicer axis of an answer.
      */
-    default org.eclipse.daanse.olap.api.element.Member slicerMember(
-            org.eclipse.daanse.olap.api.element.Hierarchy hierarchy) {
+    default Member slicerMember(
+            Hierarchy hierarchy) {
         return hierarchy.getDefaultMember();
     }
 

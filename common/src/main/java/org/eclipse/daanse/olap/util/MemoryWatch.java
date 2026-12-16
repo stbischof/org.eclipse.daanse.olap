@@ -13,6 +13,12 @@
  */
 package org.eclipse.daanse.olap.util;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.WeakHashMap;
+
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.execution.Execution;
 
@@ -38,8 +44,8 @@ public final class MemoryWatch implements AutoCloseable {
      * What a watch also does when the heap passes the share: caches that can drop what they hold give it back (the
      * member budgets of the catalogs). Held weakly -- a catalog that is gone takes its relief with it.
      */
-    private static final java.util.Set<Runnable> RELIEFS =
-            java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+    private static final Set<Runnable> RELIEFS =
+            Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     /**
      * Registers a relief to run under memory pressure; the caller keeps the {@code Runnable} reachable as long as it
@@ -51,9 +57,9 @@ public final class MemoryWatch implements AutoCloseable {
 
     /** Runs every registered relief; what the listener of a watch does past the share. */
     public static void relieve() {
-        java.util.List<Runnable> now;
+        List<Runnable> now;
         synchronized (RELIEFS) {
-            now = new java.util.ArrayList<>(RELIEFS);
+            now = new ArrayList<>(RELIEFS);
         }
         now.forEach(Runnable::run);
     }

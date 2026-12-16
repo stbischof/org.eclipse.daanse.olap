@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -116,7 +117,7 @@ class AGlossaryIsReadFromSkosTest {
         assertThat(terms.get("Talsperre").related()).as("related goes both ways").containsExactly("water:reservoir@de");
         assertThat(terms.get("mere")).as("the alternative label says to use the preferred one")
                 .extracting(Term::preferred, Term::concepts).containsExactly("water:lake@en",
-                        java.util.List.of("water:lake"));
+                        List.of("water:lake"));
     }
 
     @Test

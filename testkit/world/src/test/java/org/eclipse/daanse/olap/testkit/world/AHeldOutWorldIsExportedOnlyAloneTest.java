@@ -18,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.Isolated;
@@ -126,7 +127,7 @@ class AHeldOutWorldIsExportedOnlyAloneTest {
         Path sources = sources(dir);
         System.setProperty(SWITCH, "all");
         try {
-            org.assertj.core.api.Assertions
+            Assertions
                     .assertThatThrownBy(() -> WorldsExport.write(sources, dir.resolve("ledger"), dir.resolve("o.jsonl")))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(SWITCH);
         } finally {

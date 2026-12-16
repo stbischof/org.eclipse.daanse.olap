@@ -10,16 +10,26 @@
  *   Stefan Bischof (bipolis.org) - initial
  */
 package org.eclipse.daanse.olap.runtime;
-
+import org.eclipse.daanse.olap.element.OlapMetaDataBase;
+import org.eclipse.daanse.olap.metadata.model.DimensionUsageDef;
+import org.eclipse.daanse.olap.metadata.model.HierarchyDef;
+import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
+import org.eclipse.daanse.olap.metadata.relational.HierarchyRows;
+import org.eclipse.daanse.olap.metadata.relational.RelationalSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
+import org.eclipse.daanse.olap.api.element.Catalog;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.DimensionType;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.MetaData;
 import org.eclipse.daanse.olap.element.DimensionBase;
 
 public class RuntimeDimension extends DimensionBase {
@@ -35,15 +45,15 @@ public class RuntimeDimension extends DimensionBase {
         this.hierarchies = List.of();
     }
     /** The usage of the catalog this dimension stands for in its cube; null for the measures. */
-    private org.eclipse.daanse.olap.metadata.model.DimensionUsageDef usage;
+    private DimensionUsageDef usage;
 
-    void usage(org.eclipse.daanse.olap.metadata.model.DimensionUsageDef value) {
+    void usage(DimensionUsageDef value) {
         this.usage = value;
     }
 
     /** The usage this dimension stands for, empty for the measures. */
-    public java.util.Optional<org.eclipse.daanse.olap.metadata.model.DimensionUsageDef> usage() {
-        return java.util.Optional.ofNullable(usage);
+    public Optional<DimensionUsageDef> usage() {
+        return Optional.ofNullable(usage);
     }
 
     /**
@@ -57,18 +67,18 @@ public class RuntimeDimension extends DimensionBase {
     @Override
     public boolean isFactDimension() {
         if (isMeasures() || ownHierarchies.isEmpty()
-                || !(cube.binding() instanceof org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef def)
+                || !(cube.binding() instanceof PhysicalCubeDef def)
                 || def.facts().isEmpty()) {
             return false;
         }
-        org.eclipse.daanse.olap.metadata.relational.RelationalSource facts = def.facts().get().source();
+        RelationalSource facts = def.facts().get().source();
         for (RuntimeHierarchy hierarchy : ownHierarchies) {
-            if (!(hierarchy.binding() instanceof org.eclipse.daanse.olap.metadata.model.HierarchyDef hierarchyDef)) {
+            if (!(hierarchy.binding() instanceof HierarchyDef hierarchyDef)) {
                 return false;
             }
             // a hierarchy without a table of its own reads the cube's facts (Mondrian's degenerate dimension)
-            java.util.Optional<org.eclipse.daanse.olap.metadata.relational.RelationalSource> own = hierarchyDef.rows()
-                    .flatMap(org.eclipse.daanse.olap.metadata.relational.HierarchyRows::ownSource);
+            Optional<RelationalSource> own = hierarchyDef.rows()
+                    .flatMap(HierarchyRows::ownSource);
             if (own.isPresent() && !facts.equals(own.get())) {
                 return false;
             }
@@ -135,20 +145,20 @@ public class RuntimeDimension extends DimensionBase {
 
 
     @Override
-    public org.eclipse.daanse.olap.api.element.Catalog getCatalog() {
+    public Catalog getCatalog() {
         return cube.getCatalog();
     }
 
 
-    private final java.util.Map<String, Object> meta = new java.util.LinkedHashMap<>();
+    private final Map<String, Object> meta = new LinkedHashMap<>();
 
     void meta(String key, Object value) {
         meta.put(key, value);
     }
 
     @Override
-    public org.eclipse.daanse.olap.api.element.MetaData getMetaData() {
-        return new org.eclipse.daanse.olap.element.OlapMetaDataBase(meta);
+    public MetaData getMetaData() {
+        return new OlapMetaDataBase(meta);
     }
 
 }

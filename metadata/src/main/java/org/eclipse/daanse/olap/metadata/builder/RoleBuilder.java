@@ -17,6 +17,7 @@ import java.util.function.Consumer;
 
 import org.eclipse.daanse.olap.metadata.model.Access;
 import org.eclipse.daanse.olap.metadata.model.Grants;
+import org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef;
 
 /** Builds a role. It sees nothing of the catalog until a grant says so. */
 public final class RoleBuilder extends ElementBuilder<RoleBuilder> {
@@ -26,7 +27,7 @@ public final class RoleBuilder extends ElementBuilder<RoleBuilder> {
     final List<Grants.DatabaseSchemaGrant> databaseGrants = new ArrayList<>();
 
     /** What the role may read of a database schema; tables and columns follow with {@code CUSTOM}. */
-    public RoleBuilder databaseSchema(org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef schema, Access.Database access,
+    public RoleBuilder databaseSchema(DatabaseSchemaDef schema, Access.Database access,
             List<Grants.TableGrant> tables) {
         databaseGrants.add(new Grants.DatabaseSchemaGrant(schema, access, tables));
         return this;

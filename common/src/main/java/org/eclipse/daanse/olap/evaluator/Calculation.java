@@ -25,15 +25,6 @@
 
 package org.eclipse.daanse.olap.evaluator;
 
-import org.eclipse.daanse.olap.api.element.Cube;
-import org.eclipse.daanse.olap.api.element.CubeLevel;
-import org.eclipse.daanse.olap.api.element.Hierarchy;
-import org.eclipse.daanse.olap.api.element.Level;
-import org.eclipse.daanse.olap.api.element.Measure;
-import org.eclipse.daanse.olap.api.element.Member;
-import org.eclipse.daanse.olap.api.element.StoredMeasure;
-import org.eclipse.daanse.olap.api.element.VirtualCube;
-import org.eclipse.daanse.olap.api.result.CellReader;
 import org.eclipse.daanse.olap.api.calc.Calc;
 
 /**

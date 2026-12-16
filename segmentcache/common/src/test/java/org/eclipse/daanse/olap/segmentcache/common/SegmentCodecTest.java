@@ -16,7 +16,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.File;
+import java.util.Arrays;
 
+import org.eclipse.daanse.olap.spi.SegmentWire;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 class SegmentCodecTest {
@@ -66,11 +69,11 @@ class SegmentCodecTest {
         assertThatThrownBy(() -> new SegmentCodec.SegmentKey(""))
                 .isInstanceOf(IllegalArgumentException.class);
     }
-    @org.junit.jupiter.api.Test
+    @Test
     void frameVersionAndIdMarkerShareTheWireGeneration() {
         byte[] framed = SegmentCodec.write("x");
-        org.junit.jupiter.api.Assertions.assertEquals(
-                org.eclipse.daanse.olap.spi.SegmentWire.GENERATION, framed[4]);
+        Assertions.assertEquals(
+                SegmentWire.GENERATION, framed[4]);
     }
 
     @Test
@@ -114,7 +117,7 @@ class SegmentCodecTest {
     @Test
     void truncatedEventFrameIsRefused() {
         byte[] wire = SegmentCodec.writeEvent("node-a", true, SegmentCodec.write("v"));
-        byte[] truncated = java.util.Arrays.copyOf(wire, 7);
+        byte[] truncated = Arrays.copyOf(wire, 7);
         assertThatThrownBy(() -> SegmentCodec.readEventValue(truncated))
                 .isInstanceOf(IllegalStateException.class);
     }

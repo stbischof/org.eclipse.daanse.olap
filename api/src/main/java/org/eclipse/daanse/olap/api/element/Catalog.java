@@ -38,6 +38,7 @@ import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.db.DatabaseSchema;
 import org.eclipse.daanse.olap.api.query.IdentifierSegment;
+import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
 
 /**
  * A Catalog is a collection of cubes, shared dimensions, and roles.
@@ -129,7 +130,7 @@ public interface Catalog extends MetaElement {
      * that hold them. A catalog that knows nothing says so with
      * {@link org.eclipse.daanse.olap.knowledge.CatalogKnowledge#EMPTY}.
      */
-    default org.eclipse.daanse.olap.knowledge.CatalogKnowledge getKnowledge() {
-        return org.eclipse.daanse.olap.knowledge.CatalogKnowledge.EMPTY;
+    default CatalogKnowledge getKnowledge() {
+        return CatalogKnowledge.EMPTY;
     }
 }

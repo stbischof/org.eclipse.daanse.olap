@@ -12,6 +12,7 @@
 package org.eclipse.daanse.olap.runtime;
 
 import java.lang.reflect.RecordComponent;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -172,8 +173,8 @@ public final class QueryTable {
             if (type == int.class || type == Integer.class) {
                 return number.intValue();
             }
-            if (type == java.math.BigDecimal.class) {
-                return new java.math.BigDecimal(number.toString());
+            if (type == BigDecimal.class) {
+                return new BigDecimal(number.toString());
             }
         }
         return type == String.class ? String.valueOf(value) : value;

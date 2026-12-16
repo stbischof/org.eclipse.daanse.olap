@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 import org.eclipse.daanse.xmla.api.XmlaRequest;
 import org.eclipse.daanse.olap.api.Context;
@@ -38,7 +39,7 @@ public class ContextsSupplyerImpl implements ContextListSupplyer {
     // One for discover and execute, so a dropped role is logged once for both.
     private final CallerRoles callerRoles = new CallerRoles();
 
-    private final java.util.function.Supplier<ServerAdministrators> administrators;
+    private final Supplier<ServerAdministrators> administrators;
 
     public ContextsSupplyerImpl(ContextGroup contextsGroup) {
         this(contextsGroup, () -> ServerAdministrators.NONE);
@@ -46,7 +47,7 @@ public class ContextsSupplyerImpl implements ContextListSupplyer {
 
     /** @param administrators asked at each use, so a changed configuration counts at once */
     public ContextsSupplyerImpl(ContextGroup contextsGroup,
-            java.util.function.Supplier<ServerAdministrators> administrators) {
+            Supplier<ServerAdministrators> administrators) {
         this.contextsGroup = contextsGroup;
         this.administrators = administrators;
     }

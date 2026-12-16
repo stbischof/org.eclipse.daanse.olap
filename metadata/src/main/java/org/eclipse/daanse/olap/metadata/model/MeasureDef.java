@@ -11,6 +11,11 @@
  */
 package org.eclipse.daanse.olap.metadata.model;
 
+import java.util.Optional;
+import java.util.function.Function;
+
+import org.eclipse.daanse.olap.metadata.relational.ColumnDef;
+
 /** A stored measure of a cube. Identity: a virtual cube points at the measure it takes over. */
 public final class MeasureDef {
 
@@ -22,8 +27,8 @@ public final class MeasureDef {
     private final LocalizedText displayFolder;
     private final ElementInfo info;
     private final Integer ordinal;
-    private final org.eclipse.daanse.olap.metadata.relational.ColumnDef column;
-    private final java.util.function.Function<FactRow, Object> derived;
+    private final ColumnDef column;
+    private final Function<FactRow, Object> derived;
 
     public MeasureDef(String name, AggregatorDef aggregator, ValueKind kind, String formatString,
             FormatterSpec formatter, LocalizedText displayFolder, ElementInfo info) {
@@ -37,14 +42,14 @@ public final class MeasureDef {
 
     public MeasureDef(String name, AggregatorDef aggregator, ValueKind kind, String formatString,
             FormatterSpec formatter, LocalizedText displayFolder, ElementInfo info, Integer ordinal,
-            java.util.function.Function<FactRow, Object> derived) {
+            Function<FactRow, Object> derived) {
         this(name, aggregator, kind, formatString, formatter, displayFolder, info, ordinal, derived, null);
     }
 
     public MeasureDef(String name, AggregatorDef aggregator, ValueKind kind, String formatString,
             FormatterSpec formatter, LocalizedText displayFolder, ElementInfo info, Integer ordinal,
-            java.util.function.Function<FactRow, Object> derived,
-            org.eclipse.daanse.olap.metadata.relational.ColumnDef column) {
+            Function<FactRow, Object> derived,
+            ColumnDef column) {
         this.column = column;
         this.derived = derived;
         this.ordinal = ordinal;
@@ -73,13 +78,13 @@ public final class MeasureDef {
      * {@code null} gives the fact no value, as SQL NULL. The cell source computes it; one that cannot refuses the
      * measure by name. {@code null} for a measure read under its own name.
      */
-    public java.util.function.Function<FactRow, Object> derived() {
+    public Function<FactRow, Object> derived() {
         return derived;
     }
 
     /** The column the facts give this measure from; empty for a measure read through a source of its own. */
-    public java.util.Optional<org.eclipse.daanse.olap.metadata.relational.ColumnDef> column() {
-        return java.util.Optional.ofNullable(column);
+    public Optional<ColumnDef> column() {
+        return Optional.ofNullable(column);
     }
 
     public AggregatorDef aggregator() {

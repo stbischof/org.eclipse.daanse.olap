@@ -22,7 +22,7 @@ import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.function.FunctionService;
-import org.eclipse.daanse.olap.testkit.function.FunctionContract;
+import org.eclipse.daanse.olap.testkit.assertions.AssertionMessages;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.CallCase;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.DependencyCase;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
@@ -276,7 +276,7 @@ public abstract class AbstractFunctionContractTest {
         // function, which was never even called.
         if (actual.equals(valueCase.mdx())
                 && !valueCase.expectedFormattedValue().equals(actual)) {
-            throw org.eclipse.daanse.olap.testkit.assertions.AssertionMessages.failed(
+            throw AssertionMessages.failed(
                     "the expression was never evaluated" + System.lineSeparator()
                             + "MDX:" + System.lineSeparator() + valueCase.mdx()
                             + System.lineSeparator() + System.lineSeparator()
@@ -289,7 +289,7 @@ public abstract class AbstractFunctionContractTest {
                     valueCase.expectedFormattedValue(), "the expression text itself");
         }
         if (!valueCase.expectedFormattedValue().equals(actual)) {
-            throw org.eclipse.daanse.olap.testkit.assertions.AssertionMessages.mismatch(
+            throw AssertionMessages.mismatch(
                     "formatted value", "MDX", valueCase.mdx(),
                     valueCase.expectedFormattedValue(), actual, null);
         }
@@ -308,7 +308,7 @@ public abstract class AbstractFunctionContractTest {
         } catch (RuntimeException | AssertionError expected) {
             return;
         }
-        throw org.eclipse.daanse.olap.testkit.assertions.AssertionMessages.failed(
+        throw AssertionMessages.failed(
                 "a recorded defect is gone" + System.lineSeparator()
                         + "MDX:" + System.lineSeparator() + mdx
                         + System.lineSeparator() + System.lineSeparator()
@@ -367,7 +367,7 @@ public abstract class AbstractFunctionContractTest {
         CrashPolicy policy = CrashPolicy.standard();
         Optional<Throwable> thrown = MdxValues.errorOf(connection, cubeName(), mdx);
         if (thrown.isEmpty() || policy.isDiagnosed(thrown.get())) {
-            throw org.eclipse.daanse.olap.testkit.assertions.AssertionMessages.failed(
+            throw AssertionMessages.failed(
                     "a recorded defect is gone" + System.lineSeparator()
                             + "Call:" + System.lineSeparator() + mdx + "   [" + label + ']'
                             + System.lineSeparator() + System.lineSeparator()
@@ -388,7 +388,7 @@ public abstract class AbstractFunctionContractTest {
         CrashPolicy policy = CrashPolicy.standard();
         Optional<Throwable> thrown = MdxValues.errorOf(connection, cubeName(), mdx);
         if (thrown.isPresent() && !policy.isDiagnosed(thrown.get())) {
-            throw org.eclipse.daanse.olap.testkit.assertions.AssertionMessages.failed(
+            throw AssertionMessages.failed(
                     "edge case crashed" + System.lineSeparator()
                             + "Call:" + System.lineSeparator() + mdx + "   [" + label + ']'
                             + System.lineSeparator() + System.lineSeparator()

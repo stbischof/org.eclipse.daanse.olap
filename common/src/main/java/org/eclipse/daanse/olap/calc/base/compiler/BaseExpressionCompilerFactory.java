@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
+import org.eclipse.daanse.olap.api.calc.compiler.CompileHook;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompilerFactory;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
@@ -40,7 +41,7 @@ public class BaseExpressionCompilerFactory implements ExpressionCompilerFactory 
 
     @Override
     public ExpressionCompiler createExpressionCompiler(Evaluator evaluator, Validator validator,
-            List<ResultStyle> resultStyles, List<org.eclipse.daanse.olap.api.calc.compiler.CompileHook> hooks) {
+            List<ResultStyle> resultStyles, List<CompileHook> hooks) {
         return new StandardExpressionCompiler(evaluator, validator, resultStyles, hooks);
     }
 

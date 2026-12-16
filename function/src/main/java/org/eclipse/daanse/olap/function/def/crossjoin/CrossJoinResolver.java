@@ -49,14 +49,14 @@ public class CrossJoinResolver  extends NoExpressionRequiredFunctionResolver {
       } else {
         for (int i = 0; i < args.length; i++) {
           if (!validator.canConvert(
-                  i, args[i], org.eclipse.daanse.olap.api.DataType.SET, conversions)) {
+                  i, args[i], DataType.SET, conversions)) {
             return Optional.empty();
           }
         }
 
 
         FunctionMetaData functionMetaData = new FunctionMetaDataR(functionAtom, "Returns the cross product of two sets.",
-                org.eclipse.daanse.olap.api.DataType.SET, Expressions.functionParameterOf(args))
+                DataType.SET, Expressions.functionParameterOf(args))
                 .withTextKey("Crossjoin.Function").caption("Crossjoin Function");
         return Optional.of(FunctionResolutionResultR.of(new CrossJoinFunDef(functionMetaData), conversions));
       }
@@ -71,7 +71,7 @@ public class CrossJoinResolver  extends NoExpressionRequiredFunctionResolver {
         return functionAtom;
     }
 
-    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
         FunctionMetaDataR.of(functionAtom, "Returns the cross product of two sets.", DataType.SET,
             param(DataType.SET, "Set1").describedAs("Set1"),
             param(DataType.SET, "Set2").describedAs("Set2").repeatable(1)).withTextKey("Crossjoin.Function").caption("Crossjoin Function"));

@@ -99,7 +99,7 @@ public class CoordinateIterator implements Iterator<int[]> {
      * @return Iterable
      */
     public static Iterable<int[]> iterate(final int[] dimensions) {
-        return new Iterable<int[]>() {
+        return new Iterable<>() {
             public Iterator<int[]> iterator() {
                 return new CoordinateIterator(dimensions, true);
             }

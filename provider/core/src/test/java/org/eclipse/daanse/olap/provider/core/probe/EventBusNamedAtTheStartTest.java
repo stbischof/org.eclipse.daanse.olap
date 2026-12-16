@@ -20,6 +20,8 @@ import java.util.List;
 import org.eclipse.daanse.olap.api.monitor.EventBus;
 import org.eclipse.daanse.olap.api.monitor.event.ConnectionStartEvent;
 import org.eclipse.daanse.olap.api.monitor.event.Event;
+import org.eclipse.daanse.olap.api.monitor.event.UserSpaceEvent;
+import org.eclipse.daanse.olap.core.LoggingEventBus;
 import org.eclipse.daanse.olap.provider.core.OlapProvider;
 import org.eclipse.daanse.olap.provider.core.ProviderContext;
 import org.eclipse.daanse.olap.provider.core.testkit.Shop;
@@ -31,7 +33,7 @@ import org.junit.jupiter.api.Test;
 class EventBusNamedAtTheStartTest {
 
     /** An event of the embedding application, beside the engine's own. */
-    record Hello(String text) implements org.eclipse.daanse.olap.api.monitor.event.UserSpaceEvent {
+    record Hello(String text) implements UserSpaceEvent {
     }
 
     private static final class CollectingBus implements EventBus {
@@ -106,7 +108,7 @@ class EventBusNamedAtTheStartTest {
         void theContextStillHasOneAndConnectingDoesNotFail() {
             try (ProviderContext context = shop().start()) {
                 assertThat(context.getMonitor()).describedAs("the bus of a context started without one")
-                        .isInstanceOf(org.eclipse.daanse.olap.core.LoggingEventBus.class);
+                        .isInstanceOf(LoggingEventBus.class);
 
                 assertThat(context.getConnectionWithDefaultRole()).isNotNull();
             }

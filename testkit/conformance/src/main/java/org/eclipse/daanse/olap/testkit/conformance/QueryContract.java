@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.eclipse.daanse.olap.api.access.AccessHierarchy;
@@ -207,7 +208,7 @@ public abstract class QueryContract {
                     String set = level.getUniqueName() + ".Members";
                     List<Object> values = rowsOf("SELECT {" + measure.getUniqueName() + "} ON 0, {" + set
                             + "} ON 1 FROM [" + cube.getName() + "]");
-                    if (values.contains(null) && values.stream().anyMatch(java.util.Objects::nonNull)) {
+                    if (values.contains(null) && values.stream().anyMatch(Objects::nonNull)) {
                         found = "SELECT {" + measure.getUniqueName() + "} ON 0, NON EMPTY {" + set
                                 + "} ON 1 FROM [" + cube.getName() + "]";
                         all = values;
@@ -318,7 +319,7 @@ public abstract class QueryContract {
      */
     @Test
     void aParentCountsTheChildrenItsRoleMaySee() {
-        java.util.Optional<ConformanceWorld.RollupView> offered = world().rollupView();
+        Optional<ConformanceWorld.RollupView> offered = world().rollupView();
         assumeTrue(offered.isPresent(),
                 world().implementation() + " brings no role that rolls up other than in full");
         ConformanceWorld.RollupView view = offered.get();

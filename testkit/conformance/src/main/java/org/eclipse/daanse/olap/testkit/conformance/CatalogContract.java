@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.eclipse.daanse.olap.api.access.AccessHierarchy;
@@ -200,7 +201,7 @@ public abstract class CatalogContract {
      */
     @Test
     void aRoleThatIsGivenAHierarchyBetweenTwoLevelsIsTakenAtItsWord() {
-        java.util.Optional<ConformanceWorld.RestrictedView> offered = world().restrictedView();
+        Optional<ConformanceWorld.RestrictedView> offered = world().restrictedView();
         assumeTrue(offered.isPresent(),
                 world().implementation() + " brings no role that bounds a hierarchy by level");
         ConformanceWorld.RestrictedView view = offered.get();
@@ -251,7 +252,7 @@ public abstract class CatalogContract {
      */
     @Test
     void aSetTheCatalogKnowsIsFoundFromEveryCube() {
-        java.util.Optional<ConformanceWorld.CatalogSetView> offered = world().catalogSetView();
+        Optional<ConformanceWorld.CatalogSetView> offered = world().catalogSetView();
         assumeTrue(offered.isPresent(), world().implementation() + " declares no set above its cubes");
         ConformanceWorld.CatalogSetView view = offered.get();
         Catalog catalog = view.connection().getCatalog();
@@ -365,7 +366,7 @@ public abstract class CatalogContract {
      */
     @Test
     void aLevelThatHidesMembersLeavesGapsAndNotBlanks() {
-        java.util.Optional<ConformanceWorld.RaggedView> offered = world().raggedView();
+        Optional<ConformanceWorld.RaggedView> offered = world().raggedView();
         assumeTrue(offered.isPresent(), world().implementation() + " brings no level that hides members");
         // reading members may go to a source, which an art may only do inside its own scope
         CatalogReader reader = offered.get().connection().getCatalogReader().withLocus();

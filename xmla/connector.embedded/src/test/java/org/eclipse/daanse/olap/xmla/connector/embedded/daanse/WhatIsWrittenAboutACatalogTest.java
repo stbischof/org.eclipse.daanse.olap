@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
 import org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Concept;
 import org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Description;
 import org.eclipse.daanse.olap.knowledge.CatalogKnowledge.ElementType;
@@ -203,8 +204,8 @@ class WhatIsWrittenAboutACatalogTest {
                         .term(new Term("ticket", "ticket", "en", "Harbour words", "What lets you on board.", null,
                                 null, null, false, List.of(), List.of("fare"), List.of()), Target.catalog("Harbour"))
                         .term(new Term("fare", "fare", "en", "Ferry words", "What a crossing costs."))
-                        .container(new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Container("ferry-words",
-                                org.eclipse.daanse.olap.knowledge.CatalogKnowledge.ContainerKind.GLOSSARY,
+                        .container(new CatalogKnowledge.Container("ferry-words",
+                                CatalogKnowledge.ContainerKind.GLOSSARY,
                                 "Ferry words", "en", null, List.of("fare")))
                         .bind("ferry-words", Target.cube("Ferries")))
                 .build(), store -> store.fact("Ferries").value("Passengers", 200).add()

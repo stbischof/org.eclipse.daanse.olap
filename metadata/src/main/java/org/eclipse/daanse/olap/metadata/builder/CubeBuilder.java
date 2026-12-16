@@ -12,11 +12,13 @@
 package org.eclipse.daanse.olap.metadata.builder;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import org.eclipse.daanse.olap.findings.Finding;
 import org.eclipse.daanse.olap.findings.Place;
@@ -25,9 +27,15 @@ import org.eclipse.daanse.olap.metadata.model.ActionDef;
 import org.eclipse.daanse.olap.metadata.model.CachePolicyDef;
 import org.eclipse.daanse.olap.metadata.model.DimensionDef;
 import org.eclipse.daanse.olap.metadata.model.ElementInfo;
+import org.eclipse.daanse.olap.metadata.model.FactRow;
 import org.eclipse.daanse.olap.metadata.model.MeasureDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureGroupDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
+import org.eclipse.daanse.olap.metadata.relational.AggregationExcludeDef;
+import org.eclipse.daanse.olap.metadata.relational.AggregationTableDef;
+import org.eclipse.daanse.olap.metadata.relational.CubeFacts;
+import org.eclipse.daanse.olap.metadata.relational.RelationalSource;
+import org.eclipse.daanse.olap.metadata.relational.WritebackTableDef;
 
 public final class CubeBuilder extends AbstractCubeBuilder<CubeBuilder> {
 
@@ -65,7 +73,7 @@ public final class CubeBuilder extends AbstractCubeBuilder<CubeBuilder> {
     public CubeBuilder drillThrough(String actionName, boolean isDefault, String... returns) {
         // a null among the returns reaches the model check, which names it
         actions.add(new ActionDef.DrillThrough(actionName, isDefault,
-                returns == null ? null : java.util.Arrays.asList(returns), ElementInfo.DEFAULT));
+                returns == null ? null : Arrays.asList(returns), ElementInfo.DEFAULT));
         return this;
     }
 
@@ -78,14 +86,14 @@ public final class CubeBuilder extends AbstractCubeBuilder<CubeBuilder> {
     }
 
     private String factSet;
-    private java.util.function.Predicate<org.eclipse.daanse.olap.metadata.model.FactRow> factFilter;
+    private Predicate<FactRow> factFilter;
 
     /**
      * Reads the facts of a set shared with other cubes, the rows the filter keeps -- two cubes over one set of facts,
      * each with its own rows.
      */
     public CubeBuilder facts(String factSet,
-            java.util.function.Predicate<org.eclipse.daanse.olap.metadata.model.FactRow> filter) {
+            Predicate<FactRow> filter) {
         this.factSet = factSet;
         this.factFilter = filter;
         return this;
@@ -109,31 +117,31 @@ public final class CubeBuilder extends AbstractCubeBuilder<CubeBuilder> {
         return this;
     }
 
-    private org.eclipse.daanse.olap.metadata.relational.CubeFacts tables;
-    private final List<org.eclipse.daanse.olap.metadata.relational.AggregationTableDef> aggregationTables = new java.util.ArrayList<>();
-    private final List<org.eclipse.daanse.olap.metadata.relational.AggregationExcludeDef> aggregationExcludes = new java.util.ArrayList<>();
-    private org.eclipse.daanse.olap.metadata.relational.WritebackTableDef writeback;
+    private CubeFacts tables;
+    private final List<AggregationTableDef> aggregationTables = new ArrayList<>();
+    private final List<AggregationExcludeDef> aggregationExcludes = new ArrayList<>();
+    private WritebackTableDef writeback;
 
     /** A table that holds the cube's facts already summed up, matched by name or by pattern. */
-    public CubeBuilder aggregationTable(org.eclipse.daanse.olap.metadata.relational.AggregationTableDef table) {
+    public CubeBuilder aggregationTable(AggregationTableDef table) {
         aggregationTables.add(table);
         return this;
     }
 
     /** A table the pattern matching of aggregation tables leaves out. */
-    public CubeBuilder aggregationExclude(org.eclipse.daanse.olap.metadata.relational.AggregationExcludeDef exclude) {
+    public CubeBuilder aggregationExclude(AggregationExcludeDef exclude) {
         aggregationExcludes.add(exclude);
         return this;
     }
 
     /** The table written values go to. */
-    public CubeBuilder writeback(org.eclipse.daanse.olap.metadata.relational.WritebackTableDef table) {
+    public CubeBuilder writeback(WritebackTableDef table) {
         this.writeback = table;
         return this;
     }
 
     /** The facts with what the cube adds to them; aggregation tables and writeback need a fact table. */
-    private org.eclipse.daanse.olap.metadata.relational.CubeFacts tables() {
+    private CubeFacts tables() {
         boolean added = !aggregationTables.isEmpty() || !aggregationExcludes.isEmpty() || writeback != null;
         if (!added) {
             return tables;
@@ -143,23 +151,23 @@ public final class CubeBuilder extends AbstractCubeBuilder<CubeBuilder> {
                     "names aggregation tables or a writeback table, but no facts"));
             return null;
         }
-        List<org.eclipse.daanse.olap.metadata.relational.AggregationTableDef> allTables = new java.util.ArrayList<>(tables.aggregationTables());
+        List<AggregationTableDef> allTables = new ArrayList<>(tables.aggregationTables());
         allTables.addAll(aggregationTables);
-        List<org.eclipse.daanse.olap.metadata.relational.AggregationExcludeDef> allExcludes = new java.util.ArrayList<>(tables.aggregationExcludes());
+        List<AggregationExcludeDef> allExcludes = new ArrayList<>(tables.aggregationExcludes());
         allExcludes.addAll(aggregationExcludes);
-        return new org.eclipse.daanse.olap.metadata.relational.CubeFacts(tables.source(), allTables, allExcludes,
+        return new CubeFacts(tables.source(), allTables, allExcludes,
                 writeback != null ? writeback : tables.writebackTable().orElse(null));
     }
 
     /** Where the cube's facts lie in tables. */
-    public CubeBuilder facts(org.eclipse.daanse.olap.metadata.relational.CubeFacts facts) {
+    public CubeBuilder facts(CubeFacts facts) {
         this.tables = facts;
         return this;
     }
 
     /** The table or join the cube's fact rows are read from. */
-    public CubeBuilder facts(org.eclipse.daanse.olap.metadata.relational.RelationalSource source) {
-        return facts(org.eclipse.daanse.olap.metadata.relational.CubeFacts.of(source));
+    public CubeBuilder facts(RelationalSource source) {
+        return facts(CubeFacts.of(source));
     }
 
     PhysicalCubeDef build(Function<String, DimensionDef> shared) {

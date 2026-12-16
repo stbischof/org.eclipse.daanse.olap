@@ -71,7 +71,7 @@ public class CastResolver extends NoExpressionRequiredFunctionResolver {
         return CastFunDef.functionAtom;
     }
 
-    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
         FunctionMetaDataR.of(CastFunDef.functionAtom, "Converts values to another type.", DataType.VALUE,
             param(DataType.VALUE).describedAs("Value"),
             param(DataType.STRING, "Type_Name").describedAs("Type Name").reserved("String", "Numeric", "Integer", "Boolean")).withTextKey("Cast.Function"));

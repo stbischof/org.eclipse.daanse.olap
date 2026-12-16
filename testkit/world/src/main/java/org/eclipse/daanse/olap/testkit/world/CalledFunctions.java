@@ -15,6 +15,7 @@ package org.eclipse.daanse.olap.testkit.world;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.CaseOperationAtom;
@@ -44,7 +45,7 @@ public final class CalledFunctions {
 
     /** The functions in the order the tree first meets them, each once; {@code mdx} is the query as written. */
     public static List<Called> of(Query query, String mdx) {
-        boolean cacheWritten = mdx != null && mdx.toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\bcache\\s*\\(.*");
+        boolean cacheWritten = mdx != null && mdx.toLowerCase(Locale.ROOT).matches("(?s).*\\bcache\\s*\\(.*");
         Set<Called> called = new LinkedHashSet<>();
         if (query == null) {
             return List.of();

@@ -30,7 +30,7 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-
+import org.eclipse.daanse.olap.api.query.NameSegment;
 import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Dimension;
@@ -536,7 +536,7 @@ public int compareTo( Object o ) {
    * their natural order; keys of several parts part by part, as Mondrian 4 compares its composite keys.
    */
   private static Integer compareKeys( Object one, Object another ) {
-    if ( one instanceof java.util.List<?> parts && another instanceof java.util.List<?> otherParts ) {
+    if ( one instanceof List<?> parts && another instanceof List<?> otherParts ) {
       if ( parts.size() != otherParts.size() ) {
         return null;
       }
@@ -619,9 +619,9 @@ public boolean isOnSameHierarchyChain( Member otherMember ) {
    */
   public static String nameOfKey( Object key ) {
     String name;
-    if ( key == null || org.eclipse.daanse.olap.common.Util.sqlNullValue.equals( key ) ) {
-      name = org.eclipse.daanse.olap.common.ExecutionConfig.current().nullMemberRepresentation();
-    } else if ( key instanceof org.eclipse.daanse.olap.api.query.NameSegment segment ) {
+    if ( key == null || Util.sqlNullValue.equals( key ) ) {
+      name = ExecutionConfig.current().nullMemberRepresentation();
+    } else if ( key instanceof NameSegment segment ) {
       name = segment.getName();
     } else {
       name = key.toString();

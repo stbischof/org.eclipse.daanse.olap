@@ -14,6 +14,8 @@ package org.eclipse.daanse.olap.provider.memory;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -77,7 +79,7 @@ class MemoryStoreTest {
         Map<List<Object>, Object> cells = new LinkedHashMap<>();
         store.fetch(new CellQuery(new CubeRef("Sales"), measures, groupBy, filter), QueryContext.UNBOUNDED,
                 (coordinate, measure, value) -> {
-                    List<Object> key = new java.util.ArrayList<>();
+                    List<Object> key = new ArrayList<>();
                     coordinate.forEach(m -> key.add(m.key()));
                     key.add(measure.measure());
                     cells.put(key, value);
@@ -160,7 +162,7 @@ class MemoryStoreTest {
     void minimumAndMaximumCompareNumbersOfTwoTypesByTheirValue() {
         store.fact("Sales").at("Store", "IT").value("Highest", 650_000).add();
         store.fact("Sales").at("Store", "IT").value("Highest", 3_000_000_000L).add();
-        store.fact("Sales").at("Store", "IT").value("Highest", new java.math.BigDecimal("95000000.5")).add();
+        store.fact("Sales").at("Store", "IT").value("Highest", new BigDecimal("95000000.5")).add();
         CellFilter italy = new CellFilter.In(STORE, List.of(STORE.level("Country").member("IT")));
         assertThat(fetch(List.of(new MeasureRef("Sales", "Highest")), List.of(), italy))
                 .as("the long is the largest, though the int came first")

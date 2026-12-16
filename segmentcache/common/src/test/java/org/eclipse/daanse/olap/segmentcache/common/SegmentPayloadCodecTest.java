@@ -17,8 +17,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectOutputStream;
+import java.io.Serializable;
 import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.sql.Date;
+import java.sql.Time;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.Year;
+import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.SortedSet;
@@ -40,6 +51,7 @@ import org.eclipse.daanse.olap.spi.body.SparseSegmentBody;
 import org.eclipse.daanse.olap.util.ArraySortedSet;
 import org.eclipse.daanse.olap.util.ByteString;
 import org.eclipse.daanse.olap.util.Pair;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /** Tagged wire encoding: round trips, sentinel identity, size behavior. */
@@ -70,7 +82,7 @@ class SegmentPayloadCodecTest {
 
     /** Sentinel-first ordering, matching how header columns sort SQL nulls. */
     private static final class SentinelFirst
-            implements java.util.Comparator<Object>, java.io.Serializable {
+            implements Comparator<Object>, Serializable {
         @Override
         @SuppressWarnings({ "unchecked", "rawtypes" })
         public int compare(Object a, Object b) {
@@ -180,7 +192,7 @@ class SegmentPayloadCodecTest {
         byte[] shortObject = SegmentCodec.write(
                 new DenseObjectSegmentBody(new Object[] { "a" }, axes()));
         for (byte[] wire : List.of(shortInt, shortDouble, shortObject)) {
-            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+            Assertions.assertThrows(IllegalStateException.class,
                     () -> SegmentCodec.readBody(wire));
         }
 
@@ -201,7 +213,7 @@ class SegmentPayloadCodecTest {
         byte[] nullCoordinateOnAxis1 = SegmentCodec.write(new SparseSegmentBody(Map.of(
                 CellKey.Generator.newCellKey(new int[] { 0, 2 }), (Object) 1.0), axes()));
 
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+        Assertions.assertThrows(IllegalStateException.class,
                 () -> SegmentCodec.readBody(badAxis0));
         // ordinal 2 on the null-flagged axis IS the null coordinate - legal
         assertThat(SegmentCodec.readBody(nullCoordinateOnAxis1).getValueMap()).hasSize(1);
@@ -244,7 +256,7 @@ class SegmentPayloadCodecTest {
         SegmentHeader header = new SegmentHeader("S", new ByteString("c".getBytes()), "C", "m",
                 List.of(new SegmentColumn("[f].[t]", 1,
                         new ArraySortedSet(new Comparable[] {
-                                java.time.Year.of(2026) }))),
+                                Year.of(2026) }))),
                 List.of(), "FACT", smallKey(), List.of());
         byte[] wire = SegmentCodec.write(header);
         // java.time.Year has no wire tag and is outside the deserialization
@@ -256,14 +268,14 @@ class SegmentPayloadCodecTest {
 
     @Test
     void sqlDateTimeAxisValuesTravelTagged() {
-        java.sql.Timestamp timestamp = new java.sql.Timestamp(1_234_567_890_123L);
+        Timestamp timestamp = new Timestamp(1_234_567_890_123L);
         timestamp.setNanos(123456789);
         SegmentHeader header = new SegmentHeader("S", new ByteString("c".getBytes()), "C", "m",
                 List.of(
                         new SegmentColumn("[f].[d]", 3, new ArraySortedSet(new Comparable[] {
-                                new java.sql.Date(0L), new java.sql.Date(86_400_000L) })),
+                                new Date(0L), new Date(86_400_000L) })),
                         new SegmentColumn("[f].[t]", 1, new ArraySortedSet(new Comparable[] {
-                                new java.sql.Time(12_000L) })),
+                                new Time(12_000L) })),
                         new SegmentColumn("[f].[ts]", 1, new ArraySortedSet(new Comparable[] {
                                 timestamp }))),
                 List.of(), "FACT", smallKey(), List.of());
@@ -273,7 +285,7 @@ class SegmentPayloadCodecTest {
         SegmentHeader read = SegmentCodec.readHeader(wire);
         assertThat(read).isEqualTo(header);
         SortedSet<Comparable> stamps = read.getConstrainedColumns().get(2).values;
-        assertThat(((java.sql.Timestamp) stamps.first()).getNanos()).isEqualTo(123456789);
+        assertThat(((Timestamp) stamps.first()).getNanos()).isEqualTo(123456789);
     }
 
     @Test
@@ -284,8 +296,8 @@ class SegmentPayloadCodecTest {
         Comparable[] axisValues = new Comparable[n];
         Object[] cells = new Object[n];
         for (int i = 0; i < n; i++) {
-            axisValues[i] = new java.sql.Date(i * 86_400_000L);
-            cells[i] = new java.sql.Timestamp(i);
+            axisValues[i] = new Date(i * 86_400_000L);
+            cells[i] = new Timestamp(i);
         }
         SegmentBody body = new DenseObjectSegmentBody(cells, List.of(
                 Pair.of((SortedSet<Comparable>) new ArraySortedSet(axisValues), Boolean.FALSE)));
@@ -297,7 +309,7 @@ class SegmentPayloadCodecTest {
     @Test
     void malformedTaggedPayloadsAreRefused() {
         byte[] wire = SegmentCodec.write(headerFixture(smallKey()));
-        byte[] truncated = java.util.Arrays.copyOf(wire, wire.length / 2);
+        byte[] truncated = Arrays.copyOf(wire, wire.length / 2);
         assertThatThrownBy(() -> SegmentCodec.readHeader(truncated))
                 .isInstanceOf(IllegalStateException.class);
     }
@@ -396,8 +408,8 @@ class SegmentPayloadCodecTest {
 
     @Test
     void narrowNumericAndJavaTimeValuesTravelTagged() {
-        java.time.LocalDateTime dateTime =
-                java.time.LocalDateTime.of(2026, 9, 5, 13, 37, 42, 123456789);
+        LocalDateTime dateTime =
+                LocalDateTime.of(2026, 9, 5, 13, 37, 42, 123456789);
         SegmentHeader header = new SegmentHeader("S", new ByteString("c".getBytes()), "C", "m",
                 List.of(
                         new SegmentColumn("[f].[s]", 2, new ArraySortedSet(new Comparable[] {
@@ -407,11 +419,11 @@ class SegmentPayloadCodecTest {
                         new SegmentColumn("[f].[f]", 1, new ArraySortedSet(new Comparable[] {
                                 Float.valueOf(1.5f) })),
                         new SegmentColumn("[f].[bi]", 1, new ArraySortedSet(new Comparable[] {
-                                new java.math.BigInteger("123456789012345678901234567890") })),
+                                new BigInteger("123456789012345678901234567890") })),
                         new SegmentColumn("[f].[ld]", 1, new ArraySortedSet(new Comparable[] {
-                                java.time.LocalDate.of(2026, 9, 5) })),
+                                LocalDate.of(2026, 9, 5) })),
                         new SegmentColumn("[f].[lt]", 1, new ArraySortedSet(new Comparable[] {
-                                java.time.LocalTime.of(13, 37, 42) })),
+                                LocalTime.of(13, 37, 42) })),
                         new SegmentColumn("[f].[ldt]", 1, new ArraySortedSet(new Comparable[] {
                                 dateTime }))),
                 List.of(), "FACT", smallKey(), List.of());

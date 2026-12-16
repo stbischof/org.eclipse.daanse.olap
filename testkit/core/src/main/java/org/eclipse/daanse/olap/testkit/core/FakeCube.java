@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
 
 import org.eclipse.daanse.olap.api.DataTypeJdbc;
 import org.eclipse.daanse.olap.api.access.Role;
@@ -231,14 +232,14 @@ public final class FakeCube implements Cube {
     }
 
     @Override
-    public java.util.Set<Dimension> nonJoiningDimensions(java.util.Set<Dimension> otherDims) {
+    public Set<Dimension> nonJoiningDimensions(Set<Dimension> otherDims) {
         // a fake cube holds no facts, so no dimension of it stands apart from them
-        return java.util.Set.of();
+        return Set.of();
     }
 
     @Override
-    public java.util.Set<Dimension> nonJoiningDimensions(org.eclipse.daanse.olap.api.element.Member[] tuple) {
-        return java.util.Set.of();
+    public Set<Dimension> nonJoiningDimensions(Member[] tuple) {
+        return Set.of();
     }
 
     @Override

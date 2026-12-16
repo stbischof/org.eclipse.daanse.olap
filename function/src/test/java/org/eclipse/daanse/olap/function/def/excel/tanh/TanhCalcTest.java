@@ -19,10 +19,10 @@ import static org.mockito.Mockito.when;
 
 import java.util.stream.Stream;
 
+import org.assertj.core.data.Offset;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.NumericType;
-import org.eclipse.daanse.olap.fun.FunUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,7 +51,7 @@ class TanhCalcTest {
 
         Double result = tanhCalc.evaluate(evaluator);
 
-        assertThat(result).isCloseTo(expected, org.assertj.core.data.Offset.offset(1e-10));
+        assertThat(result).isCloseTo(expected, Offset.offset(1e-10));
     }
 
     static Stream<Arguments> validArguments() {
@@ -72,7 +72,7 @@ class TanhCalcTest {
 
         Double result = tanhCalc.evaluate(evaluator);
 
-        assertThat(result).isCloseTo(1.0, org.assertj.core.data.Offset.offset(1e-8));
+        assertThat(result).isCloseTo(1.0, Offset.offset(1e-8));
         assertThat(result).isLessThan(1.0); // Should never reach exactly 1
     }
 
@@ -83,7 +83,7 @@ class TanhCalcTest {
 
         Double result = tanhCalc.evaluate(evaluator);
 
-        assertThat(result).isCloseTo(-1.0, org.assertj.core.data.Offset.offset(1e-8));
+        assertThat(result).isCloseTo(-1.0, Offset.offset(1e-8));
         assertThat(result).isGreaterThan(-1.0); // Should never reach exactly -1
     }
 
@@ -139,7 +139,7 @@ class TanhCalcTest {
         when(doubleCalc.evaluate(evaluator)).thenReturn(-testValue);
         Double negativeResult = tanhCalc.evaluate(evaluator);
 
-        assertThat(negativeResult).isCloseTo(-positiveResult, org.assertj.core.data.Offset.offset(1e-10));
+        assertThat(negativeResult).isCloseTo(-positiveResult, Offset.offset(1e-10));
     }
 
     @Test

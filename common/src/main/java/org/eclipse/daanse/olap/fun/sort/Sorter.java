@@ -30,7 +30,6 @@ package org.eclipse.daanse.olap.fun.sort;
 import org.eclipse.daanse.olap.calc.base.profile.ProfilingCalc;
 import org.eclipse.daanse.olap.common.ExecutionConfig;
 
-import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;

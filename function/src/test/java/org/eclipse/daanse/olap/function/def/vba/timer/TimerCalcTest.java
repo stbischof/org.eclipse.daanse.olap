@@ -18,6 +18,7 @@ import static org.mockito.Mockito.mock;
 
 import java.util.Calendar;
 
+import org.assertj.core.data.Offset;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.NumericType;
 import org.junit.jupiter.api.BeforeEach;
@@ -137,7 +138,7 @@ class TimerCalcTest {
         float expectedTotalSeconds = hour * 3600 + minute * 60 + second + millisecond / 1000.0f;
 
         // Should be very close (within 0.1 seconds for timing differences)
-        assertThat(result).isCloseTo(expectedTotalSeconds, org.assertj.core.data.Offset.offset(0.1f));
+        assertThat(result).isCloseTo(expectedTotalSeconds, Offset.offset(0.1f));
     }
 
     @Test
@@ -171,7 +172,7 @@ class TimerCalcTest {
             assertThat(result).isBetween(0.0f, 86400.0f);
 
             // Should be reasonably close to first result (within a few seconds)
-            assertThat(result).isCloseTo(firstResult, org.assertj.core.data.Offset.offset(5.0f));
+            assertThat(result).isCloseTo(firstResult, Offset.offset(5.0f));
         }
     }
 
@@ -194,7 +195,7 @@ class TimerCalcTest {
         float expectedResult = (now - midnight) / 1000.0f;
 
         // Should match our manual calculation (within 0.1 seconds)
-        assertThat(result).isCloseTo(expectedResult, org.assertj.core.data.Offset.offset(0.1f));
+        assertThat(result).isCloseTo(expectedResult, Offset.offset(0.1f));
     }
 
     @Test

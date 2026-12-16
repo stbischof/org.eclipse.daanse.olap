@@ -13,6 +13,9 @@ package org.eclipse.daanse.olap.metadata;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.eclipse.daanse.olap.findings.Consequence;
 import org.eclipse.daanse.olap.findings.Rule;
@@ -233,12 +236,12 @@ public final class DescriptionRules {
     /** The families whose rules the description knows all of. */
     public static final List<String> FAMILIES = List.of("description", "olap", "knowledge");
 
-    private static final java.util.Map<RuleId, Rule> BY_ID = ALL.stream()
-            .collect(java.util.stream.Collectors.toUnmodifiableMap(Rule::id, rule -> rule));
+    private static final Map<RuleId, Rule> BY_ID = ALL.stream()
+            .collect(Collectors.toUnmodifiableMap(Rule::id, rule -> rule));
 
     /** The rule of an id, if the description knows it. */
-    public static java.util.Optional<Rule> of(RuleId id) {
-        return java.util.Optional.ofNullable(BY_ID.get(id));
+    public static Optional<Rule> of(RuleId id) {
+        return Optional.ofNullable(BY_ID.get(id));
     }
 
     private DescriptionRules() {

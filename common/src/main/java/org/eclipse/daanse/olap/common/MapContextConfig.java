@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.common;
 
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -122,7 +123,7 @@ public class MapContextConfig implements ContextConfig {
         }
         String name = value instanceof String s && !s.isBlank() ? s : dflt;
         try {
-            return TimeUnit.valueOf(name.trim().toUpperCase(java.util.Locale.ROOT));
+            return TimeUnit.valueOf(name.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             return TimeUnit.valueOf(dflt);
         }

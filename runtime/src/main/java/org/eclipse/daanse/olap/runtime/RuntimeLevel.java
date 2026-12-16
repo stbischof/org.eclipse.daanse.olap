@@ -10,16 +10,24 @@
  *   Stefan Bischof (bipolis.org) - initial
  */
 package org.eclipse.daanse.olap.runtime;
-
+import org.eclipse.daanse.olap.element.OlapMetaDataBase;
+import org.eclipse.daanse.olap.metadata.model.LevelDef;
+import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+import org.eclipse.daanse.olap.api.element.HideMemberCondition;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.LevelType;
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.element.MetaData;
+import org.eclipse.daanse.olap.api.element.Property;
+import org.eclipse.daanse.olap.api.formatter.MemberFormatter;
 import org.eclipse.daanse.olap.element.LevelBase;
 
 public class RuntimeLevel extends LevelBase {
@@ -30,7 +38,7 @@ public class RuntimeLevel extends LevelBase {
     private RuntimeLevel childLevel;
     private Object binding;
     private boolean declaredUnique = true;
-    private org.eclipse.daanse.olap.api.element.Property[] properties = new org.eclipse.daanse.olap.api.element.Property[0];
+    private Property[] properties = new Property[0];
     /** The members as the loader filled them; {@code null} until asked for. */
     private volatile List<Member> loadedMembers;
 
@@ -204,7 +212,7 @@ public class RuntimeLevel extends LevelBase {
         if (template != null) {
             return null;
         }
-        return binding instanceof org.eclipse.daanse.olap.metadata.model.LevelDef def ? def.approxRowCount()
+        return binding instanceof LevelDef def ? def.approxRowCount()
                 : null;
     }
 
@@ -216,7 +224,7 @@ public class RuntimeLevel extends LevelBase {
 
     @Override
     public boolean isParentChild() {
-        return ownHierarchy.binding() instanceof org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef
+        return ownHierarchy.binding() instanceof ParentChildHierarchyDef
                 && !isAll();
     }
 
@@ -237,11 +245,11 @@ public class RuntimeLevel extends LevelBase {
         return template != null ? template.hasOrderKey() : ordered;
     }
 
-    private org.eclipse.daanse.olap.api.element.HideMemberCondition hideMemberCondition =
-            org.eclipse.daanse.olap.api.element.HideMemberCondition.NEVER;
+    private HideMemberCondition hideMemberCondition =
+            HideMemberCondition.NEVER;
 
     /** When the catalog says a member of this level is none of a client's business. */
-    void hideMemberCondition(org.eclipse.daanse.olap.api.element.HideMemberCondition when) {
+    void hideMemberCondition(HideMemberCondition when) {
         this.hideMemberCondition = when;
     }
 
@@ -252,20 +260,20 @@ public class RuntimeLevel extends LevelBase {
      * member asks this before it calls itself hidden.
      */
     @Override
-    public org.eclipse.daanse.olap.api.element.HideMemberCondition getHideMemberCondition() {
+    public HideMemberCondition getHideMemberCondition() {
         return template != null ? template.getHideMemberCondition() : hideMemberCondition;
     }
 
-    private org.eclipse.daanse.olap.api.element.Property.Datatype keyType =
-            org.eclipse.daanse.olap.api.element.Property.Datatype.TYPE_OTHER;
+    private Property.Datatype keyType =
+            Property.Datatype.TYPE_OTHER;
 
     /** What the catalog says the keys of this level hold. */
-    void keyType(org.eclipse.daanse.olap.api.element.Property.Datatype kind) {
+    void keyType(Property.Datatype kind) {
         this.keyType = kind;
     }
 
     @Override
-    public org.eclipse.daanse.olap.api.element.Property.Datatype getKeyType() {
+    public Property.Datatype getKeyType() {
         return template != null ? template.getKeyType() : keyType;
     }
 
@@ -296,40 +304,40 @@ public class RuntimeLevel extends LevelBase {
         this.declaredUnique = value;
     }
 
-    void memberFormatter(org.eclipse.daanse.olap.api.formatter.MemberFormatter value) {
+    void memberFormatter(MemberFormatter value) {
         this.memberFormatter = value;
     }
 
-    void properties(org.eclipse.daanse.olap.api.element.Property[] value) {
+    void properties(Property[] value) {
         this.properties = value;
     }
 
     @Override
-    public org.eclipse.daanse.olap.api.element.Property[] getProperties() {
+    public Property[] getProperties() {
         return template != null ? template.getProperties() : properties.clone();
     }
 
     @Override
-    public org.eclipse.daanse.olap.api.element.Property[] getInheritedProperties() {
+    public Property[] getInheritedProperties() {
         if (template != null) {
             return template.getInheritedProperties();
         }
-        java.util.List<org.eclipse.daanse.olap.api.element.Property> all = new java.util.ArrayList<>();
+        List<Property> all = new ArrayList<>();
         for (Level level = this; level != null; level = level.getParentLevel()) {
-            all.addAll(0, java.util.List.of(level.getProperties()));
+            all.addAll(0, List.of(level.getProperties()));
         }
-        return all.toArray(new org.eclipse.daanse.olap.api.element.Property[0]);
+        return all.toArray(new Property[0]);
     }
 
-    private final java.util.Map<String, Object> meta = new java.util.LinkedHashMap<>();
+    private final Map<String, Object> meta = new LinkedHashMap<>();
 
     void meta(String key, Object value) {
         meta.put(key, value);
     }
 
     @Override
-    public org.eclipse.daanse.olap.api.element.MetaData getMetaData() {
-        return template != null ? template.getMetaData() : new org.eclipse.daanse.olap.element.OlapMetaDataBase(meta);
+    public MetaData getMetaData() {
+        return template != null ? template.getMetaData() : new OlapMetaDataBase(meta);
     }
 
 

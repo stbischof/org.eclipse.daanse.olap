@@ -18,6 +18,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 import org.eclipse.daanse.olap.api.calc.profile.CalculationProfile;
+import org.eclipse.daanse.olap.api.calc.profile.ProfileCounters;
 import org.eclipse.daanse.olap.api.calc.profile.ProfileHandler;
 import org.eclipse.daanse.olap.api.calc.profile.ProfilingControl;
 import org.eclipse.daanse.olap.api.calc.profile.ProfilingPolicy;
@@ -252,8 +253,8 @@ class ProfilingScopesTest {
         }
     }
 
-    private static long calls(org.eclipse.daanse.olap.api.calc.profile.ProfileCounters counters, String function) {
+    private static long calls(ProfileCounters counters, String function) {
         return counters.counts().stream().filter(count -> count.function().equals(function))
-                .mapToLong(org.eclipse.daanse.olap.api.calc.profile.ProfileCounters.Count::calls).sum();
+                .mapToLong(ProfileCounters.Count::calls).sum();
     }
 }

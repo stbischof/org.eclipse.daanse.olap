@@ -24,6 +24,7 @@ import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.OrderByProperty;
 import org.eclipse.daanse.olap.api.element.Property;
 import org.eclipse.daanse.olap.common.StandardProperty;
+import org.eclipse.daanse.sql.model.type.Datatype;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.BiFactory;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.ContainsHiddenMembersType;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.SourceType;
@@ -130,7 +131,7 @@ public final class HierarchyEmitter {
             tLevel.setCaption(level.getName());
         }
         SourceType source = bi.createSourceType();
-        org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyRef ref = bi.createTPropertyRef();
+        TPropertyRef ref = bi.createTPropertyRef();
         ref.setName(ctx.requireProperty(sourceProp.getName()));
         source.setPropertyRef(ref);
         tLevel.setSource(source);
@@ -163,7 +164,7 @@ public final class HierarchyEmitter {
         } else {
             // A level that is not read from a column has names for keys.
             typeMapper.apply(p, level instanceof RelationalLevel relational ? relational.getDatatype()
-                    : org.eclipse.daanse.sql.model.type.Datatype.VARCHAR);
+                    : Datatype.VARCHAR);
         }
         TProperty biProp = bi.createTProperty();
         biProp.setHidden(true);
@@ -231,14 +232,14 @@ public final class HierarchyEmitter {
             if (levelProp.getBiProperty().getRelatedTo() == null) {
                 levelProp.getBiProperty().setRelatedTo(bi.createTPropertyRefs());
             }
-            org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyRef pref = bi.createTPropertyRef();
+            TPropertyRef pref = bi.createTPropertyRef();
             pref.setName(p.getName()); 
             levelProp.getBiProperty().getRelatedTo().getPropertyRef().add(pref);
 
             // The values of a member property are those of its members: a client groups
             // them by the level as well (e.g. the education of each customer).
             TPropertyRefs groupBy = bi.createTPropertyRefs();
-            org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyRef levelRef = bi.createTPropertyRef();
+            TPropertyRef levelRef = bi.createTPropertyRef();
             levelRef.setName(levelProp.getName());
             groupBy.getPropertyRef().add(levelRef);
             biProp.setGroupBy(groupBy);

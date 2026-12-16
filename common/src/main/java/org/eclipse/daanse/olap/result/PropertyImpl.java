@@ -24,6 +24,7 @@ import org.eclipse.daanse.olap.api.result.Datatype;
 import org.eclipse.daanse.olap.api.result.IDaanseOlap4jProperty;
 import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.common.StandardProperty;
+import org.eclipse.daanse.olap.element.PropertyBase;
 
 public class PropertyImpl implements IDaanseOlap4jProperty {
 
@@ -60,7 +61,7 @@ public class PropertyImpl implements IDaanseOlap4jProperty {
             : map.entrySet()
             )
         {
-            org.eclipse.daanse.olap.element.PropertyBase o = e.getValue();
+            PropertyBase o = e.getValue();
             if (o.isMemberProperty()
                 && !memberNames.contains(o.getName()))
             {
@@ -80,13 +81,13 @@ public class PropertyImpl implements IDaanseOlap4jProperty {
 
     final org.eclipse.daanse.olap.api.element.Property property;
 
-    org.eclipse.daanse.olap.api.element.Level level;
+    Level level;
 
     PropertyImpl(org.eclipse.daanse.olap.api.element.Property property) {
         this.property = property;
     }
 
-    PropertyImpl(org.eclipse.daanse.olap.api.element.Property property, org.eclipse.daanse.olap.api.element.Level level) {
+    PropertyImpl(org.eclipse.daanse.olap.api.element.Property property, Level level) {
         this(property);
         this.level = level;
     }

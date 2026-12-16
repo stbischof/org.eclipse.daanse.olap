@@ -25,7 +25,6 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
-import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.fun.sort.Sorter;
 
 public class DescendantsLeavesByDepthCalc extends AbstractNestedTupleListCalc {
