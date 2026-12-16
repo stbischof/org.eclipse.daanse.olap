@@ -75,6 +75,9 @@ import org.eclipse.daanse.olap.util.type.TypeUtil;
  */
 public class FormulaImpl extends AbstractQueryPart implements Formula {
 
+    /** The name a query gives the visibility of a calculated member. */
+    private static final String VISIBLE_IN_MDX = "VISIBLE";
+
     /** name of set or member */
     private final Id id;
     /** defining expression */
@@ -210,6 +213,13 @@ public class FormulaImpl extends AbstractQueryPart implements Formula {
                 if (expInner instanceof Literal literal) {
                     String value = String.valueOf(literal.getValue());
                     mdxMember.setProperty(memberProperty.getName(), value);
+                    if (VISIBLE_IN_MDX.equalsIgnoreCase(memberProperty.getName())) {
+                        // VISIBLE = 0 hides the member; the member keeps it as its declared visibility. A number
+                        // hides when it is zero, however it is written (0, 0.0, 0.00); a text when it is "false"
+                        boolean hidden = literal.getValue() instanceof Number number ? number.doubleValue() == 0
+                                : "0".equals(value) || "0.0".equals(value) || "false".equalsIgnoreCase(value);
+                        mdxMember.setProperty(StandardProperty.VISIBLE.getName(), !hidden);
+                    }
                 }
             }
         }
