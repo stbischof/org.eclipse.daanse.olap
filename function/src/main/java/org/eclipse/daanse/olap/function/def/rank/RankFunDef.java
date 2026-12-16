@@ -91,8 +91,8 @@ public class RankFunDef extends AbstractFunctionDefinition {
     static Object coerceValue( Object[] values, Object value ) {
       if ( values.length > 0 ) {
         final Object firstValue = values[0];
-        if ( firstValue instanceof Integer && value instanceof Double ) {
-          return ( (Double) value ).intValue();
+        if ( firstValue instanceof Integer && value instanceof Double double1 ) {
+          return double1.intValue();
         }
       }
       return value;

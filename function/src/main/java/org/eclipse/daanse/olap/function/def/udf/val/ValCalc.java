@@ -29,8 +29,8 @@ public class ValCalc extends AbstractNestedDoubleCalc {
     public Double evaluateInternal(Evaluator evaluator) {
         Calc<?> doubleCalc = getChildCalc(0, Calc.class);
         Object arg = doubleCalc.evaluate(evaluator);
-        if (arg instanceof Number) {
-            return new Double(((Number) arg).doubleValue());
+        if (arg instanceof Number number) {
+            return new Double(number.doubleValue());
         } else {
             return new Double(0.0);
         }

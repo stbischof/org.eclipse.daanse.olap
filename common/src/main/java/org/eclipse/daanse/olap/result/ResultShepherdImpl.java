@@ -222,10 +222,10 @@ public class ResultShepherdImpl implements ResultShepherd {
 
             // Since we got here, this means that the exception was
             // something else. Just wrap/throw.
-            if (node instanceof RuntimeException) {
-                throw (RuntimeException) node;
-            } else if (node instanceof Error) {
-                throw (Error) node;
+            if (node instanceof RuntimeException exception) {
+                throw exception;
+            } else if (node instanceof Error error) {
+                throw error;
             } else {
                 throw new OlapRuntimeException(node);
             }

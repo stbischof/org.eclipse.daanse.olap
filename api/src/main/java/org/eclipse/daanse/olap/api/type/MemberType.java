@@ -170,8 +170,8 @@ public class MemberType implements Type {
     }
 
     public static MemberType forType(Type type) {
-        if (type instanceof MemberType) {
-            return (MemberType) type;
+        if (type instanceof MemberType memberType) {
+            return memberType;
         } else {
             return new MemberType(type.getDimension(), type.getHierarchy(), type.getLevel(), null);
         }
@@ -205,9 +205,9 @@ public class MemberType implements Type {
 
     @Override
     public boolean isInstance(Object value) {
-        return value instanceof Member && (level == null || ((Member) value).getLevel().equals(level))
-                && (hierarchy == null || ((Member) value).getHierarchy().equals(hierarchy))
-                && (dimension == null || ((Member) value).getDimension().equals(dimension));
+        return value instanceof Member m && (level == null || m.getLevel().equals(level))
+                && (hierarchy == null || m.getHierarchy().equals(hierarchy))
+                && (dimension == null || m.getDimension().equals(dimension));
     }
 
     @Override

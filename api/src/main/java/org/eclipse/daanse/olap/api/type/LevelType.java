@@ -151,9 +151,9 @@ public class LevelType implements Type {
 
     @Override
     public boolean isInstance(Object value) {
-        return value instanceof Level && (level == null || value.equals(level))
-                && (hierarchy == null || ((Level) value).getHierarchy().equals(hierarchy))
-                && (dimension == null || ((Level) value).getDimension().equals(dimension));
+        return value instanceof Level l && (level == null || value.equals(level))
+                && (hierarchy == null || l.getHierarchy().equals(hierarchy))
+                && (dimension == null || l.getDimension().equals(dimension));
     }
 
     @Override

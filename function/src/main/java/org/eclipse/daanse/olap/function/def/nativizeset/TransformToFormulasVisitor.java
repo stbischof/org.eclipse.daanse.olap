@@ -98,10 +98,10 @@ public class TransformToFormulasVisitor extends MdxVisitorImpl {
 
     private void flattenSetMembers(List<Expression> result, Expression[] args) {
         for (Expression arg : args) {
-            if (arg instanceof ResolvedFunCallImpl
+            if (arg instanceof ResolvedFunCallImpl impl
                 && ((ResolvedFunCallImpl)arg).getFunDef() instanceof SetFunDef)
             {
-                flattenSetMembers(result, ((ResolvedFunCallImpl)arg).getArgs());
+                flattenSetMembers(result, impl.getArgs());
             } else {
                 result.add(arg);
             }
