@@ -34,7 +34,7 @@ import org.eclipse.daanse.xmla.model.csdl.v2.edm.TEntityProperty;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.TPropertyRef;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.TSchema;
 import org.eclipse.emf.ecore.EStructuralFeature;
-import org.eclipse.emf.ecore.util.ExtendedMetaData;
+import org.eclipse.emf.ecore.util.BasicExtendedMetaData;
 
 /**
  * The one implementation of {@link CsdlEmitter}.
@@ -45,6 +45,14 @@ import org.eclipse.emf.ecore.util.ExtendedMetaData;
  */
 public class CsdlEmitterImpl implements CsdlEmitter {
     private static EdmFactory edmFactory = EdmFactory.eINSTANCE;
+
+    /**
+     * The attribute {@code bi:Version} of the schema, made up once, by metadata of its own: the shared
+     * {@code ExtendedMetaData.INSTANCE} registers a package it makes up before it gives it its document root, so an
+     * emitter on another thread that asks in between would find a package without one.
+     */
+    private static final EStructuralFeature VERSION = new BasicExtendedMetaData().demandFeature(BiPackage.eNS_URI,
+            "Version", false);
     private static BiFactory biFactory = BiFactory.eINSTANCE;
 
     @Override
@@ -62,9 +70,7 @@ public class CsdlEmitterImpl implements CsdlEmitter {
                 TSchema schema = edmFactory.createTSchema();
                 schema.setNamespace(names.namespaceOf(catalog));
 
-                EStructuralFeature versionFeature = ExtendedMetaData.INSTANCE.demandFeature(BiPackage.eNS_URI,
-                        "Version", false);
-                schema.getAnyAttribute().add(versionFeature, req.version().getValue());
+                schema.getAnyAttribute().add(VERSION, req.version().getValue());
 
                 EntityContainerType container = edmFactory.createEntityContainerType();
                 container.setName(names.namespaceOf(catalog));
