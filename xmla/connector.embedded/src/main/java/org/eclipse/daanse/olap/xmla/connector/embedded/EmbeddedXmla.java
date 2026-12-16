@@ -54,8 +54,6 @@ import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.M
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.multidimensional.MdschemaSetsProvider;
 import org.eclipse.daanse.olap.xmla.connector.api.ocd.SessionConfig;
 import org.eclipse.daanse.xmla.api.RowsetProvider;
-import org.osgi.framework.ServiceReference;
-import org.osgi.service.component.ComponentServiceObjects;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.relational.oledb.DbschemaAssertionsProvider;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.relational.oledb.DbschemaCharacterSetsProvider;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.relational.oledb.DbschemaCheckConstraintsByTableProvider;
@@ -189,28 +187,5 @@ public final class EmbeddedXmla {
         providers.put("DBSCHEMA_VIEW_TABLE_USAGE", new DbschemaViewTableUsageProvider());
 
         return providers;
-    }
-
-    /**
-     * A fixed instance behind the ComponentServiceObjects the whiteboard consumes.
-     */
-    private static ComponentServiceObjects<RowsetProvider<ContextListSupplyer>> fixed(
-            RowsetProvider<ContextListSupplyer> provider) {
-        return new ComponentServiceObjects<>() {
-            @Override
-            public RowsetProvider<ContextListSupplyer> getService() {
-                return provider;
-            }
-
-            @Override
-            public void ungetService(RowsetProvider<ContextListSupplyer> service) {
-                // a fixed instance is not pooled
-            }
-
-            @Override
-            public ServiceReference<RowsetProvider<ContextListSupplyer>> getServiceReference() {
-                throw new UnsupportedOperationException("no registry behind an embedded connector");
-            }
-        };
     }
 }

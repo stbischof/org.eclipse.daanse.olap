@@ -41,7 +41,6 @@ import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
-import org.eclipse.daanse.olap.api.calc.tuple.TupleCursor;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIterable;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.connection.Connection;
@@ -55,14 +54,11 @@ import org.eclipse.daanse.olap.api.function.FunctionParameter;
 import org.eclipse.daanse.olap.api.query.Validator;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
-import org.eclipse.daanse.olap.api.result.Position;
-import org.eclipse.daanse.olap.api.result.Result;
 import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.ArrayTupleList;
-import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
 import org.eclipse.daanse.olap.common.ConfigConstants;
 import org.eclipse.daanse.olap.common.MapContextConfig;
 import org.eclipse.daanse.olap.execution.ExecutionImpl;
@@ -82,11 +78,6 @@ import org.junit.jupiter.api.Test;
  */
 
 public class CrossJoinTest {
-
-  private static final String SELECT_GENDER_MEMBERS =
-    "select Gender.members on 0 from sales";
-
-  private static final String SALES_CUBE = "Sales";
 
   private ExecutionImpl excMock = mock( ExecutionImpl.class );
 
@@ -169,32 +160,6 @@ public class CrossJoinTest {
       "{[U, V, k, l], [U, V, m, n], [W, X, k, l], "
         + "[W, X, m, n], [Y, Z, k, l], [Y, Z, m, n]}";
     assertEquals( e, s );
-  }
-
-
-  private static TupleList getGenderMembers( Result genders ) {
-    TupleList genderMembers = new UnaryTupleList();
-    for ( Position pos : genders.getAxes()[ 0 ].getPositions() ) {
-      genderMembers.add( pos );
-    }
-    return genderMembers;
-  }
-
-  private Integer crossJoinIterCalcIterate(
-    final TupleList list1, final TupleList list2,
-    final ExecutionImpl execution ) {
-    return ExecutionContext.where(execution.asContext(), () -> {
-      TupleIterable iterable =
-        new CrossJoinIterCalc(
-          getResolvedFunCall(), null, crossJoinFunDef.getCtag() ).makeIterable( list1, list2 );
-      TupleCursor tupleCursor = iterable.tupleCursor();
-      // total count of all iterations
-      int counter = 0;
-      while ( tupleCursor.forward() ) {
-        counter++;
-      }
-      return Integer.valueOf( counter );
-    });
   }
 
   ////////////////////////////////////////////////////////////////////////

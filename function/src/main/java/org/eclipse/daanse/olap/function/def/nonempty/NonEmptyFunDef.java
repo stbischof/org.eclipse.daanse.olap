@@ -22,11 +22,8 @@ import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 public class NonEmptyFunDef extends AbstractFunctionDefinition {
-    private static final Logger LOGGER = LoggerFactory.getLogger( NonEmptyFunDef.class );
 
     public NonEmptyFunDef(FunctionMetaData functionMetaData) {
         super(functionMetaData);

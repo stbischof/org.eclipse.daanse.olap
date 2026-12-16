@@ -74,8 +74,6 @@ public abstract class ConnectionBase implements Connection {
 
     ExpressionProvider expressionProvider = new ExpressionProviderImpl();
 
-    private Optional<SqlGuard> oSqlGuard = Optional.empty();
-
 	private String currentSchemaName;
 	private String currentDatabaseCatalog;
 

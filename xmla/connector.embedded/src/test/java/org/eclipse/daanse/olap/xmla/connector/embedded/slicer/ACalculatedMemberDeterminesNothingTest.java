@@ -24,8 +24,6 @@ import org.junit.jupiter.api.Test;
  */
 class ACalculatedMemberDeterminesNothingTest {
 
-    private static final String REVENUE = "SELECT {[Measures].[Revenue]} ON 0 FROM [Shop] WHERE ";
-
     private static ShopWorld shop;
 
     @BeforeAll

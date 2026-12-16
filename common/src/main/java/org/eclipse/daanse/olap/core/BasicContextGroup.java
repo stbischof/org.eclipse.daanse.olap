@@ -30,16 +30,12 @@ import org.osgi.service.component.annotations.Reference;
 import org.osgi.service.component.annotations.ReferenceCardinality;
 import org.osgi.service.component.annotations.ReferencePolicy;
 import org.osgi.service.component.annotations.ServiceScope;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import aQute.bnd.metatype.annotations.Designate;
 
 @Designate(ocd = BasicContextGroupConfig.class, factory = true)
 @Component(service = ContextGroup.class, scope = ServiceScope.SINGLETON, configurationPid = Constants.BASIC_CONTEXT_GROUP_PID)
 public class BasicContextGroup implements ContextGroup {
-
-	private static Logger LOGGER = LoggerFactory.getLogger(BasicContextGroup.class);
 
 
 

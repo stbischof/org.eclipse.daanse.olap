@@ -560,7 +560,6 @@ public class Format {
         int zeroesRightOfExp = 0;
         boolean useDecimal = false;
         boolean useThouSep = false;
-        boolean fillFromRight = true;
 
         // Whether to print numbers in decimal or exponential format. Valid
         // values are FORMAT_NULL, FORMAT_E_PLUS_LOWER, FORMAT_E_MINUS_LOWER,
@@ -753,7 +752,6 @@ public class Format {
                     }
 
                     case FORMAT_FILL_FROM_LEFT: {
-                        fillFromRight = false;
                         break;
                     }
 

@@ -39,8 +39,6 @@ import java.util.List;
 
 
 import org.junit.jupiter.api.Test;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Unit test for {@link BitKey}.
@@ -48,8 +46,6 @@ import org.slf4j.LoggerFactory;
  * @author Richard Emberson
  */
 class BitKeyTest {
-    private static final Logger LOGGER =
-            LoggerFactory.getLogger(BitKeyTest.class);
     /**
      * Test that negative size throws IllegalArgumentException.
      *
