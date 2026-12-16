@@ -16,11 +16,14 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Catalog;
 import org.eclipse.daanse.olap.api.element.Dimension;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.BiFactory;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.EdmFactory;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.EntityContainerType;
@@ -96,10 +99,6 @@ public final class EmitContext {
         LOGGER.debug(string, uniqueNames);
     }
 
-    public String entityName(Dimension measuresDimension) {
-        return names.tableNameOf(measuresDimension);
-    }
-
     public String mangle(String uniqueName) {
         return names.encode(uniqueName);
     }
@@ -156,8 +155,24 @@ public final class EmitContext {
         return schema;
     }
 
+    /** Whether the perspective the document is asked for leaves the dimension out: the engine knows none yet. */
     public boolean isHiddenByPerspective(Dimension dimension) {
         return false;
+    }
+
+    /** Whether the perspective leaves the hierarchy out: the engine knows none yet. */
+    public boolean isHiddenByPerspective(Hierarchy hierarchy) {
+        return false;
+    }
+
+    /** Whether the perspective leaves the measure out: the engine knows none yet. */
+    public boolean isHiddenByPerspective(Member measure) {
+        return false;
+    }
+
+    /** The measure the document names as the default: the cube's, the engine knows no perspectives yet. */
+    public Optional<Member> perspectiveDefaultMeasure() {
+        return Optional.empty();
     }
 
     public EntityContainerType container() {

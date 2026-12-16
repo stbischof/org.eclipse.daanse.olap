@@ -12,6 +12,7 @@
  */
 package org.eclipse.daanse.olap.xmla.connector.discover.csdl;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.eclipse.daanse.olap.api.element.Cube;
@@ -41,13 +42,20 @@ public final class KpiEmitter {
     private final BiFactory bi = BiFactory.eINSTANCE;
     private final EdmFactory edm = EdmFactory.eINSTANCE;
     private final EmitContext ctx;
-    private final MeasuresEntity measures;
+    private final List<MeasuresEntity> entities;
+    private final MeasuresEntity fallback;
     private final DisplayFolderBuilder folders;
 
-    public KpiEmitter(EmitContext ctx, MeasuresEntity measures, DisplayFolderBuilder folders) {
+    /**
+     * @param entities the tables that hold measures; a KPI hangs in the one holding its value
+     * @param fallback the table a KPI whose value names no measure hangs in
+     */
+    public KpiEmitter(EmitContext ctx, List<MeasuresEntity> entities, MeasuresEntity fallback,
+            DisplayFolderBuilder folders) {
         super();
         this.ctx = ctx;
-        this.measures = measures;
+        this.entities = entities;
+        this.fallback = fallback;
         this.folders = folders;
     }
 
@@ -57,10 +65,20 @@ public final class KpiEmitter {
         }
     }
 
+    /** The table holding the measure the text names, as MDX writes its unique name. */
+    private Optional<MeasuresEntity> holding(String uniqueName) {
+        return uniqueName == null ? Optional.empty()
+                : entities.stream().filter(e -> e.propertyOfMeasure(uniqueName.strip()).isPresent()).findFirst();
+    }
+
     private void emitKpi(KPI kpi) {
-        Optional<TEntityProperty> valueProp = measures.resolveMeasureProperty(ctx.names().encode(kpi.getValue()));
-        TEntityProperty anchor = valueProp.orElseGet(
-                () -> emitSupportMeasure(ctx.mangle("v_" + kpi.getName() + "_Value"), getMeasureName(kpi.getValue()), kpi.getName()));
+        // The value of a KPI is an expression; where it is a measure's unique name the KPI hangs on the property of
+        // that measure. An expression that names no measure finds none, and the carrier below stands in.
+        MeasuresEntity measures = holding(kpi.getValue()).orElse(fallback);
+        Optional<TEntityProperty> valueProp = kpi.getValue() == null ? Optional.empty()
+                : measures.propertyOfMeasure(kpi.getValue().strip());
+        TEntityProperty anchor = valueProp.orElseGet(() -> emitSupportMeasure(measures,
+                ctx.mangle("v_" + kpi.getName() + "_Value"), getMeasureName(kpi.getValue()), kpi.getName()));
         TMeasure anchorMeasure = anchor.getBiMeasure();
         anchorMeasure.setHidden(false);
         TKpi tKpi;
@@ -79,10 +97,10 @@ public final class KpiEmitter {
             return;
         }
 
-        tKpi.setKpiGoal(goalOf(supportRef(anchor, kpi.getGoal(), "Goal")));
-        tKpi.setKpiStatus(statusOf(supportRef(anchor, kpi.getStatus(), "Status")));
+        tKpi.setKpiGoal(goalOf(supportRef(measures, anchor, kpi.getGoal(), "Goal")));
+        tKpi.setKpiStatus(statusOf(supportRef(measures, anchor, kpi.getStatus(), "Status")));
         if (!isBlank(kpi.getTrend())) {
-            tKpi.setKpiTrend(trendOf(supportRef(anchor, kpi.getTrend(), "Trend")));
+            tKpi.setKpiTrend(trendOf(supportRef(measures, anchor, kpi.getTrend(), "Trend")));
             if (!isBlank(kpi.getTrendGraphic())) {
                 tKpi.setTrendGraphic(kpi.getTrendGraphic());
             }
@@ -104,16 +122,20 @@ public final class KpiEmitter {
         return uniqueName.replaceAll("^.*[\\.\\[]([^\\]\\.]+)\\]?$", "$1");
 	}
 
-	private TPropertyRef supportRef(TEntityProperty anchor, String measureUnicalName, String role) {
-        Optional<TEntityProperty> oProp = measures.resolveMeasureProperty(ctx.names().encode(measureUnicalName));
-        TEntityProperty prop = oProp.orElseGet(
-                () -> emitSupportMeasure(ctx.mangle("v_" + anchor.getName() + role), getMeasureName(measureUnicalName), role));
+	private TPropertyRef supportRef(MeasuresEntity measures,
+            TEntityProperty anchor, String measureUnicalName, String role) {
+        Optional<TEntityProperty> oProp = holding(measureUnicalName)
+                .flatMap(entity -> entity.propertyOfMeasure(measureUnicalName.strip()))
+                .filter(found -> measures.edmEntityType().getProperty().contains(found));
+        TEntityProperty prop = oProp.orElseGet(() -> emitSupportMeasure(measures,
+                ctx.mangle("v_" + anchor.getName() + role), getMeasureName(measureUnicalName), role));
         TPropertyRef ref = bi.createTPropertyRef();
         ref.setName(prop.getName());
         return ref;
     }
 
-    private TEntityProperty emitSupportMeasure(String name, String referenceName, String caption) {
+    private TEntityProperty emitSupportMeasure(MeasuresEntity measures, String name, String referenceName,
+            String caption) {
         TEntityProperty p = edm.createTEntityProperty();
         p.setName(name);
         p.setType("Double");

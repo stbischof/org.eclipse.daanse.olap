@@ -17,7 +17,6 @@ import java.util.Optional;
 
 import org.eclipse.daanse.olap.api.DataTypeJdbc;
 import org.eclipse.daanse.olap.api.element.Property;
-import org.eclipse.daanse.sql.model.type.Datatype;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.EDMSimpleType;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.TEntityProperty;
 
@@ -40,8 +39,6 @@ public interface TypeMapper {
             public static final Facets NONE = null;
         }
     }
-
-    void apply(TEntityProperty p, Datatype datatype);
 
     void apply(TEntityProperty p, Property.Datatype type);
 

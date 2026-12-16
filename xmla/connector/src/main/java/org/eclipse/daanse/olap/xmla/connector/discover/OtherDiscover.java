@@ -31,6 +31,7 @@ import javax.xml.stream.XMLStreamWriter;
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.DataTypeJdbc;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
+import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Catalog;
 import org.eclipse.daanse.olap.api.element.DimensionType;
 import org.eclipse.daanse.olap.api.element.Member;
@@ -821,9 +822,13 @@ public class OtherDiscover {
             contexts.rememberCube(caller, catalogName.orElse(catalog.getName()), perspectiveName.get());
         }
 
-        CatalogReader reader = contexts.getConnection(caller, catalog.getName()).getCatalogReader();
+        Connection connection = contexts.getConnection(caller,
+                catalog.getName());
+        CatalogReader reader = connection.getCatalogReader();
         LocalePolicy localePolicy = new LocalePolicy.ServerDefault(Locale.getDefault());
-        CsdlRequest csdlRequest = new CsdlRequest(version, perspectiveName, localePolicy);
+        // the context of the catalog is set to one view, which every client is shown
+        CsdlRequest csdlRequest = new CsdlRequest(version, perspectiveName, localePolicy,
+                connection.getContext().getConfig().tableView());
         DiscoverCsdlMetadataRow row = SERVER.createDiscoverCsdlMetadataRow();
         row.setMetaData(CsdlDocuments.asString(new CsdlEmitterImpl().emit(reader, csdlRequest)));
         return List.of((EObject) row);

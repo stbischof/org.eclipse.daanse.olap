@@ -15,11 +15,10 @@ package org.eclipse.daanse.olap.xmla.connector.discover.csdl;
 import java.math.BigInteger;
 import java.util.Objects;
 
-import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Cube;
-import org.eclipse.daanse.olap.api.element.Dimension;
-import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.tabular.CubeTable;
+import org.eclipse.daanse.olap.api.tabular.TableMeasure;
 import org.eclipse.daanse.olap.api.element.NamedSet;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.BiFactory;
@@ -51,22 +50,27 @@ public final class CalculatedMeasureEmitter {
         this.folders = folders;
     }
 
-    public void emit(CatalogReader reader, Cube cube) {
-        Hierarchy measuresHierarchy = cube.getDimensions().stream().filter(Dimension::isMeasures)
-                .flatMap(d -> d.getHierarchies().stream()).findFirst().orElseThrow();
-        for (Member member : reader.getCalculatedMembers(measuresHierarchy)) {
-            emitCalculatedMeasure(member);
+    /** The calculated measures the table holds. */
+    public void emit(CubeTable table) {
+        for (TableMeasure measure : table.measures()) {
+            if (measure.measure().isCalculated()) {
+                emitCalculatedMeasure(measure);
+            }
         }
+    }
 
+    /** A named set has no CSDL form; MDSCHEMA_SETS stays the channel for them. */
+    public void noteNamedSets(Cube cube) {
         NamedSet[] sets = cube.getNamedSets();
         if (sets != null && sets.length > 0) {
             ctx.debug("{} named set(s) have no CSDL form; MDSCHEMA_SETS stays the channel for " + "them", sets.length);
         }
     }
 
-    private void emitCalculatedMeasure(Member member) {
+    private void emitCalculatedMeasure(TableMeasure measure) {
+        Member member = measure.measure();
         TEntityProperty p = edm.createTEntityProperty();
-        p.setName(ctx.mangle(member.getUniqueName()));
+        p.setName(measure.csdlName());
 
         Object datatype = member.getPropertyValue(StandardProperty.DATATYPE.getName());
         boolean typed = typeMapper.applyFromDatatypeProperty(p, datatype);
@@ -83,16 +87,13 @@ public final class CalculatedMeasureEmitter {
         if (!Objects.equals(member.getCaption(), member.getName())) {
             m.setCaption(member.getCaption());
         }
-        Object format = member.getPropertyValue(StandardProperty.FORMAT_STRING.getName());
-        if (format instanceof String fs) {
-            CsdlFormatStrings.of(fs).ifPresent(m::setFormatString);
-        }
-        if (!member.isVisible()) {
+        if (!member.isVisible() || ctx.isHiddenByPerspective(member)) {
             m.setHidden(true);
         }
 
         p.setBiMeasure(m);
         measures.edmEntityType().getProperty().add(p);
+        measures.register(member, p);
 
         Object folder = member.getPropertyValue(StandardProperty.DISPLAY_FOLDER.getName());
         if (folder instanceof String df && !df.isBlank()) {

@@ -43,6 +43,7 @@ import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.StoredMeasure;
+import org.eclipse.daanse.olap.common.MapContextConfig;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
 import org.eclipse.daanse.xmla.api.RowsetProvider;
 import org.eclipse.daanse.xmla.api.RowsetScope;
@@ -752,6 +753,9 @@ class OtherDiscoverTest {
         when(catalog.getName()).thenReturn("FoodMart");
         when(contexts.getConnection(any(), eq("FoodMart"))).thenReturn(connection);
         when(connection.getCatalogReader()).thenReturn(callerReader);
+        // the context of the connection is set to the view its tables are shown in, here the default
+        Mockito.doReturn(context1).when(connection).getContext();
+        when(context1.getConfig()).thenReturn(new MapContextConfig(() -> null));
         when(callerReader.getCatalog()).thenReturn(catalog);
         when(cube.getName()).thenReturn("Sales");
         when(callerReader.getCubes()).thenReturn(List.of(cube));

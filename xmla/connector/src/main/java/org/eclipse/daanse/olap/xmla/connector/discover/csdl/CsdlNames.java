@@ -13,10 +13,6 @@
 package org.eclipse.daanse.olap.xmla.connector.discover.csdl;
 
 import org.eclipse.daanse.olap.api.element.Catalog;
-import org.eclipse.daanse.olap.api.element.Dimension;
-import org.eclipse.daanse.olap.api.element.Level;
-import org.eclipse.daanse.olap.api.element.Member;
-import org.eclipse.daanse.olap.api.element.Property;
 
 /**
  * How model names become CSDL identifiers.
@@ -28,17 +24,12 @@ import org.eclipse.daanse.olap.api.element.Property;
  */
 public interface CsdlNames {
 
-    String tableNameOf(Dimension dimension);
 
-    String columnNameOf(Level level);
 
-    String columnNameOf(Level level, Property memberProperty);
 
-    String measureNameOf(Member measure);
 
     String namespaceOf(Catalog catalog);
 
-    String qualifiedTypeName(Catalog catalog, Dimension dimension);
 
     String encode(String rawName);
 }

@@ -12,8 +12,25 @@
  */
 package org.eclipse.daanse.olap.xmla.connector.discover.csdl;
 
+import java.util.Objects;
 import java.util.Optional;
 
-/** Anfrage-Kontext, 1:1 aus DISCOVER_CSDL_METADATA abgeleitet. */
-public record CsdlRequest(CsdlVersion version, Optional<String> perspective, LocalePolicy localePolicy) {
+import org.eclipse.daanse.olap.api.tabular.TableView;
+
+/**
+ * What a DISCOVER_CSDL_METADATA asks for.
+ *
+ * @param view how the cube is shown as tables, as the client's connection chooses it
+ */
+public record CsdlRequest(CsdlVersion version, Optional<String> perspective, LocalePolicy localePolicy,
+        TableView view) {
+
+    public CsdlRequest {
+        Objects.requireNonNull(view, "view");
+    }
+
+    /** A request for the view {@link TableView#DIMENSION_TABLES}, the default. */
+    public CsdlRequest(CsdlVersion version, Optional<String> perspective, LocalePolicy localePolicy) {
+        this(version, perspective, localePolicy, TableView.DIMENSION_TABLES);
+    }
 }

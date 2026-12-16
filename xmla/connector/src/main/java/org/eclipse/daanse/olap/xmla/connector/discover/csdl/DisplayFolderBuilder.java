@@ -17,8 +17,9 @@ import java.util.List;
 
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.BiFactory;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.TDisplayFolder;
-import org.eclipse.daanse.xmla.model.csdl.v2.bi.TDisplayFolders;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.TEntityType;
+import org.eclipse.daanse.xmla.model.csdl.v2.bi.THierarchyRef;
+import org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyRef;
 
 /**
  * The display-folder paths a client groups hierarchies and properties by in its
@@ -29,24 +30,59 @@ public class DisplayFolderBuilder {
     private static BiFactory biFactory = BiFactory.eINSTANCE;
 
     public void forHierarchy(TEntityType biEntity, String displayFolder, String name) {
-        fillDisplayFolder(biEntity, displayFolder, name);
+        TDisplayFolder folder = folderOfPath(biEntity, displayFolder);
+        if (folder != null) {
+            THierarchyRef hierarchy = biFactory.createTHierarchyRef();
+            hierarchy.setName(name);
+            folder.getHierarchyRef().add(hierarchy);
+        }
     }
 
     public void forProperty(TEntityType biEntity, String displayFolder, String name) {
-        fillDisplayFolder(biEntity, displayFolder, name);
-
+        TDisplayFolder folder = folderOfPath(biEntity, displayFolder);
+        if (folder != null) {
+            TPropertyRef property = biFactory.createTPropertyRef();
+            property.setName(name);
+            folder.getPropertyRef().add(property);
+        }
     }
 
-    private void fillDisplayFolder(TEntityType biEntity, String displayFolder, String name) {
-        for (String folder : getFolders(displayFolder)) {
-            if (biEntity.getDisplayFolders() == null) {
-                TDisplayFolders displayFolders = biFactory.createTDisplayFolders();
-                biEntity.setDisplayFolders(displayFolders);
-            }
-            TDisplayFolder dFolder = biFactory.createTDisplayFolder();
-            dFolder.setName(folder);
-            biEntity.getDisplayFolders().getDisplayFolder().add(dFolder);
+    /**
+     * The innermost folder of the path, made where it is not there yet: a\b is one folder a holding
+     * one folder b, and two elements of the same path share the one folder rather than writing it
+     * twice.
+     *
+     * @param biEntity the entity the folders hang on
+     * @param displayFolder the path, its segments parted by a backslash or a slash
+     * @return the innermost folder, or null when there is no path
+     */
+    private TDisplayFolder folderOfPath(TEntityType biEntity, String displayFolder) {
+        List<String> segments = getFolders(displayFolder);
+        if (segments.isEmpty()) {
+            return null;
         }
+        if (biEntity.getDisplayFolders() == null) {
+            biEntity.setDisplayFolders(biFactory.createTDisplayFolders());
+        }
+        List<TDisplayFolder> inside = biEntity.getDisplayFolders().getDisplayFolder();
+        TDisplayFolder folder = null;
+        for (String segment : segments) {
+            folder = named(inside, segment);
+            inside = folder.getDisplayFolder();
+        }
+        return folder;
+    }
+
+    private static TDisplayFolder named(List<TDisplayFolder> inside, String name) {
+        for (TDisplayFolder folder : inside) {
+            if (name.equals(folder.getName())) {
+                return folder;
+            }
+        }
+        TDisplayFolder folder = biFactory.createTDisplayFolder();
+        folder.setName(name);
+        inside.add(folder);
+        return folder;
     }
 
     private List<String> getFolders(String displayFolder) {

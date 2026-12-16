@@ -16,7 +16,6 @@ import java.util.Optional;
 
 import org.eclipse.daanse.olap.api.DataTypeJdbc;
 import org.eclipse.daanse.olap.api.element.Property;
-import org.eclipse.daanse.sql.model.type.Datatype;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.EDMSimpleType;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.TEntityProperty;
 
@@ -65,37 +64,8 @@ public final class DefaultTypeMapper implements TypeMapper {
     }
 
     @Override
-    public void apply(TEntityProperty p, Datatype datatype) {
-        p.setType(getType(datatype).type());
-    }
-
-    @Override
     public void apply(TEntityProperty p, Property.Datatype type) {
         p.setType(getType(type).type());
-    }
-
-    private EdmType getType(Datatype type) {
-        if (type != null) {
-            switch (type) {
-            case VARCHAR:
-                return stringType();
-            case NUMERIC, DECIMAL:
-                return decimal();
-            case INTEGER, BIGINT, SMALLINT:
-                return plain(EDMSimpleType.INT64);
-            case BOOLEAN:
-                return plain(EDMSimpleType.BOOLEAN);
-            case DATE, TIMESTAMP:
-                return plain(EDMSimpleType.DATE_TIME);
-            case TIME:
-                return plain(EDMSimpleType.TIME);
-            case DOUBLE, REAL, FLOAT:
-                return plain(EDMSimpleType.DOUBLE);
-            default:
-                return stringType();
-            }
-        }
-        return stringType();
     }
 
     private EdmType getType(Property.Datatype type) {
@@ -109,8 +79,12 @@ public final class DefaultTypeMapper implements TypeMapper {
                 return plain(EDMSimpleType.INT64);
             case TYPE_BOOLEAN:
                 return plain(EDMSimpleType.BOOLEAN);
-            case TYPE_DATE, TYPE_TIME, TYPE_TIMESTAMP:
+            case TYPE_DATE, TYPE_TIMESTAMP:
                 return plain(EDMSimpleType.DATE_TIME);
+            // A time is a time, the same as it is when it comes from a column: the kind of value decides
+            // what a client reads, not which art described it.
+            case TYPE_TIME:
+                return plain(EDMSimpleType.TIME);
             case TYPE_OTHER:
                 return stringType();
             default:
@@ -122,21 +96,17 @@ public final class DefaultTypeMapper implements TypeMapper {
 
     @Override
     public boolean applyFromDatatypeProperty(TEntityProperty p, Object datatype) {
+        // Saying the type was set means setting it: a caller that is told true leaves the property
+        // alone, so answering true without setting anything leaves it untyped.
+        Optional<EdmType> type = Optional.empty();
         if (datatype instanceof String value) {
-            switch (value) {
-            case "String":
-            case "NUMERIC":
-            case "Integer":
-            case "Boolean":
-            case "Date":
-            case "Time":
-            case "Timestamp":
-                return true;
-            default:
-                return false;
-            }
+            type = switch (value) {
+            case "String", "NUMERIC", "Integer", "Boolean", "Date", "Time", "Timestamp" -> stringEdmType(value);
+            default -> Optional.empty();
+            };
         }
-        return false;
+        type.ifPresent(edm -> p.setType(edm.type()));
+        return type.isPresent();
     }
 
     @Override
@@ -171,8 +141,12 @@ public final class DefaultTypeMapper implements TypeMapper {
             switch (dataType.get()) {
             case VARCHAR:
                 return Optional.of(stringType());
-            case NUMERIC, FLOAT, REAL, DOUBLE:
+            case NUMERIC:
                 return Optional.of(decimal());
+            // A floating point number is one wherever it stands: Decimal would claim an exactness
+            // it does not have, and the column path of the same type says Double.
+            case FLOAT, REAL, DOUBLE:
+                return Optional.of(plain(EDMSimpleType.DOUBLE));
             case INTEGER, BIGINT, SMALLINT:
                 return Optional.of(plain(EDMSimpleType.INT64));
             case BOOLEAN:

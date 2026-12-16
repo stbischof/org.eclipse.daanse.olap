@@ -19,14 +19,14 @@ package org.eclipse.daanse.olap.xmla.connector.discover.csdl;
 public enum CsdlVersion {
     V1_1("1.1"), V2_0("2.0");
 
-    private String value;
+    private final String number;
 
-	CsdlVersion(String value) {
-        this.value = value;
+    CsdlVersion(String number) {
+        this.number = number;
     }
 
-    public String getValue() {
-        return value;
+    /** The number a client asked for and reads back in the Version attribute. */
+    public String number() {
+        return number;
     }
-
 }

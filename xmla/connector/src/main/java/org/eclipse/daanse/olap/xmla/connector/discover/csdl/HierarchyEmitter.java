@@ -12,23 +12,31 @@
  */
 package org.eclipse.daanse.olap.xmla.connector.discover.csdl;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.DimensionType;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.KeyMember;
 import org.eclipse.daanse.olap.api.element.Level;
-import org.eclipse.daanse.olap.api.element.OrderByProperty;
-import org.eclipse.daanse.olap.api.element.Property;
-import org.eclipse.daanse.olap.common.StandardProperty;
-import org.eclipse.daanse.sql.model.type.Datatype;
+import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.tabular.ColumnKind;
+import org.eclipse.daanse.olap.api.tabular.CubeTable;
+import org.eclipse.daanse.olap.api.tabular.CubeTables;
+import org.eclipse.daanse.olap.api.tabular.TableColumn;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.BiFactory;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.ContainsHiddenMembersType;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.SourceType;
-import org.eclipse.daanse.xmla.model.csdl.v2.bi.TDefaultAggregateFunction;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.TDocumentation;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.TEntityType;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.THideMembers;
@@ -38,15 +46,19 @@ import org.eclipse.daanse.xmla.model.csdl.v2.bi.TProperty;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyRef;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyRefs;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyStatistics;
+import org.eclipse.daanse.xmla.model.csdl.v2.bi.TStability;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.EdmFactory;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.TEntityProperty;
-import org.eclipse.daanse.olap.api.relational.RelationalLevel;
+import org.eclipse.emf.ecore.util.FeatureMapUtil;
+import org.eclipse.emf.ecore.xml.type.AnyType;
+import org.eclipse.emf.ecore.xml.type.XMLTypeFactory;
 
 /**
- * The bi:Hierarchy elements of a dimension entity, level by level.
+ * The columns of a dimension's table and the bi:Hierarchy elements over them.
  * <p>
- * Not everything a hierarchy can be has a CSDL form: a parent-child hierarchy
- * has none, and its columns are emitted flat instead.
+ * The columns are those {@link CubeTables} gives, so the names are the names DAX writes. A hierarchy of one level is
+ * the attribute's own and is its column alone; a hierarchy of several levels is a bi:Hierarchy whose levels read the
+ * name columns of their attributes.
  */
 public final class HierarchyEmitter {
 
@@ -63,58 +75,165 @@ public final class HierarchyEmitter {
         this.folders = folders;
     }
 
-    public void emitDimension(Dimension dimension, org.eclipse.daanse.xmla.model.csdl.v2.edm.TEntityType edmEntity,
-            TEntityType biEntity) {
-        if (dimension.isMeasures()) {
-            return;
+    /** The columns of a table as properties of its entity type. */
+    public void emitColumns(CubeTable table, org.eclipse.daanse.xmla.model.csdl.v2.edm.TEntityType edmEntity) {
+        Map<String, String> ids = table.columns().stream()
+                .collect(Collectors.toMap(TableColumn::name, TableColumn::csdlName));
+        for (TableColumn column : table.columns()) {
+            TEntityProperty property = property(column, ids::get);
+            // EDM: a property the entity key names is never null. Analysis Services writes Nullable="false" on
+            // the key of a dimension; a key left nullable is a model Power BI shows, but builds no query on.
+            if (table.key().contains(column.name())) {
+                property.setNullable(false);
+            }
+            if (property.getBiProperty() != null && column.kind() != ColumnKind.ROW_NUMBER) {
+                traits(table, column, property.getBiProperty(), ids::get);
+            }
+            edmEntity.getProperty().add(property);
         }
+    }
+
+    /**
+     * What a column says of its attribute besides its place: what the attribute is (Contents), that the attribute
+     * does not add up and the member it stands at (AggregateBehavior, DefaultValue), and for a level of a
+     * parent-child hierarchy that its name is blank where its key is (FilterNullsBy).
+     */
+    private void traits(CubeTable table, TableColumn column, TProperty biProp, Function<String, String> ids) {
+        Level level = column.level().orElseThrow();
+        // what the attribute is (Contents) comes with the attribute types of the levels
+        Hierarchy hierarchy = level.getHierarchy();
+        boolean top = ctx.reader().getHierarchyLevels(hierarchy).stream().filter(l -> !l.isAll()).findFirst()
+                .map(l -> l.getUniqueName().equals(level.getUniqueName())).orElse(false);
+        // the name of a regular attribute stands for it, the key of a parent-child level
+        ColumnKind standing = level.isParentChild() ? ColumnKind.KEY : ColumnKind.NAME;
+        if (!hierarchy.hasAll() && top && column.kind() == standing) {
+            biProp.setAggregateBehavior(false);
+            Member member = hierarchy.getDefaultMember();
+            if (member != null) {
+                Object value = standing == ColumnKind.KEY && member instanceof KeyMember keyed ? keyed.getKey()
+                        : member.getName();
+                AnyType defaultValue = XMLTypeFactory.eINSTANCE.createAnyType();
+                defaultValue.getMixed().add(FeatureMapUtil.createTextEntry(String.valueOf(value)));
+                biProp.setDefaultValue(defaultValue);
+            }
+        }
+        if (level.isParentChild() && column.kind() == ColumnKind.NAME) {
+            table.columns().stream()
+                    .filter(c -> c.kind() == ColumnKind.KEY && c.attribute().equals(column.attribute())).findFirst()
+                    .flatMap(key -> refs(List.of(key.name()), ids)).ifPresent(biProp::setFilterNullsBy);
+        }
+    }
+
+    private TEntityProperty property(TableColumn column, Function<String, String> ids) {
+        TEntityProperty p = edm.createTEntityProperty();
+        p.setName(column.csdlName());
+        TProperty biProp = bi.createTProperty();
+        if (column.kind() == ColumnKind.ROW_NUMBER) {
+            p.setType("Int64");
+            p.setNullable(false);
+            biProp.setHidden(true);
+            biProp.setStability(TStability.ROW_NUMBER);
+            p.setBiProperty(biProp);
+            return p;
+        }
+        typeMapper.apply(p, column.type());
+        boolean hiddenByPerspective = column.level().map(Level::getHierarchy).map(ctx::isHiddenByPerspective)
+                .orElse(false);
+        if (column.hidden() || hiddenByPerspective) {
+            biProp.setHidden(true);
+        }
+        if (!column.name().equals(column.csdlName())) {
+            biProp.setReferenceName(column.name());
+            if (!column.hidden()) {
+                biProp.setCaption(column.name());
+            }
+        }
+        refs(column.groupBy(), ids).ifPresent(biProp::setGroupBy);
+        refs(column.relatedTo(), ids).ifPresent(biProp::setRelatedTo);
+        refs(column.orderBy(), ids).ifPresent(biProp::setOrderBy);
+        if (column.kind() == ColumnKind.NAME) {
+            column.level().flatMap(HierarchyEmitter::statisticsOf).ifPresent(biProp::setStatistics);
+        }
+        p.setBiProperty(biProp);
+        return p;
+    }
+
+    private Optional<TPropertyRefs> refs(List<String> columns, Function<String, String> ids) {
+        if (columns.isEmpty()) {
+            return Optional.empty();
+        }
+        TPropertyRefs refs = bi.createTPropertyRefs();
+        for (String column : columns) {
+            TPropertyRef ref = bi.createTPropertyRef();
+            ref.setName(ids.apply(column));
+            refs.getPropertyRef().add(ref);
+        }
+        return Optional.of(refs);
+    }
+
+    private static Optional<TPropertyStatistics> statisticsOf(Level level) {
+        int approx = level.getApproxRowCount();
+        if (approx < 0) {
+            return Optional.empty();
+        }
+        TPropertyStatistics stats = BiFactory.eINSTANCE.createTPropertyStatistics();
+        stats.setDistinctValueCount(approx);
+        return Optional.of(stats);
+    }
+
+    /** The hierarchies of several levels of a dimension, over the name columns of its table. */
+    public void emitDimension(Dimension dimension, CubeTable table,
+            org.eclipse.daanse.xmla.model.csdl.v2.edm.TEntityType edmEntity, TEntityType biEntity) {
+        emitContents(dimension, biEntity);
+        Set<String> given = new HashSet<>();
+        ctx.reader().getDimensionHierarchies(dimension).stream()
+                .sorted(Comparator.comparingInt(Hierarchy::getOrdinalInCube))
+                .forEach(h -> emitHierarchy(h, table, biEntity, given));
+    }
+
+    /** What the dimension is (Contents), where it is more than a regular one. */
+    public void emitContents(Dimension dimension, TEntityType biEntity) {
         if (dimension.getDimensionType() == DimensionType.TIME_DIMENSION) {
             biEntity.setContents("Time");
         }
-        ctx.reader().getDimensionHierarchies(dimension).stream()
-                .sorted(Comparator.comparingInt(Hierarchy::getOrdinalInCube))
-                .forEach(h -> emitHierarchy(h, edmEntity, biEntity));
     }
 
-    private void emitHierarchy(Hierarchy hierarchy, org.eclipse.daanse.xmla.model.csdl.v2.edm.TEntityType edmEntity,
-            TEntityType biEntity) {
-        List<? extends Level> levels = ctx.reader().getHierarchyLevels(hierarchy);
-        List<? extends Level> real = levels.stream().filter(l -> !l.isAll()).filter(l -> l.getLevelType() != null)
+    private void emitHierarchy(Hierarchy hierarchy, CubeTable table, TEntityType biEntity, Set<String> given) {
+        List<? extends Level> real = ctx.reader().getHierarchyLevels(hierarchy).stream().filter(l -> !l.isAll())
                 .toList();
-        if (real.isEmpty()) {
-            ctx.info("Hierarchie {} ohne emittierbare Level uebersprungen", hierarchy.getUniqueName());
+        if (real.size() < 2) {
+            // the attribute's own hierarchy: its column is all a client needs
             return;
         }
-
+        List<TableColumn> sources = new ArrayList<>();
+        for (Level level : real) {
+            Optional<TableColumn> source = nameColumnOf(table, level);
+            if (source.isEmpty()) {
+                // a level without a column, the key attribute a parent-child hierarchy stands on: Analysis Services
+                // writes no such hierarchy
+                ctx.debug("level {} has no column in its table, hierarchy {} is not written", level.getUniqueName(),
+                        hierarchy.getUniqueName());
+                return;
+            }
+            sources.add(source.get());
+        }
         THierarchy tHierarchy = bi.createTHierarchy();
-        tHierarchy.setName(ctx.mangle(hierarchy.getUniqueName()));
-        tHierarchy.setReferenceName(hierarchy.getName());
+        tHierarchy.setName(unique(CubeTables.csdlIdentifier(hierarchy.getName()), given));
+        if (!tHierarchy.getName().equals(hierarchy.getName())) {
+            tHierarchy.setReferenceName(hierarchy.getName());
+        }
         if (!Objects.equals(hierarchy.getCaption(), hierarchy.getName())) {
             tHierarchy.setCaption(hierarchy.getCaption());
         }
-        if (!hierarchy.isVisible()) {
+        if (!hierarchy.isVisible() || ctx.isHiddenByPerspective(hierarchy)) {
             tHierarchy.setHidden(true);
         }
         docSummary(hierarchy.getDescription()).ifPresent(tHierarchy::setDocumentation);
-
-        if (real.stream().anyMatch(Level::isParentChild)) {
-            ctx.warn("parent-child hierarchy {} has no bi:Hierarchy form; its columns are " + "emitted flat",
-                    hierarchy.getUniqueName());
-            real.forEach(l ->  {
-                if (l.isParentChild()) {
-                    TEntityProperty levelProp = emitLevelProperty(l, edmEntity);
-                    tHierarchy.getLevel().add(emitLevel(l, levelProp));
-                }
-            });
-        } else {
-            for (Level level : real) {
-                TEntityProperty levelProp = emitLevelProperty(level, edmEntity);
-                tHierarchy.getLevel().add(emitLevel(level, levelProp));
-                emitMemberProperties(level, levelProp, edmEntity);
-            }
+        Set<String> levelNames = new HashSet<>();
+        for (int i = 0; i < real.size(); i++) {
+            tHierarchy.getLevel().add(emitLevel(real.get(i), sources.get(i), levelNames));
         }
         biEntity.getHierarchy().add(tHierarchy);
-
         folders.forHierarchy(biEntity, hierarchy.getDisplayFolder(), tHierarchy.getName());
         if (hierarchy.hasAll() && hierarchy.getDefaultMember() != hierarchy.getAllMember()) {
             ctx.debug("the default member {} of {} cannot be expressed in CSDL",
@@ -122,20 +241,35 @@ public final class HierarchyEmitter {
         }
     }
 
-    private TLevel emitLevel(Level level, TEntityProperty sourceProp) {
-        TLevel tLevel = bi.createTLevel();
-        tLevel.setName(ctx.mangle(level.getUniqueName()));
-        if (!Objects.equals(level.getCaption(), level.getName())) {
-            tLevel.setCaption(level.getCaption());
-        } else {
-            tLevel.setCaption(level.getName());
-        }
-        SourceType source = bi.createSourceType();
-        TPropertyRef ref = bi.createTPropertyRef();
-        ref.setName(ctx.requireProperty(sourceProp.getName()));
-        source.setPropertyRef(ref);
-        tLevel.setSource(source);
+    private static Optional<TableColumn> nameColumnOf(CubeTable table, Level level) {
+        Object attribute = CubeTables.attributeOf(level);
+        return table.columns().stream().filter(c -> c.kind() == ColumnKind.NAME)
+                .filter(c -> c.level().map(l -> CubeTables.attributeOf(l).equals(attribute)).orElse(false))
+                .findFirst();
+    }
 
+    private static String unique(String wanted, Set<String> given) {
+        String candidate = wanted;
+        for (int next = 2; !given.add(candidate.toLowerCase(Locale.ROOT)); next++) {
+            candidate = wanted + next;
+        }
+        return candidate;
+    }
+
+    private TLevel emitLevel(Level level, TableColumn source, Set<String> given) {
+        TLevel tLevel = bi.createTLevel();
+        tLevel.setName(unique(CubeTables.csdlIdentifier(level.getName()), given));
+        if (!tLevel.getName().equals(level.getName())) {
+            tLevel.setReferenceName(level.getName());
+        }
+        if (!Objects.equals(level.getCaption(), tLevel.getName())) {
+            tLevel.setCaption(level.getCaption());
+        }
+        SourceType sourceType = bi.createSourceType();
+        TPropertyRef ref = bi.createTPropertyRef();
+        ref.setName(source.csdlName());
+        sourceType.setPropertyRef(ref);
+        tLevel.setSource(sourceType);
         hideMembersOf(level).ifPresent(hm -> {
             ContainsHiddenMembersType chm = bi.createContainsHiddenMembersType();
             chm.setHideMembers(hm);
@@ -150,111 +284,6 @@ public final class HierarchyEmitter {
         case IF_BLANK_NAME -> Optional.of(THideMembers.NO_NAME);
         case IF_PARENTS_NAME -> Optional.of(THideMembers.PARENT_NAME);
         };
-    }
-
-    private TEntityProperty emitLevelProperty(Level level,
-            org.eclipse.daanse.xmla.model.csdl.v2.edm.TEntityType edmEntity) {
-        TEntityProperty p = edm.createTEntityProperty();
-        p.setName(ctx.mangle(level.getUniqueName()));
-        // The property carries the member names: a level with a name column is typed
-        // by that column, not by its key (Customers.Name: numeric id, string name).
-        Optional<Property> nameProperty = nameProperty(level);
-        if (nameProperty.isPresent()) {
-            typeMapper.apply(p, nameProperty.get().getType());
-        } else {
-            // A level that is not read from a column has names for keys.
-            typeMapper.apply(p, level instanceof RelationalLevel relational ? relational.getDatatype()
-                    : Datatype.VARCHAR);
-        }
-        TProperty biProp = bi.createTProperty();
-        biProp.setHidden(true);
-        biProp.setCaption(level.getName());
-        biProp.setReferenceName(level.getUniqueName().replaceAll("\\[", "").replaceAll("\\]", ""));
-        biProp.setDefaultAggregateFunction(TDefaultAggregateFunction.NONE);
-        orderByOf(level).ifPresent(biProp::setOrderBy);
-        statisticsOf(level).ifPresent(biProp::setStatistics);
-        p.setBiProperty(biProp);
-        edmEntity.getProperty().add(p);
-        return p;
-    }
-
-    private static Optional<Property> nameProperty(Level level) {
-        Property[] properties = level.getProperties();
-        if (properties == null) {
-            return Optional.empty();
-        }
-        for (Property property : properties) {
-            if (property.isInternal() && StandardProperty.NAME.getName().equals(property.getName())) {
-                return Optional.of(property);
-            }
-        }
-        return Optional.empty();
-    }
-
-    private Optional<TPropertyRefs> orderByOf(Level level) {
-        if (level.getOrderByProperty().isPresent()) {
-            OrderByProperty obp = level.getOrderByProperty().get();
-            TPropertyRefs propertyRefs = bi.createTPropertyRefs();
-            TPropertyRef propertyRef = bi.createTPropertyRef();
-            propertyRef.setName(ctx.mangle(level.getUniqueName() + "_" + obp.property().getName()));
-            propertyRefs.getPropertyRef().add(propertyRef);
-            return Optional.of(propertyRefs);
-        }
-        return Optional.empty();
-    }
-
-    private Optional<TPropertyStatistics> statisticsOf(Level level) {
-        int approx = level.getApproxRowCount();
-        if (approx < 0) {
-            return Optional.empty();
-        }
-        TPropertyStatistics stats = bi.createTPropertyStatistics();
-        stats.setDistinctValueCount(approx);
-        return Optional.of(stats);
-    }
-
-    private void emitMemberProperties(Level level, TEntityProperty levelProp,
-            org.eclipse.daanse.xmla.model.csdl.v2.edm.TEntityType edmEntity) {
-        for (Property property : level.getProperties()) {
-            if (property.isInternal() || property.getName().startsWith("$")) {
-                continue;
-            }
-            TEntityProperty p = edm.createTEntityProperty();
-            p.setName(ctx.mangle(level.getUniqueName() + "_" + property.getName()));
-            typeMapper.apply(p, property.getType());
-            TProperty biProp = bi.createTProperty();
-            //TPropertyRefs relatedTo = bi.createTPropertyRefs();
-            //org.eclipse.daanse.xmla.model.csdl.v2.bi.TPropertyRef ref = bi.createTPropertyRef();
-            //ref.setName(levelProp.getName());
-            //relatedTo.getPropertyRef().add(ref);
-            //biProp.setRelatedTo(relatedTo);
-
-            if (levelProp.getBiProperty().getRelatedTo() == null) {
-                levelProp.getBiProperty().setRelatedTo(bi.createTPropertyRefs());
-            }
-            TPropertyRef pref = bi.createTPropertyRef();
-            pref.setName(p.getName()); 
-            levelProp.getBiProperty().getRelatedTo().getPropertyRef().add(pref);
-
-            // The values of a member property are those of its members: a client groups
-            // them by the level as well (e.g. the education of each customer).
-            TPropertyRefs groupBy = bi.createTPropertyRefs();
-            TPropertyRef levelRef = bi.createTPropertyRef();
-            levelRef.setName(levelProp.getName());
-            groupBy.getPropertyRef().add(levelRef);
-            biProp.setGroupBy(groupBy);
-
-            //biProp.setHidden(true);
-            biProp.setReferenceName(level.getUniqueName().replaceAll("\\[", "").replaceAll("\\]", "") + "." + property.getName());
-            biProp.setDefaultAggregateFunction(TDefaultAggregateFunction.NONE);
-            if (!Objects.equals(property.getCaption(), property.getName())) {
-                biProp.setCaption(property.getCaption());
-            } else {
-                biProp.setCaption(property.getName());
-            }
-            p.setBiProperty(biProp);
-            edmEntity.getProperty().add(p);
-        }
     }
 
     private Optional<TDocumentation> docSummary(String description) {
