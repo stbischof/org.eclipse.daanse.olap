@@ -113,6 +113,14 @@ public interface Context<C extends Connection> {
 
     List<String> getAccessRoles();
 
+    /**
+     * Whether the catalog names a default role: a connection that names none of {@link #getAccessRoles()} is then
+     * served with it instead of being refused, so the catalog is open to every caller.
+     */
+    default boolean hasDefaultAccessRole() {
+        return false;
+    }
+
     ExpressionCompilerFactory getExpressionCompilerFactory();
 
     /*
