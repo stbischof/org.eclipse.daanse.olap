@@ -85,8 +85,18 @@ public class RuntimeMeasure extends RuntimeMember
      */
     @Override
     public java.util.Optional<String> measureGroup() {
-        return java.util.Optional.ofNullable(measureGroup).map(
+        return java.util.Optional.ofNullable(measureGroup != null ? measureGroup : baseGroup()).map(
                 org.eclipse.daanse.olap.metadata.model.MeasureGroupDef::name);
+    }
+
+    /** For a measure a virtual cube takes over: the group of its base cube it is read in, else null. */
+    private org.eclipse.daanse.olap.metadata.model.MeasureGroupDef baseGroup() {
+        if (!(binding() instanceof org.eclipse.daanse.olap.metadata.model.MeasureUsageDef usage)
+                || usage.cube() == null) {
+            return null;
+        }
+        return usage.cube().measureGroups().stream().filter(group -> group.measures().contains(usage.measure()))
+                .findFirst().orElse(null);
     }
 
     void measureGroup(org.eclipse.daanse.olap.metadata.model.MeasureGroupDef group) {
@@ -156,8 +166,18 @@ public class RuntimeMeasure extends RuntimeMember
     @Override
     public java.util.Optional<org.eclipse.daanse.olap.api.element.Level> granularityIn(
             org.eclipse.daanse.olap.api.element.Dimension dimension) {
-        java.util.Optional<String> named = measureGroup == null ? java.util.Optional.empty()
-                : measureGroup.granularityOf(dimension.getName());
+        org.eclipse.daanse.olap.metadata.model.MeasureGroupDef group =
+                measureGroup != null ? measureGroup : baseGroup();
+        java.util.Optional<String> named = group == null ? java.util.Optional.empty()
+                : group.granularityOf(dimension.getName());
+        if (named.isEmpty() && binding() instanceof org.eclipse.daanse.olap.metadata.model.MeasureUsageDef usage
+                && usage.cube() != null) {
+            // a measure a virtual cube takes over reaches what it reaches in its base cube: the level the base
+            // cube's usage of that name joins at
+            named = usage.cube().dimensions().stream().filter(d -> d.name().equals(dimension.getName())).findFirst()
+                    .map(org.eclipse.daanse.olap.metadata.model.DimensionUsageDef::join)
+                    .map(org.eclipse.daanse.olap.metadata.relational.UsageJoin::level);
+        }
         if (named.isEmpty() && dimension instanceof RuntimeDimension provider) {
             // a catalog that keeps its tables names the level the facts join to on the usage itself
             named = provider.usage().map(org.eclipse.daanse.olap.metadata.model.DimensionUsageDef::join)
