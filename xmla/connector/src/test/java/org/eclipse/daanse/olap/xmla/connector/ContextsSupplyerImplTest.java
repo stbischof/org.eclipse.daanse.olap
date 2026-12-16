@@ -130,6 +130,25 @@ class ContextsSupplyerImplTest {
         assertThat(rolesOpenedWith(sales, 1)).containsExactly(List.of("reader"));
     }
 
+    /**
+     * A catalog with a default role serves a caller who holds none of its roles with that role, so it is listed for him
+     * as for its own readers; the catalog beside it without one stays closed to him.
+     */
+    @Test
+    void aCatalogWithADefaultRoleIsListedForACallerWithoutItsRoles() {
+        Context<?> library = named("Library", "counter");
+        lenient().when(library.hasDefaultAccessRole()).thenReturn(true);
+        Context<?> archive = named("Archive", "counter");
+        when(contextGroup.getValidContexts()).thenReturn(List.of(library, archive));
+        ContextsSupplyerImpl supplyer = new ContextsSupplyerImpl(contextGroup);
+
+        assertThat(supplyer.get(caller("visitor"))).as("the catalogs a visitor sees").hasSize(1);
+
+        verify(archive, never()).getConnection(any(ConnectionProps.class));
+        assertThat(rolesOpenedWith(library, 1)).as("the library opened without a role of its own")
+                .containsExactly(List.of());
+    }
+
     @Test
     void aSessionKeepsTheConnectionItOpened() {
         Context<?> context = context("reader", "admin");

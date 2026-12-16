@@ -222,6 +222,12 @@ public class ProviderContext extends AbstractBasicContext<Connection> implements
         return catalog.roleNames();
     }
 
+    /** The catalog's default role is another than the root role, which a catalog without one serves with. */
+    @Override
+    public boolean hasDefaultAccessRole() {
+        return catalog.getDefaultRole() != catalog.rootRole();
+    }
+
     @Override
     public FunctionService getFunctionService() {
         return functionService;

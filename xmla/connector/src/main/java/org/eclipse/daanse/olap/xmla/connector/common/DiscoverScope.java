@@ -62,14 +62,15 @@ public final class DiscoverScope {
      * to a caller nobody named: on an endpoint that authenticates no one there is
      * nothing to intersect, and filtering would hide the whole server. The check
      * bites where it should - a caller who <em>is</em> named but holds none of the
-     * roles the catalog declares.
+     * roles the catalog declares, where the catalog has no default role to serve
+     * him with.
      */
     public static boolean mayOpen(Context<?> context, XmlaRequest caller) {
         List<String> declared = context.getAccessRoles();
         if (declared == null || declared.isEmpty() || caller == null || caller.isAnonymous()) {
             return true;
         }
-        return !CallerRoles.known(caller, context).isEmpty();
+        return !CallerRoles.known(caller, context).isEmpty() || context.hasDefaultAccessRole();
     }
 
     /**
