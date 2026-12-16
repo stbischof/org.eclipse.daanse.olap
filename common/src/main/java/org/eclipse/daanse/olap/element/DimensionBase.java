@@ -123,6 +123,20 @@ public abstract class DimensionBase
         return getUniqueName().equals(MEASURES_UNIQUE_NAME);
     }
 
+    /**
+     * Every cube names its measures [Measures], yet they are a dimension of that cube alone: a measures
+     * dimension equals only itself. By name, the measures of two cubes would be one key in a role's grants --
+     * the second grant overwrites the value but keeps the first cube's key, and RoleImpl, which finds the
+     * measures by identity, sees no grant for the second.
+     */
+    @Override
+    public boolean equalsOlapElement(OlapElement mdxElement) {
+        if (isMeasures()) {
+            return this == mdxElement;
+        }
+        return super.equalsOlapElement(mdxElement);
+    }
+
     @Override
 	public OlapElement lookupChild(
         CatalogReader schemaReader, Segment s, MatchType matchType)
