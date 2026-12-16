@@ -19,6 +19,7 @@ import java.util.Optional;
 import javax.sql.DataSource;
 
 import org.eclipse.daanse.olap.api.Context;
+import org.eclipse.daanse.olap.api.agg.AggregationFactory;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.sql.dialect.api.Dialect;
 import org.eclipse.daanse.sql.guard.api.SqlGuardFactory;
@@ -48,7 +49,7 @@ public interface RelationalContext<C extends Connection> extends Context<C> {
      * The factory that says which aggregator a measure of the relational model uses. Which aggregator
      * a measure has is a question of the model, and only a relational model answers it from a mapping.
      */
-    org.eclipse.daanse.olap.api.agg.AggregationFactory getAggregationFactory();
+    AggregationFactory getAggregationFactory();
 
     /**
      * The given context as a relational one.

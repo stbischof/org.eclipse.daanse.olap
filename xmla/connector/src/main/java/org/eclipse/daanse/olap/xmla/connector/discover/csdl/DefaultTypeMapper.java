@@ -70,7 +70,7 @@ public final class DefaultTypeMapper implements TypeMapper {
     }
 
     @Override
-    public void apply(TEntityProperty p, org.eclipse.daanse.olap.api.element.Property.Datatype type) {
+    public void apply(TEntityProperty p, Property.Datatype type) {
         p.setType(getType(type).type());
     }
 
@@ -98,7 +98,7 @@ public final class DefaultTypeMapper implements TypeMapper {
         return stringType();
     }
 
-    private EdmType getType(org.eclipse.daanse.olap.api.element.Property.Datatype type) {
+    private EdmType getType(Property.Datatype type) {
         if (type != null) {
             switch (type) {
             case TYPE_STRING:

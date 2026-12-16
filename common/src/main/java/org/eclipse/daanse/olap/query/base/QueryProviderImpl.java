@@ -13,7 +13,6 @@
  */
 package org.eclipse.daanse.olap.query.base;
 
-import static org.eclipse.daanse.olap.query.base.MdxToQueryConverter.convertColumns;
 import static org.eclipse.daanse.olap.query.base.MdxToQueryConverter.convertCubeClause;
 import static org.eclipse.daanse.olap.query.base.MdxToQueryConverter.convertFormulaList;
 import static org.eclipse.daanse.olap.query.base.MdxToQueryConverter.convertName;

@@ -29,7 +29,6 @@
 
 package org.eclipse.daanse.olap.api.result;
 
-import org.eclipse.daanse.olap.api.result.CellValue;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 
 /**

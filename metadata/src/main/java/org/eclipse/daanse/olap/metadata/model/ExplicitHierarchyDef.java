@@ -13,6 +13,8 @@ package org.eclipse.daanse.olap.metadata.model;
 
 import java.util.List;
 
+import org.eclipse.daanse.olap.metadata.relational.HierarchyRows;
+
 /** A hierarchy with one level per depth; {@code ragged} when a member may skip levels. */
 public final class ExplicitHierarchyDef extends HierarchyDef {
 
@@ -31,13 +33,13 @@ public final class ExplicitHierarchyDef extends HierarchyDef {
 
     public ExplicitHierarchyDef(String name, String allMemberName, LocalizedText allMemberCaption, String allLevelName,
             String defaultMember, List<LevelDef> levels, boolean ragged, ElementInfo info,
-            org.eclipse.daanse.olap.metadata.relational.HierarchyRows rows) {
+            HierarchyRows rows) {
         this(name, allMemberName, allMemberCaption, allLevelName, defaultMember, levels, ragged, info, rows, false);
     }
 
     public ExplicitHierarchyDef(String name, String allMemberName, LocalizedText allMemberCaption, String allLevelName,
             String defaultMember, List<LevelDef> levels, boolean ragged, ElementInfo info,
-            org.eclipse.daanse.olap.metadata.relational.HierarchyRows rows, boolean namedAfterUsage) {
+            HierarchyRows rows, boolean namedAfterUsage) {
         super(name, allMemberName, allMemberCaption, allLevelName, defaultMember, info, rows, namedAfterUsage);
         this.levels = List.copyOf(levels);
         this.ragged = ragged;

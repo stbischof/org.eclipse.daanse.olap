@@ -11,18 +11,12 @@
  */
 package org.eclipse.daanse.olap.testkit.function;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.*;
 
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.function.FunctionResolver;
 import org.eclipse.daanse.olap.api.function.FunctionService;
 import org.eclipse.daanse.olap.testkit.assertions.AssertionMessages;
-import org.eclipse.daanse.olap.testkit.function.FunctionContract;
 
 /** Registry-wide assertions, including the contract coverage meta test. */
 public final class FunctionRegistryAssert {
@@ -69,7 +63,7 @@ public final class FunctionRegistryAssert {
 
     /** No two resolvers declare the same signature — the {@code F-30} guard. */
     public FunctionRegistryAssert hasNoCollidingSignatures() {
-        java.util.Map<String, List<String>> bySignature = new java.util.LinkedHashMap<>();
+        Map<String, List<String>> bySignature = new LinkedHashMap<>();
         for (FunctionResolver resolver : functionService.getResolvers()) {
             for (FunctionMetaData metaData : resolver.getRepresentativeFunctionMetaDatas()) {
                 bySignature.computeIfAbsent(SignatureText.ofDeclaration(metaData), k -> new ArrayList<>())

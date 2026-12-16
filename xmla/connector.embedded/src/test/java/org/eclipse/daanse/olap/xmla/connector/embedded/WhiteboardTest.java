@@ -19,9 +19,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
 import org.eclipse.daanse.olap.xmla.connector.rowset.provider.core.DiscoverSchemaRowsetsProvider;
+import org.eclipse.daanse.xmla.model.rowset.multidimensional.RowsetMultidimensionalFactory;
 import org.eclipse.daanse.xmla.model.xmla.Discover;
 import org.eclipse.daanse.xmla.model.xmla.RequestTypeEnum;
 import org.eclipse.daanse.xmla.model.xmla.XmlaFactory;
@@ -91,7 +93,7 @@ class WhiteboardTest {
 
     @Test
     void aRegisteredRowsetIsDispatchedToItsProvider() {
-        EObject sentinel = org.eclipse.daanse.xmla.model.rowset.multidimensional.RowsetMultidimensionalFactory.eINSTANCE
+        EObject sentinel = RowsetMultidimensionalFactory.eINSTANCE
                 .createMdschemaCubesRow();
         Map<String, RowsetProvider<ContextListSupplyer>> registered = Map.of("MDSCHEMA_CUBES",
                 (RowsetProvider<ContextListSupplyer>) scope -> List.of(sentinel));
@@ -101,6 +103,6 @@ class WhiteboardTest {
 
     private static Set<String> names(List<EObject> rows) {
         return rows.stream().map(row -> (String) row.eGet(row.eClass().getEStructuralFeature("schemaName")))
-                .collect(java.util.stream.Collectors.toSet());
+                .collect(Collectors.toSet());
     }
 }

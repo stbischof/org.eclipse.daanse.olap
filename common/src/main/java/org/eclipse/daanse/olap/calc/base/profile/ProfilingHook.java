@@ -17,6 +17,7 @@ import org.eclipse.daanse.olap.api.calc.compiler.CompileHook;
 import org.eclipse.daanse.olap.api.calc.compiler.CompileRequest;
 import org.eclipse.daanse.olap.api.calc.profile.ProfileCounters;
 import org.eclipse.daanse.olap.api.query.component.Expression;
+import org.eclipse.daanse.olap.api.query.component.FunctionCall;
 
 /**
  * The hook of a profiled statement: every compiled calc comes back in a {@link ProfilingCalc} hull that measures it,
@@ -36,7 +37,7 @@ public class ProfilingHook implements CompileHook {
     @Override
     public Calc<?> afterCompile(Expression exp, Calc<?> calc, CompileRequest request) {
         return ProfilingCalc.wrap(calc,
-                exp instanceof org.eclipse.daanse.olap.api.query.component.FunctionCall call
+                exp instanceof FunctionCall call
                         ? call.getOperationAtom().name()
                         : null,
                 counters);

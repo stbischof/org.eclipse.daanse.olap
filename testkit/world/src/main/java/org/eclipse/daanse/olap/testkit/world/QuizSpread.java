@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -27,6 +28,7 @@ import java.util.Set;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -215,8 +217,8 @@ public final class QuizSpread {
                 "sense", "pairs", "share", "counters", "worlds", "directions"));
         for (Kind k : kinds) {
             String ways = k.directions().isEmpty() ? "" : k.directions().entrySet().stream()
-                    .filter(e -> !UNSAID.equals(e.getKey()) || e.getValue() > 0).sorted(Map.Entry.comparingByKey(java.util.Comparator.comparingInt(way -> order(k.kind(), way))))
-                    .map(e -> e.getKey() + " " + e.getValue()).collect(java.util.stream.Collectors.joining(", "));
+                    .filter(e -> !UNSAID.equals(e.getKey()) || e.getValue() > 0).sorted(Map.Entry.comparingByKey(Comparator.comparingInt(way -> order(k.kind(), way))))
+                    .map(e -> e.getKey() + " " + e.getValue()).collect(Collectors.joining(", "));
             table.append(String.format(Locale.ROOT, "%-28s %-8s %6d %7s %9d %7d  %s%n", k.kind().spoken(),
                     k.kind().sense().name().toLowerCase(Locale.ROOT).replace('_', '-'), k.pairs(),
                     all == 0 ? "-" : percent((double) k.pairs() / all), k.counters(), k.worlds(), ways));

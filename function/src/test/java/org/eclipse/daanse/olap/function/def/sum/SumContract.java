@@ -14,7 +14,6 @@ package org.eclipse.daanse.olap.function.def.sum;
 import static org.eclipse.daanse.olap.api.DataType.MEMBER;
 import static org.eclipse.daanse.olap.api.DataType.NUMERIC;
 import static org.eclipse.daanse.olap.api.DataType.SET;
-import static org.eclipse.daanse.olap.testkit.function.eval.CalcAssertions.assertThatScalarExpr;
 
 import org.eclipse.daanse.olap.testkit.function.FunctionContract;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;

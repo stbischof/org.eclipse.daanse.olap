@@ -184,7 +184,7 @@ class PmtCalcTest {
     @DisplayName("Should calculate mortgage payment correctly")
     void shouldCalculateMortgagePaymentCorrectly() {
         // $200,000 mortgage at 5% for 30 years
-        double result = PmtCalc.pmt((Double) 0.05 / 12, (Double) 30.0D * 12.0D, 200000.0D, 0.0D, Boolean.FALSE);
+        double result = PmtCalc.pmt(0.05 / 12, 30.0D * 12.0D, 200000.0D, 0.0D, Boolean.FALSE);
 
         // Expected monthly payment around $1073.64
         assertThat(result).isCloseTo(-1073.64, within(1.0));

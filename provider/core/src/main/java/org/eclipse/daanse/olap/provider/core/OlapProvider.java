@@ -10,19 +10,37 @@
  *   Stefan Bischof (bipolis.org) - initial
  */
 package org.eclipse.daanse.olap.provider.core;
-
+import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
 import org.eclipse.daanse.olap.runtime.RuntimeBinder;
 import org.eclipse.daanse.olap.runtime.RuntimeCatalog;
 import org.eclipse.daanse.olap.runtime.RuntimeCellCache;
 import org.eclipse.daanse.olap.runtime.RuntimeCube;
 
+import java.time.Clock;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 
+import org.eclipse.daanse.dmv.parser.api.DmvParserProvider;
 import org.eclipse.daanse.mdx.parser.api.MdxParserProvider;
+import org.eclipse.daanse.olap.api.aggregator.Aggregator;
+import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.execution.Execution;
+import org.eclipse.daanse.olap.api.execution.ExecutionContext;
 import org.eclipse.daanse.olap.api.function.FunctionService;
+import org.eclipse.daanse.olap.api.monitor.EventBus;
+import org.eclipse.daanse.olap.cache.CachePolicy;
+import org.eclipse.daanse.olap.evaluator.NativeEvaluatorFactory;
+import org.eclipse.daanse.olap.metadata.model.CachePolicyDef;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
+import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
+import org.eclipse.daanse.olap.provider.api.spi.AccessSource;
 import org.eclipse.daanse.olap.provider.api.spi.CellSource;
+import org.eclipse.daanse.olap.provider.api.spi.DrillThroughSource;
+import org.eclipse.daanse.olap.provider.api.spi.Invalidation;
 import org.eclipse.daanse.olap.provider.api.spi.MemberSource;
+import org.eclipse.daanse.olap.provider.api.spi.ProviderCapabilities;
 import org.eclipse.daanse.olap.provider.api.spi.QueryContext;
 
 /**
@@ -54,18 +72,18 @@ public final class OlapProvider {
         private CellSource cells;
         private FunctionService functions;
         private MdxParserProvider parser;
-        private org.eclipse.daanse.dmv.parser.api.DmvParserProvider dmvParser;
-        private org.eclipse.daanse.olap.provider.api.spi.AccessSource access;
-        private org.eclipse.daanse.olap.provider.api.spi.ProviderCapabilities capabilities;
+        private DmvParserProvider dmvParser;
+        private AccessSource access;
+        private ProviderCapabilities capabilities;
         private long maxCachedCells;
-        private final java.util.Map<String, org.eclipse.daanse.olap.api.aggregator.Aggregator> aggregators =
-                new java.util.LinkedHashMap<>();
-        private org.eclipse.daanse.olap.provider.api.spi.DrillThroughSource drillThrough;
-        private org.eclipse.daanse.olap.provider.api.spi.WritebackSink writeback;
-        private org.eclipse.daanse.olap.evaluator.NativeEvaluatorFactory nativeEvaluator;
-        private final java.util.Map<String, Object> config = new java.util.LinkedHashMap<>();
-        private org.eclipse.daanse.olap.api.monitor.EventBus events;
-        private java.time.Clock clock;
+        private final Map<String, Aggregator> aggregators =
+                new LinkedHashMap<>();
+        private DrillThroughSource drillThrough;
+        private WritebackSink writeback;
+        private NativeEvaluatorFactory nativeEvaluator;
+        private final Map<String, Object> config = new LinkedHashMap<>();
+        private EventBus events;
+        private Clock clock;
 
         Starter(CatalogDef catalog) {
             this.catalog = Objects.requireNonNull(catalog, "catalog");
@@ -87,7 +105,7 @@ public final class OlapProvider {
         }
 
         /** What the sources do themselves; by default a source that implements the interface is asked. */
-        public Starter capabilities(org.eclipse.daanse.olap.provider.api.spi.ProviderCapabilities value) {
+        public Starter capabilities(ProviderCapabilities value) {
             this.capabilities = value;
             return this;
         }
@@ -102,19 +120,19 @@ public final class OlapProvider {
          * An aggregator of your own, for measures that name it. The engine uses it to aggregate over sets
          * and to roll cells up; the cell source still delivers the aggregated cells.
          */
-        public Starter aggregator(String name, org.eclipse.daanse.olap.api.aggregator.Aggregator aggregator) {
+        public Starter aggregator(String name, Aggregator aggregator) {
             aggregators.put(name, aggregator);
             return this;
         }
 
         /** The source of the rows behind a cell; by default the cell source, when it offers them. */
-        public Starter drillThrough(org.eclipse.daanse.olap.provider.api.spi.DrillThroughSource source) {
+        public Starter drillThrough(DrillThroughSource source) {
             this.drillThrough = source;
             return this;
         }
 
         /** The sink of written cell values; by default the cell source, when it takes them. */
-        public Starter writeback(org.eclipse.daanse.olap.provider.api.spi.WritebackSink sink) {
+        public Starter writeback(WritebackSink sink) {
             this.writeback = sink;
             return this;
         }
@@ -132,7 +150,7 @@ public final class OlapProvider {
          * Where the events of connections, statements and executions go; without one they are
          * written to the log, as they were before anybody asked for them.
          */
-        public Starter events(org.eclipse.daanse.olap.api.monitor.EventBus bus) {
+        public Starter events(EventBus bus) {
             this.events = bus;
             return this;
         }
@@ -141,13 +159,13 @@ public final class OlapProvider {
          * The clock the context reads the moment off when it tells a source how long the running
          * query still has; without one it reads the machine's clock.
          */
-        public Starter clock(java.time.Clock value) {
+        public Starter clock(Clock value) {
             this.clock = value;
             return this;
         }
 
         /** Where roles come from that the description does not have, such as one per tenant. */
-        public Starter access(org.eclipse.daanse.olap.provider.api.spi.AccessSource source) {
+        public Starter access(AccessSource source) {
             this.access = source;
             return this;
         }
@@ -157,7 +175,7 @@ public final class OlapProvider {
          * before they compute. Without one they compute every set themselves, which is what a provider over
          * plain rows wants.
          */
-        public Starter nativeEvaluator(org.eclipse.daanse.olap.evaluator.NativeEvaluatorFactory factory) {
+        public Starter nativeEvaluator(NativeEvaluatorFactory factory) {
             this.nativeEvaluator = factory;
             return this;
         }
@@ -169,7 +187,7 @@ public final class OlapProvider {
         }
 
         /** Without a DMV parser a SELECT against a $SYSTEM table is refused as unparsable. */
-        public Starter dmvParser(org.eclipse.daanse.dmv.parser.api.DmvParserProvider dmvParserProvider) {
+        public Starter dmvParser(DmvParserProvider dmvParserProvider) {
             this.dmvParser = dmvParserProvider;
             return this;
         }
@@ -187,12 +205,12 @@ public final class OlapProvider {
             // the member source sees the running query as the cell source does - its cancel and its deadline;
             // it got UNBOUNDED, so a query cancelled while its members were read waited for the source.
             // Bound after the context exists; outside an execution nothing runs out.
-            java.util.concurrent.atomic.AtomicReference<ProviderContext> started =
-                    new java.util.concurrent.atomic.AtomicReference<>();
+            AtomicReference<ProviderContext> started =
+                    new AtomicReference<>();
             RuntimeBinder binder = new RuntimeBinder(catalog, members, () -> {
-                org.eclipse.daanse.olap.api.execution.ExecutionContext running =
-                        org.eclipse.daanse.olap.api.execution.ExecutionContext.currentOrNull();
-                org.eclipse.daanse.olap.api.execution.Execution execution =
+                ExecutionContext running =
+                        ExecutionContext.currentOrNull();
+                Execution execution =
                         running == null ? null : running.getExecution();
                 ProviderContext owner = started.get();
                 return owner == null || execution == null ? QueryContext.UNBOUNDED : owner.queryContext(execution);
@@ -206,23 +224,23 @@ public final class OlapProvider {
             config.forEach(context::putConfigValue);
             context.cellSource(cells);
             context.dmvParser(dmvParser);
-            org.eclipse.daanse.olap.provider.api.spi.ProviderCapabilities does = capabilities != null ? capabilities
-                    : cells instanceof org.eclipse.daanse.olap.provider.api.spi.ProviderCapabilities own ? own
+            ProviderCapabilities does = capabilities != null ? capabilities
+                    : cells instanceof ProviderCapabilities own ? own
                             // a member source that says what it can is heard as well
-                            : members instanceof org.eclipse.daanse.olap.provider.api.spi.ProviderCapabilities fromMembers ? fromMembers
-                            : org.eclipse.daanse.olap.provider.api.spi.ProviderCapabilities.DEFAULT;
+                            : members instanceof ProviderCapabilities fromMembers ? fromMembers
+                            : ProviderCapabilities.DEFAULT;
             context.capabilities(does);
             context.drillThroughSource(drillThrough != null ? drillThrough
-                    : cells instanceof org.eclipse.daanse.olap.provider.api.spi.DrillThroughSource own2 ? own2 : null);
+                    : cells instanceof DrillThroughSource own2 ? own2 : null);
             context.nativeEvaluatorFactory(nativeEvaluator);
             context.writebackSink(writeback != null ? writeback
-                    : cells instanceof org.eclipse.daanse.olap.provider.api.spi.WritebackSink own3 ? own3 : null);
+                    : cells instanceof WritebackSink own3 ? own3 : null);
             if (!does.managesOwnCellCache()) {
                 context.cellCache(new RuntimeCellCache(maxCachedCells));
             }
             // one object that is member and cell source at once is bound once
             for (Object source : members == cells ? new Object[] { members } : new Object[] { members, cells }) {
-                if (source instanceof org.eclipse.daanse.olap.provider.api.spi.Invalidation.Aware aware) {
+                if (source instanceof Invalidation.Aware aware) {
                     aware.bind(context.invalidation());
                 }
             }
@@ -230,14 +248,14 @@ public final class OlapProvider {
                 binder.compile(bound, context.getConnectionWithDefaultRole());
             }
             binder.bindRoles(bound, context.getConfig().ignoreInvalidMembers());
-            for (org.eclipse.daanse.olap.api.element.Cube cube : bound.getCubes()) {
+            for (Cube cube : bound.getCubes()) {
                 if (cube instanceof RuntimeCube own) {
                     own.loaded();
                 }
             }
             resolveCachePolicies(bound, context);
             if (access != null) {
-                org.eclipse.daanse.olap.provider.api.spi.AccessSource source = access;
+                AccessSource source = access;
                 bound.roleSource(name -> source.role(name).map(def -> binder.role(bound, def)).orElse(null));
             }
             return context;
@@ -248,17 +266,17 @@ public final class OlapProvider {
          * and whoever says off wins - the same direction the kill switch of the configuration takes.
          */
         private static void resolveCachePolicies(RuntimeCatalog catalog, ProviderContext context) {
-            for (org.eclipse.daanse.olap.api.element.Cube cube : catalog.getCubes()) {
+            for (Cube cube : catalog.getCubes()) {
                 if (!(cube instanceof RuntimeCube own)) {
                     continue;
                 }
-                org.eclipse.daanse.olap.cache.CachePolicy tagged = org.eclipse.daanse.olap.cache.CachePolicy
+                CachePolicy tagged = CachePolicy
                         .resolve(catalog.getMetaData(), own.getMetaData(), context.getConfig());
-                org.eclipse.daanse.olap.metadata.model.CachePolicyDef declared =
-                        own.binding() instanceof org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef def
+                CachePolicyDef declared =
+                        own.binding() instanceof PhysicalCubeDef def
                                 ? def.cachePolicy()
-                                : org.eclipse.daanse.olap.metadata.model.CachePolicyDef.DEFAULT;
-                own.cachePolicy(new org.eclipse.daanse.olap.cache.CachePolicy(
+                                : CachePolicyDef.DEFAULT;
+                own.cachePolicy(new CachePolicy(
                         tagged.members() && declared.members(), tagged.cells() && declared.cells(),
                         tagged.nativeSets(), tagged.levelPreCacheThreshold()));
             }

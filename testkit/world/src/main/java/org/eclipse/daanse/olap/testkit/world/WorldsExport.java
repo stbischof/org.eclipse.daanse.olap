@@ -22,8 +22,10 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -140,9 +142,9 @@ public final class WorldsExport {
         int runs = 0;
         int withQuestion = 0;
         int unmarked = 0;
-        Map<String, Integer> skipped = new java.util.TreeMap<>();
+        Map<String, Integer> skipped = new TreeMap<>();
         // per error kind over the questions to train on: answers of the kind, right answers that counter it, catalogs
-        Map<String, int[]> errors = new java.util.TreeMap<>();
+        Map<String, int[]> errors = new TreeMap<>();
         Map<String, Set<String>> errorCatalogs = new LinkedHashMap<>();
         int quizzed = 0;
         int disagree = 0;
@@ -461,7 +463,7 @@ public final class WorldsExport {
     /** {@code everyCityOfEitherGenreCounts} as {@code every city of either genre counts}. */
     static String words(String camel) {
         return camel.replaceAll("([a-z0-9])([A-Z])", "$1 $2").replaceAll("([A-Z]+)([A-Z][a-z])", "$1 $2")
-                .toLowerCase(java.util.Locale.ROOT);
+                .toLowerCase(Locale.ROOT);
     }
 
     /** A class of the sources named in a Javadoc: {@code {@link Name}}, without a member or a package. */
@@ -589,7 +591,7 @@ public final class WorldsExport {
     }
 
     private static void count(Map<String, Map<String, Integer>> counted, String facet, String value) {
-        counted.computeIfAbsent(facet, f -> new java.util.TreeMap<>()).merge(value, 1, Integer::sum);
+        counted.computeIfAbsent(facet, f -> new TreeMap<>()).merge(value, 1, Integer::sum);
     }
 
     /**

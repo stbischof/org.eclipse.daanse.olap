@@ -20,11 +20,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import org.assertj.core.api.Assertions;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
+import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
+import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.relational.RelationalContext;
 import org.eclipse.daanse.olap.api.result.NullValue;
 import org.eclipse.daanse.olap.api.result.ObjectValue;
@@ -78,7 +82,7 @@ class RuntimeCatalogTest {
     /** A second top level stops the binding with the name of the hierarchy. */
     @Test
     void aSecondTopLevelStopsWithTheNameOfTheHierarchy() {
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> geo.level("Continent"))
+        Assertions.assertThatThrownBy(() -> geo.level("Continent"))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(geo.getUniqueName() + " already has a top level");
     }
@@ -219,8 +223,8 @@ class RuntimeCatalogTest {
     }
 
     private List<Member> allGeoMembers() {
-        List<Member> all = new java.util.ArrayList<>();
-        for (org.eclipse.daanse.olap.api.element.Level level : geo.getLevels()) {
+        List<Member> all = new ArrayList<>();
+        for (Level level : geo.getLevels()) {
             all.addAll(level.getMembers());
         }
         return all;
@@ -235,7 +239,7 @@ class RuntimeCatalogTest {
 
         context.close();
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(context::close)
-                .isInstanceOf(org.eclipse.daanse.olap.api.exception.OlapRuntimeException.class);
+        Assertions.assertThatThrownBy(context::close)
+                .isInstanceOf(OlapRuntimeException.class);
     }
 }

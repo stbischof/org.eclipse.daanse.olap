@@ -13,19 +13,8 @@
 package org.eclipse.daanse.olap.segmentcache.common;
 
 import java.nio.charset.StandardCharsets;
-import java.io.DataInputStream;
-import java.io.ByteArrayInputStream;
-import java.io.DataOutputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.FilterInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.ObjectInputFilter;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.io.ObjectStreamClass;
-import java.io.Serializable;
-import java.io.UncheckedIOException;
+import java.util.Arrays;
+import java.io.*;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.ConcurrentLinkedQueue;
@@ -35,7 +24,13 @@ import java.util.zip.Inflater;
 import java.util.zip.InflaterInputStream;
 
 import org.eclipse.daanse.olap.spi.SegmentBody;
+import org.eclipse.daanse.olap.spi.SegmentCache;
 import org.eclipse.daanse.olap.spi.SegmentHeader;
+import org.eclipse.daanse.olap.spi.SegmentWire;
+import org.eclipse.daanse.olap.spi.body.DenseDoubleSegmentBody;
+import org.eclipse.daanse.olap.spi.body.DenseIntSegmentBody;
+import org.eclipse.daanse.olap.spi.body.DenseObjectSegmentBody;
+import org.eclipse.daanse.olap.spi.body.SparseSegmentBody;
 import org.eclipse.daanse.olap.util.ByteString;
 
 /**
@@ -101,14 +96,14 @@ public final class SegmentCodec {
      * table name between them may itself contain colons. Empty for a key
      * that does not carry the shape.
      */
-    public static Optional<org.eclipse.daanse.olap.spi.SegmentCache.StarKey>
+    public static Optional<SegmentCache.StarKey>
             starKeyOf(String segmentKey) {
         int first = segmentKey.indexOf(':');
         int last = segmentKey.lastIndexOf(':');
         if (first <= 0 || last <= first + 1 || last >= segmentKey.length() - 1) {
             return Optional.empty();
         }
-        return Optional.of(new org.eclipse.daanse.olap.spi.SegmentCache.StarKey(
+        return Optional.of(new SegmentCache.StarKey(
                 segmentKey.substring(0, first), segmentKey.substring(first + 1, last)));
     }
 
@@ -116,14 +111,14 @@ public final class SegmentCodec {
     // GENERATION must fit a signed byte — past 127 the version wraps and old
     // entries would pass as current
     private static final byte[] MAGIC = { 'D', 'S', 'E', 'G' };
-    private static final byte VERSION = (byte) org.eclipse.daanse.olap.spi.SegmentWire.GENERATION;
+    private static final byte VERSION = (byte) SegmentWire.GENERATION;
     static {
         // hard guard, not an assert: with -da a wrapped VERSION byte would
         // let old frames pass as current - the exact mis-read the frame
         // exists to prevent
-        if (org.eclipse.daanse.olap.spi.SegmentWire.GENERATION > Byte.MAX_VALUE) {
+        if (SegmentWire.GENERATION > Byte.MAX_VALUE) {
             throw new ExceptionInInitializerError(
-                "SegmentWire.GENERATION " + org.eclipse.daanse.olap.spi.SegmentWire.GENERATION
+                "SegmentWire.GENERATION " + SegmentWire.GENERATION
                 + " does not fit the frame's version byte");
         }
     }
@@ -224,12 +219,12 @@ public final class SegmentCodec {
      * and the rest streams through the compressor — a single serialization
      * pass, no plain copy of the full payload.
      */
-    private static final class SwitchingFrameOutput extends java.io.OutputStream {
+    private static final class SwitchingFrameOutput extends OutputStream {
         private final FrameBuffer frame = new FrameBuffer(BUFFER_SIZE);
         private final byte[] probe = new byte[COMPRESS_THRESHOLD];
         private final int baseFlags;
         private int probeLength;
-        private java.io.OutputStream sink;
+        private OutputStream sink;
         private Deflater deflater;
 
         SwitchingFrameOutput(int baseFlags) {
@@ -340,16 +335,16 @@ public final class SegmentCodec {
         if (value instanceof SegmentHeader) {
             return TYPE_HEADER;
         }
-        if (value instanceof org.eclipse.daanse.olap.spi.body.DenseIntSegmentBody) {
+        if (value instanceof DenseIntSegmentBody) {
             return TYPE_BODY_INT;
         }
-        if (value instanceof org.eclipse.daanse.olap.spi.body.DenseDoubleSegmentBody) {
+        if (value instanceof DenseDoubleSegmentBody) {
             return TYPE_BODY_DOUBLE;
         }
-        if (value instanceof org.eclipse.daanse.olap.spi.body.DenseObjectSegmentBody) {
+        if (value instanceof DenseObjectSegmentBody) {
             return TYPE_BODY_OBJECT;
         }
-        if (value instanceof org.eclipse.daanse.olap.spi.body.SparseSegmentBody) {
+        if (value instanceof SparseSegmentBody) {
             return TYPE_BODY_SPARSE;
         }
         return TYPE_JAVA;
@@ -467,7 +462,7 @@ public final class SegmentCodec {
             pos += length;
             boolean created = bytes[pos] != 0;
             pos++;
-            byte[] header = java.util.Arrays.copyOfRange(bytes, pos, bytes.length);
+            byte[] header = Arrays.copyOfRange(bytes, pos, bytes.length);
             return new EventValue(nodeId, created, header);
         } catch (IndexOutOfBoundsException e) {
             throw new IllegalStateException("Segment deserialization failed", e);

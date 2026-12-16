@@ -17,6 +17,7 @@ import static org.eclipse.daanse.olap.testkit.result.ResultAssertions.assertThat
 import static org.eclipse.daanse.olap.testkit.result.ResultAssertions.on;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.builder.RoleBuilder;
@@ -34,7 +35,7 @@ import org.junit.jupiter.api.Test;
  */
 class TheSharedRoleBinderTest {
 
-    private static World shop(java.util.function.Consumer<RoleBuilder> role) {
+    private static World shop(Consumer<RoleBuilder> role) {
         return World.of(Olap.catalog("Shop")
                 .cube("Sales", c -> c
                         .dimension("Geo", d -> d.hierarchy(h -> h.allMember("All Geo").level("City")))

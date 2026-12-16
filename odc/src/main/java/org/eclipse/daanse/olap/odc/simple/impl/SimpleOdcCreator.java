@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.eclipse.daanse.odc.simple.model.CommandType;
+import org.eclipse.daanse.odc.simple.model.Connection;
 import org.eclipse.daanse.odc.simple.model.ConnectionType;
 import org.eclipse.daanse.odc.simple.model.DocumentProperties;
 import org.eclipse.daanse.odc.simple.model.OdcFile;
@@ -63,7 +64,7 @@ public class SimpleOdcCreator implements OdcCreator {
         String description = Optional.ofNullable(catalog.getDescription()).filter(d -> !d.trim().isEmpty())
                 .orElse("OLAP Catalog Connection for " + catalogName);
 
-        org.eclipse.daanse.odc.simple.model.Connection odcConnection = new org.eclipse.daanse.odc.simple.model.Connection(
+        Connection odcConnection = new Connection(
                 ConnectionType.OLEDB, connectionString, Optional.of(CommandType.Cube), List.of(), Optional.empty(),
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
 
@@ -89,7 +90,7 @@ public class SimpleOdcCreator implements OdcCreator {
         String title = cubeName + " - " + catalog.getName();
         String description = "OLAP Cube Connection for " + cubeName;
 
-        org.eclipse.daanse.odc.simple.model.Connection odcConnection = new org.eclipse.daanse.odc.simple.model.Connection(
+        Connection odcConnection = new Connection(
                 ConnectionType.OLEDB, connectionString, Optional.of(CommandType.Cube), List.of(), Optional.of(cubeName),
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
 
@@ -109,7 +110,7 @@ public class SimpleOdcCreator implements OdcCreator {
     @Override
     public String createMdxOdcWithAllMeasures(Cube cube) {
 //        Catalog catalog = cube.getCatalog();
-        java.lang.String cubeName = cube.getName();
+        String cubeName = cube.getName();
 
         // Generate MDX to select all measures
         List<Member> measures = cube.getMeasures();
@@ -132,7 +133,7 @@ public class SimpleOdcCreator implements OdcCreator {
         String connectionString = buildPseudoOleDbConnectionString(catalog);
 
         // TODO: check sql type here
-        org.eclipse.daanse.odc.simple.model.Connection odcConnection = new org.eclipse.daanse.odc.simple.model.Connection(
+        Connection odcConnection = new Connection(
                 ConnectionType.OLEDB, connectionString, Optional.of(CommandType.SQL), List.of(), Optional.of(query),
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
 

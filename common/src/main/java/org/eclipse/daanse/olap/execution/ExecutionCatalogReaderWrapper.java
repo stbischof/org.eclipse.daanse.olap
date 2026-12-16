@@ -44,6 +44,7 @@ import org.eclipse.daanse.olap.api.execution.ExecutionContext;
 import org.eclipse.daanse.olap.api.function.FunctionDefinition;
 import org.eclipse.daanse.olap.api.query.NameSegment;
 import org.eclipse.daanse.olap.api.query.component.Expression;
+import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
 
 /**
  * Decorator for {@link CatalogReader} that wraps each method call with ExecutionContext.
@@ -340,7 +341,7 @@ public class ExecutionCatalogReaderWrapper implements CatalogReader {
     }
 
     @Override
-    public org.eclipse.daanse.olap.knowledge.CatalogKnowledge getKnowledge() {
+    public CatalogKnowledge getKnowledge() {
         return ExecutionContext.where(execution.asContext(), () -> delegate.getKnowledge());
     }
 }

@@ -20,21 +20,29 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
+import org.eclipse.daanse.olap.api.Context;
+import org.eclipse.daanse.olap.api.catalog.CatalogReader;
+import org.eclipse.daanse.olap.api.connection.Connection;
+import org.eclipse.daanse.olap.api.element.Catalog;
+import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Dimension;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.KPI;
+import org.eclipse.daanse.olap.api.element.Level;
+import org.eclipse.daanse.olap.api.element.LevelType;
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.element.NamedSet;
 import org.eclipse.daanse.olap.api.result.Axis;
 import org.eclipse.daanse.olap.api.result.Cell;
 import org.eclipse.daanse.olap.api.result.Position;
 import org.eclipse.daanse.olap.api.result.Result;
+import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
 import org.eclipse.daanse.olap.testkit.result.CellView;
 import org.eclipse.daanse.olap.testkit.result.MemberView;
 import org.eclipse.daanse.olap.testkit.result.PositionView;
@@ -177,7 +185,7 @@ public final class WorldLedger {
      * everything, so the reading changes no cache or statement a test counts. A failure to read is written, not
      * thrown.
      */
-    public static void described(String art, org.eclipse.daanse.olap.api.Context<?> context) {
+    public static void described(String art, Context<?> context) {
         Map<String, Object> line = new LinkedHashMap<>();
         Asker test = caller();
         line.put("record", "catalog");
@@ -192,10 +200,10 @@ public final class WorldLedger {
         write(line);
     }
 
-    private static Map<String, Object> context(org.eclipse.daanse.olap.api.Context<?> context) {
-        org.eclipse.daanse.olap.api.connection.Connection connection = context.getConnectionWithDefaultRole();
-        org.eclipse.daanse.olap.api.element.Catalog catalog = connection.getCatalog();
-        org.eclipse.daanse.olap.api.catalog.CatalogReader reader = connection.getCatalogReader();
+    private static Map<String, Object> context(Context<?> context) {
+        Connection connection = context.getConnectionWithDefaultRole();
+        Catalog catalog = connection.getCatalog();
+        CatalogReader reader = connection.getCatalogReader();
         Map<String, Object> doc = new LinkedHashMap<>();
         doc.put("format", "daanse.olap-context/1");
         Map<String, Object> c = new LinkedHashMap<>();
@@ -203,7 +211,7 @@ public final class WorldLedger {
         c.put("description", catalog.getDescription());
         doc.put("catalog", c);
         List<Object> cubes = new ArrayList<>();
-        for (org.eclipse.daanse.olap.api.element.Cube cube : catalog.getCubes()) {
+        for (Cube cube : catalog.getCubes()) {
             Map<String, Object> cm = new LinkedHashMap<>();
             Map<String, Object> summary = new LinkedHashMap<>();
             summary.put("name", cube.getName());
@@ -212,14 +220,14 @@ public final class WorldLedger {
             cm.put("summary", summary);
             List<Object> measures = new ArrayList<>();
             List<Object> dimensions = new ArrayList<>();
-            for (org.eclipse.daanse.olap.api.element.Dimension dimension : reader.getCubeDimensions(cube)) {
+            for (Dimension dimension : reader.getCubeDimensions(cube)) {
                 if (dimension.isMeasures()) {
-                    for (org.eclipse.daanse.olap.api.element.Hierarchy h : reader.getDimensionHierarchies(dimension)) {
+                    for (Hierarchy h : reader.getDimensionHierarchies(dimension)) {
                         // the measure a question without one is answered by
                         if (h.getDefaultMember() != null) {
                             summary.put("defaultMeasure", h.getDefaultMember().getUniqueName());
                         }
-                        for (org.eclipse.daanse.olap.api.element.Level level : h.getLevels()) {
+                        for (Level level : h.getLevels()) {
                             for (Member measure : reader.getLevelMembers(level, true)) {
                                 measures.add(measure(measure));
                             }
@@ -232,18 +240,18 @@ public final class WorldLedger {
             cm.put("measures", measures);
             cm.put("dimensions", dimensions);
             List<Object> sets = new ArrayList<>();
-            for (org.eclipse.daanse.olap.api.element.NamedSet set : cube.getNamedSets()) {
+            for (NamedSet set : cube.getNamedSets()) {
                 Map<String, Object> sm = new LinkedHashMap<>();
                 sm.put("name", set.getName());
                 sm.put("caption", set.getCaption());
                 sm.put("description", set.getDescription());
                 sm.put("expression", set.getExp() == null ? null
-                        : org.eclipse.daanse.olap.common.Util.unparse(set.getExp()));
+                        : Util.unparse(set.getExp()));
                 sets.add(sm);
             }
             cm.put("namedSets", sets);
             List<Object> kpis = new ArrayList<>();
-            for (org.eclipse.daanse.olap.api.element.KPI kpi : cube.getKPIs()) {
+            for (KPI kpi : cube.getKPIs()) {
                 Map<String, Object> km = new LinkedHashMap<>();
                 km.put("name", kpi.getName());
                 km.put("description", kpi.getDescription());
@@ -274,15 +282,15 @@ public final class WorldLedger {
      * {@code DAANSESCHEMA_DESCRIPTIONS} rowset gives them: one row per text and the element it is found for, with the
      * rowset's columns; a column without a value is left out.
      */
-    static List<Object> texts(org.eclipse.daanse.olap.api.element.Catalog catalog) {
-        org.eclipse.daanse.olap.knowledge.CatalogKnowledge knowledge = catalog.getKnowledge();
-        Map<String, org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Description> byId = new LinkedHashMap<>();
+    static List<Object> texts(Catalog catalog) {
+        CatalogKnowledge knowledge = catalog.getKnowledge();
+        Map<String, CatalogKnowledge.Description> byId = new LinkedHashMap<>();
         knowledge.descriptions().forEach(t -> byId.putIfAbsent(t.id(), t));
         List<Object> rows = new ArrayList<>();
-        for (org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Target target : knowledge.targets()) {
-            for (org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Found found : knowledge.about(target)) {
-                org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Description text = byId.get(found.id());
-                if (found.kind() != org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Kind.DESCRIPTION || text == null) {
+        for (CatalogKnowledge.Target target : knowledge.targets()) {
+            for (CatalogKnowledge.Found found : knowledge.about(target)) {
+                CatalogKnowledge.Description text = byId.get(found.id());
+                if (found.kind() != CatalogKnowledge.Kind.DESCRIPTION || text == null) {
                     continue;
                 }
                 Map<String, Object> row = new LinkedHashMap<>();
@@ -290,7 +298,7 @@ public final class WorldLedger {
                 put(row, "CUBE_NAME", target.cube());
                 row.put("ELEMENT_TYPE", target.type().spoken());
                 row.put("ELEMENT_UNIQUE_NAME", target.type()
-                        == org.eclipse.daanse.olap.knowledge.CatalogKnowledge.ElementType.CATALOG ? catalog.getName()
+                        == CatalogKnowledge.ElementType.CATALOG ? catalog.getName()
                                 : target.uniqueName());
                 row.put("REACHED_BY", found.way().name());
                 row.put("DESCRIPTION_ID", text.id());
@@ -310,17 +318,17 @@ public final class WorldLedger {
      * The words of the catalog as the server's {@code DAANSESCHEMA_TERMS} rowset gives them: one row per term and the
      * element it is found for, with the rowset's columns; a column without a value is left out.
      */
-    static List<Object> terms(org.eclipse.daanse.olap.api.element.Catalog catalog) {
-        org.eclipse.daanse.olap.knowledge.CatalogKnowledge knowledge = catalog.getKnowledge();
-        Map<String, org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Term> byId = new LinkedHashMap<>();
+    static List<Object> terms(Catalog catalog) {
+        CatalogKnowledge knowledge = catalog.getKnowledge();
+        Map<String, CatalogKnowledge.Term> byId = new LinkedHashMap<>();
         knowledge.terms().forEach(t -> byId.putIfAbsent(t.id(), t));
-        Map<String, org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Concept> concepts = new LinkedHashMap<>();
+        Map<String, CatalogKnowledge.Concept> concepts = new LinkedHashMap<>();
         knowledge.concepts().forEach(c -> concepts.putIfAbsent(c.id(), c));
         List<Object> rows = new ArrayList<>();
-        for (org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Target target : knowledge.targets()) {
-            for (org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Found found : knowledge.about(target)) {
-                org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Term term = byId.get(found.id());
-                if (found.kind() != org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Kind.TERM || term == null) {
+        for (CatalogKnowledge.Target target : knowledge.targets()) {
+            for (CatalogKnowledge.Found found : knowledge.about(target)) {
+                CatalogKnowledge.Term term = byId.get(found.id());
+                if (found.kind() != CatalogKnowledge.Kind.TERM || term == null) {
                     continue;
                 }
                 Map<String, Object> row = new LinkedHashMap<>();
@@ -328,7 +336,7 @@ public final class WorldLedger {
                 put(row, "CUBE_NAME", target.cube());
                 row.put("ELEMENT_TYPE", target.type().spoken());
                 row.put("ELEMENT_UNIQUE_NAME", target.type()
-                        == org.eclipse.daanse.olap.knowledge.CatalogKnowledge.ElementType.CATALOG ? catalog.getName()
+                        == CatalogKnowledge.ElementType.CATALOG ? catalog.getName()
                                 : target.uniqueName());
                 row.put("REACHED_BY", found.way().name());
                 row.put("TERM_ID", term.id());
@@ -340,13 +348,13 @@ public final class WorldLedger {
                 put(row, "DEFINITION", term.definition());
                 put(row, "EXAMPLE", term.example());
                 put(row, "USAGE", term.usage());
-                List<org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Concept> named = term.concepts().stream()
-                        .map(concepts::get).filter(java.util.Objects::nonNull).toList();
+                List<CatalogKnowledge.Concept> named = term.concepts().stream()
+                        .map(concepts::get).filter(Objects::nonNull).toList();
                 if (!named.isEmpty()) {
                     row.put("CONCEPT_NAME", named.stream().map(c -> c.name())
-                            .collect(java.util.stream.Collectors.joining("; ")));
+                            .collect(Collectors.joining("; ")));
                     String paths = named.stream().map(c -> c.taxonomyPath()).filter(p -> p != null && !p.isEmpty())
-                            .distinct().collect(java.util.stream.Collectors.joining("; "));
+                            .distinct().collect(Collectors.joining("; "));
                     put(row, "TAXONOMY_PATH", paths.isEmpty() ? null : paths);
                 }
                 rows.add(row);
@@ -371,13 +379,13 @@ public final class WorldLedger {
         m.put("visible", measure.isVisible());
         m.put("calculated", measure.isCalculated());
         if (measure.isCalculated() && measure.getExpression() != null) {
-            m.put("expression", org.eclipse.daanse.olap.common.Util.unparse(measure.getExpression()));
+            m.put("expression", Util.unparse(measure.getExpression()));
         }
         return m;
     }
 
-    private static Map<String, Object> dimension(org.eclipse.daanse.olap.api.element.Dimension dimension,
-            org.eclipse.daanse.olap.api.catalog.CatalogReader reader) {
+    private static Map<String, Object> dimension(Dimension dimension,
+            CatalogReader reader) {
         Map<String, Object> d = new LinkedHashMap<>();
         d.put("name", dimension.getName());
         d.put("uniqueName", dimension.getUniqueName());
@@ -388,7 +396,7 @@ public final class WorldLedger {
         reader.getDimensionHierarchies(dimension).stream().findFirst()
                 .ifPresent(h -> d.put("defaultHierarchy", h.getUniqueName()));
         List<Object> hierarchies = new ArrayList<>();
-        for (org.eclipse.daanse.olap.api.element.Hierarchy h : reader.getDimensionHierarchies(dimension)) {
+        for (Hierarchy h : reader.getDimensionHierarchies(dimension)) {
             Map<String, Object> hm = new LinkedHashMap<>();
             hm.put("name", h.getName());
             hm.put("uniqueName", h.getUniqueName());
@@ -397,7 +405,7 @@ public final class WorldLedger {
             hm.put("defaultMember", h.getDefaultMember() == null ? null : h.getDefaultMember().getUniqueName());
             hm.put("allMember", h.hasAll() && h.getAllMember() != null ? h.getAllMember().getUniqueName() : null);
             List<Object> levels = new ArrayList<>();
-            for (org.eclipse.daanse.olap.api.element.Level level : h.getLevels()) {
+            for (Level level : h.getLevels()) {
                 List<Member> members = level.isAll() ? List.of() : reader.getLevelMembers(level, true);
                 Map<String, Object> lm = new LinkedHashMap<>();
                 lm.put("name", level.getName());
@@ -447,7 +455,7 @@ public final class WorldLedger {
      * {@code week}, {@code day}, {@code hour}, {@code minute}, {@code second}, {@code time} for one of no fixed length --
      * and null for a level of no time kind.
      */
-    static String timeKind(org.eclipse.daanse.olap.api.element.LevelType type) {
+    static String timeKind(LevelType type) {
         if (type == null) {
             return null;
         }
@@ -471,8 +479,8 @@ public final class WorldLedger {
      * each first child reaches, and the member after it. Read without loading the level, so it costs the same on a
      * level of millions; hidden and calculated members are passed over.
      */
-    static List<String> sampleMembers(org.eclipse.daanse.olap.api.catalog.CatalogReader reader,
-            org.eclipse.daanse.olap.api.element.Hierarchy hierarchy, org.eclipse.daanse.olap.api.element.Level level) {
+    static List<String> sampleMembers(CatalogReader reader,
+            Hierarchy hierarchy, Level level) {
         Member first = shown(reader.getHierarchyRootMembers(hierarchy));
         while (first != null && first.getLevel().getDepth() < level.getDepth()) {
             first = shown(reader.getMemberChildren(first));
@@ -501,7 +509,7 @@ public final class WorldLedger {
         // the functions as the compiled query calls them, not as its text spells them
         List<CalledFunctions.Called> called = CalledFunctions.of(result.getQuery(), ask.mdx());
         line.put("functions", called.stream().map(CalledFunctions.Called::name).toList());
-        line.put("groups", called.stream().map(CalledFunctions.Called::group).filter(java.util.Objects::nonNull)
+        line.put("groups", called.stream().map(CalledFunctions.Called::group).filter(Objects::nonNull)
                 .distinct().toList());
         line.put("result", result(result));
         write(line);
@@ -731,7 +739,7 @@ public final class WorldLedger {
 
     private static Map<String, Object> cell(Cell cell, int[] at) {
         Map<String, Object> c = new LinkedHashMap<>();
-        c.put("at", java.util.Arrays.stream(at).boxed().toList());
+        c.put("at", Arrays.stream(at).boxed().toList());
         if (cell.isError()) {
             Object raw = cell.getValue();
             c.put("error", raw instanceof Throwable failed ? String.valueOf(failed.getMessage())

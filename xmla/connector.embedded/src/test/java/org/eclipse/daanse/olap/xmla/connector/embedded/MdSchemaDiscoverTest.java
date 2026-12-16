@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.access.Role;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
@@ -35,9 +36,12 @@ import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.LevelType;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.NamedSet;
+import org.eclipse.daanse.olap.api.relational.RelationalContext;
 import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.element.PropertyBase;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
+import org.eclipse.daanse.olap.xmla.connector.multidimensional.MdSchemaDiscover;
+import org.eclipse.daanse.sql.dialect.api.Dialect;
 import org.eclipse.daanse.xmla.api.RowsetProvider;
 import org.eclipse.daanse.xmla.api.RowsetScope;
 import org.eclipse.daanse.xmla.model.rowset.multidimensional.MdschemaCubesRow;
@@ -58,6 +62,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -561,10 +566,10 @@ class MdSchemaDiscoverTest {
      */
     @Test
     void inputDatasourcesDescribeTheStoreBehindTheCatalog() {
-        org.eclipse.daanse.olap.api.relational.RelationalContext<?> context = org.mockito.Mockito
-                .mock(org.eclipse.daanse.olap.api.relational.RelationalContext.class);
-        org.eclipse.daanse.sql.dialect.api.Dialect dialect = org.mockito.Mockito
-                .mock(org.eclipse.daanse.sql.dialect.api.Dialect.class);
+        RelationalContext<?> context = Mockito
+                .mock(RelationalContext.class);
+        Dialect dialect = Mockito
+                .mock(Dialect.class);
         when(dialect.name()).thenReturn("DUCKDB");
         when(context.getDialect()).thenReturn(dialect);
         when(context.getDescription()).thenReturn(Optional.of("the sales store"));
@@ -591,8 +596,8 @@ class MdSchemaDiscoverTest {
      */
     @Test
     void inputDatasourcesHonourTheirRestrictions() {
-        org.eclipse.daanse.olap.api.Context<?> context = org.mockito.Mockito
-                .mock(org.eclipse.daanse.olap.api.Context.class);
+        Context<?> context = Mockito
+                .mock(Context.class);
         when(contexts.getContext("schema2Name")).thenReturn(Optional.of(context));
 
         assertThat(discover("MDSCHEMA_INPUT_DATASOURCES", Map.of("CATALOG_NAME", "foo", "SCHEMA_NAME", "dbo")))
@@ -611,8 +616,8 @@ class MdSchemaDiscoverTest {
     /** CUSTOM_ROLLUP_SETTINGS marks with 0x04 a level of a ragged hierarchy that may be skipped. */
     @Test
     void mdSchemaLevelsTellWhereALevelMayBeSkipped() {
-        org.eclipse.daanse.olap.api.element.Hierarchy places = mock(
-                org.eclipse.daanse.olap.api.element.Hierarchy.class);
+        Hierarchy places = mock(
+                Hierarchy.class);
         when(places.hasAll()).thenReturn(true);
         Level all = mock(Level.class);
         when(all.isAll()).thenReturn(true);
@@ -621,14 +626,14 @@ class MdSchemaDiscoverTest {
         Level city = mock(Level.class);
         when(city.getDepth()).thenReturn(2);
 
-        assertThat(org.eclipse.daanse.olap.xmla.connector.multidimensional.MdSchemaDiscover.customRollups(places,
+        assertThat(MdSchemaDiscover.customRollups(places,
                 city)).as("a level of a hierarchy that is not ragged").isZero();
         when(places.isRagged()).thenReturn(true);
-        assertThat(org.eclipse.daanse.olap.xmla.connector.multidimensional.MdSchemaDiscover.customRollups(places,
+        assertThat(MdSchemaDiscover.customRollups(places,
                 all)).as("the All level").isZero();
-        assertThat(org.eclipse.daanse.olap.xmla.connector.multidimensional.MdSchemaDiscover.customRollups(places,
+        assertThat(MdSchemaDiscover.customRollups(places,
                 country)).as("the first level of a ragged hierarchy is never skipped to").isZero();
-        assertThat(org.eclipse.daanse.olap.xmla.connector.multidimensional.MdSchemaDiscover.customRollups(places,
+        assertThat(MdSchemaDiscover.customRollups(places,
                 city)).as("a level below it may be").isEqualTo(0x04);
     }
 }

@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.xmla.connector.embedded;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.eclipse.daanse.olap.api.ContextGroup;
@@ -119,7 +120,7 @@ public final class EmbeddedXmla {
      * and a wrong pairing fails the whiteboard tests immediately.
      */
     private static Map<String, RowsetProvider<ContextListSupplyer>> providers() {
-        Map<String, RowsetProvider<ContextListSupplyer>> providers = new java.util.LinkedHashMap<>();
+        Map<String, RowsetProvider<ContextListSupplyer>> providers = new LinkedHashMap<>();
         providers.put("DISCOVER_PROPERTIES", new DiscoverPropertiesProvider());
         providers.put("DISCOVER_SCHEMA_ROWSETS", new DiscoverSchemaRowsetsProvider());
         providers.put("DISCOVER_DATASOURCES", new DiscoverDatasourcesProvider());

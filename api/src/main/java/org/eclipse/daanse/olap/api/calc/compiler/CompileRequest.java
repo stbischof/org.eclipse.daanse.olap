@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Objects;
 
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
+import org.eclipse.daanse.olap.api.type.Type;
 
 /**
  * What a compile asks for: the kind of calc (a double, a member, a mutable list, ...) or, for {@link Kind#ANY}, the
@@ -27,7 +28,7 @@ import org.eclipse.daanse.olap.api.calc.ResultStyle;
  * @param resultType for {@link Kind#ANY}: the type to convert to, or null for the expression's own
  * @param styles     for {@link Kind#ANY}: the preferred result styles, or null for those of the compile around it
  */
-public record CompileRequest(Kind kind, org.eclipse.daanse.olap.api.type.Type resultType, List<ResultStyle> styles) {
+public record CompileRequest(Kind kind, Type resultType, List<ResultStyle> styles) {
 
     /** The kinds of calc a compile can ask for; each is one typed entry of {@link ExpressionCompiler}. */
     public enum Kind {
@@ -78,7 +79,7 @@ public record CompileRequest(Kind kind, org.eclipse.daanse.olap.api.type.Type re
      * The calc of the expression under a result type (null for its own) and the preferred styles, never null; once
      * the entry {@code compileAs}.
      */
-    public static CompileRequest as(org.eclipse.daanse.olap.api.type.Type resultType, List<ResultStyle> styles) {
+    public static CompileRequest as(Type resultType, List<ResultStyle> styles) {
         Objects.requireNonNull(styles, "preferredResultTypes must not be null");
         return new CompileRequest(Kind.ANY, resultType, styles);
     }

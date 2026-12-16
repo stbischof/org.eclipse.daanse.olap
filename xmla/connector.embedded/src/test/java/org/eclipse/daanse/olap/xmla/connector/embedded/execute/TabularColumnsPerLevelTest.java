@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.eclipse.daanse.olap.metadata.Olap;
+import org.eclipse.daanse.olap.metadata.model.CatalogDef;
 import org.eclipse.daanse.olap.testkit.world.World;
 import org.eclipse.daanse.olap.xmla.connector.embedded.testkit.XmlaWorld;
 import org.eclipse.daanse.xmla.api.XmlaRequest;
@@ -47,7 +48,7 @@ class TabularColumnsPerLevelTest {
     }
 
     /** The catalog both tests ask. */
-    private static org.eclipse.daanse.olap.metadata.model.CatalogDef shop() {
+    private static CatalogDef shop() {
         return Olap.catalog("Shop").description("A shop's sales by place.")
                 .cube("Sales", c -> c.description("What the shop sold, by country and city.")
                         .dimension("Geo", d -> d.description("Where a sale was made.")

@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.stream.Stream;
 
+import org.assertj.core.data.Offset;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
@@ -57,9 +58,9 @@ class RoundCalcTest {
         if ("exact".equals(assertionType)) {
             assertThat(result).isEqualTo(expected);
         } else if ("close".equals(assertionType)) {
-            assertThat(result).isCloseTo(expected, org.assertj.core.data.Offset.offset(1e-10));
+            assertThat(result).isCloseTo(expected, Offset.offset(1e-10));
         } else if ("close_loose".equals(assertionType)) {
-            assertThat(result).isCloseTo(expected, org.assertj.core.data.Offset.offset(1e-3));
+            assertThat(result).isCloseTo(expected, Offset.offset(1e-3));
         }
     }
 

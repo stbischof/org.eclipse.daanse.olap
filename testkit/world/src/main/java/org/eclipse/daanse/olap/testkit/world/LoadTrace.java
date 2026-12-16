@@ -22,6 +22,7 @@ import org.eclipse.daanse.olap.provider.api.spi.CellFilter;
 import org.eclipse.daanse.olap.provider.api.spi.CellQuery;
 import org.eclipse.daanse.olap.provider.api.spi.CellSink;
 import org.eclipse.daanse.olap.provider.api.spi.CellSource;
+import org.eclipse.daanse.olap.provider.api.spi.HierarchyRef;
 import org.eclipse.daanse.olap.provider.api.spi.Invalidation;
 import org.eclipse.daanse.olap.provider.api.spi.LevelRef;
 import org.eclipse.daanse.olap.provider.api.spi.MeasureRef;
@@ -196,7 +197,7 @@ public final class LoadTrace implements CellSource, Invalidation.Aware {
         };
     }
 
-    static String hierarchy(org.eclipse.daanse.olap.provider.api.spi.HierarchyRef hierarchy) {
+    static String hierarchy(HierarchyRef hierarchy) {
         return "[" + hierarchy.dimension() + "].[" + hierarchy.hierarchy() + "]";
     }
 

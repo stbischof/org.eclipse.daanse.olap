@@ -129,9 +129,9 @@ class BoundedCacheTest {
     void mergeReweighsGrownValues() {
         BoundedCache<String, List<Integer>> cache =
                 BoundedCache.weighted(10, (k, v) -> v.size());
-        cache.put("k", new java.util.ArrayList<>(List.of(0)));
+        cache.put("k", new ArrayList<>(List.of(0)));
         // in-place growth past the cap is re-weighed and evicted
-        cache.merge("k", new java.util.ArrayList<>(List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)),
+        cache.merge("k", new ArrayList<>(List.of(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)),
                 (existing, incoming) -> {
                     existing.addAll(incoming);
                     return existing;

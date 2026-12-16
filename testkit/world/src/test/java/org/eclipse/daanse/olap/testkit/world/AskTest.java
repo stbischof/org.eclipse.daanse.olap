@@ -15,6 +15,9 @@ package org.eclipse.daanse.olap.testkit.world;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import org.assertj.core.groups.Tuple;
+
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class AskTest {
@@ -133,9 +136,9 @@ class AskTest {
 
         assertThat(quizzed.quiz().answers()).extracting(Quiz.Answer::correct, Quiz.Answer::error,
                 Quiz.Answer::explanation).containsExactly(
-                        org.assertj.core.groups.Tuple.tuple(Quiz.Correct.FALSE, ErrorKind.WRONG_LEVEL,
+                        Tuple.tuple(Quiz.Correct.FALSE, ErrorKind.WRONG_LEVEL,
                                 "The states are one level above the cities."),
-                        org.assertj.core.groups.Tuple.tuple(Quiz.Correct.ACCEPTABLE, ErrorKind.UNASKED_YEAR,
+                        Tuple.tuple(Quiz.Correct.ACCEPTABLE, ErrorKind.UNASKED_YEAR,
                                 "The year was not asked."));
         assertThat(quizzed.quiz().explanation()).contains("The cities are the finest level.");
         assertThat(quizzed.quiz().hint()).contains("Which level holds the cities?");
@@ -201,7 +204,7 @@ class AskTest {
         Ask asked = byCity().wrong(ErrorKind.WRONG_LEVEL, states, "One level up.").toward("coarser");
 
         assertThat(asked.quiz().answers()).extracting(Quiz.Answer::direction)
-                .containsExactly(java.util.Optional.of("coarser"));
+                .containsExactly(Optional.of("coarser"));
         assertThatThrownBy(() -> asked.toward("finer")).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("once");
         assertThatThrownBy(() -> byCity().wrong(ErrorKind.WRONG_LEVEL, states, "Up.").toward("sideways"))
@@ -234,7 +237,7 @@ class AskTest {
                 .alsoRight(parent, "The parent of a city is\n  the country above it.");
 
         assertThat(asked.quiz().answers()).extracting(Quiz.Answer::correct, Quiz.Answer::error, Quiz.Answer::mdx,
-                Quiz.Answer::explanation).containsExactly(org.assertj.core.groups.Tuple.tuple(Quiz.Correct.TRUE, null,
+                Quiz.Answer::explanation).containsExactly(Tuple.tuple(Quiz.Correct.TRUE, null,
                         parent, "The parent of a city is the country above it."));
         assertThat(asked.quiz().asks()).as("a second right statement is an answer to run").isTrue();
         assertThatThrownBy(() -> asked.alsoRight(ancestor + " ", "The same.")).isInstanceOf(

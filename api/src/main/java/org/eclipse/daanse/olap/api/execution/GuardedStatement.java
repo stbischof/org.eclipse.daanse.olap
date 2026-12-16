@@ -12,6 +12,7 @@
  */
 package org.eclipse.daanse.olap.api.execution;
 
+import java.sql.Statement;
 import java.util.Objects;
 
 /**
@@ -43,11 +44,11 @@ import java.util.Objects;
  */
 public final class GuardedStatement {
 
-    private final java.sql.Statement statement;
+    private final Statement statement;
     private boolean closed;
     private boolean cancelled;
 
-    public GuardedStatement(java.sql.Statement statement) {
+    public GuardedStatement(Statement statement) {
         this.statement = Objects.requireNonNull(statement, "statement");
     }
 

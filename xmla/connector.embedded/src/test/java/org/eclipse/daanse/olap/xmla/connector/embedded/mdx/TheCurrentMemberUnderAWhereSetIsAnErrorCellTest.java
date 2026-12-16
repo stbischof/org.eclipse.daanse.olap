@@ -15,8 +15,6 @@ package org.eclipse.daanse.olap.xmla.connector.embedded.mdx;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.Map;
-
 import org.eclipse.daanse.olap.xmla.connector.embedded.slicer.ShopWorld;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;

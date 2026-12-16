@@ -13,6 +13,8 @@
  */
 package org.eclipse.daanse.olap.api;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.stream.Stream;
 
 public enum DataTypeJdbc {
@@ -50,10 +52,10 @@ public enum DataTypeJdbc {
         return value;
     }
 
-    private static final java.util.Map<String, DataTypeJdbc> SQL_NAME_ALIASES = sqlNameAliases();
+    private static final Map<String, DataTypeJdbc> SQL_NAME_ALIASES = sqlNameAliases();
 
-    private static java.util.Map<String, DataTypeJdbc> sqlNameAliases() {
-        java.util.Map<String, DataTypeJdbc> m = new java.util.HashMap<>();
+    private static Map<String, DataTypeJdbc> sqlNameAliases() {
+        Map<String, DataTypeJdbc> m = new HashMap<>();
         // Character types — every flavour maps to VARCHAR.
         m.put("VARCHAR",                  VARCHAR);
         m.put("CHAR",                     VARCHAR);

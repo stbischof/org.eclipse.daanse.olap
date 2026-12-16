@@ -17,6 +17,7 @@ import static org.eclipse.daanse.olap.metadata.FindingAssert.assertThatModel;
 
 import java.util.Arrays;
 
+import org.eclipse.daanse.olap.metadata.model.ValueKind;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -31,7 +32,7 @@ class ActionsInTheModelCheckTest {
     void everyBrokenActionIsNamedWithItsPath() {
         assertThatModel(() -> Olap.catalog("Shop").cube("Sales", c -> c
                 .dimension("H", d -> d.hierarchy(h -> h.level("L", l -> l.property("P",
-                        org.eclipse.daanse.olap.metadata.model.ValueKind.STRING))))
+                        ValueKind.STRING))))
                 .measure("M")
                 .calculatedMember("C", "[Measures].[M] * 2")
                 .drillThrough("one", true, "[H].[H].[L]", "[H].[H].[L].[P]", "[Measures].[M]")
@@ -56,7 +57,7 @@ class ActionsInTheModelCheckTest {
     void aLevelItsPropertyAndAStoredMeasureAreFineInAnySpelling() {
         assertThatModel(() -> Olap.catalog("Shop").cube("Sales", c -> c
                 .dimension("H", d -> d.hierarchy(h -> h.level("L", l -> l.property("P",
-                        org.eclipse.daanse.olap.metadata.model.ValueKind.STRING))))
+                        ValueKind.STRING))))
                 .measure("M")
                 .drillThrough("ok", true, "[h].[H].[l]", "[H].[H].[L].[p]", "[measures].[m]"))
                 .build())

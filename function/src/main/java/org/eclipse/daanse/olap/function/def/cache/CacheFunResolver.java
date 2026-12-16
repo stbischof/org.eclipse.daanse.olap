@@ -50,7 +50,7 @@ public class CacheFunResolver extends NoExpressionRequiredFunctionResolver {
         return CacheFunDef.functionAtom;
     }
 
-    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
             FunctionMetaDataR.of(CacheFunDef.functionAtom,
                     "Evaluates and returns its sole argument, applying statement-level caching", DataType.VALUE,
                     param(DataType.VALUE).describedAs("Value"))

@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -58,7 +59,7 @@ class AGlossaryIsReadFromCsvTest {
                 .containsExactly(new Container("weather", ContainerKind.GLOSSARY, "Wetterwörter", "de", null,
                         List.of("weather:de:Niederschlag", "weather:de:NS", "weather:de:Regen"), "CC-BY-4.0", null,
                         null));
-        Map<String, Term> terms = new java.util.HashMap<>();
+        Map<String, Term> terms = new HashMap<>();
         known.terms().forEach(term -> terms.put(term.text(), term));
         assertThat(terms.get("Niederschlag").definition()).as("a quoted value keeps its separators")
                 .isEqualTo("Wasser, das fällt; als Regen oder Schnee.");

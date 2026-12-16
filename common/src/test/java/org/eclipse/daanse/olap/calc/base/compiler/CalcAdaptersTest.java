@@ -27,10 +27,13 @@ import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.calc.TupleCalc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.exception.TypeConversionException;
+import org.eclipse.daanse.olap.api.type.BooleanType;
 import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.NullType;
 import org.eclipse.daanse.olap.api.type.NumericType;
+import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.StringType;
+import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.constant.ConstantDoubleCalc;
 import org.eclipse.daanse.olap.calc.base.constant.ConstantIntegerCalc;
 import org.eclipse.daanse.olap.calc.base.constant.ConstantStringCalc;
@@ -52,7 +55,7 @@ class CalcAdaptersTest {
 
     private static final MemberType MEMBER = MemberType.Unknown;
 
-    private static <T> T calc(Class<T> kind, org.eclipse.daanse.olap.api.type.Type type) {
+    private static <T> T calc(Class<T> kind, Type type) {
         T calc = mock(kind);
         when(((Calc<?>) calc).getType()).thenReturn(type);
         return calc;
@@ -110,7 +113,7 @@ class CalcAdaptersTest {
                 .evaluate(null)).as("NULL is false").isFalse();
         assertThat(CalcAdapters.asBoolean(calc(DoubleCalc.class, NumericType.INSTANCE), NumericType.INSTANCE))
                 .isInstanceOf(DoubleToBooleanCalc.class);
-        BooleanCalc bool = calc(BooleanCalc.class, org.eclipse.daanse.olap.api.type.BooleanType.INSTANCE);
+        BooleanCalc bool = calc(BooleanCalc.class, BooleanType.INSTANCE);
         assertThat(CalcAdapters.asBoolean(bool, bool.getType())).isSameAs(bool);
         assertThatThrownBy(() -> CalcAdapters.asBoolean(new ConstantStringCalc(StringType.INSTANCE, "x"),
                 StringType.INSTANCE)).isInstanceOf(TypeConversionException.class);
@@ -136,7 +139,7 @@ class CalcAdaptersTest {
     void aListIsCopiedOnlyForAConsumerThatChangesItAndOnlyWhenItIsNotMutableAlready() {
         TupleListCalc list = mock(TupleListCalc.class);
         when(list.getResultStyle()).thenReturn(ResultStyle.LIST);
-        when(list.getType()).thenReturn(new org.eclipse.daanse.olap.api.type.SetType(MEMBER));
+        when(list.getType()).thenReturn(new SetType(MEMBER));
         assertThat(CalcAdapters.mutableIfAsked(list, false)).isSameAs(list);
         assertThat(CalcAdapters.mutableIfAsked(list, true)).isInstanceOf(CopyingListCalc.class);
         TupleListCalc mutable = mock(TupleListCalc.class);

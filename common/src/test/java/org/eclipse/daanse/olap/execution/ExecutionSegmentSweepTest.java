@@ -66,7 +66,7 @@ class ExecutionSegmentSweepTest {
         AbstractBasicContext context = mock(AbstractBasicContext.class);
         when(context.getAggregationManager()).thenReturn(aggregationManager);
         Connection connection = mock(Connection.class);
-        when(connection.getContext()).thenReturn((org.eclipse.daanse.olap.api.Context) context);
+        when(connection.getContext()).thenReturn(context);
         AbstractStatement statement =
             mock(AbstractStatement.class, Mockito.RETURNS_DEEP_STUBS);
         when(statement.getConnection()).thenReturn(connection);

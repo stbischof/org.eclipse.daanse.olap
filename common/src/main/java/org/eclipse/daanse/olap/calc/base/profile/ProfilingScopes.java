@@ -16,6 +16,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
@@ -190,7 +191,7 @@ public final class ProfilingScopes implements ProfilingControl {
                     profile.nanos(), profile.ownNanos(), profile.elements(), profile.elementsSquared(),
                     profile.additionalValues(), List.of()));
         }
-        return new CalcProfileR(root.clazz(), java.util.Optional.of("top " + n + " by own time"), root.type(),
+        return new CalcProfileR(root.clazz(), Optional.of("top " + n + " by own time"), root.type(),
                 root.resultStyle(), root.nanos(), root.ownNanos(), root.elements(), root.elementsSquared(),
                 Map.of(), List.copyOf(kept));
     }

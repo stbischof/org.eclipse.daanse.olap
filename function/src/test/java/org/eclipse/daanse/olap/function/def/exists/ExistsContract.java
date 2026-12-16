@@ -11,7 +11,6 @@
  */
 package org.eclipse.daanse.olap.function.def.exists;
 
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract;
 import static org.eclipse.daanse.olap.api.DataType.LEVEL;
 import static org.eclipse.daanse.olap.api.DataType.MEMBER;

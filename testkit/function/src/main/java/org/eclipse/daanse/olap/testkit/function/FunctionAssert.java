@@ -12,6 +12,7 @@
 package org.eclipse.daanse.olap.testkit.function;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -193,12 +194,12 @@ public final class FunctionAssert {
      * can therefore change how an existing expression parses.
      */
     public FunctionAssert requiresScalarExpressionOn(int... argumentPositions) {
-        int width = 1 + java.util.Arrays.stream(argumentPositions).max().orElse(0);
+        int width = 1 + Arrays.stream(argumentPositions).max().orElse(0);
         List<String> expected = new ArrayList<>();
         List<String> actual = new ArrayList<>();
         for (int k = 0; k < width; k++) {
             int position = k;
-            boolean want = java.util.Arrays.stream(argumentPositions).anyMatch(p -> p == position);
+            boolean want = Arrays.stream(argumentPositions).anyMatch(p -> p == position);
             boolean got = functionService.getResolvers(atom).stream()
                     .allMatch(r -> r.requiresScalarExpressionOnArgument(position));
             expected.add("arg#" + k + ' ' + want);

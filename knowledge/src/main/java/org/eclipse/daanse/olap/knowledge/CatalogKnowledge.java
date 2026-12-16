@@ -13,14 +13,19 @@
 package org.eclipse.daanse.olap.knowledge;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -96,8 +101,8 @@ public record CatalogKnowledge(List<Description> descriptions, List<Term> terms,
     public record Container(String id, ContainerKind kind, String name, String language, String parent,
             List<String> items, String licence, Target owner, String importedFrom) {
         public Container {
-            java.util.Objects.requireNonNull(id, "id");
-            java.util.Objects.requireNonNull(kind, "kind");
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(kind, "kind");
             items = List.copyOf(items);
         }
 
@@ -117,8 +122,8 @@ public record CatalogKnowledge(List<Description> descriptions, List<Term> terms,
      */
     public record Import(String from, String container, List<Target> into) {
         public Import {
-            java.util.Objects.requireNonNull(from, "from");
-            java.util.Objects.requireNonNull(container, "container");
+            Objects.requireNonNull(from, "from");
+            Objects.requireNonNull(container, "container");
             into = List.copyOf(into);
         }
     }
@@ -144,7 +149,7 @@ public record CatalogKnowledge(List<Description> descriptions, List<Term> terms,
      * between visible items; an item keeps only the seen elements it is about. A container no binding reaches counts
      * as {@link #unbound()} says.
      */
-    public CatalogKnowledge seenBy(java.util.function.Predicate<Target> seen) {
+    public CatalogKnowledge seenBy(Predicate<Target> seen) {
         Map<String, Container> byId = new LinkedHashMap<>();
         containers.forEach(container -> byId.put(container.id(), container));
         boolean asCatalog = unbound == Unbound.CATALOG || unbound == Unbound.AUTO && bindings.isEmpty();
@@ -203,7 +208,7 @@ public record CatalogKnowledge(List<Description> descriptions, List<Term> terms,
                 }
             }
         }
-        java.util.function.Predicate<String> shown = visible::contains;
+        Predicate<String> shown = visible::contains;
         List<Description> seenDescriptions = descriptions.stream().filter(d -> shown.test(d.id()))
                 .map(d -> new Description(d.id(), d.parent(), d.ordinal(), d.name(), d.type(),
                         d.language(), d.body(), d.describes().stream().filter(shown).toList()))
@@ -656,7 +661,7 @@ public record CatalogKnowledge(List<Description> descriptions, List<Term> terms,
             }
             Set<String> known = new HashSet<>(used);
             known.addAll(items);
-            java.util.function.Predicate<String> kept = known::contains;
+            Predicate<String> kept = known::contains;
             for (Container container : taken) {
                 if (usedContainers.add(container.id())) {
                     newContainers.add(new Container(container.id(), container.kind(), container.name(),
@@ -696,7 +701,7 @@ public record CatalogKnowledge(List<Description> descriptions, List<Term> terms,
     private List<String> sections(Index index, String parent) {
         List<String> below = new ArrayList<>();
         descriptions.stream().filter(t -> parent.equals(t.parent()))
-                .sorted(java.util.Comparator.comparingInt(Description::ordinal)).forEach(t -> {
+                .sorted(Comparator.comparingInt(Description::ordinal)).forEach(t -> {
                     below.add(t.id());
                     below.addAll(sections(index, t.id()));
                 });
@@ -718,8 +723,8 @@ public record CatalogKnowledge(List<Description> descriptions, List<Term> terms,
      */
     public List<Term> terms(String part, Locale language, TermKind... kinds) {
         String held = part == null ? "" : part.toLowerCase(Locale.ROOT);
-        java.util.Set<TermKind> asked = kinds.length == 0 ? java.util.EnumSet.allOf(TermKind.class)
-                : java.util.EnumSet.copyOf(java.util.Arrays.asList(kinds));
+        Set<TermKind> asked = kinds.length == 0 ? EnumSet.allOf(TermKind.class)
+                : EnumSet.copyOf(Arrays.asList(kinds));
         List<Term> found = new ArrayList<>();
         for (Term term : terms) {
             TermKind kind = term.preferred() == null ? TermKind.PREFERRED : synonymKind(term);

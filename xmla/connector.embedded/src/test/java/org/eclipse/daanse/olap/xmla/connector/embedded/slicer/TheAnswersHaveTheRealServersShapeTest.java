@@ -31,6 +31,7 @@ import org.eclipse.daanse.xmla.api.XmlaRefusedException;
 import org.eclipse.daanse.xmla.client.jdk.httpclient.EmfXmlaClient;
 import org.eclipse.daanse.xmla.model.io.NormalisedAxes;
 import org.eclipse.daanse.xmla.model.io.XmlaFaultException;
+import org.eclipse.daanse.xmla.model.mddataset.Axis;
 import org.eclipse.daanse.xmla.model.mddataset.AxisInfo;
 import org.eclipse.daanse.xmla.model.mddataset.MdDataset;
 import org.eclipse.daanse.xmla.model.mddataset.MemberType;
@@ -135,7 +136,7 @@ class TheAnswersHaveTheRealServersShapeTest {
         List<String> axisForms = new ArrayList<>();
         String slicerForm = "none";
         if (original.getAxes() != null) {
-            for (org.eclipse.daanse.xmla.model.mddataset.Axis axis : original.getAxes().getAxis()) {
+            for (Axis axis : original.getAxes().getAxis()) {
                 String form = axis.getSetType().isEmpty() ? "nothing" : axis.getSetType().getFirst().eClass().getName();
                 if ("SlicerAxis".equals(axis.getName())) {
                     slicerForm = form;

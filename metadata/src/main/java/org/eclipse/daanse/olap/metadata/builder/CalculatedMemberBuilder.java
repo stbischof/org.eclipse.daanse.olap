@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.eclipse.daanse.olap.metadata.model.CalculatedMemberDef;
+import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 
 /** Builds a calculated member; a calculated measure unless another hierarchy is named. */
 public final class CalculatedMemberBuilder extends ElementBuilder<CalculatedMemberBuilder> {
@@ -24,7 +25,7 @@ public final class CalculatedMemberBuilder extends ElementBuilder<CalculatedMemb
     private String parent;
     private String formatString;
     private int solveOrder;
-    private org.eclipse.daanse.olap.metadata.model.LocalizedText displayFolder;
+    private LocalizedText displayFolder;
     private final Map<String, String> properties = new LinkedHashMap<>();
 
     CalculatedMemberBuilder(String name, String formula) {
@@ -56,7 +57,7 @@ public final class CalculatedMemberBuilder extends ElementBuilder<CalculatedMemb
 
     /** The folder clients show the member in. */
     public CalculatedMemberBuilder displayFolder(String folder) {
-        this.displayFolder = folder == null ? null : org.eclipse.daanse.olap.metadata.model.LocalizedText.of(folder);
+        this.displayFolder = folder == null ? null : LocalizedText.of(folder);
         return this;
     }
 

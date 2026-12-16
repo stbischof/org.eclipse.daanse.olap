@@ -11,13 +11,11 @@
  */
 package org.eclipse.daanse.olap.function.def.headtail;
 
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract;
 import static org.eclipse.daanse.olap.api.DataType.INTEGER;
 import static org.eclipse.daanse.olap.api.DataType.MEMBER;
 import static org.eclipse.daanse.olap.api.DataType.NUMERIC;
 import static org.eclipse.daanse.olap.api.DataType.SET;
-import static org.eclipse.daanse.olap.testkit.function.FunctionAssertions.assertThatFunction;
 
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 

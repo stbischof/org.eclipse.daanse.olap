@@ -11,6 +11,7 @@
  */
 package org.eclipse.daanse.olap.provider.core.testkit;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -126,7 +127,7 @@ public final class RecordingMemberSource implements MemberSource, Invalidation.A
     /** Walks the names down over the members of the source itself, without the runtime seeing the steps. */
     private Optional<PlacedMember> alongLevels(HierarchyRef hierarchy, List<String> namePath,
             QueryContext context) {
-        List<Object> parentKeyPath = new java.util.ArrayList<>();
+        List<Object> parentKeyPath = new ArrayList<>();
         List<MemberSpec> candidates = source.roots(hierarchy, ContextHint.NONE, context);
         MemberSpec found = null;
         for (int depth = 0; depth < namePath.size(); depth++) {
@@ -141,7 +142,7 @@ public final class RecordingMemberSource implements MemberSource, Invalidation.A
             }
             found = match.get();
             if (depth + 1 < namePath.size()) {
-                List<Object> keyPath = new java.util.ArrayList<>(parentKeyPath);
+                List<Object> keyPath = new ArrayList<>(parentKeyPath);
                 keyPath.add(found.key());
                 MemberRef parent = new MemberRef(hierarchy.level(namePathLevels.get(depth)), keyPath);
                 candidates = source.children(List.of(parent), ContextHint.NONE, context)

@@ -11,19 +11,20 @@
  */
 package org.eclipse.daanse.olap.metadata.builder;
 
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Consumer;
+import java.util.function.DoubleBinaryOperator;
+import java.util.function.DoubleUnaryOperator;
 import java.util.function.Function;
 
 import org.eclipse.daanse.olap.findings.Finding;
 import org.eclipse.daanse.olap.findings.FindingException;
 import org.eclipse.daanse.olap.findings.Place;
 import org.eclipse.daanse.olap.findings.RuleId;
+import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
 import org.eclipse.daanse.olap.metadata.DescriptionRules;
 import org.eclipse.daanse.olap.metadata.Olap;
+import org.eclipse.daanse.olap.metadata.model.Access;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
 import org.eclipse.daanse.olap.metadata.model.CubeDef;
 import org.eclipse.daanse.olap.metadata.model.DimensionDef;
@@ -34,6 +35,7 @@ import org.eclipse.daanse.olap.metadata.model.ParameterDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.metadata.model.RoleDef;
 import org.eclipse.daanse.olap.metadata.model.ValueKind;
+import org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef;
 
 /**
  * Builds a catalog. The order of the calls does not matter: a cube may use a shared dimension
@@ -53,10 +55,10 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
     private final List<RoleDef> readyRoles = new ArrayList<>();
     private final List<PendingUnion> unions = new ArrayList<>();
     private final List<NamedSetDef> namedSets = new ArrayList<>();
-    private final List<org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef> schemas = new ArrayList<>();
-    private final org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Builder knowledge =
-            new org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Builder();
-    private final Map<String, org.eclipse.daanse.olap.knowledge.CatalogKnowledge> knowledgePackages =
+    private final List<DatabaseSchemaDef> schemas = new ArrayList<>();
+    private final CatalogKnowledge.Builder knowledge =
+            new CatalogKnowledge.Builder();
+    private final Map<String, CatalogKnowledge> knowledgePackages =
             new LinkedHashMap<>();
 
     /**
@@ -65,7 +67,7 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
      * element it is about.
      */
     public CatalogBuilder knowledge(
-            java.util.function.Consumer<org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Builder> about) {
+            Consumer<CatalogKnowledge.Builder> about) {
         about.accept(knowledge);
         return this;
     }
@@ -74,7 +76,7 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
      * A knowledge package the catalog's knowledge imports containers from by {@code name}; the imports are taken in
      * when the catalog is built, and one whose package or container is missing is reported ({@code K17}).
      */
-    public CatalogBuilder knowledgePackage(String name, org.eclipse.daanse.olap.knowledge.CatalogKnowledge kept) {
+    public CatalogBuilder knowledgePackage(String name, CatalogKnowledge kept) {
         knowledgePackages.put(name, kept);
         return this;
     }
@@ -83,7 +85,7 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
      * A database schema the catalog's tables lie in; build it with
      * {@code DatabaseSchemaDef.build(name, s -> s.table(...))}.
      */
-    public CatalogBuilder schema(org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef schema) {
+    public CatalogBuilder schema(DatabaseSchemaDef schema) {
         schemas.add(schema);
         return this;
     }
@@ -188,19 +190,19 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
      * @param body gets the evaluated arguments, numbers as {@link Double}, an empty cell as {@code null}
      */
     public CatalogBuilder function(String functionName, ValueKind returns, List<ValueKind> parameterKinds,
-            java.util.function.Function<Object[], Object> body) {
+            Function<Object[], Object> body) {
         functions.add(new FunctionDef(functionName, returns, parameterKinds, body, null));
         return this;
     }
 
     /** A numeric function of one number; an empty argument gives an empty cell. */
-    public CatalogBuilder function(String functionName, java.util.function.DoubleUnaryOperator body) {
+    public CatalogBuilder function(String functionName, DoubleUnaryOperator body) {
         return function(functionName, ValueKind.NUMERIC, List.of(ValueKind.NUMERIC),
                 a -> a[0] == null ? null : body.applyAsDouble(((Number) a[0]).doubleValue()));
     }
 
     /** A numeric function of two numbers; an empty argument gives an empty cell. */
-    public CatalogBuilder function(String functionName, java.util.function.DoubleBinaryOperator body) {
+    public CatalogBuilder function(String functionName, DoubleBinaryOperator body) {
         return function(functionName, ValueKind.NUMERIC, List.of(ValueKind.NUMERIC, ValueKind.NUMERIC),
                 a -> a[0] == null || a[1] == null ? null
                         : body.applyAsDouble(((Number) a[0]).doubleValue(), ((Number) a[1]).doubleValue()));
@@ -219,8 +221,8 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
         List<DimensionDef> sharedList = dimensions.stream().map(d -> shared.get(d.name)).distinct().toList();
         if (sharedList.size() != dimensions.size()) {
             // the message names the dimension; the first declaration is the one that counts
-            java.util.Set<String> seen = new java.util.HashSet<>();
-            java.util.Set<String> twice = new java.util.LinkedHashSet<>();
+            Set<String> seen = new HashSet<>();
+            Set<String> twice = new LinkedHashSet<>();
             dimensions.forEach(d -> {
                 if (!seen.add(d.name)) {
                     twice.add(d.name);
@@ -243,7 +245,7 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
             if (cube instanceof VirtualCubeBuilder virtualBuilder) {
                 // a cube is named in any case, as MDX names it
                 built.put(cube, virtualBuilder.build(shared::get, name -> physical.entrySet().stream()
-                        .filter(e -> e.getKey().equalsIgnoreCase(name)).map(java.util.Map.Entry::getValue).findFirst().orElse(null)));
+                        .filter(e -> e.getKey().equalsIgnoreCase(name)).map(Map.Entry::getValue).findFirst().orElse(null)));
             }
         }
         List<CubeDef> cubeList = cubes.stream().map(built::get).toList();
@@ -262,7 +264,7 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
         }
         // A union may name a union declared after it: they are resolved in rounds, each building the unions
         // whose parts are known; what is left names a role nobody declares, or a cycle.
-        Map<PendingUnion, RoleDef> resolved = new java.util.HashMap<>();
+        Map<PendingUnion, RoleDef> resolved = new HashMap<>();
         boolean progress = true;
         while (progress) {
             progress = false;
@@ -273,7 +275,7 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
                 }
                 List<RoleDef> parts = union.roles().stream().map(roleByName::get).toList();
                 RoleDef def = new RoleDef(union.name(),
-                        org.eclipse.daanse.olap.metadata.model.Access.Catalog.NONE, List.of(), parts,
+                        Access.Catalog.NONE, List.of(), parts,
                         ElementInfo.DEFAULT);
                 resolved.put(union, def);
                 roleByName.putIfAbsent(def.name(), def);
@@ -293,20 +295,20 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
                         parts.add(role);
                     }
                 }
-                def = new RoleDef(union.name(), org.eclipse.daanse.olap.metadata.model.Access.Catalog.NONE,
+                def = new RoleDef(union.name(), Access.Catalog.NONE,
                         List.of(), parts, ElementInfo.DEFAULT);
                 roleByName.putIfAbsent(def.name(), def);
             }
             roleList.add(def);
         }
 
-        org.eclipse.daanse.olap.knowledge.CatalogKnowledge known = knowledge.build().importing(knowledgePackages::get);
+        CatalogKnowledge known = knowledge.build().importing(knowledgePackages::get);
         CatalogDef catalog = new CatalogDef(name, sharedList, cubeList, List.copyOf(namedSets), roleList,
                 defaultRole, parameters, functions, info(), schemas, known);
         List<Finding> all = new ArrayList<>(problems);
         known.problems().forEach(problem -> all.add(BuildFindings.of(
                 DescriptionRules.of(new RuleId("knowledge", problem.code())).orElseThrow(), path, problem.message())));
-        for (org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Target target : known.targets()) {
+        for (CatalogKnowledge.Target target : known.targets()) {
             if (target.cube() != null && catalog.cube(target.cube()).isEmpty()) {
                 all.add(BuildFindings.of(DescriptionRules.K11, path, "tells something about " + target.uniqueName()
                         + " of the cube " + target.cube() + ", which the catalog does not have"));

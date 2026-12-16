@@ -76,7 +76,7 @@ public class CaseTestResolver  implements FunctionResolver {
         return CaseTestFunDef.functionAtom;
     }
 
-    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
             FunctionMetaDataR.of(CaseTestFunDef.functionAtom, CaseTestFunDef.DESCRIPTION, DataType.VALUE,
                     param(DataType.LOGICAL, "Condition").describedAs("Condition").repeatable(1),
                     param(DataType.VALUE, "Value_Expression").describedAs("Value Expression").repeatable(1),

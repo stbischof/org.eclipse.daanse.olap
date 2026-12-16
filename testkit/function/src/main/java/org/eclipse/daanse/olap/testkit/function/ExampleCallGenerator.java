@@ -11,6 +11,9 @@
  */
 package org.eclipse.daanse.olap.testkit.function;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.eclipse.daanse.mdx.model.api.expression.operation.*;
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
@@ -31,7 +34,7 @@ public final class ExampleCallGenerator {
 
     /** The argument categories of a canonical call to this overload. */
     public static DataType[] argumentsFor(FunctionMetaData metaData) {
-        java.util.List<DataType> args = new java.util.ArrayList<>();
+        List<DataType> args = new ArrayList<>();
         int emitted = 0;
         int minArity = metaData.minArity();
         int countedGroup = -1;
@@ -59,7 +62,7 @@ public final class ExampleCallGenerator {
     public static String mdxShapeOf(FunctionMetaData metaData, String... argumentTexts) {
         OperationAtom atom = metaData.operationAtom();
         String name = atom.name();
-        java.util.List<String> a = java.util.List.of(argumentTexts);
+        List<String> a = List.of(argumentTexts);
         return switch (atom) {
         case FunctionOperationAtom ignored      -> name + "(" + String.join(", ", a) + ")";
         case MethodOperationAtom ignored        -> a.get(0) + "." + name + "("

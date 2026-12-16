@@ -11,7 +11,6 @@
  */
 package org.eclipse.daanse.olap.function.def.nonempty;
 
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract;
 import static org.eclipse.daanse.olap.api.DataType.DIMENSION;
 import static org.eclipse.daanse.olap.api.DataType.HIERARCHY;

@@ -12,18 +12,14 @@
  */
 package org.eclipse.daanse.olap.writeback;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.daanse.olap.api.DataTypeJdbc;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.result.AllocationPolicy;
@@ -65,8 +61,8 @@ public abstract class ScenarioBase implements Scenario {
      * a scenario hierarchy, and a cube is read under the one of its own hierarchy -- the member last published belongs
      * to another cube, at another place in it (identity: each cube's hierarchy is its own).
      */
-    private final Map<org.eclipse.daanse.olap.api.element.Hierarchy, Member> memberByHierarchy =
-            Collections.synchronizedMap(new java.util.IdentityHashMap<>());
+    private final Map<Hierarchy, Member> memberByHierarchy =
+            Collections.synchronizedMap(new IdentityHashMap<>());
 
     private String cubeName;
 
@@ -91,7 +87,7 @@ public abstract class ScenarioBase implements Scenario {
     }
 
     /** The member that stands for this stand in the given scenario hierarchy; {@code null} when none was published. */
-    public Member getMember(org.eclipse.daanse.olap.api.element.Hierarchy hierarchy) {
+    public Member getMember(Hierarchy hierarchy) {
         return memberByHierarchy.get(hierarchy);
     }
 
@@ -129,7 +125,7 @@ public abstract class ScenarioBase implements Scenario {
         if (rows == null || rows.isEmpty()) {
             return;
         }
-        pending.computeIfAbsent(cube, c -> new java.util.ArrayList<>()).addAll(rows);
+        pending.computeIfAbsent(cube, c -> new ArrayList<>()).addAll(rows);
     }
 
     @Override
@@ -201,7 +197,7 @@ public abstract class ScenarioBase implements Scenario {
      * decides.
      */
     /** The scenario hierarchy the evaluator's cube is read under; the stand's own member names it otherwise. */
-    private static org.eclipse.daanse.olap.api.element.Hierarchy standHierarchy(Evaluator evaluator,
+    private static Hierarchy standHierarchy(Evaluator evaluator,
             ScenarioBase scenario) {
         for (Member member : evaluator.getMembers()) {
             if (member.getHierarchy().isScenario()) {

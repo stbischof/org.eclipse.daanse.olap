@@ -12,7 +12,10 @@
 package org.eclipse.daanse.olap.metadata.model;
 
 import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
+import org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef;
+
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /** A catalog: its cubes and what they share. Identity. */
@@ -27,7 +30,7 @@ public final class CatalogDef {
     private final List<ParameterDef> parameters;
     private final List<FunctionDef> functions;
     private final ElementInfo info;
-    private final List<org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef> schemas;
+    private final List<DatabaseSchemaDef> schemas;
     private final CatalogKnowledge knowledge;
 
     public CatalogDef(String name, List<DimensionDef> sharedDimensions, List<CubeDef> cubes,
@@ -38,7 +41,7 @@ public final class CatalogDef {
 
     public CatalogDef(String name, List<DimensionDef> sharedDimensions, List<CubeDef> cubes,
             List<NamedSetDef> namedSets, List<RoleDef> roles, String defaultRole, List<ParameterDef> parameters,
-            List<FunctionDef> functions, ElementInfo info, List<org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef> schemas) {
+            List<FunctionDef> functions, ElementInfo info, List<DatabaseSchemaDef> schemas) {
         this(name, sharedDimensions, cubes, namedSets, roles, defaultRole, parameters, functions, info, schemas,
                 CatalogKnowledge.EMPTY);
     }
@@ -47,8 +50,8 @@ public final class CatalogDef {
     public CatalogDef(String name, List<DimensionDef> sharedDimensions, List<CubeDef> cubes,
             List<NamedSetDef> namedSets, List<RoleDef> roles, String defaultRole, List<ParameterDef> parameters,
             List<FunctionDef> functions, ElementInfo info,
-            List<org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef> schemas, CatalogKnowledge knowledge) {
-        this.knowledge = java.util.Objects.requireNonNull(knowledge, "knowledge; CatalogKnowledge.EMPTY for none");
+            List<DatabaseSchemaDef> schemas, CatalogKnowledge knowledge) {
+        this.knowledge = Objects.requireNonNull(knowledge, "knowledge; CatalogKnowledge.EMPTY for none");
         this.schemas = List.copyOf(schemas);
         this.name = name;
         this.sharedDimensions = List.copyOf(sharedDimensions);
@@ -62,7 +65,7 @@ public final class CatalogDef {
     }
 
     /** The database schemas the catalog's tables lie in; empty for a catalog that reads no tables. */
-    public List<org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef> schemas() {
+    public List<DatabaseSchemaDef> schemas() {
         return schemas;
     }
 

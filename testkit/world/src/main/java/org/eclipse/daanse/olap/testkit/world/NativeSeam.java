@@ -13,6 +13,7 @@ package org.eclipse.daanse.olap.testkit.world;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -68,7 +69,7 @@ public final class NativeSeam extends DelegatingCatalogReader implements NativeA
 
     /** As {@link NativeAnswers#answering}. */
     public NativeSeam answering(String function, NativeEvaluator evaluator) {
-        answers.put(function.toLowerCase(java.util.Locale.ROOT), Objects.requireNonNull(evaluator, "evaluator"));
+        answers.put(function.toLowerCase(Locale.ROOT), Objects.requireNonNull(evaluator, "evaluator"));
         return this;
     }
 
@@ -91,7 +92,7 @@ public final class NativeSeam extends DelegatingCatalogReader implements NativeA
     public NativeEvaluator getNativeSetEvaluator(FunctionDefinition fun, Expression[] args, Evaluator evaluator,
             Calc calc) {
         String name = fun == null ? "" : fun.getFunctionMetaData().operationAtom().name();
-        NativeEvaluator answer = answers.get(name.toLowerCase(java.util.Locale.ROOT));
+        NativeEvaluator answer = answers.get(name.toLowerCase(Locale.ROOT));
         asks.add(new Ask(name, args == null ? List.of() : List.of(args).stream().map(String::valueOf).toList(),
                 answer != null));
         return answer;

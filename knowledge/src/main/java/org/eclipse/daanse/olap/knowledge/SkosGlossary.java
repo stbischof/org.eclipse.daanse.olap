@@ -21,6 +21,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
@@ -56,7 +57,7 @@ final class SkosGlossary {
             more.preferred().forEach(preferred::putIfAbsent);
             Map<String, List<String>> alternative = new LinkedHashMap<>(alternative());
             more.alternative().forEach((language, labels) -> alternative.merge(language, labels,
-                    (one, other) -> java.util.stream.Stream.concat(one.stream(), other.stream()).distinct()
+                    (one, other) -> Stream.concat(one.stream(), other.stream()).distinct()
                             .toList()));
             Map<String, String> definition = new LinkedHashMap<>(definition());
             more.definition().forEach(definition::putIfAbsent);
@@ -69,7 +70,7 @@ final class SkosGlossary {
         }
 
         private static List<String> both(List<String> one, List<String> other) {
-            return java.util.stream.Stream.concat(one.stream(), other.stream()).distinct().toList();
+            return Stream.concat(one.stream(), other.stream()).distinct().toList();
         }
     }
 

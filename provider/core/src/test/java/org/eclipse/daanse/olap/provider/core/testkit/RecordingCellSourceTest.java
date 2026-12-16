@@ -15,9 +15,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import org.eclipse.daanse.olap.provider.api.spi.CellFilter;
 import org.eclipse.daanse.olap.provider.api.spi.CellQuery;
@@ -46,12 +48,12 @@ class RecordingCellSourceTest {
         }
 
         @Override
-        public Optional<java.time.Instant> deadline() {
+        public Optional<Instant> deadline() {
             return Optional.empty();
         }
     };
 
-    private static List<Object> deliveredTo(java.util.function.Consumer<CellSink> fetch) {
+    private static List<Object> deliveredTo(Consumer<CellSink> fetch) {
         List<Object> values = new ArrayList<>();
         fetch.accept((coordinate, measure, value) -> values.add(value));
         return values;

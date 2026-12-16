@@ -12,6 +12,10 @@
 package org.eclipse.daanse.olap.metadata.model;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+import org.eclipse.daanse.olap.metadata.relational.CubeFacts;
 
 /**
  * Measures that share their facts, and with them the dimensions they vary by.
@@ -29,7 +33,7 @@ import java.util.List;
  *                   table); {@code null} for the cube's
  */
 public record MeasureGroupDef(String name, List<MeasureDef> measures, List<MeasureGroupDimensionDef> dimensions,
-        boolean ignoreUnrelatedDimensions, org.eclipse.daanse.olap.metadata.relational.CubeFacts facts) {
+        boolean ignoreUnrelatedDimensions, CubeFacts facts) {
 
     public MeasureGroupDef {
         measures = List.copyOf(measures);
@@ -48,8 +52,8 @@ public record MeasureGroupDef(String name, List<MeasureDef> measures, List<Measu
     }
 
     /** The level the facts of this group reach in that usage, where named; nothing: as finely as the dimension goes. */
-    public java.util.Optional<String> granularityOf(String usage) {
+    public Optional<String> granularityOf(String usage) {
         return dimensions.stream().filter(d -> d.usage().equals(usage)).map(MeasureGroupDimensionDef::granularity)
-                .filter(java.util.Objects::nonNull).findFirst();
+                .filter(Objects::nonNull).findFirst();
     }
 }

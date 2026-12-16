@@ -23,12 +23,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.io.PrintWriter;
+import java.sql.Connection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
 import javax.sql.DataSource;
 
+import org.assertj.core.api.Assertions;
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.relational.RelationalContext;
 import org.eclipse.daanse.olap.api.access.Role;
@@ -44,6 +46,9 @@ import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.query.component.QueryComponent;
 import org.eclipse.daanse.olap.api.result.Result;
 import org.eclipse.daanse.olap.api.result.Scenario;
+import org.eclipse.daanse.olap.element.db.DatabaseColumnImpl;
+import org.eclipse.daanse.olap.element.db.DatabaseSchemaImpl;
+import org.eclipse.daanse.olap.element.db.DatabaseTableImpl;
 import org.eclipse.daanse.sql.guard.api.SqlGuard;
 import org.eclipse.daanse.sql.guard.api.SqlGuardFactory;
 import org.eclipse.daanse.sql.guard.api.elements.DatabaseCatalog;
@@ -77,7 +82,7 @@ class ConnectionBaseParseSqlTest {
     @Mock
     private DataSource dataSource;
     @Mock
-    private java.sql.Connection jdbc;
+    private Connection jdbc;
 
     /** The least ConnectionBase that can run parseStatement. */
     private final class TestConnection extends ConnectionBase {
@@ -182,12 +187,12 @@ class ConnectionBaseParseSqlTest {
      */
     @Test
     void aTableOfAnUnnamedSchemaStandsInTheSchemaTheConnectionIsIn() throws Exception {
-        org.eclipse.daanse.olap.element.db.DatabaseColumnImpl id = new org.eclipse.daanse.olap.element.db.DatabaseColumnImpl();
+        DatabaseColumnImpl id = new DatabaseColumnImpl();
         id.setName("id");
-        org.eclipse.daanse.olap.element.db.DatabaseTableImpl customer = new org.eclipse.daanse.olap.element.db.DatabaseTableImpl();
+        DatabaseTableImpl customer = new DatabaseTableImpl();
         customer.setName("customer");
         customer.setDbColumns(List.of(id));
-        org.eclipse.daanse.olap.element.db.DatabaseSchemaImpl unnamed = new org.eclipse.daanse.olap.element.db.DatabaseSchemaImpl();
+        DatabaseSchemaImpl unnamed = new DatabaseSchemaImpl();
         unnamed.setDbTables(List.of(customer));
         when(catalog.getName()).thenReturn("FoodMart");
         when(reader.getDatabaseSchemas()).thenAnswer(i -> List.of(unnamed));
@@ -324,11 +329,11 @@ class ConnectionBaseParseSqlTest {
         assertThat(new TestConnection().sqlTimeout()).isZero();
 
         when(context.getConfigValue(eq(ConnectionBase.SQL_TIMEOUT), any(), eq(Object.class))).thenReturn("soon");
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new TestConnection().sqlTimeout())
+        Assertions.assertThatThrownBy(() -> new TestConnection().sqlTimeout())
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(ConnectionBase.SQL_TIMEOUT);
 
         when(context.getConfigValue(eq(ConnectionBase.SQL_TIMEOUT), any(), eq(Object.class))).thenReturn(-5);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> new TestConnection().sqlTimeout())
+        Assertions.assertThatThrownBy(() -> new TestConnection().sqlTimeout())
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

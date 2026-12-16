@@ -11,6 +11,8 @@
  */
 package org.eclipse.daanse.olap.metadata.model;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -29,6 +31,6 @@ public record CalculatedMemberDef(String name, String hierarchy, String parent, 
 
     public CalculatedMemberDef {
         // in the order given: a property clause is written out in it
-        properties = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(properties));
+        properties = Collections.unmodifiableMap(new LinkedHashMap<>(properties));
     }
 }

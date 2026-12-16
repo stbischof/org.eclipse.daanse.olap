@@ -16,6 +16,8 @@ package org.eclipse.daanse.olap.xmla.connector.embedded.slicer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.AfterAll;
+
+import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -46,7 +48,7 @@ class TheEmptySlicerBitEmptiesInfoAndAxisTest {
         assertThat(slicer.hasInfo()).as("an AxisInfo named SlicerAxis").isTrue();
         assertThat(slicer.info()).as("its hierarchies").isEmpty();
         assertThat(slicer.hasAxis()).as("an Axis named SlicerAxis").isTrue();
-        assertThat(slicer.sets()).as("the sets of the Axis: one, without tuples").containsExactly(java.util.List.of());
+        assertThat(slicer.sets()).as("the sets of the Axis: one, without tuples").containsExactly(List.of());
     }
 
     @Test
@@ -55,7 +57,7 @@ class TheEmptySlicerBitEmptiesInfoAndAxisTest {
                 list -> list.setDbpropMsmdOptimizeResponse(2L)));
 
         assertThat(slicer.info()).as("the hierarchies of the AxisInfo").isEmpty();
-        assertThat(slicer.sets()).as("the sets of the Axis").containsExactly(java.util.List.of());
+        assertThat(slicer.sets()).as("the sets of the Axis").containsExactly(List.of());
     }
 
     @Test

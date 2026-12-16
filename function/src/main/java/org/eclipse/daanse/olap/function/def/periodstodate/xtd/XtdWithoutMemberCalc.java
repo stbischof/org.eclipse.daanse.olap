@@ -15,6 +15,7 @@ package org.eclipse.daanse.olap.function.def.periodstodate.xtd;
 
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
+import org.eclipse.daanse.olap.api.element.DimensionType;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
@@ -58,6 +59,6 @@ public class XtdWithoutMemberCalc extends AbstractNestedTupleListCalc {
 
 	@Override
 	public boolean dependsOn(Hierarchy hierarchy) {
-		return hierarchy.getDimension().getDimensionType() == org.eclipse.daanse.olap.api.element.DimensionType.TIME_DIMENSION;
+		return hierarchy.getDimension().getDimensionType() == DimensionType.TIME_DIMENSION;
 	}
 }

@@ -21,8 +21,6 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 import static org.eclipse.daanse.olap.api.DataType.STRING;
 import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
-
 /**
  * The contract of the MDX function {@code SetToStr(<Set>)}. {@code SetToStrFunDef} is
  * resolved by a plain {@code ParametersCheckingFunctionDefinitionResolver} over a single

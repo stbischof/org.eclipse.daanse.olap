@@ -14,18 +14,14 @@
 package org.eclipse.daanse.olap.xmla.connector.discover;
 
 import java.io.StringWriter;
+import java.math.BigInteger;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
 
 import javax.xml.datatype.DatatypeConfigurationException;
 import javax.xml.datatype.DatatypeFactory;
@@ -336,7 +332,7 @@ public class OtherDiscover {
      * live connection to a multidimensional model. 1100 is SQL Server 2012, which
      * this engine is; 1200 and above mean tabular metadata, which it has not.
      */
-    private static final java.math.BigInteger MULTIDIMENSIONAL_COMPATIBILITY_LEVEL = java.math.BigInteger
+    private static final BigInteger MULTIDIMENSIONAL_COMPATIBILITY_LEVEL = BigInteger
             .valueOf(1100);
 
     private static Database databaseOf(Catalog catalog, XMLGregorianCalendar date) {
@@ -351,7 +347,7 @@ public class OtherDiscover {
             for (var olapDimension : olapCube.getDimensions()) {
                 if (!olapDimension.isMeasures()) {
                     String name = olapDimension.getName().trim();
-                    String key = name.toLowerCase(java.util.Locale.ROOT);
+                    String key = name.toLowerCase(Locale.ROOT);
                     String id = idsByName.get(key);
                     if (id == null) {
                         id = UUID.randomUUID().toString();
@@ -533,7 +529,7 @@ public class OtherDiscover {
         if (aggregator == null) {
             return Optional.empty();
         }
-        return switch (aggregator.toLowerCase(java.util.Locale.ROOT)) {
+        return switch (aggregator.toLowerCase(Locale.ROOT)) {
         case "sum" -> Optional.of(AggregateFunctionEnum.SUM);
         case "count" -> Optional.of(AggregateFunctionEnum.COUNT);
         case "min" -> Optional.of(AggregateFunctionEnum.MIN);
@@ -560,14 +556,14 @@ public class OtherDiscover {
 
 
     /** Characters left out of every ID. */
-    private static final java.util.regex.Pattern ID_RESERVED = java.util.regex.Pattern
+    private static final Pattern ID_RESERVED = Pattern
             .compile("[.,;'`:/\\\\*|?\"&%$!+=()\\[\\]{}<>]");
 
     private static String idOf(String value) {
         return ID_RESERVED.matcher(value).replaceAll("");
     }
 
-    private static void setIfPresent(String value, java.util.function.Consumer<String> setter) {
+    private static void setIfPresent(String value, Consumer<String> setter) {
         if (value != null && !value.isEmpty()) {
             setter.accept(value);
         }
@@ -598,7 +594,7 @@ public class OtherDiscover {
             // UTC, for the same reason as everywhere else a timestamp leaves this server:
             // the client converts it to local time on arrival.
             return DatatypeFactory.newInstance()
-                    .newXMLGregorianCalendar(LocalDateTime.now(java.time.ZoneOffset.UTC).format(FORMATTER));
+                    .newXMLGregorianCalendar(LocalDateTime.now(ZoneOffset.UTC).format(FORMATTER));
         } catch (DatatypeConfigurationException e) {
             throw new IllegalStateException(e);
         }
@@ -610,7 +606,7 @@ public class OtherDiscover {
      * the value, not a vocabulary, so what is listed here is what this server can
      * actually emit rather than what the specification enumerates.
      */
-    private static final java.util.Map<String, CsdlVersion> CSDL_VERSIONS = java.util.Map.of("1.1", CsdlVersion.V1_1,
+    private static final Map<String, CsdlVersion> CSDL_VERSIONS = Map.of("1.1", CsdlVersion.V1_1,
             "2.0", CsdlVersion.V2_0,
             // 2.5 is not in [MS-CSDLBI], which stops at 2.0, but it is what a client
             // asks for before establishing a live connection, and a recorded Analysis
@@ -661,7 +657,7 @@ public class OtherDiscover {
         }
 
         CatalogReader reader = contexts.getConnection(caller, catalog.getName()).getCatalogReader();
-        LocalePolicy localePolicy = new LocalePolicy.ServerDefault(java.util.Locale.getDefault());
+        LocalePolicy localePolicy = new LocalePolicy.ServerDefault(Locale.getDefault());
         CsdlRequest csdlRequest = new CsdlRequest(version, perspectiveName, localePolicy);
         DiscoverCsdlMetadataRow row = SERVER.createDiscoverCsdlMetadataRow();
         row.setMetaData(CsdlDocuments.asString(new CsdlEmitterImpl().emit(reader, csdlRequest)));
@@ -686,7 +682,7 @@ public class OtherDiscover {
         CsdlVersion known = CSDL_VERSIONS.get(asked);
         if (known == null) {
             throw new IllegalArgumentException("CSDL version " + asked + " is not supported; this server emits "
-                    + new java.util.TreeSet<>(CSDL_VERSIONS.keySet()));
+                    + new TreeSet<>(CSDL_VERSIONS.keySet()));
         }
         return known;
     }

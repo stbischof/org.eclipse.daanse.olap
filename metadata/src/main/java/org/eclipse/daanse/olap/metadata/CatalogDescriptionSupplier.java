@@ -11,6 +11,7 @@
  */
 package org.eclipse.daanse.olap.metadata;
 
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
@@ -34,7 +35,7 @@ public interface CatalogDescriptionSupplier extends Supplier<CatalogDef> {
      * no fingerprint of the description, whose tables and columns compare by identity. Empty: the context keeps a
      * catalog of its own for this supplier.
      */
-    default java.util.Optional<byte[]> contentSha256() {
-        return java.util.Optional.empty();
+    default Optional<byte[]> contentSha256() {
+        return Optional.empty();
     }
 }

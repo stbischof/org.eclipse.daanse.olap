@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * A table or a view of the database, with its columns. An identity: what is read is keyed by the table, and a cube,
@@ -86,7 +87,7 @@ public final class TableDef {
     }
 
     /** A table outside any schema, built in one go: the table a connection finds by its name alone. */
-    public static TableDef build(String name, java.util.function.Consumer<DatabaseSchemaDef.TableBuilder> columns) {
+    public static TableDef build(String name, Consumer<DatabaseSchemaDef.TableBuilder> columns) {
         TableDef table = new TableDef(name, null, Kind.TABLE, null);
         columns.accept(new DatabaseSchemaDef.TableBuilder(table));
         table.freeze();

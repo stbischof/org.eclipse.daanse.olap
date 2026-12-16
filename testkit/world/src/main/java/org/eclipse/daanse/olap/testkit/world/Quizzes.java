@@ -16,13 +16,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.OptionalInt;
+import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -264,11 +258,11 @@ public final class Quizzes {
 
     private static String database() {
         String chosen = System.getProperty("daanse.test.db", System.getenv("DAANSE_TEST_DB"));
-        return chosen == null || chosen.isBlank() ? "duckdb" : chosen.toLowerCase(java.util.Locale.ROOT);
+        return chosen == null || chosen.isBlank() ? "duckdb" : chosen.toLowerCase(Locale.ROOT);
     }
 
     private static boolean inParser(Throwable failure) {
-        java.util.Set<Throwable> seen = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Throwable t = failure; t != null && seen.add(t); t = t.getCause()) {
             if (t.getClass().getName().startsWith(PARSER)) {
                 return true;

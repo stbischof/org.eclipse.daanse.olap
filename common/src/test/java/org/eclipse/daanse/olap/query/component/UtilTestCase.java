@@ -53,6 +53,7 @@ import  org.eclipse.daanse.olap.util.ArraySortedSet;
 import org.eclipse.daanse.olap.util.ArrayStack;
 import org.eclipse.daanse.olap.util.ByteString;
 import org.eclipse.daanse.olap.util.CartesianProductList;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -133,7 +134,7 @@ import org.junit.jupiter.api.Test;
 
     @Test
      void implode() {
-        List<Segment> fooBar = Arrays.<Segment>asList(
+        List<Segment> fooBar = Arrays.asList(
             new IdImpl.NameSegmentImpl("foo", Quoting.UNQUOTED),
             new IdImpl.NameSegmentImpl("bar", Quoting.UNQUOTED));
         assertThat(Util.implode(fooBar)).isEqualTo("[foo].[bar]");
@@ -141,7 +142,7 @@ import org.junit.jupiter.api.Test;
         List<Segment> empty = Collections.emptyList();
         assertThat(Util.implode(empty)).isEqualTo("");
 
-        List<Segment> nasty = Arrays.<Segment>asList(
+        List<Segment> nasty = Arrays.asList(
             new IdImpl.NameSegmentImpl("string", Quoting.UNQUOTED),
             new IdImpl.NameSegmentImpl("with", Quoting.UNQUOTED),
             new IdImpl.NameSegmentImpl("a [bracket] in it", Quoting.UNQUOTED));
@@ -385,7 +386,7 @@ import org.junit.jupiter.api.Test;
         final CartesianProductList<String> list2 =
             new CartesianProductList<>(
                 Arrays.asList(
-                    Arrays.<String>asList(),
+                    Arrays.asList(),
                     Arrays.asList("1", "2", "3")));
         assertThat(list2.isEmpty()).isTrue();
         assertThat(list2.toString()).isEqualTo("[]");
@@ -396,7 +397,7 @@ import org.junit.jupiter.api.Test;
             new CartesianProductList<>(
                 Arrays.asList(
                     Arrays.asList("a", "b"),
-                    Arrays.<String>asList()));
+                    Arrays.asList()));
         assertThat(list3.isEmpty()).isTrue();
         assertThat(list3.toString()).isEqualTo("[]");
         checkCartesianListContents(list3);
@@ -438,11 +439,11 @@ import org.junit.jupiter.api.Test;
         CartesianProductList<Object> list7 =
             new CartesianProductList<>(
                 Arrays.<List<Object>>asList(
-                    Arrays.<Object>asList(
+                    Arrays.asList(
                         "1",
                         Arrays.asList("2a", null, "2c"),
                         "3"),
-                    Arrays.<Object>asList(
+                    Arrays.asList(
                         "a",
                         Arrays.asList("bb", "bbb"),
                         "c",
@@ -492,7 +493,7 @@ import org.junit.jupiter.api.Test;
         assertThat(three.toString()).isEqualTo("de02ad");
         assertThat(two.compareTo(three) < 0).isTrue();
         assertThat(three.compareTo(two) > 0).isTrue();
-        org.junit.jupiter.api.Assertions.assertEquals(0x02, three.byteAt(1));
+        Assertions.assertEquals(0x02, three.byteAt(1));
 
         final HashSet<ByteString> set = new HashSet<>(Arrays.asList(empty0, two, three, two, empty1, three));
         assertThat(set.size()).isEqualTo(3);

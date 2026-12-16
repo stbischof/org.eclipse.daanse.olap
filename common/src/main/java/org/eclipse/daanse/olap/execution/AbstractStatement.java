@@ -131,7 +131,7 @@ public abstract class AbstractStatement implements Statement {
         }
         // the handler the profiling scopes chose for the running query only; a statement keeps no scope decision
         // past its query
-        org.eclipse.daanse.olap.api.query.component.Query query = getQuery();
+        Query query = getQuery();
         return query == null ? null : query.getProfileHandler();
     }
 

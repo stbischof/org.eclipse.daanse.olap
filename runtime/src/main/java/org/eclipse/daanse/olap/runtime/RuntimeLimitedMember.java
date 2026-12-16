@@ -11,6 +11,7 @@
  */
 package org.eclipse.daanse.olap.runtime;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -48,7 +49,7 @@ public class RuntimeLimitedMember extends RuntimeMember implements LimitedMember
      * and it shows the stored member it stands in for.
      */
     @Override
-    public org.eclipse.daanse.olap.api.element.Member shows() {
+    public Member shows() {
         return source;
     }
     private final HierarchyAccess access;
@@ -69,7 +70,7 @@ public class RuntimeLimitedMember extends RuntimeMember implements LimitedMember
             public TupleList evaluateInternal(Evaluator evaluator) {
                 List<Member> children = access.getRollupPolicy() == RollupPolicy.HIDDEN ? List.of()
                         : aggregated.get();
-                return new UnaryTupleList(new java.util.ArrayList<>(children));
+                return new UnaryTupleList(new ArrayList<>(children));
             }
 
             @Override

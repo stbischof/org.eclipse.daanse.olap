@@ -13,8 +13,8 @@
 package org.eclipse.daanse.olap.provider.core.probe;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Arrays;
 import java.util.List;
 
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
@@ -60,7 +60,7 @@ class ALevelLooksAMemberUpByItsKeyTest {
 
     private static IdImpl.KeySegment key(String... parts) {
         return new IdImpl.KeySegment(
-                List.<NameSegment>of(java.util.Arrays.stream(parts).map(IdImpl.NameSegmentImpl::new)
+                List.<NameSegment>of(Arrays.stream(parts).map(IdImpl.NameSegmentImpl::new)
                         .toArray(NameSegment[]::new)));
     }
 

@@ -27,6 +27,7 @@ package org.eclipse.daanse.olap.cellformatter;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.eclipse.daanse.olap.api.formatter.CellFormatter;
 
@@ -55,7 +56,7 @@ public interface FormatStringCellFormatter {
     FormatStringCellFormatter EMPTY = (value, formatString) -> "";
 
     /** JVM-global map from Locale to formatter; holds only the few Locales in use. */
-    Map<Locale, FormatStringCellFormatter> LOCALE_FORMATTERS = new java.util.concurrent.ConcurrentHashMap<>();
+    Map<Locale, FormatStringCellFormatter> LOCALE_FORMATTERS = new ConcurrentHashMap<>();
 
     /** The shared {@link LocaleCellFormatter} for a locale. */
     static FormatStringCellFormatter forLocale(Locale locale) {

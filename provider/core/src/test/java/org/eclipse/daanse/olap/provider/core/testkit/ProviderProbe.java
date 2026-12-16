@@ -13,6 +13,7 @@ package org.eclipse.daanse.olap.provider.core.testkit;
 
 import org.eclipse.daanse.olap.runtime.CellReading;
 import java.io.PrintWriter;
+import java.io.Writer;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -165,7 +166,7 @@ public final class ProviderProbe implements AutoCloseable {
 
     /** Flushing as a client asks for it, over a connection with the default role. */
     public CacheControl cacheControl() {
-        return connection().getCacheControl(new PrintWriter(java.io.Writer.nullWriter()));
+        return connection().getCacheControl(new PrintWriter(Writer.nullWriter()));
     }
 
     public Connection connection() {

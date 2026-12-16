@@ -11,6 +11,9 @@
  */
 package org.eclipse.daanse.olap.testkit.world;
 
+import java.util.Arrays;
+import java.util.List;
+
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Member;
 
@@ -54,7 +57,7 @@ public final class MemberAssert extends ElementAssert<MemberAssert, Member> {
 
     /** The names of the children the reader of the member sees, in their order. */
     public MemberAssert hasChildren(String... names) {
-        return checkNames("children", java.util.List.of(names),
+        return checkNames("children", List.of(names),
                 reader.getMemberChildren(element).stream().map(Member::getName).toList());
     }
 
@@ -80,6 +83,6 @@ public final class MemberAssert extends ElementAssert<MemberAssert, Member> {
      * is visible.
      */
     public MemberAssert hasPropertyIn(String name, Object... values) {
-        return checkIn("property " + name, java.util.Arrays.asList(values), element.getPropertyValue(name));
+        return checkIn("property " + name, Arrays.asList(values), element.getPropertyValue(name));
     }
 }

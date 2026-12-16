@@ -22,6 +22,7 @@ import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.MemberExpression;
 import org.eclipse.daanse.olap.api.query.component.ParameterExpression;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
+import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.fun.ResolvedFunCallFinder;
 import org.eclipse.daanse.olap.query.component.MdxVisitorImpl;
@@ -53,7 +54,7 @@ public class MeasureVisitor extends MdxVisitorImpl {
     public Object visitParameterExpression( ParameterExpression parameterExpr ) {
       final Parameter parameter = parameterExpr.getParameter();
       final Type type = parameter.getType();
-      if ( type instanceof org.eclipse.daanse.olap.api.type.MemberType ) {
+      if ( type instanceof MemberType ) {
         final Object value = parameter.getValue();
         if ( value instanceof Member member ) {
           process( member );

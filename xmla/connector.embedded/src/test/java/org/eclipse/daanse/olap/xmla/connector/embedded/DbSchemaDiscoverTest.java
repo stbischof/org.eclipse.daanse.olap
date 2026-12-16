@@ -37,6 +37,7 @@ import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.db.DatabaseColumn;
+import org.eclipse.daanse.olap.api.element.db.DatabaseSchema;
 import org.eclipse.daanse.olap.api.element.db.DatabaseTable;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
 import org.eclipse.daanse.olap.xmla.connector.RequestLanguage;
@@ -55,6 +56,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Answers;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
@@ -83,9 +85,9 @@ class DbSchemaDiscoverTest {
     @Mock
     private Dimension dimension2;
     @Mock
-    private org.eclipse.daanse.olap.api.element.db.DatabaseSchema dbSchema1;
+    private DatabaseSchema dbSchema1;
     @Mock
-    private org.eclipse.daanse.olap.api.element.db.DatabaseSchema dbSchema2;
+    private DatabaseSchema dbSchema2;
     @Mock
     private Hierarchy hierarchy1;
     @Mock
@@ -412,8 +414,8 @@ class DbSchemaDiscoverTest {
      */
     @Test
     void aCatalogWithoutCubesStillAnswersItsTables() {
-        org.eclipse.daanse.olap.api.element.db.DatabaseTable table = org.mockito.Mockito
-                .mock(org.eclipse.daanse.olap.api.element.db.DatabaseTable.class);
+        DatabaseTable table = Mockito
+                .mock(DatabaseTable.class);
         when(table.getName()).thenReturn("SALES_FACT");
         when(dbSchema1.getName()).thenReturn("public");
         when(dbSchema1.getDbTables()).thenAnswer(invocation -> List.of(table));

@@ -18,7 +18,6 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 import static org.eclipse.daanse.olap.api.DataType.STRING;
 
 import org.eclipse.daanse.olap.testkit.function.FunctionContract;
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /** The contract of the MDX function {@code Abs}. */
 public final class AbsContract {

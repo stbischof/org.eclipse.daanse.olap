@@ -27,6 +27,7 @@ import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.function.FunctionResolutionResult;
 import org.eclipse.daanse.olap.api.query.Validator;
 import org.eclipse.daanse.olap.api.query.component.Expression;
+import org.eclipse.daanse.olap.function.core.resolver.ParametersCheckingFunctionDefinitionResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -106,7 +107,7 @@ class SpaceResolverTest {
     @Test
     void shouldExtendParametersCheckingFunctionDefinitionResolver() {
         assertThat(spaceResolver).isInstanceOf(
-                org.eclipse.daanse.olap.function.core.resolver.ParametersCheckingFunctionDefinitionResolver.class);
+                ParametersCheckingFunctionDefinitionResolver.class);
     }
 
     @Test

@@ -11,7 +11,6 @@
  */
 package org.eclipse.daanse.olap.function.def.generate;
 
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract;
 import static org.eclipse.daanse.olap.api.DataType.MEMBER;
 import static org.eclipse.daanse.olap.api.DataType.NUMERIC;

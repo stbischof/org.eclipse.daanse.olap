@@ -19,8 +19,6 @@ import static org.eclipse.daanse.olap.api.DataType.MEMBER;
 import static org.eclipse.daanse.olap.api.DataType.NUMERIC;
 import static org.eclipse.daanse.olap.api.DataType.SET;
 
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
-
 /**
  * The contract of the MDX function {@code ClosingPeriod([<Level>[, <Member>]])} — the last
  * descendant of a member at a level. {@code ClosingPeriodResolved} is an {@code

@@ -23,15 +23,21 @@ import org.eclipse.daanse.olap.api.DataTypeJdbc;
 import org.eclipse.daanse.olap.api.aggregator.Aggregator;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
+import org.eclipse.daanse.olap.api.exception.CellRequestQuantumExceededException;
+import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.result.CellReader;
 import org.eclipse.daanse.olap.api.result.CellValue;
+import org.eclipse.daanse.olap.api.result.ErrorValue;
 import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.api.result.NullValue;
 import org.eclipse.daanse.olap.api.result.ObjectValue;
 import org.eclipse.daanse.olap.common.StandardProperty;
+import org.eclipse.daanse.olap.evaluator.EvaluatorImpl;
 import org.eclipse.daanse.olap.metadata.model.CubeDef;
 import org.eclipse.daanse.olap.metadata.model.DimensionDef;
 import org.eclipse.daanse.olap.metadata.model.DimensionUsageDef;
+import org.eclipse.daanse.olap.metadata.model.MeasureDef;
+import org.eclipse.daanse.olap.metadata.model.MeasureGroupDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureUsageDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.metadata.model.VirtualCubeDef;
@@ -189,7 +195,7 @@ public class SourceCellReader implements CellReader {
             hitCount++;
         }
         return value == EMPTY ? NullValue.INSTANCE
-                : value instanceof Throwable error ? new org.eclipse.daanse.olap.api.result.ErrorValue(error)
+                : value instanceof Throwable error ? new ErrorValue(error)
                 : new ObjectValue(value);
     }
 
@@ -198,7 +204,7 @@ public class SourceCellReader implements CellReader {
      * holds a member this reader cannot name to its source, such as a member a role limits.
      */
     private static List<List<List<RuntimeMember>>> aggregationLists(Evaluator evaluator, boolean takesLimited) {
-        if (!(evaluator instanceof org.eclipse.daanse.olap.evaluator.EvaluatorImpl impl)
+        if (!(evaluator instanceof EvaluatorImpl impl)
                 || impl.getAggregationLists() == null || impl.getAggregationLists().isEmpty()) {
             return null;
         }
@@ -241,7 +247,7 @@ public class SourceCellReader implements CellReader {
             if (!member.isCalculated() || member.isMeasure()) {
                 continue;
             }
-            if (depth > 8 || !(member.getExpression() instanceof org.eclipse.daanse.olap.api.query.component.ResolvedFunCall call)
+            if (depth > 8 || !(member.getExpression() instanceof ResolvedFunCall call)
                     || !"Aggregate".equalsIgnoreCase(call.getFunDef().getFunctionMetaData().operationAtom().name())
                     || call.getArgCount() < 1) {
                 return null;
@@ -286,7 +292,7 @@ public class SourceCellReader implements CellReader {
             hitCount++;
         }
         return value == EMPTY ? NullValue.INSTANCE
-                : value instanceof Throwable error ? new org.eclipse.daanse.olap.api.result.ErrorValue(error)
+                : value instanceof Throwable error ? new ErrorValue(error)
                 : new ObjectValue(value);
     }
 
@@ -304,7 +310,7 @@ public class SourceCellReader implements CellReader {
     private void quantum() {
         if (batchSize > 0 && (pending.size() + pendingAggregates.size()) % batchSize == 0) {
             dirty = true;
-            throw org.eclipse.daanse.olap.api.exception.CellRequestQuantumExceededException.INSTANCE;
+            throw CellRequestQuantumExceededException.INSTANCE;
         }
     }
 
@@ -654,12 +660,12 @@ public class SourceCellReader implements CellReader {
 
     /** Where the cells of a measure come from: its own cube, or the cube a virtual cube takes it from. */
     private record Origin(PhysicalCubeDef cube, String measure, boolean ignoreUnrelatedDimensions,
-            org.eclipse.daanse.olap.metadata.model.MeasureGroupDef group) {
+            MeasureGroupDef group) {
     }
 
     /** The group of the cube that holds this measure, for a measure a virtual cube takes over. */
-    private static org.eclipse.daanse.olap.metadata.model.MeasureGroupDef groupOf(PhysicalCubeDef cube,
-            org.eclipse.daanse.olap.metadata.model.MeasureDef measure) {
+    private static MeasureGroupDef groupOf(PhysicalCubeDef cube,
+            MeasureDef measure) {
         return cube.measureGroups().stream().filter(g -> g.measures().contains(measure)).findFirst().orElse(null);
     }
 
@@ -712,7 +718,7 @@ public class SourceCellReader implements CellReader {
 
     /** What one fetch may cover: the facts of one measure group of one cube. */
     private record FetchFrom(PhysicalCubeDef cube,
-            org.eclipse.daanse.olap.metadata.model.MeasureGroupDef group) {
+            MeasureGroupDef group) {
     }
 
     private void fetch(List<CellKey> block) {
@@ -829,8 +835,8 @@ public class SourceCellReader implements CellReader {
      * be different objects for the same member; by identity a measure of the other base cube would lose its
      * value at a default member without All named on an axis.
      */
-    private static boolean atDefault(org.eclipse.daanse.olap.api.element.Member member) {
-        org.eclipse.daanse.olap.api.element.Member fallback = member.getHierarchy().getDefaultMember();
+    private static boolean atDefault(Member member) {
+        Member fallback = member.getHierarchy().getDefaultMember();
         return member == fallback || fallback != null && member.getUniqueName().equals(fallback.getUniqueName());
     }
 

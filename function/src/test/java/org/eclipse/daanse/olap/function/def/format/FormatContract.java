@@ -19,8 +19,6 @@ import static org.eclipse.daanse.olap.api.DataType.NUMERIC;
 import static org.eclipse.daanse.olap.api.DataType.SET;
 import static org.eclipse.daanse.olap.api.DataType.STRING;
 
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
-
 /**
  * The contract of the MDX function {@code Format}. Three overloads share the atom, all
  * {@code (Value, Format)} pairs distinguished only by the Value category — Member, Numeric or

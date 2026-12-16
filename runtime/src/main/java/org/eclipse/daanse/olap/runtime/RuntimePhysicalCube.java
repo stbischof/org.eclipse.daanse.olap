@@ -11,7 +11,10 @@
  */
 package org.eclipse.daanse.olap.runtime;
 
+import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.PhysicalCube;
+import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 
 /**
  * A cube whose measures are its own. Functions branch on this: what reads a measure outside the
@@ -35,7 +38,7 @@ public class RuntimePhysicalCube extends RuntimeCube implements PhysicalCube {
      * and repeats in every row of it, which is why the description has to ask for it.
      */
     @Override
-    public boolean unrelatedDimensionsStayFor(org.eclipse.daanse.olap.api.element.Measure measure) {
+    public boolean unrelatedDimensionsStayFor(Measure measure) {
         return measure instanceof RuntimeMeasure own && own.groupDef() != null
                 && own.groupDef().ignoreUnrelatedDimensions();
     }
@@ -47,13 +50,13 @@ public class RuntimePhysicalCube extends RuntimeCube implements PhysicalCube {
      * half only the cube itself is the same.
      */
     @Override
-    public boolean standsForTheSameFactsAs(org.eclipse.daanse.olap.api.element.Cube other) {
+    public boolean standsForTheSameFactsAs(Cube other) {
         if (this == other) {
             return true;
         }
         return other instanceof RuntimePhysicalCube physical
-                && binding() instanceof org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef mine
-                && physical.binding() instanceof org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef theirs
+                && binding() instanceof PhysicalCubeDef mine
+                && physical.binding() instanceof PhysicalCubeDef theirs
                 && mine.facts().isPresent() && theirs.facts().isPresent()
                 && mine.facts().get().source().equals(theirs.facts().get().source());
     }

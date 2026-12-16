@@ -23,10 +23,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.util.ArrayList;
-import java.util.BitSet;
-import java.util.List;
-import java.util.TreeSet;
+import java.util.*;
 
 import org.eclipse.daanse.olap.key.BitKey;
 import org.eclipse.daanse.olap.spi.SegmentBody;
@@ -86,7 +83,7 @@ public abstract class SegmentCacheContract {
         List<Pair<TreeSet<Comparable>, Boolean>> axes = new ArrayList<>();
         axes.add(Pair.of(new TreeSet<>(axis), Boolean.FALSE));
         @SuppressWarnings({ "unchecked", "rawtypes" })
-        List<Pair<java.util.SortedSet<Comparable>, Boolean>> cast = (List) axes;
+        List<Pair<SortedSet<Comparable>, Boolean>> cast = (List) axes;
         return new DenseIntSegmentBody(new BitSet(), values, cast);
     }
 
@@ -191,7 +188,7 @@ public abstract class SegmentCacheContract {
         int perThread = 25;
         SegmentCache cache = cache();
         List<Thread> workers = new ArrayList<>();
-        List<Throwable> failures = java.util.Collections.synchronizedList(new ArrayList<>());
+        List<Throwable> failures = Collections.synchronizedList(new ArrayList<>());
         for (int t = 0; t < threads; t++) {
             final int id = t;
             Thread worker = new Thread(() -> {
@@ -308,7 +305,7 @@ public abstract class SegmentCacheContract {
         assertTrue(cache().put(factA, body()));
         assertTrue(cache().put(factB, body()));
 
-        java.util.Set<SegmentCache.StarKey> stars = cache().knownStars();
+        Set<SegmentCache.StarKey> stars = cache().knownStars();
         assertTrue(stars.contains(SegmentCache.StarKey.of(factA)),
             "knownStars must list FACT_A's star");
         assertTrue(stars.contains(SegmentCache.StarKey.of(factB)),

@@ -12,6 +12,7 @@
 package org.eclipse.daanse.olap.testkit.function;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -137,7 +138,7 @@ public final class EdgeCaseBattery {
 
     private static DataType[] repeat(DataType category, int count) {
         DataType[] values = new DataType[Math.max(0, count)];
-        java.util.Arrays.fill(values, category);
+        Arrays.fill(values, category);
         return values;
     }
 }

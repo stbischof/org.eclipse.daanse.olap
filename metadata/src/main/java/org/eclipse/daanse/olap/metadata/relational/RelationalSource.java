@@ -13,6 +13,7 @@
 package org.eclipse.daanse.olap.metadata.relational;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -71,7 +72,7 @@ public sealed interface RelationalSource
         public Table withAlias(String newAlias) {
             // the where clause keeps the alias it was written with: rewriting SQL text is for the reader that knows
             // the dialect's quoting; the model only says which rows
-            return java.util.Objects.equals(newAlias, givenAlias) ? this : new Table(newAlias, table, where, hints);
+            return Objects.equals(newAlias, givenAlias) ? this : new Table(newAlias, table, where, hints);
         }
     }
 
@@ -130,7 +131,7 @@ public sealed interface RelationalSource
 
         @Override
         public SqlSelect withAlias(String newAlias) {
-            return java.util.Objects.equals(newAlias, givenAlias) ? this : new SqlSelect(newAlias, sql);
+            return Objects.equals(newAlias, givenAlias) ? this : new SqlSelect(newAlias, sql);
         }
     }
 
@@ -149,7 +150,7 @@ public sealed interface RelationalSource
 
         @Override
         public Inline withAlias(String newAlias) {
-            return java.util.Objects.equals(newAlias, givenAlias) ? this : new Inline(newAlias, table);
+            return Objects.equals(newAlias, givenAlias) ? this : new Inline(newAlias, table);
         }
     }
 }

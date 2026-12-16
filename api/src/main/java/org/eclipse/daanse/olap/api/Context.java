@@ -13,7 +13,9 @@
 */
 package org.eclipse.daanse.olap.api;
 
+import java.time.Clock;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.Semaphore;
 
@@ -21,8 +23,8 @@ import org.eclipse.daanse.dmv.parser.api.DmvParserProvider;
 import org.eclipse.daanse.mdx.parser.api.MdxParserProvider;
 import org.eclipse.daanse.olap.api.aggregator.CustomAggregatorFactory;
 import org.eclipse.daanse.olap.api.cache.CatalogCache;
-import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompilerFactory;
+import org.eclipse.daanse.olap.api.calc.profile.ProfilingControl;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.connection.ConnectionProps;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
@@ -105,7 +107,7 @@ public interface Context<C extends Connection> {
      * @param language the language a client asks in
      * @return the description a client reads in that language
      */
-    default Optional<String> getDescription(java.util.Locale language) {
+    default Optional<String> getDescription(Locale language) {
         return getDescription();
     }
 
@@ -133,7 +135,7 @@ public interface Context<C extends Connection> {
     void removeStatement(Statement internalStatement);
 
     /** Profiling of this context's statements from the inside: scopes per connection, the sink, the decision. */
-    org.eclipse.daanse.olap.api.calc.profile.ProfilingControl getProfilingControl();
+    ProfilingControl getProfilingControl();
 
     EventBus getMonitor();
 
@@ -189,7 +191,7 @@ public interface Context<C extends Connection> {
      * The clock a query's start is read off: Now(), Date(), Time() and Timer() answer from it, so a test
      * can stand it still. The machine's clock in its own zone unless a context names another.
      */
-    default java.time.Clock clock() {
-        return java.time.Clock.systemDefaultZone();
+    default Clock clock() {
+        return Clock.systemDefaultZone();
     }
 }

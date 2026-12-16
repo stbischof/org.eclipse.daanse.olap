@@ -12,10 +12,13 @@
  */
 package org.eclipse.daanse.olap.testkit.world;
 
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * A query of a world with the question it answers: a short form, a long form and the MDX, each its own parameter, each
@@ -77,10 +80,10 @@ public record Ask(Optional<String> shortQuestion, Optional<String> longQuestion,
     /** The language of a question that names none. */
     private static final String ENGLISH = "en";
 
-    private static final java.util.regex.Pattern LANGUAGE_CODE = java.util.regex.Pattern.compile("[a-z]{2,3}");
+    private static final Pattern LANGUAGE_CODE = Pattern.compile("[a-z]{2,3}");
 
     /** The cube a {@code FROM} reads, a subselect's too; {@code ]]} stands for a bracket in the name. */
-    private static final java.util.regex.Pattern FROM_CUBE = java.util.regex.Pattern
+    private static final Pattern FROM_CUBE = Pattern
             .compile("(?i)FROM\\s*\\[(?:[^\\]]|\\]\\])*\\]");
 
     private static final List<String> QUERY_WORDS = List.of("crossjoin", "tuple", "tuples", "slicer", "member",
@@ -317,7 +320,7 @@ public record Ask(Optional<String> shortQuestion, Optional<String> longQuestion,
      * quotes do not count.
      */
     public static int nesting(String mdx) {
-        java.util.ArrayDeque<Boolean> open = new java.util.ArrayDeque<>();
+        ArrayDeque<Boolean> open = new ArrayDeque<>();
         int calls = 0;
         int deepest = 0;
         StringBuilder word = new StringBuilder();
@@ -385,8 +388,8 @@ public record Ask(Optional<String> shortQuestion, Optional<String> longQuestion,
         return flat;
     }
 
-    private static final java.util.regex.Pattern COUNTED = java.util.regex.Pattern
-            .compile("\\b(TopCount|BottomCount|Head|Tail)\\s*\\(", java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final Pattern COUNTED = Pattern
+            .compile("\\b(TopCount|BottomCount|Head|Tail)\\s*\\(", Pattern.CASE_INSENSITIVE);
     private static final List<String> NUMBER_WORDS = List.of("", "one", "two", "three", "four", "five", "six", "seven",
             "eight", "nine", "ten", "eleven", "twelve");
     private static final List<String> ZAHLWORTE = List.of("", "ein", "zwei", "drei", "vier", "fünf", "sechs",
@@ -398,15 +401,15 @@ public record Ask(Optional<String> shortQuestion, Optional<String> longQuestion,
      */
     private static String countsNamed(String longQuestion, String mdx) {
         String text = longQuestion.toLowerCase(Locale.ROOT);
-        java.util.regex.Matcher call = COUNTED.matcher(mdx);
+        Matcher call = COUNTED.matcher(mdx);
         while (call.find()) {
             String count = secondArgument(mdx, call.end()).strip();
             if (!count.matches("\\d+") || Integer.parseInt(count) <= 1) {
                 continue;
             }
             int n = Integer.parseInt(count);
-            boolean named = java.util.regex.Pattern.compile("(?<!\\d)" + n + "(?!\\d)").matcher(text).find()
-                    || n < NUMBER_WORDS.size() && (java.util.regex.Pattern.compile("\\b" + NUMBER_WORDS.get(n) + "\\b")
+            boolean named = Pattern.compile("(?<!\\d)" + n + "(?!\\d)").matcher(text).find()
+                    || n < NUMBER_WORDS.size() && (Pattern.compile("\\b" + NUMBER_WORDS.get(n) + "\\b")
                             .matcher(text).find() || text.contains(ZAHLWORTE.get(n)));
             if (!named) {
                 throw new IllegalArgumentException("the long question names the count " + n + " of "

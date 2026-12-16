@@ -17,7 +17,6 @@ import static org.eclipse.daanse.olap.testkit.world.EventAssert.assertThatEvents
 import static org.eclipse.daanse.olap.testkit.world.EventAssert.assertThatEventsOf;
 
 import org.eclipse.daanse.olap.api.execution.Execution;
-import org.eclipse.daanse.olap.api.monitor.event.ConnectionEndEvent;
 import org.eclipse.daanse.olap.api.monitor.event.ConnectionStartEvent;
 import org.eclipse.daanse.olap.api.monitor.event.ExecutionEndEvent;
 import org.eclipse.daanse.olap.api.monitor.event.ExecutionPhaseEvent;

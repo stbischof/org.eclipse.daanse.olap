@@ -49,7 +49,6 @@ import org.eclipse.daanse.olap.api.result.Cell;
 import org.eclipse.daanse.olap.api.result.CellSet;
 import org.eclipse.daanse.olap.api.result.CellSetAxis;
 import org.eclipse.daanse.olap.api.result.Position;
-import org.eclipse.daanse.olap.cellformatter.CoordinateIterator;
 
 
 /**
@@ -458,7 +457,7 @@ public class RectangularTextCellFormatter {
         final int[] pageCoords,
         final CellSet cellSet)
     {
-        return new Iterable<Cell>() {
+        return new Iterable<>() {
             public Iterator<Cell> iterator() {
                 int[] axisDimensions =
                     new int[cellSet.getAxes().size() - pageCoords.length];
@@ -469,7 +468,7 @@ public class RectangularTextCellFormatter {
                 }
                 final CoordinateIterator coordIter =
                     new CoordinateIterator(axisDimensions, true);
-                return new Iterator<Cell>() {
+                return new Iterator<>() {
                     public boolean hasNext() {
                         return coordIter.hasNext();
                     }
@@ -477,7 +476,7 @@ public class RectangularTextCellFormatter {
                     public Cell next() {
                         final int[] ints = coordIter.next();
                         final AbstractList<Integer> intList =
-                            new AbstractList<Integer>() {
+                            new AbstractList<>() {
                                 public Integer get(int index) {
                                     return index < ints.length
                                         ? ints[index]
@@ -527,7 +526,7 @@ public class RectangularTextCellFormatter {
          * @param ordinalCount Number of hierarchies on this axis
          */
         AxisInfo(int ordinalCount) {
-            ordinalInfos = new ArrayList<RectangularTextCellFormatter.AxisOrdinalInfo>(ordinalCount);
+            ordinalInfos = new ArrayList<>(ordinalCount);
             for (int i = 0; i < ordinalCount; i++) {
                 ordinalInfos.add(new RectangularTextCellFormatter.AxisOrdinalInfo());
             }
@@ -553,7 +552,7 @@ public class RectangularTextCellFormatter {
      */
     private class Matrix {
         private final Map<List<Integer>, RectangularTextCellFormatter.MatrixCell> map =
-            new HashMap<List<Integer>, RectangularTextCellFormatter.MatrixCell>();
+            new HashMap<>();
         private final int width;
         private final int height;
 

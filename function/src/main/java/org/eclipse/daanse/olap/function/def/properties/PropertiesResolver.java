@@ -136,7 +136,7 @@ public class PropertiesResolver  implements FunctionResolver {
             return PropertiesFunDef.functionAtom;
         }
 
-        private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+        private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
             FunctionMetaDataR.of(PropertiesFunDef.functionAtom, "Returns the value of a member property.",
                 DataType.VALUE,
                 param(DataType.MEMBER).describedAs("Member"),

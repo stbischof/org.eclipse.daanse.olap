@@ -24,6 +24,8 @@ import java.util.stream.Stream;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.BooleanType;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -41,13 +43,13 @@ class IsDateCalcTest {
     private Calc<Object> inputCalc;
     private Evaluator evaluator;
 
-    @org.junit.jupiter.api.BeforeAll
+    @BeforeAll
     static void pinLocale() {
         defaultLocale = Locale.getDefault();
         Locale.setDefault(Locale.US);
     }
 
-    @org.junit.jupiter.api.AfterAll
+    @AfterAll
     static void restoreLocale() {
         Locale.setDefault(defaultLocale);
     }

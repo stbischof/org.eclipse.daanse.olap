@@ -45,7 +45,7 @@ public final class EmitContext {
     private final CsdlRequest request;
     private final CatalogReader reader;
     private final TSchema schema;
-    private final Set<String> properties = new HashSet<String>();
+    private final Set<String> properties = new HashSet<>();
 
     public EmitContext(CsdlNames names, TypeMapper types, CsdlRequest request, CatalogReader reader, TSchema schema) {
         super();
@@ -141,7 +141,7 @@ public final class EmitContext {
     }
 
     public List<Locale> union(List<Locale> configuredLocales, Locale discoveredLocales) {
-        List<Locale> unions = new ArrayList<Locale>(configuredLocales);
+        List<Locale> unions = new ArrayList<>(configuredLocales);
         if (discoveredLocales != null) {
             unions.add(discoveredLocales);
         }

@@ -73,7 +73,7 @@ public final class FakeExecutionChain {
         this.config = configProxy();
         this.context = Refusing.proxy(Context.class, "the fake context", Map.of(
                 "getConfig", args -> config,
-                "getConfigValue", args -> this.settings.getOrDefault((String) args[0], args[1]),
+                "getConfigValue", args -> this.settings.getOrDefault(args[0], args[1]),
                 "getName", args -> "fake context"));
         this.connection = Refusing.proxy(Connection.class, "the fake connection", Map.of(
                 "getContext", args -> context,

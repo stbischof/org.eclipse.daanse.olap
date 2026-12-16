@@ -43,7 +43,7 @@ public class BasicContextGroup implements ContextGroup {
 
 
 
-	private List<Context<?>> contexts = new CopyOnWriteArrayList<Context<?>>();
+	private List<Context<?>> contexts = new CopyOnWriteArrayList<>();
 	private List<Context<?>> contextsValid = List.of();
 	private List<Context<?>> contextsFailing = List.of();
 

@@ -20,6 +20,7 @@ import java.lang.reflect.Modifier;
 import java.time.Clock;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -73,7 +74,7 @@ class AFreshWorldCarriesEveryOptionTest {
         if (value == null || Boolean.FALSE.equals(value)) {
             return false;
         }
-        if (value instanceof java.util.Collection<?> c) {
+        if (value instanceof Collection<?> c) {
             return !c.isEmpty();
         }
         if (value instanceof Map<?, ?> m) {
@@ -83,7 +84,7 @@ class AFreshWorldCarriesEveryOptionTest {
     }
 
     private static boolean sameContent(Object here, Object there) {
-        if (here instanceof java.util.Collection<?> a && there instanceof java.util.Collection<?> b) {
+        if (here instanceof Collection<?> a && there instanceof Collection<?> b) {
             return a.size() == b.size() && a.containsAll(b);
         }
         if (here instanceof Map<?, ?> a && there instanceof Map<?, ?> b) {

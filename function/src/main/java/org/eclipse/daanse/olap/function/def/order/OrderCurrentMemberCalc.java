@@ -19,6 +19,7 @@ import java.util.ListIterator;
 import java.util.Map;
 
 import org.eclipse.daanse.olap.api.calc.Calc;
+import org.eclipse.daanse.olap.api.calc.ConstantCalc;
 import org.eclipse.daanse.olap.api.calc.MemberCalc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIterable;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIteratorCalc;
@@ -184,7 +185,7 @@ public class OrderCurrentMemberCalc  extends AbstractNestedTupleListCalc impleme
         if ( ProfilingCalc.unwrap(expCalc) instanceof MemberOrderKeyCalc calc) {
           Calc<?>[] calcs = calc.getChildCalcs();
           MemberCalc memberCalc = (MemberCalc) calcs[0];
-          if ( memberCalc instanceof org.eclipse.daanse.olap.api.calc.ConstantCalc || !listHierarchies.contains( memberCalc.getType()
+          if ( memberCalc instanceof ConstantCalc || !listHierarchies.contains( memberCalc.getType()
               .getHierarchy() ) ) {
             iter.remove();
           }

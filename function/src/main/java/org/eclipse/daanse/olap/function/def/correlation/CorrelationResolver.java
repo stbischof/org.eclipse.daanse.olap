@@ -25,8 +25,6 @@ import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 import org.eclipse.daanse.olap.function.core.resolver.AbstractFunctionDefinitionMultiResolver;
 import org.osgi.service.component.annotations.Component;
 
-import static org.eclipse.daanse.olap.function.core.FunctionParameterR.canonicalNameOf;
-
 @Component(service = FunctionResolver.class)
 public class CorrelationResolver extends AbstractFunctionDefinitionMultiResolver {
     private static FunctionOperationAtom atom = new FunctionOperationAtom("Correlation");

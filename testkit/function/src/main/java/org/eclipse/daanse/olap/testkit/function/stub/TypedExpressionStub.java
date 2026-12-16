@@ -12,6 +12,8 @@
 package org.eclipse.daanse.olap.testkit.function.stub;
 
 import java.io.PrintWriter;
+import java.util.Arrays;
+import java.util.Objects;
 
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.calc.Calc;
@@ -53,7 +55,7 @@ public final class TypedExpressionStub extends AbstractExpression {
     private final String label;
 
     private TypedExpressionStub(Type type, String label) {
-        this.type = java.util.Objects.requireNonNull(type, "type");
+        this.type = Objects.requireNonNull(type, "type");
         this.label = label;
     }
 
@@ -147,7 +149,7 @@ public final class TypedExpressionStub extends AbstractExpression {
 
     private static TupleType tupleTypeOf(int arity) {
         Type[] elements = new Type[arity];
-        java.util.Arrays.fill(elements, MemberType.Unknown);
+        Arrays.fill(elements, MemberType.Unknown);
         return new TupleType(elements);
     }
 

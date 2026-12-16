@@ -56,6 +56,7 @@ import org.eclipse.daanse.olap.api.evaluator.NativeEvaluator;
 import org.eclipse.daanse.olap.api.function.FunctionDefinition;
 import org.eclipse.daanse.olap.api.query.NameSegment;
 import org.eclipse.daanse.olap.api.query.component.Expression;
+import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
 
 /**
  * DelegatingCatalogReader implements {@link CatalogReader} by
@@ -383,7 +384,7 @@ public abstract class DelegatingCatalogReader implements CatalogReader {
     }
 
     @Override
-    public org.eclipse.daanse.olap.knowledge.CatalogKnowledge getKnowledge() {
+    public CatalogKnowledge getKnowledge() {
         return schemaReader.getKnowledge();
     }
 }

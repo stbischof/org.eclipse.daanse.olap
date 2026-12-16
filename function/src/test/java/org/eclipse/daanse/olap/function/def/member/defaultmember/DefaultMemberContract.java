@@ -21,7 +21,6 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 import static org.eclipse.daanse.olap.api.DataType.STRING;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
  * The contract of the MDX property {@code DefaultMember}: {@code <Hierarchy>.DefaultMember}.

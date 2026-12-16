@@ -22,7 +22,12 @@ import org.eclipse.daanse.olap.metadata.model.ExplicitHierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.HierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.LevelDef;
 import org.eclipse.daanse.olap.metadata.model.LocalizedText;
+import org.eclipse.daanse.olap.metadata.model.MembersWithData;
 import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
+import org.eclipse.daanse.olap.metadata.relational.ColumnDef;
+import org.eclipse.daanse.olap.metadata.relational.HierarchyRows;
+import org.eclipse.daanse.olap.metadata.relational.ParentChildColumns;
+import org.eclipse.daanse.olap.metadata.relational.RelationalSource;
 
 /** Builds a hierarchy. It has an All member named "All &lt;name&gt;" unless told otherwise. */
 public final class HierarchyBuilder extends ElementBuilder<HierarchyBuilder> {
@@ -80,7 +85,7 @@ public final class HierarchyBuilder extends ElementBuilder<HierarchyBuilder> {
         return this;
     }
 
-    private org.eclipse.daanse.olap.metadata.model.MembersWithData membersWithData;
+    private MembersWithData membersWithData;
     private String dataMemberCaption;
 
     /**
@@ -88,7 +93,7 @@ public final class HierarchyBuilder extends ElementBuilder<HierarchyBuilder> {
      * named by the pattern over the parent's name, {@code "%s (own)"}; {@code null} keeps the parent's name.
      */
     public HierarchyBuilder membersWithDataVisible(String caption) {
-        this.membersWithData = org.eclipse.daanse.olap.metadata.model.MembersWithData.NON_LEAF_DATA_VISIBLE;
+        this.membersWithData = MembersWithData.NON_LEAF_DATA_VISIBLE;
         this.dataMemberCaption = caption;
         return this;
     }
@@ -116,24 +121,24 @@ public final class HierarchyBuilder extends ElementBuilder<HierarchyBuilder> {
         return this;
     }
 
-    private org.eclipse.daanse.olap.metadata.relational.HierarchyRows rows;
-    private org.eclipse.daanse.olap.metadata.relational.ParentChildColumns parentChildColumns;
+    private HierarchyRows rows;
+    private ParentChildColumns parentChildColumns;
 
     /**
      * Where the members lie in tables: the source and the column a fact's foreign key points at.
      */
-    public HierarchyBuilder rows(org.eclipse.daanse.olap.metadata.relational.RelationalSource source, org.eclipse.daanse.olap.metadata.relational.ColumnDef primaryKey) {
-        this.rows = new org.eclipse.daanse.olap.metadata.relational.HierarchyRows(source, primaryKey, null);
+    public HierarchyBuilder rows(RelationalSource source, ColumnDef primaryKey) {
+        this.rows = new HierarchyRows(source, primaryKey, null);
         return this;
     }
 
-    public HierarchyBuilder rows(org.eclipse.daanse.olap.metadata.relational.HierarchyRows rows) {
+    public HierarchyBuilder rows(HierarchyRows rows) {
         this.rows = rows;
         return this;
     }
 
     /** How a parent-child hierarchy's rows point at their parents. */
-    public HierarchyBuilder parentColumns(org.eclipse.daanse.olap.metadata.relational.ParentChildColumns columns) {
+    public HierarchyBuilder parentColumns(ParentChildColumns columns) {
         this.parentChildColumns = columns;
         return this;
     }

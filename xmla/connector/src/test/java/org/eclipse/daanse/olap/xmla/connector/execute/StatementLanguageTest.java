@@ -27,6 +27,7 @@ import java.sql.SQLException;
 import java.sql.SQLSyntaxErrorException;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -107,7 +108,7 @@ class StatementLanguageTest {
         more.add(false);
         when(resultSet.next()).thenReturn(more.get(0), more.subList(1, more.size()).toArray(Boolean[]::new));
         if (values.length > 0) {
-            when(resultSet.getObject(1)).thenReturn(values[0], (Object[]) java.util.Arrays.copyOfRange(values, 1,
+            when(resultSet.getObject(1)).thenReturn(values[0], (Object[]) Arrays.copyOfRange(values, 1,
                     values.length));
         }
         return resultSet;

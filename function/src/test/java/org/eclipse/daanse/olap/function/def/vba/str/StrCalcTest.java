@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Date;
 import java.util.stream.Stream;
 
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
@@ -197,7 +198,7 @@ class StrCalcTest {
     @Test
     @DisplayName("Should throw exception for date input")
     void shouldThrowExceptionForDateInput() {
-        when(calc.evaluate(evaluator)).thenReturn(new java.util.Date());
+        when(calc.evaluate(evaluator)).thenReturn(new Date());
 
         assertThatThrownBy(() -> strCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
                 .hasMessageContaining("Invalid parameter").hasMessageContaining("Str function must be of type number");

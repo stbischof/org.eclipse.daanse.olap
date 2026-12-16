@@ -26,6 +26,9 @@ import org.eclipse.daanse.olap.api.access.AccessHierarchy;
 import org.eclipse.daanse.olap.api.access.AccessMember;
 import org.eclipse.daanse.olap.api.access.Role;
 import org.eclipse.daanse.olap.api.access.RollupPolicy;
+import org.eclipse.daanse.olap.api.access.db.AccessDatabaseColumn;
+import org.eclipse.daanse.olap.api.access.db.AccessDatabaseSchema;
+import org.eclipse.daanse.olap.api.access.db.AccessDatabaseTable;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Catalog;
 import org.eclipse.daanse.olap.api.element.Cube;
@@ -34,6 +37,7 @@ import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.OlapElement;
+import org.eclipse.daanse.olap.api.element.db.DatabaseSchema;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.metadata.model.Grants;
 import org.eclipse.daanse.olap.metadata.model.RoleDef;
@@ -174,7 +178,7 @@ public final class RoleBinder {
      * grants only.
      */
     private void databaseGrants(RoleImpl role, RoleDef roleDef) {
-        List<? extends org.eclipse.daanse.olap.api.element.db.DatabaseSchema> schemas = catalog.getDatabaseSchemas();
+        List<? extends DatabaseSchema> schemas = catalog.getDatabaseSchemas();
         if (roleDef.databaseGrants().isEmpty() || schemas == null || schemas.isEmpty()) {
             return;
         }
@@ -182,19 +186,19 @@ public final class RoleBinder {
             String schemaName = schemaGrant.schema().name();
             var schema = schemas.stream().filter(s -> sameName(s.getName(), schemaName)).findFirst()
                     .orElseThrow(() -> Util.newError("Unknown databaseSchema '" + schemaName + "'"));
-            role.grant(schema, org.eclipse.daanse.olap.api.access.db.AccessDatabaseSchema
+            role.grant(schema, AccessDatabaseSchema
                     .valueOf(schemaGrant.access().name()));
             for (Grants.TableGrant tableGrant : schemaGrant.tables()) {
                 String tableName = tableGrant.table().name();
                 var table = schema.getDbTables().stream().filter(t -> sameName(t.getName(), tableName)).findFirst()
                         .orElseThrow(() -> Util.newError("Unknown table '" + tableName + "'"));
-                role.grant(table, org.eclipse.daanse.olap.api.access.db.AccessDatabaseTable
+                role.grant(table, AccessDatabaseTable
                         .valueOf(tableGrant.access().name()));
                 for (Grants.ColumnGrant columnGrant : tableGrant.columns()) {
                     String columnName = columnGrant.column().name();
                     var column = table.getDbColumns().stream().filter(c -> sameName(c.getName(), columnName))
                             .findFirst().orElseThrow(() -> Util.newError("Unknown column '" + columnName + "'"));
-                    role.grant(column, org.eclipse.daanse.olap.api.access.db.AccessDatabaseColumn
+                    role.grant(column, AccessDatabaseColumn
                             .valueOf(columnGrant.access().name()));
                 }
             }

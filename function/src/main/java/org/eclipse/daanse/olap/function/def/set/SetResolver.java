@@ -72,7 +72,7 @@ public class SetResolver  extends NoExpressionRequiredFunctionResolver {
         return SetFunDef.functionAtom;
     }
 
-    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+    private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
         FunctionMetaDataR.of(SetFunDef.functionAtom, SetFunDef.DESCRIPTION, DataType.SET,
             param(DataType.VALUE, "Member_or_Set").asOptional().repeatable(1).describedAs("Member_or_Set")).withTextKey("Brace.Operator")
         .caption("Brace operator"));

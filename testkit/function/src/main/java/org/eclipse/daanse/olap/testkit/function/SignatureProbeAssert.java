@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
 import org.eclipse.daanse.olap.api.DataType;
@@ -118,13 +119,13 @@ public final class SignatureProbeAssert {
 
     // ---- internals ---------------------------------------------------------
 
-    private void forEachProbe(java.util.function.Consumer<Expression[]> action) {
+    private void forEachProbe(Consumer<Expression[]> action) {
         for (int arity = minArity; arity <= maxArity; arity++) {
             forEachTuple(new DataType[arity], 0, action);
         }
     }
 
-    private void forEachTuple(DataType[] tuple, int position, java.util.function.Consumer<Expression[]> action) {
+    private void forEachTuple(DataType[] tuple, int position, Consumer<Expression[]> action) {
         if (position == tuple.length) {
             action.accept(TypedExpressionStub.ofCategories(tuple.clone()));
             return;

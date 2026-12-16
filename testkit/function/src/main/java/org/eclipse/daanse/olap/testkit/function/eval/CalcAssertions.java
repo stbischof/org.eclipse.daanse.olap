@@ -14,7 +14,10 @@ package org.eclipse.daanse.olap.testkit.function.eval;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.eclipse.daanse.olap.api.calc.Calc;
@@ -26,6 +29,8 @@ import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
+import org.eclipse.daanse.olap.api.execution.ExecutionContext;
+import org.eclipse.daanse.olap.api.execution.ExecutionMetadata;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -247,16 +252,16 @@ public final class CalcAssertions {
          * A throwaway scope with no timeout puts the assertion back on the promise it is
          * about.
          */
-        private static <T> T inExecutionScope(java.util.function.Supplier<T> body) {
-            if (org.eclipse.daanse.olap.api.execution.ExecutionContext.currentOrNull() != null) {
+        private static <T> T inExecutionScope(Supplier<T> body) {
+            if (ExecutionContext.currentOrNull() != null) {
                 return body.get();
             }
-            org.eclipse.daanse.olap.api.execution.ExecutionContext scope =
-                    org.eclipse.daanse.olap.api.execution.ExecutionContext.root(
-                            java.util.Optional.empty(),
-                            org.eclipse.daanse.olap.api.execution.ExecutionMetadata.empty());
-            java.util.concurrent.atomic.AtomicReference<T> result = new java.util.concurrent.atomic.AtomicReference<>();
-            org.eclipse.daanse.olap.api.execution.ExecutionContext.where(scope,
+            ExecutionContext scope =
+                    ExecutionContext.root(
+                            Optional.empty(),
+                            ExecutionMetadata.empty());
+            AtomicReference<T> result = new AtomicReference<>();
+            ExecutionContext.where(scope,
                     () -> result.set(body.get()));
             return result.get();
         }

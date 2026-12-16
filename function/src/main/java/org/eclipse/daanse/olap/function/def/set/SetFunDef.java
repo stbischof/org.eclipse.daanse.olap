@@ -25,6 +25,7 @@ import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.MemberCalc;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.calc.TupleCalc;
+import org.eclipse.daanse.olap.api.calc.compiler.CompileRequest;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIteratorCalc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
@@ -128,7 +129,7 @@ public class SetFunDef extends AbstractFunctionDefinition implements SetConstruc
             List<ResultStyle> resultStyles) {
         final Type type = arg.getType();
         if (type instanceof SetType) {
-            final Calc<?> calc = compiler.compile(arg, org.eclipse.daanse.olap.api.calc.compiler.CompileRequest.as(null, resultStyles));
+            final Calc<?> calc = compiler.compile(arg, CompileRequest.as(null, resultStyles));
             switch (calc.getResultStyle()) {
             case ITERABLE:
                 final TupleIteratorCalc tupleIteratorCalc = (TupleIteratorCalc) calc;

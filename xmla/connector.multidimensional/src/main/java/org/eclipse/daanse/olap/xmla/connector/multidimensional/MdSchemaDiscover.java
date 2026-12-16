@@ -14,11 +14,18 @@
 package org.eclipse.daanse.olap.xmla.connector.multidimensional;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 
+import org.eclipse.daanse.olap.api.Context;
+import org.eclipse.daanse.olap.api.DataType;
+import org.eclipse.daanse.olap.api.action.Action;
 import org.eclipse.daanse.xmla.api.XmlaRequest;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
@@ -29,10 +36,14 @@ import org.eclipse.daanse.olap.api.element.DimensionType;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.KPI;
 import org.eclipse.daanse.olap.api.element.Level;
+import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.NamedSet;
+import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.function.core.text.FunctionTextServiceImpl;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.StoredMeasure;
+import org.eclipse.daanse.olap.api.function.FunctionTextService;
 import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.xmla.model.rowset.multidimensional.MdschemaCubesRow;
@@ -53,7 +64,6 @@ import org.eclipse.emf.ecore.EObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.eclipse.daanse.olap.xmla.connector.common.DiscoverScope;
-import org.eclipse.daanse.sql.dialect.api.Dialect;
 import org.eclipse.daanse.olap.xmla.connector.common.OleDbType;
 import org.eclipse.daanse.olap.api.relational.RelationalContext;
 
@@ -75,16 +85,16 @@ public class MdSchemaDiscover {
     private static final int CUBE_SOURCE_DIMENSION = 2;
 
     private final ContextListSupplyer contexts;
-    private final org.eclipse.daanse.olap.api.function.FunctionTextService functionTexts = new org.eclipse.daanse.olap.function.core.text.FunctionTextServiceImpl();
+    private final FunctionTextService functionTexts = new FunctionTextServiceImpl();
 
     /**
      * The action services the connector has been handed; empty when none are
      * registered.
      */
-    private final java.util.List<org.eclipse.daanse.olap.api.action.Action> actions;
+    private final List<Action> actions;
 
     public MdSchemaDiscover(ContextListSupplyer contexts,
-            java.util.List<org.eclipse.daanse.olap.api.action.Action> actions) {
+            List<Action> actions) {
         this.actions = actions;
         this.contexts = contexts;
     }
@@ -712,7 +722,7 @@ public class MdSchemaDiscover {
         }
         // a calculated measure shows its formula, as the engine read it
         if (member.isCalculated() && member.getExpression() != null) {
-            row.setExpression(org.eclipse.daanse.olap.common.Util.unparse(member.getExpression()));
+            row.setExpression(Util.unparse(member.getExpression()));
         }
         group.ifPresent(row::setMeasureGroupName);
         row.setMeasureDisplayFolder(displayFolder);
@@ -807,7 +817,7 @@ public class MdSchemaDiscover {
 
     /** The group a stored measure is read with: the one it names, else the cube's. */
     private static String groupOf(Member measure, Cube cube) {
-        return measure instanceof org.eclipse.daanse.olap.api.element.Measure stored
+        return measure instanceof Measure stored
                 ? stored.measureGroup().orElse(cube.getName())
                 : cube.getName();
     }
@@ -833,14 +843,14 @@ public class MdSchemaDiscover {
                     if (measureGroupName.isPresent() && !measureGroupName.get().equals(group)) {
                         continue;
                     }
-                    List<org.eclipse.daanse.olap.api.element.Measure> measures = measuresOfGroup(cube, group);
+                    List<Measure> measures = measuresOfGroup(cube, group);
                     for (Dimension dimension : dimensions) {
                         if (dimension.isMeasures() || (dimensionUniqueName.isPresent()
                                 && !dimensionUniqueName.get().equals(dimension.getUniqueName()))) {
                             continue;
                         }
                         // a group of no stored measure - a cube that names none - relates to every dimension
-                        Optional<org.eclipse.daanse.olap.api.element.Measure> varying = measures.stream()
+                        Optional<Measure> varying = measures.stream()
                                 .filter(measure -> measure.varies(dimension)).findFirst();
                         if (varying.isEmpty() && !measures.isEmpty()) {
                             continue;
@@ -870,7 +880,7 @@ public class MdSchemaDiscover {
      * attribute hierarchy of that level, the hierarchy whose one level it is. A level without such a hierarchy is
      * named itself. A group that names no level reaches the lowest level of the dimension's first hierarchy.
      */
-    private static String granularityOf(Optional<org.eclipse.daanse.olap.api.element.Measure> measure,
+    private static String granularityOf(Optional<Measure> measure,
             Dimension dimension) {
         Optional<Level> level = measure.flatMap(stored -> stored.granularityIn(dimension))
                 .or(() -> lowestLevelOf(dimension));
@@ -900,10 +910,10 @@ public class MdSchemaDiscover {
     }
 
     /** The stored measures of a cube read with that group. */
-    private static List<org.eclipse.daanse.olap.api.element.Measure> measuresOfGroup(Cube cube, String group) {
-        List<org.eclipse.daanse.olap.api.element.Measure> measures = new ArrayList<>();
+    private static List<Measure> measuresOfGroup(Cube cube, String group) {
+        List<Measure> measures = new ArrayList<>();
         for (Member measure : storedMeasuresOf(cube)) {
-            if (measure instanceof org.eclipse.daanse.olap.api.element.Measure stored
+            if (measure instanceof Measure stored
                     && groupOf(measure, cube).equals(group)) {
                 measures.add(stored);
             }
@@ -981,9 +991,9 @@ public class MdSchemaDiscover {
      */
     private static void relativesOfMember(CatalogReader reader, String catalogName, Cube cube, String uniqueName,
             int treeOp, Predicate<Member> called, List<EObject> result) {
-        Member member = org.eclipse.daanse.olap.common.Util.lookupCompound(reader, cube,
-                org.eclipse.daanse.olap.common.Util.parseIdentifier(uniqueName), false,
-                org.eclipse.daanse.olap.api.DataType.MEMBER) instanceof Member found ? found : null;
+        Member member = Util.lookupCompound(reader, cube,
+                Util.parseIdentifier(uniqueName), false,
+                DataType.MEMBER) instanceof Member found ? found : null;
         if (member == null) {
             return;
         }
@@ -1001,7 +1011,7 @@ public class MdSchemaDiscover {
         }
         if ((treeOp & 0x02) != 0) {
             for (Member sibling : reader.getLevelMembers(member.getLevel(), true)) {
-                if (!sibling.equals(member) && java.util.Objects.equals(sibling.getParentMember(),
+                if (!sibling.equals(member) && Objects.equals(sibling.getParentMember(),
                         member.getParentMember())) {
                     wanted.add(sibling);
                 }
@@ -1079,7 +1089,7 @@ public class MdSchemaDiscover {
             return;
         }
         // each member once, at the first level that lists it
-        java.util.Set<String> listed = new java.util.HashSet<>();
+        Set<String> listed = new HashSet<>();
         for (Level level : levels) {
             membersOfLevelList(catalogName, cube, levelMembers(reader, level, namedBy),
                     wanted.and(member -> listed.add(member.getUniqueName())), result);
@@ -1442,7 +1452,7 @@ public class MdSchemaDiscover {
     // --- MDSCHEMA_FUNCTIONS: the function catalogue is context independent ---
 
     public List<EObject> functions(RestrictionValues restrictions) {
-        List<org.eclipse.daanse.olap.api.Context<?>> all = contexts.getContexts();
+        List<Context<?>> all = contexts.getContexts();
         if (all.isEmpty()) {
             return List.of();
         }
@@ -1496,7 +1506,7 @@ public class MdSchemaDiscover {
      * local time sent from here is shifted a second time and lands hours away.
      */
     private static LocalDateTime startOfToday() {
-        return LocalDateTime.now(java.time.ZoneOffset.UTC).toLocalDate().atStartOfDay();
+        return LocalDateTime.now(ZoneOffset.UTC).toLocalDate().atStartOfDay();
     }
 
     // --- MDSCHEMA_INPUT_DATASOURCES ---

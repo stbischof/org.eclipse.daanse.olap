@@ -11,24 +11,30 @@
  */
 package org.eclipse.daanse.olap.provider.memory;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.OptionalLong;
-import java.util.Set;
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.net.URL;
+import java.time.LocalDate;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import org.eclipse.daanse.olap.metadata.model.AggregatorDef;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
 import org.eclipse.daanse.olap.metadata.model.CubeDef;
 import org.eclipse.daanse.olap.metadata.model.DimensionDef;
 import org.eclipse.daanse.olap.metadata.model.DimensionUsageDef;
+import org.eclipse.daanse.olap.metadata.model.FactRow;
 import org.eclipse.daanse.olap.metadata.model.HierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.LevelDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureDef;
+import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
+import org.eclipse.daanse.olap.metadata.relational.OrderedColumnDef;
 import org.eclipse.daanse.olap.provider.api.spi.CellFilter;
 import org.eclipse.daanse.olap.provider.api.spi.CellQuery;
 import org.eclipse.daanse.olap.provider.api.spi.CellSink;
@@ -117,7 +123,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
     }
 
     private Set<DimensionDef> dimensions() {
-        Set<DimensionDef> all = new java.util.LinkedHashSet<>(catalog.sharedDimensions());
+        Set<DimensionDef> all = new LinkedHashSet<>(catalog.sharedDimensions());
         for (CubeDef cube : catalog.cubes()) {
             cube.dimensions().forEach(u -> all.add(u.dimension()));
         }
@@ -162,13 +168,13 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
          * A member for every day from one date to another, under the levels given, top level first:
          * {@code addDates(from, to, TimeLevel.YEAR, TimeLevel.MONTH, TimeLevel.DAY)}.
          */
-        public Members addDates(java.time.LocalDate from, java.time.LocalDate to, TimeLevel... levels) {
-            for (java.time.LocalDate day = from; !day.isAfter(to); day = day.plusDays(1)) {
+        public Members addDates(LocalDate from, LocalDate to, TimeLevel... levels) {
+            for (LocalDate day = from; !day.isAfter(to); day = day.plusDays(1)) {
                 add(TimeLevel.keyPath(day, levels));
             }
             // the months stand in calendar order, whatever order the range or earlier calls put them in: a range
             // across a year end under MONTH without YEAR, or March declared before January
-            int monthDepth = java.util.Arrays.asList(levels).indexOf(TimeLevel.MONTH);
+            int monthDepth = Arrays.asList(levels).indexOf(TimeLevel.MONTH);
             if (monthDepth >= 0) {
                 inCalendarOrder(root, monthDepth);
             }
@@ -181,7 +187,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
                 return;
             }
             List<Map.Entry<Object, Node>> months = new ArrayList<>(node.children.entrySet());
-            months.sort(java.util.Comparator.comparingInt(e -> TimeLevel.monthNumber(e.getKey())));
+            months.sort(Comparator.comparingInt(e -> TimeLevel.monthNumber(e.getKey())));
             node.children.clear();
             months.forEach(e -> node.children.put(e.getKey(), e.getValue()));
         }
@@ -213,8 +219,8 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
      *     .value("Amount", sale.amount()));
      * }</pre>
      */
-    public <T> MemoryStore load(String cube, java.util.stream.Stream<T> elements,
-            java.util.function.BiConsumer<T, FactBuilder> mapping) {
+    public <T> MemoryStore load(String cube, Stream<T> elements,
+            BiConsumer<T, FactBuilder> mapping) {
         elements.forEach(element -> {
             FactBuilder fact = fact(cube);
             mapping.accept(element, fact);
@@ -232,7 +238,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
      *     .measure("Amount", "AMOUNT"));
      * }</pre>
      */
-    public MemoryStore loadCsv(String cube, java.net.URL csv, java.util.function.Consumer<CsvMapping> mapping) {
+    public MemoryStore loadCsv(String cube, URL csv, Consumer<CsvMapping> mapping) {
         CsvMapping columns = new CsvMapping();
         mapping.accept(columns);
         for (Map<String, String> row : Csv.read(csv)) {
@@ -284,7 +290,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
      * The cubes whose written values this store takes. Nothing said means every cube of the catalog, which
      * is what one store for the whole catalog means.
      */
-    private final java.util.Set<String> writable = new java.util.LinkedHashSet<>();
+    private final Set<String> writable = new LinkedHashSet<>();
 
     /** Takes the written values of these cubes only. */
     public MemoryStore writable(String... cubes) {
@@ -293,7 +299,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
     }
 
     @Override
-    public boolean takes(org.eclipse.daanse.olap.provider.api.spi.CubeRef cube, String measureGroup) {
+    public boolean takes(CubeRef cube, String measureGroup) {
         // a cube that reads its set through a filter takes a write only when the filter would keep the written fact,
         // which carries nothing but the measure
         var filter = filterOf(cube.cube());
@@ -332,7 +338,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
     }
 
     /** What a cube reads its rows through; {@code null} when it reads all facts of its set. */
-    private java.util.function.Predicate<org.eclipse.daanse.olap.metadata.model.FactRow> filterOf(String cube) {
+    private Predicate<FactRow> filterOf(String cube) {
         return catalog.cube(cube).filter(PhysicalCubeDef.class::isInstance)
                 .map(c -> ((PhysicalCubeDef) c).factFilter()).orElse(null);
     }
@@ -575,7 +581,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
      * @param unique the name the element was asked for by, used where two labels would be the same
      * @param read   the value of this column for a fact
      */
-    private record Field(String label, String unique, java.util.function.Function<Fact, Object> read) {
+    private record Field(String label, String unique, Function<Fact, Object> read) {
 
         Object readOf(Fact fact) {
             return read.apply(fact);
@@ -629,7 +635,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
         if (parts.isEmpty()) {
             throw new IllegalArgumentException("The drill-through asks for " + asked + ", which names nothing");
         }
-        java.util.Optional<Field> here = resolve(cube, parts, asked);
+        Optional<Field> here = resolve(cube, parts, asked);
         if (here.isPresent()) {
             return here.get();
         }
@@ -645,14 +651,14 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
     }
 
     /** The column this name asks for in this cube, or nothing where the cube does not have it. */
-    private java.util.Optional<Field> resolve(CubeDef cube, List<String> parts, String asked) {
+    private Optional<Field> resolve(CubeDef cube, List<String> parts, String asked) {
         String last = parts.get(parts.size() - 1);
         if ("Measures".equals(parts.get(0)) || parts.size() <= 2) {
             if (cube.measureNames().contains(last)) {
-                return java.util.Optional.of(new Field(last, asked, fact -> valueOf(cube.name(), last, fact)));
+                return Optional.of(new Field(last, asked, fact -> valueOf(cube.name(), last, fact)));
             }
             if ("Measures".equals(parts.get(0))) {
-                return java.util.Optional.empty();
+                return Optional.empty();
             }
         }
         for (DimensionUsageDef usage : cube.dimensions()) {
@@ -668,13 +674,13 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
                 if (depth < 0) {
                     continue;
                 }
-                return java.util.Optional.of(new Field(last, asked, fact -> {
+                return Optional.of(new Field(last, asked, fact -> {
                     List<Object> path = fact.paths().get(key);
                     return path == null || path.size() <= depth ? null : path.get(depth);
                 }));
             }
         }
-        return java.util.Optional.empty();
+        return Optional.empty();
     }
 
     /** Where this level stands in the hierarchy, counting only the levels its members are keyed by. */
@@ -746,10 +752,10 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
 
     // ---- derived measures ----------------------------------------------------------------------
 
-    private final Map<String, java.util.Optional<java.util.function.Function<org.eclipse.daanse.olap.metadata.model.FactRow, Object>>> derivedMeasures =
-            new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, Optional<Function<FactRow, Object>>> derivedMeasures =
+            new ConcurrentHashMap<>();
 
-    private java.util.Optional<java.util.function.Function<org.eclipse.daanse.olap.metadata.model.FactRow, Object>> derivedOf(
+    private Optional<Function<FactRow, Object>> derivedOf(
             String cube, String measure) {
         return derivedMeasures.computeIfAbsent(cube + "\u0000" + measure, k -> catalog.cube(cube)
                 .filter(PhysicalCubeDef.class::isInstance)
@@ -840,7 +846,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
      * through a filter would not see it unless the filter keeps it, so the write is refused instead of lost.
      */
     private static void refuseUnlessKept(String cube,
-            java.util.function.Predicate<org.eclipse.daanse.olap.metadata.model.FactRow> filter, Fact fact) {
+            Predicate<FactRow> filter, Fact fact) {
         if (filter != null && !filter.test(fact.values()::get)) {
             throw new IllegalArgumentException("The cube " + cube + " reads its facts through a filter that a written"
                     + " value would not pass: it carries only the measure, none of the fields the filter reads");
@@ -870,7 +876,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
                 return;
             }
             for (Fact delta : deltas) {
-                for (java.util.Iterator<Fact> row = rows.iterator(); row.hasNext();) {
+                for (Iterator<Fact> row = rows.iterator(); row.hasNext();) {
                     if (row.next() == delta) {
                         row.remove();
                         break;
@@ -881,7 +887,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
         written.clear();
         for (int r = replaced.size() - 1; r >= 0; r--) {
             Object[] change = replaced.get(r);
-            List<Fact> rows = facts.get((String) change[0]);
+            List<Fact> rows = facts.get(change[0]);
             for (int i = 0; rows != null && i < rows.size(); i++) {
                 if (rows.get(i) == change[2]) {
                     rows.set(i, (Fact) change[1]);
@@ -999,7 +1005,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
             if (usage.name().equals(ref.dimension())) {
                 for (HierarchyDef hierarchy : usage.dimension().hierarchies()) {
                     if (hierarchy.name().equals(ref.hierarchy())) {
-                        return hierarchy instanceof org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
+                        return hierarchy instanceof ParentChildHierarchyDef;
                     }
                 }
             }
@@ -1056,13 +1062,13 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
      * How an aggregator of your own computes a cell from the values of its facts; the name is the one
      * the measure gives with {@code AggregatorDef.Custom}.
      */
-    public MemoryStore aggregator(String name, java.util.function.Function<List<Object>, Object> overValues) {
+    public MemoryStore aggregator(String name, Function<List<Object>, Object> overValues) {
         customAggregators.put(name, overValues);
         return this;
     }
 
-    private final Map<String, java.util.function.Function<List<Object>, Object>> customAggregators =
-            new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, Function<List<Object>, Object>> customAggregators =
+            new ConcurrentHashMap<>();
 
     private Aggregation aggregation(AggregatorDef aggregator) {
         if (aggregator instanceof AggregatorDef.Standard) {
@@ -1072,7 +1078,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
             // computed over the cell's facts in the order the aggregator names, by the fact values of those names
             return new Aggregation(aggregator, ordered::aggregate);
         }
-        java.util.function.Function<List<Object>, Object> custom = customAggregators.get(aggregator.name());
+        Function<List<Object>, Object> custom = customAggregators.get(aggregator.name());
         if (custom == null) {
             throw new IllegalStateException("The memory store was given no aggregator named "
                     + aggregator.name() + "; there is " + customAggregators.keySet());
@@ -1099,7 +1105,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
         private final List<List<Object>> orderKeys = new ArrayList<>();
 
         /** Set for an aggregator of the caller; it sees every value, so they are kept. */
-        private final java.util.function.Function<List<Object>, Object> custom;
+        private final Function<List<Object>, Object> custom;
         private final List<Object> values = new ArrayList<>();
         /**
          * The one value of the cell, where exactly one fact gave one. A measure that does not aggregate
@@ -1108,12 +1114,12 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
          */
         private Object only;
 
-        Aggregation(AggregatorDef aggregator, java.util.function.Function<List<Object>, Object> custom) {
+        Aggregation(AggregatorDef aggregator, Function<List<Object>, Object> custom) {
             this.aggregator = aggregator;
             this.custom = custom;
         }
 
-        void add(Object value, org.eclipse.daanse.olap.metadata.model.FactRow fact) {
+        void add(Object value, FactRow fact) {
             if (custom != null) {
                 values.add(value);
                 if (aggregator instanceof AggregatorDef.OverOrderedValues ordered) {
@@ -1131,7 +1137,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
             count++;
             only = count == 1 ? value : null;
             // 1 and 1.0 are one value
-            distinct.add(value instanceof Number n ? (Object) n.doubleValue() : value);
+            distinct.add(value instanceof Number n ? n.doubleValue() : value);
             if (value instanceof Number number) {
                 sum += number.doubleValue();
                 numbers++;
@@ -1155,7 +1161,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
                     int order = compareKeys(orderKeys.get(a).get(k), orderKeys.get(b).get(k));
                     if (order != 0) {
                         return ordered.orderBy().get(k).direction()
-                                == org.eclipse.daanse.olap.metadata.relational.OrderedColumnDef.Direction.DESC ? -order : order;
+                                == OrderedColumnDef.Direction.DESC ? -order : order;
                     }
                 }
                 return 0;
@@ -1201,16 +1207,16 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
 
         /** Exact where both are whole or decimal numbers, as doubles where one is a floating point number. */
         private static int compareNumbers(Number x, Number y) {
-            java.math.BigDecimal a = exact(x);
-            java.math.BigDecimal b = exact(y);
+            BigDecimal a = exact(x);
+            BigDecimal b = exact(y);
             return a != null && b != null ? a.compareTo(b) : Double.compare(x.doubleValue(), y.doubleValue());
         }
 
-        private static java.math.BigDecimal exact(Number number) {
+        private static BigDecimal exact(Number number) {
             return switch (number) {
-            case java.math.BigDecimal decimal -> decimal;
-            case java.math.BigInteger whole -> new java.math.BigDecimal(whole);
-            case Long _, Integer _, Short _, Byte _ -> java.math.BigDecimal.valueOf(number.longValue());
+            case BigDecimal decimal -> decimal;
+            case BigInteger whole -> new BigDecimal(whole);
+            case Long _, Integer _, Short _, Byte _ -> BigDecimal.valueOf(number.longValue());
             default -> null;
             };
         }
@@ -1249,12 +1255,12 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof Binary binary && java.util.Arrays.equals(bytes, binary.bytes);
+            return other instanceof Binary binary && Arrays.equals(bytes, binary.bytes);
         }
 
         @Override
         public int hashCode() {
-            return java.util.Arrays.hashCode(bytes);
+            return Arrays.hashCode(bytes);
         }
 
         @Override

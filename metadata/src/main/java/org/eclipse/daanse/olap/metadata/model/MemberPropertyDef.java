@@ -11,16 +11,18 @@
  */
 package org.eclipse.daanse.olap.metadata.model;
 
+import org.eclipse.daanse.olap.metadata.relational.ColumnDef;
+
 /** A property every member of a level carries, such as a population or a colour. */
 public record MemberPropertyDef(String name, ValueKind kind, ElementInfo info, FormatterSpec formatter,
-        org.eclipse.daanse.olap.metadata.relational.ColumnDef column, boolean dependsOnLevelValue) {
+        ColumnDef column, boolean dependsOnLevelValue) {
 
     /**
      * A property read from a column; {@code dependsOnLevelValue} says the column's value follows from the level's key
      * (Mondrian dependsOnLevelValue), so a reader of it beside the key needs not group by it.
      */
     public MemberPropertyDef(String name, ValueKind kind, ElementInfo info, FormatterSpec formatter,
-            org.eclipse.daanse.olap.metadata.relational.ColumnDef column) {
+            ColumnDef column) {
         this(name, kind, info, formatter, column, false);
     }
 

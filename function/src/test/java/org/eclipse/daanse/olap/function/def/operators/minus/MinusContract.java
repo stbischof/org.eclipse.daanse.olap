@@ -19,7 +19,6 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 import static org.eclipse.daanse.olap.api.DataType.STRING;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.InfixOperationAtom;
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
  * The contract of the infix MDX operator {@code -} ({@code MinusOperatorDef} via

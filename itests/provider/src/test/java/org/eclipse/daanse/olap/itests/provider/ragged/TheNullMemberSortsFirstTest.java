@@ -15,7 +15,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 
+import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.metadata.Olap;
+import org.eclipse.daanse.olap.metadata.model.HideMember;
 import org.eclipse.daanse.olap.provider.api.spi.MemberSpec;
+import org.eclipse.daanse.olap.testkit.world.World;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -29,13 +33,13 @@ class TheNullMemberSortsFirstTest {
      * Regions carry an order key, the null member has none: compared by key where both have one and by member
      * otherwise, the order is not transitive and a sort put the null member anywhere.
      */
-    private static org.eclipse.daanse.olap.testkit.world.World places() {
-        return org.eclipse.daanse.olap.testkit.world.World.of(org.eclipse.daanse.olap.metadata.Olap.catalog("Geo")
+    private static World places() {
+        return World.of(Olap.catalog("Geo")
                 .cube("Sales", c -> c
                         .dimension("Place", d -> d.hierarchy(h -> h.allMember("All Place").ragged()
                                 .level("Country")
                                 .level("Region", l -> l.ordered().hideMemberIf(
-                                        org.eclipse.daanse.olap.metadata.model.HideMember.IF_PARENTS_NAME))
+                                        HideMember.IF_PARENTS_NAME))
                                 .level("City")))
                         .measure("Amount"))
                 .build(), store -> {
@@ -66,15 +70,15 @@ class TheNullMemberSortsFirstTest {
     @Test
     void theNullMemberComparesBeforeEveryMember() {
         try (var world = places()) {
-            org.eclipse.daanse.olap.api.element.Member ca = world.member("[Place].[Place].[US].[CA]");
-            org.eclipse.daanse.olap.api.element.Member nothing = ca.getHierarchy().getNullMember();
+            Member ca = world.member("[Place].[Place].[US].[CA]");
+            Member nothing = ca.getHierarchy().getNullMember();
             assertThat(nothing.compareTo(ca)).isNegative();
             assertThat(ca.compareTo(nothing)).isPositive();
             assertThat(nothing.compareTo(nothing)).isZero();
         }
     }
 
-    private static List<String> rows(org.eclipse.daanse.olap.testkit.world.World world, String set) {
+    private static List<String> rows(World world, String set) {
         return world.run("SELECT {[Measures].[Amount]} ON 0, " + set + " ON 1 FROM [Sales]").view().orElseThrow()
                 .axis(1).orElseThrow().uniqueNames();
     }

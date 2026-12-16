@@ -53,6 +53,7 @@ import org.eclipse.daanse.olap.api.access.Role;
 import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
+import org.eclipse.daanse.olap.api.calc.compiler.CompileHook;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompilerFactory;
 import org.eclipse.daanse.olap.api.calc.profile.CalculationProfile;
@@ -73,7 +74,6 @@ import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.execution.ExecutionContext;
-import org.eclipse.daanse.olap.api.execution.QueryTiming;
 import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.function.FunctionDefinition;
 import org.eclipse.daanse.olap.api.function.FunctionService;
@@ -103,9 +103,9 @@ import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.calc.base.profile.ProfilingHook;
 import org.eclipse.daanse.olap.api.calc.profile.SimpleCalculationProfileWriter;
 import org.eclipse.daanse.olap.common.AbstractQueryPart;
-import org.eclipse.daanse.olap.common.ConfigConstants;
 import org.eclipse.daanse.olap.common.DelegatingCatalogReader;
 import org.eclipse.daanse.olap.common.ExecuteDurationUtil;
 import org.eclipse.daanse.olap.common.IdBatchResolver;
@@ -116,6 +116,7 @@ import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.common.ValidatorImpl;
 import org.eclipse.daanse.olap.common.Walker;
 import org.eclipse.daanse.olap.element.OlapMetaDataBase;
+import org.eclipse.daanse.olap.evaluator.DependencyCheckHook;
 import org.eclipse.daanse.olap.exceptions.MdxAxisShowSubtotalsNotSupportedException;
 import org.eclipse.daanse.olap.exceptions.ParameterIsNotModifiableException;
 import org.eclipse.daanse.olap.exceptions.ResultStyleException;
@@ -640,8 +641,8 @@ public class QueryImpl extends AbstractQueryPart implements Query {
 
             for(Hierarchy hierarchy : getCube().getHierarchies()) {
 
-                List<org.eclipse.daanse.olap.api.element.Level> levels = (List<Level>) hierarchy.getLevels();
-                org.eclipse.daanse.olap.api.element.Level lastLevel = levels.getLast();
+                List<Level> levels = (List<Level>) hierarchy.getLevels();
+                Level lastLevel = levels.getLast();
                 LevelExpressionImpl levelExpr = new LevelExpressionImpl(lastLevel);
                 Expression levelMembers = new UnresolvedFunCallImpl( new PlainPropertyOperationAtom("AllMembers"),
                   new Expression[] {levelExpr}
@@ -1506,13 +1507,13 @@ public class QueryImpl extends AbstractQueryPart implements Query {
         // profiling and the dependency check at once, as hooks of the one compiler: the profile hull innermost, so it
         // measures the calc and not the check. As decorator compilers before, profiling trumped:
         // a profiled statement was never checked.
-        final List<org.eclipse.daanse.olap.api.calc.compiler.CompileHook> hooks = new ArrayList<>();
+        final List<CompileHook> hooks = new ArrayList<>();
         final ProfileHandler profileHandler = statement.getProfileHandler();
         if (profileHandler != null) {
-            hooks.add(new org.eclipse.daanse.olap.calc.base.profile.ProfilingHook(profileHandler.counters()));
+            hooks.add(new ProfilingHook(profileHandler.counters()));
         }
         if (statement.getQuery().getConnection().getContext().getConfig().testExpDependencies() > 0) {
-            hooks.add(new org.eclipse.daanse.olap.evaluator.DependencyCheckHook(validator));
+            hooks.add(new DependencyCheckHook(validator));
         }
         return factory.createExpressionCompiler(evaluator, validator, resultStyleList, hooks);
     }

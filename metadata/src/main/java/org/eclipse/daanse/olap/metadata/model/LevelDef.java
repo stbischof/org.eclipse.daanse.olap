@@ -12,6 +12,9 @@
 package org.eclipse.daanse.olap.metadata.model;
 
 import java.util.List;
+import java.util.Optional;
+
+import org.eclipse.daanse.olap.metadata.relational.LevelColumns;
 
 /** A level of a hierarchy. Identity: the same object wherever its hierarchy is used. */
 public final class LevelDef {
@@ -27,7 +30,7 @@ public final class LevelDef {
     private final FormatterSpec memberFormatter;
     private final ElementInfo info;
     private final Integer approxRowCount;
-    private final org.eclipse.daanse.olap.metadata.relational.LevelColumns columns;
+    private final LevelColumns columns;
 
     public LevelDef(String name, LevelKind kind, ValueKind keyKind, boolean uniqueMembers, boolean ordered,
             HideMember hideMember, List<MemberPropertyDef> properties, FormatterSpec memberFormatter,
@@ -56,7 +59,7 @@ public final class LevelDef {
     public LevelDef(String name, LevelKind kind, ValueKind keyKind, boolean uniqueMembers, boolean ordered,
             boolean descending, HideMember hideMember, List<MemberPropertyDef> properties,
             FormatterSpec memberFormatter, ElementInfo info, Integer approxRowCount,
-            org.eclipse.daanse.olap.metadata.relational.LevelColumns columns) {
+            LevelColumns columns) {
         this.columns = columns;
         this.approxRowCount = approxRowCount;
         this.descending = descending;
@@ -76,8 +79,8 @@ public final class LevelDef {
     }
 
     /** Which columns the members are read from; empty for a level whose members come through a source of its own. */
-    public java.util.Optional<org.eclipse.daanse.olap.metadata.relational.LevelColumns> columns() {
-        return java.util.Optional.ofNullable(columns);
+    public Optional<LevelColumns> columns() {
+        return Optional.ofNullable(columns);
     }
 
     /**

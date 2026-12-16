@@ -29,8 +29,6 @@ import org.eclipse.daanse.olap.api.query.component.QueryComponent;
 import org.eclipse.daanse.olap.api.query.component.SqlQuery;
 import org.eclipse.daanse.olap.api.result.Axis;
 import org.eclipse.daanse.olap.api.result.Cell;
-import org.eclipse.daanse.olap.api.result.CellSet;
-import org.eclipse.daanse.olap.api.result.CellSetAxis;
 import org.eclipse.daanse.olap.api.result.Position;
 import org.eclipse.daanse.olap.api.result.Result;
 import org.eclipse.daanse.olap.api.element.Member;
@@ -398,7 +396,7 @@ public class QueryCheckExecutor {
             result.setAbsent(true);
             return result;
         }
-        java.util.List<Position> positions = axes[idx].getPositions();
+        List<Position> positions = axes[idx].getPositions();
         int actualCount = positions.size();
         result.setActualPositionCount(actualCount);
 

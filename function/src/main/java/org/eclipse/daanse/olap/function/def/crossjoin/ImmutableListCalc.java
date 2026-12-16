@@ -33,7 +33,7 @@ public class ImmutableListCalc extends BaseListCalc {
       public TupleList makeList( final TupleList l1, final TupleList l2 ) {
         final int arity = l1.getArity() + l2.getArity();
         return new DelegatingTupleList( arity, new AbstractList<List<Member>>() {
-          final List<List<List<Member>>> lists = Arrays.<List<List<Member>>> asList( l1, l2 );
+          final List<List<List<Member>>> lists = Arrays. asList( l1, l2 );
           final Member[] members = new Member[arity];
 
           final CartesianProductList cartesianProductList = new CartesianProductList<>( lists );

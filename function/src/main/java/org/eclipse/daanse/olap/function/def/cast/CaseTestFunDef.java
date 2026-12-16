@@ -26,6 +26,7 @@ import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.type.BooleanType;
+import org.eclipse.daanse.olap.api.type.ScalarType;
 import org.eclipse.daanse.olap.calc.base.constant.ConstantCalcs;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
@@ -47,7 +48,7 @@ class CaseTestFunDef extends AbstractFunctionDefinition {
         // When the CASE result type is a (non-boolean) scalar, a value branch that is a tuple/member
         // must be coerced to its scalar cell value; compile such branches with compileScalar so the
         // result is the value, not the raw Member[]. (Boolean has its own dedicated calc below.)
-        final boolean scalar = call.getType() instanceof org.eclipse.daanse.olap.api.type.ScalarType
+        final boolean scalar = call.getType() instanceof ScalarType
                 && !(call.getType() instanceof BooleanType);
         final BooleanCalc[] conditionCalcs = new BooleanCalc[args.length / 2];
         final Calc<?>[] exprCalcs = new Calc[args.length / 2];

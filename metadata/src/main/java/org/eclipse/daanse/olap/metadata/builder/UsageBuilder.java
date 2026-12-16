@@ -11,6 +11,8 @@
  */
 package org.eclipse.daanse.olap.metadata.builder;
 
+import org.eclipse.daanse.olap.metadata.model.ElementInfo;
+
 /**
  * What a usage of a shared dimension says of itself: a caption, a description, its visibility. The
  * dimension shows these instead of the shared dimension's own.
@@ -21,7 +23,7 @@ public final class UsageBuilder extends ElementBuilder<UsageBuilder> {
         super(usageName);
     }
 
-    org.eclipse.daanse.olap.metadata.model.ElementInfo described() {
+    ElementInfo described() {
         return info();
     }
 }

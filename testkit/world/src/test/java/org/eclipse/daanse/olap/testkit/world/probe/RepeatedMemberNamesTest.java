@@ -13,6 +13,7 @@ package org.eclipse.daanse.olap.testkit.world.probe;
 
 import static org.eclipse.daanse.olap.testkit.result.ResultAssertions.assertThatMdx;
 
+import org.assertj.core.api.Assertions;
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.testkit.world.ExprAssert;
 import org.eclipse.daanse.olap.testkit.world.MemberAssert;
@@ -59,7 +60,7 @@ class RepeatedMemberNamesTest {
 
     @Test
     void theWorldIsWhatTheJavadocShows() {
-        org.assertj.core.api.Assertions.assertThat(WORLD.tree()).isEqualTo("""
+        Assertions.assertThat(WORLD.tree()).isEqualTo("""
                 Parts
                 └── Stock
                     ├── [Part].[Part]

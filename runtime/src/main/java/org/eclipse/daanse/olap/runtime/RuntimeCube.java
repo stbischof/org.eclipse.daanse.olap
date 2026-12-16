@@ -10,15 +10,38 @@
  *   Stefan Bischof (bipolis.org) - initial
  */
 package org.eclipse.daanse.olap.runtime;
-
+import org.eclipse.daanse.olap.element.OlapMetaDataBase;
+import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
+import org.eclipse.daanse.olap.query.component.QueryAxisImpl;
+import org.eclipse.daanse.olap.query.component.QueryImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
 
+import org.eclipse.daanse.olap.api.DataTypeJdbc;
+import org.eclipse.daanse.olap.api.Parameter;
+import org.eclipse.daanse.olap.api.access.Role;
+import org.eclipse.daanse.olap.api.catalog.CatalogReader;
+import org.eclipse.daanse.olap.api.element.Catalog;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.DimensionType;
+import org.eclipse.daanse.olap.api.element.DrillThroughAction;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.KPI;
+import org.eclipse.daanse.olap.api.element.Level;
+import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.element.MetaData;
+import org.eclipse.daanse.olap.api.element.NamedSet;
+import org.eclipse.daanse.olap.api.element.OlapElement;
+import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
+import org.eclipse.daanse.olap.api.execution.Statement;
+import org.eclipse.daanse.olap.api.query.component.CellProperty;
+import org.eclipse.daanse.olap.api.query.component.Formula;
+import org.eclipse.daanse.olap.api.result.AllocationPolicy;
+import org.eclipse.daanse.olap.cache.CachePolicy;
 import org.eclipse.daanse.olap.element.CubeBase;
 
 /**
@@ -38,11 +61,11 @@ public class RuntimeCube extends CubeBase {
         return hierarchyOrdinals++;
     }
 
-    private final java.util.List<org.eclipse.daanse.olap.api.element.KPI> kpis = new java.util.ArrayList<>();
-    private final List<org.eclipse.daanse.olap.api.query.component.Formula> calculatedMembers =
-            new java.util.concurrent.CopyOnWriteArrayList<>();
-    private final List<org.eclipse.daanse.olap.api.query.component.Formula> namedSets =
-            new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<KPI> kpis = new ArrayList<>();
+    private final List<Formula> calculatedMembers =
+            new CopyOnWriteArrayList<>();
+    private final List<Formula> namedSets =
+            new CopyOnWriteArrayList<>();
     private Object binding;
 
     public RuntimeCube(String name) {
@@ -92,7 +115,7 @@ public class RuntimeCube extends CubeBase {
         if (measuresDimension == null) {
             return List.of();
         }
-        org.eclipse.daanse.olap.api.element.Hierarchy measures = measuresDimension.getHierarchies().get(0);
+        Hierarchy measures = measuresDimension.getHierarchies().get(0);
         List<Member> calculated = calculatedMembers(measures);
         if (calculated.isEmpty()) {
             return measures.getLevels().get(0).getMembers();
@@ -121,7 +144,7 @@ public class RuntimeCube extends CubeBase {
     }
 
     /** The {@link RuntimeContext#writebackSink() sink} of the context serving this cube. */
-    org.eclipse.daanse.olap.provider.api.spi.WritebackSink sink() {
+    WritebackSink sink() {
         return catalog instanceof RuntimeCatalog own ? RuntimeContext.of(own.context()).writebackSink() : null;
     }
 
@@ -141,7 +164,7 @@ public class RuntimeCube extends CubeBase {
         // write itself uses. Asking with this cube's name answered a different question for a cube that
         // shows the measures of others: the sink was asked about a cube that holds no facts, so a client
         // was promised what the write then refused, or refused what the write would have taken.
-        for (org.eclipse.daanse.olap.api.element.Member measure : getMeasures()) {
+        for (Member measure : getMeasures()) {
             if (measure instanceof RuntimeMeasure own && !own.isCalculated() && own.takesWrites()) {
                 return true;
             }
@@ -157,9 +180,9 @@ public class RuntimeCube extends CubeBase {
      * The work simply runs.
      */
     @Override
-    public <T> T withPendingRows(java.util.List<java.util.Map<String,
-            java.util.Map.Entry<org.eclipse.daanse.olap.api.DataTypeJdbc, Object>>> sessionValues,
-            java.util.function.Supplier<T> work) {
+    public <T> T withPendingRows(List<Map<String,
+            Map.Entry<DataTypeJdbc, Object>>> sessionValues,
+            Supplier<T> work) {
         return family instanceof WritesThrough writes ? writes.withPendingRows(sessionValues, work) : work.get();
     }
 
@@ -184,14 +207,14 @@ public class RuntimeCube extends CubeBase {
 
 
     @Override
-    public org.eclipse.daanse.olap.api.element.Hierarchy getTimeHierarchy(String funName) {
-        for (org.eclipse.daanse.olap.api.element.Dimension d : dimensions) {
-            if (d.getDimensionType() == org.eclipse.daanse.olap.api.element.DimensionType.TIME_DIMENSION) {
+    public Hierarchy getTimeHierarchy(String funName) {
+        for (Dimension d : dimensions) {
+            if (d.getDimensionType() == DimensionType.TIME_DIMENSION) {
                 return d.getHierarchies().get(0);
             }
         }
         // the message the relational way gives
-        throw new org.eclipse.daanse.olap.api.exception.OlapRuntimeException(
+        throw new OlapRuntimeException(
                 "Cannot use the function '" + funName + "', no time dimension is available for this cube.");
     }
 
@@ -202,11 +225,11 @@ public class RuntimeCube extends CubeBase {
     }
 
     @Override
-    public java.util.List<java.util.Map<String, java.util.Map.Entry<
-            org.eclipse.daanse.olap.api.DataTypeJdbc, Object>>> getAllocationValues(
+    public List<Map<String, Map.Entry<
+            DataTypeJdbc, Object>>> getAllocationValues(
             String measureName, Object newValue,
-            org.eclipse.daanse.olap.api.result.AllocationPolicy policy,
-            org.eclipse.daanse.olap.api.access.Role role) {
+            AllocationPolicy policy,
+            Role role) {
         if (family instanceof WritesThrough writes) {
             return writes.getAllocationValues(measureName, newValue, policy, role);
         }
@@ -215,8 +238,8 @@ public class RuntimeCube extends CubeBase {
     }
 
     @Override
-    public void commit(java.util.List<java.util.Map<String, java.util.Map.Entry<
-            org.eclipse.daanse.olap.api.DataTypeJdbc, Object>>> rows, String session) {
+    public void commit(List<Map<String, Map.Entry<
+            DataTypeJdbc, Object>>> rows, String session) {
         if (family instanceof WritesThrough writes) {
             writes.commit(rows, session);
             return;
@@ -231,15 +254,15 @@ public class RuntimeCube extends CubeBase {
     }
 
     @Override
-    public void modifyFact(java.util.List<java.util.Map<String, java.util.Map.Entry<
-            org.eclipse.daanse.olap.api.DataTypeJdbc, Object>>> rows) {
+    public void modifyFact(List<Map<String, Map.Entry<
+            DataTypeJdbc, Object>>> rows) {
         throw new UnsupportedOperationException(
                 "RuntimeCube.modifyFact is not implemented by the provider: writeback needs a backend");
     }
 
     @Override
-    public java.util.List<org.eclipse.daanse.olap.api.element.Hierarchy> getHierarchies() {
-        java.util.List<org.eclipse.daanse.olap.api.element.Hierarchy> all = new ArrayList<>();
+    public List<Hierarchy> getHierarchies() {
+        List<Hierarchy> all = new ArrayList<>();
         for (Dimension d : dimensions) {
             all.addAll(d.getHierarchies());
         }
@@ -247,88 +270,88 @@ public class RuntimeCube extends CubeBase {
     }
 
 
-    private org.eclipse.daanse.olap.api.element.Catalog catalog;
+    private Catalog catalog;
 
     /** Attaches this cube to its catalog; called by {@link RuntimeCatalog}. */
-    void catalog(org.eclipse.daanse.olap.api.element.Catalog value) {
+    void catalog(Catalog value) {
         this.catalog = value;
         // Positions follow getHierarchies(), measures first, whatever order the cube was declared in.
         int ordinal = 0;
-        for (org.eclipse.daanse.olap.api.element.Hierarchy hierarchy : getHierarchies()) {
+        for (Hierarchy hierarchy : getHierarchies()) {
             ((RuntimeHierarchy) hierarchy).ordinalInCube(ordinal++);
         }
     }
 
     @Override
-    public org.eclipse.daanse.olap.api.element.Catalog getCatalog() {
+    public Catalog getCatalog() {
         return catalog;
     }
 
-    private org.eclipse.daanse.olap.cache.CachePolicy cachePolicy =
-            new org.eclipse.daanse.olap.cache.CachePolicy(true, true, true, java.util.OptionalInt.empty());
+    private CachePolicy cachePolicy =
+            new CachePolicy(true, true, true, OptionalInt.empty());
 
     /** What this cube keeps: what its description declared, narrowed by what the catalog tags say. */
-    public org.eclipse.daanse.olap.cache.CachePolicy cachePolicy() {
+    public CachePolicy cachePolicy() {
         return cachePolicy;
     }
 
-    public void cachePolicy(org.eclipse.daanse.olap.cache.CachePolicy policy) {
+    public void cachePolicy(CachePolicy policy) {
         this.cachePolicy = policy;
     }
 
-    private final java.util.Map<String, Object> meta = new java.util.LinkedHashMap<>();
+    private final Map<String, Object> meta = new LinkedHashMap<>();
 
     void meta(String key, Object value) {
         meta.put(key, value);
     }
 
     @Override
-    public org.eclipse.daanse.olap.api.element.MetaData getMetaData() {
-        return new org.eclipse.daanse.olap.element.OlapMetaDataBase(meta);
+    public MetaData getMetaData() {
+        return new OlapMetaDataBase(meta);
     }
 
     @Override
-    public org.eclipse.daanse.olap.api.element.Member createCalculatedMember(
-            org.eclipse.daanse.olap.api.query.component.Formula formula) {
+    public Member createCalculatedMember(
+            Formula formula) {
         validateStandalone(formula);
         calculatedMembers.add(formula);
         return formula.getMdxMember();
     }
 
     @Override
-    public void createNamedSet(org.eclipse.daanse.olap.api.query.component.Formula formula) {
+    public void createNamedSet(Formula formula) {
         validateStandalone(formula);
         namedSets.add(formula);
     }
 
     /** Resolves and type-checks a formula against this cube, outside any query. */
-    private void validateStandalone(org.eclipse.daanse.olap.api.query.component.Formula formula) {
+    private void validateStandalone(Formula formula) {
         // the internal statement belongs to the connection: it is used here, not closed here
-        org.eclipse.daanse.olap.api.execution.Statement statement =
+        Statement statement =
                 getCatalog().getInternalConnection().getInternalStatement();
-        org.eclipse.daanse.olap.query.component.QueryImpl query =
-                new org.eclipse.daanse.olap.query.component.QueryImpl(statement, this,
-                        new org.eclipse.daanse.olap.api.query.component.Formula[] { formula },
-                        new org.eclipse.daanse.olap.query.component.QueryAxisImpl[0], null,
-                        new org.eclipse.daanse.olap.api.query.component.CellProperty[0],
-                        new org.eclipse.daanse.olap.api.Parameter[0], false);
+        QueryImpl query =
+                new QueryImpl(statement, this,
+                        new Formula[] { formula },
+                        new QueryAxisImpl[0], null,
+                        new CellProperty[0],
+                        new Parameter[0], false);
         query.createValidator().validate(formula);
     }
 
     /** A calculated member whose formula was resolved against this cube already. */
-    void addCalculatedMember(org.eclipse.daanse.olap.api.query.component.Formula formula) {
+    void addCalculatedMember(Formula formula) {
         calculatedMembers.add(formula);
     }
 
     /** A named set whose formula was resolved against this cube already. */
-    void addNamedSet(org.eclipse.daanse.olap.api.query.component.Formula formula) {
+    void addNamedSet(Formula formula) {
         namedSets.add(formula);
     }
 
     /** The calculated members defined on this cube that belong to the hierarchy. */
-    List<Member> calculatedMembers(org.eclipse.daanse.olap.api.element.Hierarchy hierarchy) {
+    List<Member> calculatedMembers(Hierarchy hierarchy) {
         List<Member> found = new ArrayList<>();
-        for (org.eclipse.daanse.olap.api.query.component.Formula formula : calculatedMembers) {
+        for (Formula formula : calculatedMembers) {
             Member member = formula.getMdxMember();
             if (member != null && (hierarchy == null || member.getHierarchy() == hierarchy)) {
                 found.add(member);
@@ -339,8 +362,8 @@ public class RuntimeCube extends CubeBase {
 
     /** A drill-through action of the catalog: what a DRILLTHROUGH without a RETURN clause gives back. */
     record Action(String name, String caption, String description, boolean isDefault,
-            List<org.eclipse.daanse.olap.api.element.OlapElement> elements)
-            implements org.eclipse.daanse.olap.api.element.DrillThroughAction {
+            List<OlapElement> elements)
+            implements DrillThroughAction {
 
         @Override
         public String getName() {
@@ -363,26 +386,26 @@ public class RuntimeCube extends CubeBase {
         }
 
         @Override
-        public List<org.eclipse.daanse.olap.api.element.OlapElement> getOlapElements() {
+        public List<OlapElement> getOlapElements() {
             return elements;
         }
     }
 
-    private final List<org.eclipse.daanse.olap.api.element.DrillThroughAction> actions =
-            new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<DrillThroughAction> actions =
+            new CopyOnWriteArrayList<>();
 
-    void action(org.eclipse.daanse.olap.api.element.DrillThroughAction action) {
+    void action(DrillThroughAction action) {
         actions.add(action);
     }
 
     @Override
-    public org.eclipse.daanse.olap.api.element.DrillThroughAction getDefaultDrillThroughAction() {
-        return actions.stream().filter(org.eclipse.daanse.olap.api.element.DrillThroughAction::getIsDefault)
+    public DrillThroughAction getDefaultDrillThroughAction() {
+        return actions.stream().filter(DrillThroughAction::getIsDefault)
                 .findFirst().orElse(null);
     }
 
     @Override
-    public java.util.List<org.eclipse.daanse.olap.api.element.DrillThroughAction> getDrillThroughActions() {
+    public List<DrillThroughAction> getDrillThroughActions() {
         return List.copyOf(actions);
     }
 
@@ -396,15 +419,15 @@ public class RuntimeCube extends CubeBase {
     }
 
     @Override
-    public org.eclipse.daanse.olap.api.catalog.CatalogReader getCatalogReader(
-            org.eclipse.daanse.olap.api.access.Role role) {
+    public CatalogReader getCatalogReader(
+            Role role) {
         RuntimeCatalog providerCatalog = (RuntimeCatalog) getCatalog();
         // no role is no access control; a connection naming no role carries the default role itself
         return providerCatalog.reader(role == null ? providerCatalog.rootRole() : role, this);
     }
 
     /** Adds a key performance indicator; its fields name members of this cube. */
-    RuntimeCube kpi(org.eclipse.daanse.olap.api.element.KPI kpi) {
+    RuntimeCube kpi(KPI kpi) {
         kpis.add(kpi);
         return this;
     }
@@ -414,8 +437,8 @@ public class RuntimeCube extends CubeBase {
      * without key performance indicators is an ordinary cube.
      */
     @Override
-    public java.util.List<? extends org.eclipse.daanse.olap.api.element.KPI> getKPIs() {
-        return java.util.List.copyOf(kpis);
+    public List<? extends KPI> getKPIs() {
+        return List.copyOf(kpis);
     }
 
     /**
@@ -423,12 +446,12 @@ public class RuntimeCube extends CubeBase {
      * rather than an estimate, and the two hints are of no use here.
      */
     @Override
-    public int getLevelCardinality(org.eclipse.daanse.olap.api.element.Level level,
+    public int getLevelCardinality(Level level,
             boolean approximate, boolean materialize) {
         if (approximate && level instanceof RuntimeLevel runtime && !runtime.membersRead()
                 && runtime.getHierarchy() instanceof RuntimeHierarchy hierarchy && hierarchy.loader() != null) {
             // a level not read yet is counted by the source, where it can; reading it would fetch every member
-            java.util.OptionalLong counted = hierarchy.loader().memberCount(runtime);
+            OptionalLong counted = hierarchy.loader().memberCount(runtime);
             if (counted.isPresent()) {
                 return (int) Math.min(Integer.MAX_VALUE, counted.getAsLong());
             }
@@ -438,16 +461,16 @@ public class RuntimeCube extends CubeBase {
 
     /** The members of a level. This provider holds no calculated members in a level. */
     @Override
-    public java.util.List<org.eclipse.daanse.olap.api.element.Member> getLevelMembers(
-            org.eclipse.daanse.olap.api.element.Level level, boolean includeCalculated) {
+    public List<Member> getLevelMembers(
+            Level level, boolean includeCalculated) {
         return level.getMembers();
     }
 
     /** No named sets are declared in the catalogue; a query may still define its own. */
     @Override
-    public org.eclipse.daanse.olap.api.element.NamedSet[] getNamedSets() {
-        return namedSets.stream().map(org.eclipse.daanse.olap.api.query.component.Formula::getNamedSet)
-                .toArray(org.eclipse.daanse.olap.api.element.NamedSet[]::new);
+    public NamedSet[] getNamedSets() {
+        return namedSets.stream().map(Formula::getNamedSet)
+                .toArray(NamedSet[]::new);
     }
 
     /**
@@ -456,16 +479,16 @@ public class RuntimeCube extends CubeBase {
      * than by cube can answer too); a measure of this art answers from its cube through here.
      */
     @Override
-    public java.util.Set<org.eclipse.daanse.olap.api.element.Dimension> nonJoiningDimensions(
-            java.util.Set<org.eclipse.daanse.olap.api.element.Dimension> dimensions) {
+    public Set<Dimension> nonJoiningDimensions(
+            Set<Dimension> dimensions) {
         // the dimensions among the given ones this cube does not have, compared by unique name because a virtual cube
         // and its base cubes hold dimension objects of their own
-        java.util.Set<String> own = new java.util.HashSet<>();
-        for (org.eclipse.daanse.olap.api.element.Dimension dimension : getDimensions()) {
+        Set<String> own = new HashSet<>();
+        for (Dimension dimension : getDimensions()) {
             own.add(dimension.getUniqueName());
         }
-        java.util.Set<org.eclipse.daanse.olap.api.element.Dimension> nonJoining = new java.util.LinkedHashSet<>();
-        for (org.eclipse.daanse.olap.api.element.Dimension dimension : dimensions) {
+        Set<Dimension> nonJoining = new LinkedHashSet<>();
+        for (Dimension dimension : dimensions) {
             if (!own.contains(dimension.getUniqueName())) {
                 nonJoining.add(dimension);
             }
@@ -474,10 +497,10 @@ public class RuntimeCube extends CubeBase {
     }
 
     @Override
-    public java.util.Set<org.eclipse.daanse.olap.api.element.Dimension> nonJoiningDimensions(
-            org.eclipse.daanse.olap.api.element.Member[] members) {
-        java.util.Set<org.eclipse.daanse.olap.api.element.Dimension> dimensions = new java.util.LinkedHashSet<>();
-        for (org.eclipse.daanse.olap.api.element.Member member : members) {
+    public Set<Dimension> nonJoiningDimensions(
+            Member[] members) {
+        Set<Dimension> dimensions = new LinkedHashSet<>();
+        for (Member member : members) {
             if (!member.isCalculated()) {
                 dimensions.add(member.getDimension());
             }
@@ -500,28 +523,28 @@ public class RuntimeCube extends CubeBase {
          * one that writes rows into a writeback table may take them anyway -- a count then counts the written
          * rows.
          */
-        default boolean takesWritesBeside(org.eclipse.daanse.olap.api.element.Measure nonSumming) {
+        default boolean takesWritesBeside(Measure nonSumming) {
             return false;
         }
 
         boolean isWriteEnabled();
 
-        <T> T withPendingRows(java.util.List<java.util.Map<String,
-                java.util.Map.Entry<org.eclipse.daanse.olap.api.DataTypeJdbc, Object>>> sessionValues,
-                java.util.function.Supplier<T> work);
+        <T> T withPendingRows(List<Map<String,
+                Map.Entry<DataTypeJdbc, Object>>> sessionValues,
+                Supplier<T> work);
 
-        void commit(java.util.List<java.util.Map<String, java.util.Map.Entry<
-                org.eclipse.daanse.olap.api.DataTypeJdbc, Object>>> rows, String session);
+        void commit(List<Map<String, Map.Entry<
+                DataTypeJdbc, Object>>> rows, String session);
 
-        java.util.List<java.util.Map<String, java.util.Map.Entry<org.eclipse.daanse.olap.api.DataTypeJdbc, Object>>>
+        List<Map<String, Map.Entry<DataTypeJdbc, Object>>>
                 getAllocationValues(String measureName, Object newValue,
-                        org.eclipse.daanse.olap.api.result.AllocationPolicy policy,
-                        org.eclipse.daanse.olap.api.access.Role role);
+                        AllocationPolicy policy,
+                        Role role);
     }
 
     /** What a source family's attachment may say about the cube's atomic cells: the measure that counts them. */
     public interface CountsAtomicCells {
-        java.util.Optional<org.eclipse.daanse.olap.api.element.Member> atomicCellCountMeasure();
+        Optional<Member> atomicCellCountMeasure();
     }
 
     /**
@@ -531,9 +554,9 @@ public class RuntimeCube extends CubeBase {
      * spreads a value written above the leaves by it.
      */
     @Override
-    public java.util.Optional<org.eclipse.daanse.olap.api.element.Member> atomicCellCountMeasure() {
+    public Optional<Member> atomicCellCountMeasure() {
         return family instanceof CountsAtomicCells counts ? counts.atomicCellCountMeasure()
-                : java.util.Optional.empty();
+                : Optional.empty();
     }
 
     private Object family;

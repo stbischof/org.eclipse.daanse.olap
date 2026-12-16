@@ -12,21 +12,31 @@
 package org.eclipse.daanse.olap.runtime;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 
+import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.Parameter;
+import org.eclipse.daanse.olap.api.access.AccessCatalog;
+import org.eclipse.daanse.olap.api.access.AccessCube;
 import org.eclipse.daanse.olap.api.access.Role;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Catalog;
 import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.MetaData;
 import org.eclipse.daanse.olap.api.element.NamedSet;
 import org.eclipse.daanse.olap.api.element.db.DatabaseSchema;
 import org.eclipse.daanse.olap.access.RoleImpl;
 import org.eclipse.daanse.olap.api.query.IdentifierSegment;
+import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.element.OlapMetaDataBase;
+import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
+import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 
 /**
  * The root of the element tree.
@@ -43,24 +53,24 @@ public class RuntimeCatalog implements Catalog {
     private final Role rootRole;
     private Role defaultRole;
     // insertion order: the roles are named to a client in the order the description declares them
-    private final java.util.Map<String, Role> roles =
-            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
-    private java.util.function.Function<String, Role> roleSource = name -> null;
-    private final List<Parameter> parameters = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final Map<String, Role> roles =
+            Collections.synchronizedMap(new LinkedHashMap<>());
+    private Function<String, Role> roleSource = name -> null;
+    private final List<Parameter> parameters = new CopyOnWriteArrayList<>();
     // insertion order: a client is told about the sets in the order the description declares them
-    private final java.util.Map<String, NamedSet> namedSets =
-            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+    private final Map<String, NamedSet> namedSets =
+            Collections.synchronizedMap(new LinkedHashMap<>());
     private Connection internalConnection;
-    private volatile org.eclipse.daanse.olap.metadata.model.LocalizedText description;
+    private volatile LocalizedText description;
 
     RuntimeCatalog(String name, List<RuntimeCube> cubes) {
         this.name = name;
         RoleImpl role = new RoleImpl();
-        role.grant(this, org.eclipse.daanse.olap.api.access.AccessCatalog.ALL);
+        role.grant(this, AccessCatalog.ALL);
         for (RuntimeCube cube : cubes) {
             cube.catalog(this);
             this.cubes.add(cube);
-            role.grant(cube, org.eclipse.daanse.olap.api.access.AccessCube.ALL);
+            role.grant(cube, AccessCube.ALL);
         }
         role.makeImmutable();
         this.rootRole = role;
@@ -100,7 +110,7 @@ public class RuntimeCatalog implements Catalog {
     }
 
     /** Asked for a role the catalog does not know, such as one looked up per tenant. */
-    public void roleSource(java.util.function.Function<String, Role> source) {
+    public void roleSource(Function<String, Role> source) {
         this.roleSource = source;
     }
 
@@ -116,7 +126,7 @@ public class RuntimeCatalog implements Catalog {
 
     @Override
     public String getDescription() {
-        org.eclipse.daanse.olap.metadata.model.LocalizedText text = description;
+        LocalizedText text = description;
         return text == null ? null : text.text();
     }
 
@@ -124,13 +134,13 @@ public class RuntimeCatalog implements Catalog {
      * The description in that language: its translation, by the language alone where the locale has none, its own
      * text otherwise.
      */
-    public String getDescription(java.util.Locale language) {
-        org.eclipse.daanse.olap.metadata.model.LocalizedText text = description;
+    public String getDescription(Locale language) {
+        LocalizedText text = description;
         return text == null ? null : text.resolve(language);
     }
 
     /** Sets the description the catalog's description gives, with its translations. */
-    void description(org.eclipse.daanse.olap.metadata.model.LocalizedText text) {
+    void description(LocalizedText text) {
         this.description = text;
     }
 
@@ -149,7 +159,7 @@ public class RuntimeCatalog implements Catalog {
             if (!(cube instanceof RuntimeCube own)) {
                 continue;
             }
-            boolean already = own.getHierarchies().stream().anyMatch(org.eclipse.daanse.olap.api.element.Hierarchy::isScenario);
+            boolean already = own.getHierarchies().stream().anyMatch(Hierarchy::isScenario);
             if (already) {
                 continue;
             }
@@ -172,30 +182,30 @@ public class RuntimeCatalog implements Catalog {
                 : cubes.stream().filter(c -> c.getName().equalsIgnoreCase(cubeName)).findFirst();
     }
 
-    private volatile org.eclipse.daanse.olap.knowledge.CatalogKnowledge knowledge =
-            org.eclipse.daanse.olap.knowledge.CatalogKnowledge.EMPTY;
+    private volatile CatalogKnowledge knowledge =
+            CatalogKnowledge.EMPTY;
 
     /** What is written about the catalog and its elements, as its description tells it. */
     /** The knowledge as each role sees it, worked out once per role and kept with this catalog. */
-    private final java.util.Map<org.eclipse.daanse.olap.api.access.Role, org.eclipse.daanse.olap.knowledge.CatalogKnowledge> seen =
-            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+    private final Map<Role, CatalogKnowledge> seen =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     /** The knowledge as a reader of {@code role} sees it, {@code sees} telling which elements it sees. */
-    public org.eclipse.daanse.olap.knowledge.CatalogKnowledge knowledgeSeenBy(org.eclipse.daanse.olap.api.access.Role role,
-            java.util.function.Predicate<org.eclipse.daanse.olap.knowledge.CatalogKnowledge.Target> sees) {
+    public CatalogKnowledge knowledgeSeenBy(Role role,
+            Predicate<CatalogKnowledge.Target> sees) {
         if (role == null) {
             return knowledge.seenBy(sees);
         }
         return seen.computeIfAbsent(role, r -> knowledge.seenBy(sees));
     }
 
-    public void knowledge(org.eclipse.daanse.olap.knowledge.CatalogKnowledge value) {
+    public void knowledge(CatalogKnowledge value) {
         seen.clear();
-        knowledge = java.util.Objects.requireNonNull(value);
+        knowledge = Objects.requireNonNull(value);
     }
 
     @Override
-    public org.eclipse.daanse.olap.knowledge.CatalogKnowledge getKnowledge() {
+    public CatalogKnowledge getKnowledge() {
         return knowledge;
     }
 
@@ -210,7 +220,7 @@ public class RuntimeCatalog implements Catalog {
         if (known == null && role != null) {
             // as a name is found: one that differs in case only
             known = roles.entrySet().stream().filter(e -> e.getKey().equalsIgnoreCase(role))
-                    .map(java.util.Map.Entry::getValue).findFirst().orElse(null);
+                    .map(Map.Entry::getValue).findFirst().orElse(null);
         }
         return known != null ? known : roleSource.apply(role);
     }
@@ -227,7 +237,7 @@ public class RuntimeCatalog implements Catalog {
      */
     @FunctionalInterface
     public interface ReaderFactory {
-        RuntimeCatalogReader create(RuntimeCatalog catalog, Role role, org.eclipse.daanse.olap.api.Context<?> context,
+        RuntimeCatalogReader create(RuntimeCatalog catalog, Role role, Context<?> context,
                 RuntimeCube cube);
     }
 
@@ -242,7 +252,7 @@ public class RuntimeCatalog implements Catalog {
         return readers.create(this, role, context, cube);
     }
 
-    private org.eclipse.daanse.olap.api.Context<?> context;
+    private Context<?> context;
 
     private MemberBudget memberBudget;
 
@@ -262,12 +272,12 @@ public class RuntimeCatalog implements Catalog {
      * reads configuration through that path, and a reader that answers null makes a
      * perfectly ordinary expression fail with a null pointer.
      */
-    public void context(org.eclipse.daanse.olap.api.Context<?> value) {
+    public void context(Context<?> value) {
         this.context = value;
     }
 
     /** The context serving this catalog, or {@code null} while none has claimed it. */
-    public org.eclipse.daanse.olap.api.Context<?> context() {
+    public Context<?> context() {
         return context;
     }
 
@@ -290,7 +300,7 @@ public class RuntimeCatalog implements Catalog {
         return List.copyOf(warnings);
     }
 
-    private final List<Exception> warnings = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final List<Exception> warnings = new CopyOnWriteArrayList<>();
 
     /** What went wrong while the catalog was bound without stopping the binding; a client reads it as a warning. */
     public void warning(Exception warning) {
@@ -305,8 +315,8 @@ public class RuntimeCatalog implements Catalog {
     @Override
     public NamedSet getNamedSet(IdentifierSegment segment) {
         synchronized (namedSets) {
-            for (java.util.Map.Entry<String, NamedSet> entry : namedSets.entrySet()) {
-                if (org.eclipse.daanse.olap.common.Util.matches(segment, entry.getKey())) {
+            for (Map.Entry<String, NamedSet> entry : namedSets.entrySet()) {
+                if (Util.matches(segment, entry.getKey())) {
                     return entry.getValue();
                 }
             }
@@ -314,7 +324,7 @@ public class RuntimeCatalog implements Catalog {
         return null;
     }
 
-    private java.util.function.Supplier<List<? extends DatabaseSchema>> databaseSchemas = List::of;
+    private Supplier<List<? extends DatabaseSchema>> databaseSchemas = List::of;
 
     @Override
     public List<? extends DatabaseSchema> getDatabaseSchemas() {
@@ -322,7 +332,7 @@ public class RuntimeCatalog implements Catalog {
     }
 
     /** A source family that has a database under it describes its schemas here. */
-    public void databaseSchemas(java.util.function.Supplier<List<? extends DatabaseSchema>> supplier) {
+    public void databaseSchemas(Supplier<List<? extends DatabaseSchema>> supplier) {
         this.databaseSchemas = supplier;
     }
 
@@ -345,15 +355,15 @@ public class RuntimeCatalog implements Catalog {
         this.internalConnection = connection;
     }
 
-    private final java.util.Map<String, Object> meta = new java.util.LinkedHashMap<>();
+    private final Map<String, Object> meta = new LinkedHashMap<>();
 
     void meta(String key, Object value) {
         meta.put(key, value);
     }
 
     @Override
-    public org.eclipse.daanse.olap.api.element.MetaData getMetaData() {
-        return new org.eclipse.daanse.olap.element.OlapMetaDataBase(meta);
+    public MetaData getMetaData() {
+        return new OlapMetaDataBase(meta);
     }
 
     @Override

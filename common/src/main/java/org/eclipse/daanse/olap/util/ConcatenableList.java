@@ -70,7 +70,7 @@ public class ConcatenableList<T> extends AbstractList<T> {
 	public <T2> T2[] toArray(T2[] a) {
         consolidate();
         //noinspection unchecked,SuspiciousToArrayCall
-        return (T2[]) plainList.toArray((Object []) a);
+        return (T2[]) plainList.toArray(a);
     }
 
     @Override

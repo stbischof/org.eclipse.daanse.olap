@@ -27,6 +27,7 @@ import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.query.component.Expression;
+import org.eclipse.daanse.olap.api.type.LevelType;
 import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -34,6 +35,7 @@ import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedVoidCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
 import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.query.component.UnresolvedFunCallImpl;
 
 /**
  * Compiled expression to implement the MDX set function, { ...
@@ -108,8 +110,8 @@ public class SetListCalc  extends AbstractNestedTupleListCalc {
                 }
 
             };
-        } else if (type instanceof org.eclipse.daanse.olap.api.type.LevelType) {
-            org.eclipse.daanse.olap.query.component.UnresolvedFunCallImpl unresolvedFunCall = new org.eclipse.daanse.olap.query.component.UnresolvedFunCallImpl(
+        } else if (type instanceof LevelType) {
+            UnresolvedFunCallImpl unresolvedFunCall = new UnresolvedFunCallImpl(
                     new PlainPropertyOperationAtom("Members"),
                     new Expression[] {arg});
             final TupleListCalc tupleListCalc = compiler.compileList(unresolvedFunCall.accept(compiler.getValidator()));

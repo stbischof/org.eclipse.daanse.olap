@@ -19,6 +19,11 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntSupplier;
 
+import org.eclipse.daanse.olap.api.query.component.Query;
+import org.eclipse.daanse.olap.util.MemoryWatch;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 /**
  * How many members the loaders of one catalog may hold: the hierarchies asked for longest ago are forgotten
  * once the members all loaders hold together pass the limit ({@code ContextConfig.memberListCacheMaxWeight}),
@@ -32,7 +37,7 @@ import java.util.function.IntSupplier;
  */
 public final class MemberBudget {
 
-    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger(MemberBudget.class);
+    private static final Logger LOGGER = LoggerFactory.getLogger(MemberBudget.class);
 
     private final IntSupplier limit;
     /** The loaders in the order they were last asked, the oldest first. */
@@ -45,7 +50,7 @@ public final class MemberBudget {
     /** @param limit the members all loaders of the catalog may hold; zero or less holds without a limit */
     public MemberBudget(IntSupplier limit) {
         this.limit = limit;
-        org.eclipse.daanse.olap.util.MemoryWatch.relieveUnderPressure(relief);
+        MemoryWatch.relieveUnderPressure(relief);
     }
 
     synchronized void register(MemberLoader loader) {
@@ -119,7 +124,7 @@ public final class MemberBudget {
     }
 
     /** Enforces the budget of the catalog the query ran on, if it is a runtime catalog. */
-    public static void enforceAfter(org.eclipse.daanse.olap.api.query.component.Query query) {
+    public static void enforceAfter(Query query) {
         if (query != null && query.getCube() != null
                 && query.getCube().getCatalog() instanceof RuntimeCatalog catalog && catalog.memberBudget() != null) {
             catalog.memberBudget().enforce();

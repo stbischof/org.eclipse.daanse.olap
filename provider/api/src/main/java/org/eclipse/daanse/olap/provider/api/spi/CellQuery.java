@@ -11,7 +11,9 @@
  */
 package org.eclipse.daanse.olap.provider.api.spi;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * A block of cells: the measures, grouped by some levels, over the facts a filter lets through.
@@ -27,7 +29,7 @@ public record CellQuery(CubeRef cube, List<MeasureRef> measures, List<LevelRef> 
         groupBy = List.copyOf(groupBy);
         // one level per hierarchy: two levels of one hierarchy would group a member by itself and its
         // ancestor, which no cell is (said in the Javadoc, refused here)
-        java.util.Set<HierarchyRef> seen = new java.util.HashSet<>();
+        Set<HierarchyRef> seen = new HashSet<>();
         for (LevelRef level : groupBy) {
             if (!seen.add(level.hierarchy())) {
                 throw new IllegalArgumentException("A cell query groups by one level per hierarchy, "

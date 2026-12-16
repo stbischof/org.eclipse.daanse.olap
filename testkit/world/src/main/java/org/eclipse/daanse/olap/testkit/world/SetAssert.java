@@ -16,6 +16,7 @@ import static org.eclipse.daanse.olap.testkit.result.ResultAssertions.assertThat
 import java.util.List;
 
 import org.eclipse.daanse.olap.api.connection.Connection;
+import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.testkit.result.AxisView;
 import org.eclipse.daanse.olap.testkit.result.FailureAssert;
 import org.eclipse.daanse.olap.testkit.result.MdxRun;
@@ -66,7 +67,7 @@ public final class SetAssert {
 
     private String mdx() {
         String from = cube != null ? cube : world.cube(null).getName();
-        return "SELECT " + set + " ON 0 FROM " + org.eclipse.daanse.olap.common.Util.quoteMdxIdentifier(from)
+        return "SELECT " + set + " ON 0 FROM " + Util.quoteMdxIdentifier(from)
                 + (slicer == null ? "" : " WHERE " + slicer);
     }
 

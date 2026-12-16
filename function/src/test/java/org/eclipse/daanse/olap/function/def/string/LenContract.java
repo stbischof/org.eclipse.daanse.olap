@@ -19,8 +19,6 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import static org.eclipse.daanse.olap.api.DataType.VALUE;
 
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
-
 /**
  * The contract of the MDX function {@code Len(<String>)}. {@code LenFunDef} is resolved by a
  * plain {@code ParametersCheckingFunctionDefinitionResolver} over a single {@code STRING}

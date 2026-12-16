@@ -24,14 +24,7 @@
 package org.eclipse.daanse.olap.evaluator;
 
 import org.eclipse.daanse.olap.api.element.Cube;
-import org.eclipse.daanse.olap.api.element.CubeLevel;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
-import org.eclipse.daanse.olap.api.element.Level;
-import org.eclipse.daanse.olap.api.element.Measure;
-import org.eclipse.daanse.olap.api.element.Member;
-import org.eclipse.daanse.olap.api.element.StoredMeasure;
-import org.eclipse.daanse.olap.api.element.VirtualCube;
-import org.eclipse.daanse.olap.api.result.CellReader;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -45,7 +38,6 @@ import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.calc.compiler.ParameterSlot;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
-import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.NamedSet;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.execution.Execution;
@@ -119,7 +111,7 @@ public EvaluatorRoot( Statement statement ) {
     this.execution = execution;
     this.statement = statement;
     this.query = statement.getQuery();
-    this.cube = (Cube) query.getCube();
+    this.cube = query.getCube();
     this.connection = statement.getDaanseConnection();
     this.solveOrderMode =
         Util.lookup( SolveOrderMode.class, connection.getContext()
@@ -369,7 +361,7 @@ public EvaluatorRoot( Statement statement ) {
    * context evaluator. The result under construction owns this, because it is what decides
    * whether a value is final or has to be computed again after a load.
    */
-  public abstract Object evaluateExpression( org.eclipse.daanse.olap.api.calc.Calc<?> calc,
-      EvaluatorImpl slicerEvaluator, org.eclipse.daanse.olap.api.evaluator.Evaluator contextEvaluator );
+  public abstract Object evaluateExpression( Calc<?> calc,
+      EvaluatorImpl slicerEvaluator, Evaluator contextEvaluator );
 
 }

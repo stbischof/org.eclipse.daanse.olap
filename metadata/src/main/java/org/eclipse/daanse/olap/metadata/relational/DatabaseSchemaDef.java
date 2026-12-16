@@ -16,6 +16,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
+
+import org.eclipse.daanse.olap.metadata.model.ValueKind;
 
 /**
  * A schema of the database the catalog reads: a named set of tables. An identity, not a value: two schemas of one
@@ -68,7 +71,7 @@ public final class DatabaseSchemaDef {
      *         .table("store", t -> t.column("id", ValueKind.INTEGER).column("city", ValueKind.STRING)));
      * }</pre>
      */
-    public static DatabaseSchemaDef build(String name, java.util.function.Consumer<Builder> tables) {
+    public static DatabaseSchemaDef build(String name, Consumer<Builder> tables) {
         DatabaseSchemaDef schema = new DatabaseSchemaDef(name);
         tables.accept(new Builder(schema));
         for (TableDef table : schema.tables) {
@@ -87,16 +90,16 @@ public final class DatabaseSchemaDef {
             this.schema = schema;
         }
 
-        public Builder table(String tableName, java.util.function.Consumer<TableBuilder> columns) {
+        public Builder table(String tableName, Consumer<TableBuilder> columns) {
             return add(tableName, TableDef.Kind.TABLE, null, columns);
         }
 
-        public Builder view(String viewName, java.util.function.Consumer<TableBuilder> columns) {
+        public Builder view(String viewName, Consumer<TableBuilder> columns) {
             return add(viewName, TableDef.Kind.VIEW, null, columns);
         }
 
         public Builder add(String tableName, TableDef.Kind kind, String description,
-                java.util.function.Consumer<TableBuilder> columns) {
+                Consumer<TableBuilder> columns) {
             if (schema.table(tableName).isPresent()) {
                 throw new IllegalArgumentException("schema " + schema.name + " already has a table " + tableName);
             }
@@ -116,23 +119,23 @@ public final class DatabaseSchemaDef {
             this.table = table;
         }
 
-        public TableBuilder column(String columnName, org.eclipse.daanse.olap.metadata.model.ValueKind type) {
+        public TableBuilder column(String columnName, ValueKind type) {
             return column(columnName, type, null, null, true);
         }
 
-        public TableBuilder column(String columnName, org.eclipse.daanse.olap.metadata.model.ValueKind type,
+        public TableBuilder column(String columnName, ValueKind type,
                 Integer size, Integer scale, boolean nullable) {
             return column(columnName, type, size, scale, nullable, null);
         }
 
         /** A column with the type the database declares for it, as SQL names it. */
-        public TableBuilder column(String columnName, org.eclipse.daanse.olap.metadata.model.ValueKind type,
+        public TableBuilder column(String columnName, ValueKind type,
                 Integer size, Integer scale, boolean nullable, String sqlType) {
             return column(columnName, type, size, scale, nullable, sqlType, null);
         }
 
         /** A column with the type the database declares for it, as SQL names it and as JDBC codes it. */
-        public TableBuilder column(String columnName, org.eclipse.daanse.olap.metadata.model.ValueKind type,
+        public TableBuilder column(String columnName, ValueKind type,
                 Integer size, Integer scale, boolean nullable, String sqlType, Integer jdbcType) {
             if (table.column(columnName).isPresent()) {
                 throw new IllegalArgumentException("table " + table + " already has a column " + columnName);

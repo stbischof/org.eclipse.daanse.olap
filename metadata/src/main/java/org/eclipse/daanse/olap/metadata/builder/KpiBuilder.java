@@ -12,6 +12,7 @@
 package org.eclipse.daanse.olap.metadata.builder;
 
 import org.eclipse.daanse.olap.metadata.model.KpiDef;
+import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 
 /** Builds a KPI. Every field is MDX text: the name of a member, or an expression. */
 public final class KpiBuilder extends ElementBuilder<KpiBuilder> {
@@ -25,7 +26,7 @@ public final class KpiBuilder extends ElementBuilder<KpiBuilder> {
     private String statusGraphic;
     private String trendGraphic;
     private String parentKpi;
-    private org.eclipse.daanse.olap.metadata.model.LocalizedText displayFolder;
+    private LocalizedText displayFolder;
 
     KpiBuilder(String name) {
         super(name);
@@ -78,7 +79,7 @@ public final class KpiBuilder extends ElementBuilder<KpiBuilder> {
 
     /** The folder clients show the KPI in. */
     public KpiBuilder displayFolder(String folder) {
-        this.displayFolder = folder == null ? null : org.eclipse.daanse.olap.metadata.model.LocalizedText.of(folder);
+        this.displayFolder = folder == null ? null : LocalizedText.of(folder);
         return this;
     }
 

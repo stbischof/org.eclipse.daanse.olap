@@ -33,6 +33,7 @@ package org.eclipse.daanse.olap.api.element;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -235,8 +236,8 @@ public interface Cube extends OlapElement, MetaElement {
      *
      * @return the measure, or nothing when this art does not count atomic cells
      */
-    default java.util.Optional<Member> atomicCellCountMeasure() {
-        return java.util.Optional.empty();
+    default Optional<Member> atomicCellCountMeasure() {
+        return Optional.empty();
     }
 
     /**

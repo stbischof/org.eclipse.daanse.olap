@@ -12,6 +12,7 @@
 package org.eclipse.daanse.olap.runtime;
 
 import org.eclipse.daanse.olap.api.calc.Calc;
+import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.execution.Execution;
 import org.eclipse.daanse.olap.api.execution.Statement;
@@ -46,7 +47,7 @@ public class RuntimeEvaluatorRoot extends EvaluatorRoot {
     }
 
     /** The cube the query of this root runs on. */
-    public org.eclipse.daanse.olap.api.element.Cube cube() {
+    public Cube cube() {
         return cube;
     }
 

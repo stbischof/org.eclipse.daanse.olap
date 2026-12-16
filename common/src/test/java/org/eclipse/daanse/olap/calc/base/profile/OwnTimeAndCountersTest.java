@@ -13,6 +13,7 @@ package org.eclipse.daanse.olap.calc.base.profile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -83,7 +84,7 @@ class OwnTimeAndCountersTest {
         divide.evaluate(null);
         nameless.evaluate(null);
 
-        Map<String, ProfileCounters.Count> byName = new java.util.HashMap<>();
+        Map<String, ProfileCounters.Count> byName = new HashMap<>();
         counters.counts().forEach(count -> byName.put(count.function(), count));
         assertThat(byName.get("-").calls()).as("two hulls of one function, twice each").isEqualTo(4);
         assertThat(byName.get("/").calls()).isEqualTo(2);

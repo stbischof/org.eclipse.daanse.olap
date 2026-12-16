@@ -73,7 +73,7 @@ public class AsAliasResolver extends NoExpressionRequiredFunctionResolver {
 		return AsAliasFunDef.functionAtom;
 	}
 
-	private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.<FunctionMetaData>of(
+	private static final List<FunctionMetaData> REPRESENTATIVE_METADATAS = List.of(
 			FunctionMetaDataR.of(AsAliasFunDef.functionAtom, AsAliasFunDef.DESCRIPTION, DataType.SET,
 					param(DataType.SET, "Set_Expression").describedAs("Set Expression") ,
 					param(DataType.STRING, "Alias").describedAs("Alias")).withTextKey("AS.Operation").caption("AS Operation"));

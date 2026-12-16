@@ -29,7 +29,13 @@ package org.eclipse.daanse.olap.key;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.List;
 
 
 import org.junit.jupiter.api.Test;
@@ -778,7 +784,7 @@ class BitKeyTest {
         for (int pos : bitPositions) {
             bitKey.set(pos);
         }
-        java.util.List<Integer> walked = new java.util.ArrayList<>();
+        List<Integer> walked = new ArrayList<>();
         bitKey.forEachSetBit(walked::add);
         assertThat(walked).hasSize(bitPositions.length);
         for (int index = 0; index < bitPositions.length; index++) {
@@ -974,7 +980,7 @@ class BitKeyTest {
         BitKey small = BitKey.Factory.makeBitKey(40);
         BitKey mid = BitKey.Factory.makeBitKey(100);
         BitKey big = BitKey.Factory.makeBitKey(200);
-        for (BitKey key : java.util.List.of(small, mid, big)) {
+        for (BitKey key : List.of(small, mid, big)) {
             assertThatThrownBy(() -> key.set(-1))
                     .isInstanceOf(IllegalArgumentException.class);
             assertThatThrownBy(() -> key.clear(-1))
@@ -1002,12 +1008,12 @@ class BitKeyTest {
             BitKey key = BitKey.Factory.makeBitKey(size);
             key.set(1);
             key.set(size - 2);
-            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-            try (java.io.ObjectOutputStream oos = new java.io.ObjectOutputStream(baos)) {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
                 oos.writeObject(key);
             }
-            try (java.io.ObjectInputStream ois = new java.io.ObjectInputStream(
-                    new java.io.ByteArrayInputStream(baos.toByteArray()))) {
+            try (ObjectInputStream ois = new ObjectInputStream(
+                    new ByteArrayInputStream(baos.toByteArray()))) {
                 BitKey read = (BitKey) ois.readObject();
                 assertThat((Object) read).isEqualTo(key);
                 assertThat(read.hashCode()).isEqualTo(key.hashCode());
@@ -1042,12 +1048,12 @@ class BitKeyTest {
 
     @Test
     void emptySurvivesSerializationAsTheSameInstance() throws Exception {
-        java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-        try (java.io.ObjectOutputStream oos = new java.io.ObjectOutputStream(baos)) {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
             oos.writeObject(BitKey.EMPTY);
         }
-        try (java.io.ObjectInputStream ois = new java.io.ObjectInputStream(
-                new java.io.ByteArrayInputStream(baos.toByteArray()))) {
+        try (ObjectInputStream ois = new ObjectInputStream(
+                new ByteArrayInputStream(baos.toByteArray()))) {
             assertThat(ois.readObject()).isSameAs(BitKey.EMPTY);
         }
     }
@@ -1138,12 +1144,12 @@ class BitKeyTest {
             key.set(1);
             key.set(size - 2);
             BitKey frozen = key.freeze();
-            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-            try (java.io.ObjectOutputStream oos = new java.io.ObjectOutputStream(baos)) {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
                 oos.writeObject(frozen);
             }
-            try (java.io.ObjectInputStream ois = new java.io.ObjectInputStream(
-                    new java.io.ByteArrayInputStream(baos.toByteArray()))) {
+            try (ObjectInputStream ois = new ObjectInputStream(
+                    new ByteArrayInputStream(baos.toByteArray()))) {
                 BitKey read = (BitKey) ois.readObject();
                 assertThat((Object) read).isEqualTo(key);
                 assertThat(read.hashCode()).isEqualTo(key.hashCode());
