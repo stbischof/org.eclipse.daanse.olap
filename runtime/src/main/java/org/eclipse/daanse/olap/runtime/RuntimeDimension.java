@@ -49,8 +49,9 @@ public class RuntimeDimension extends DimensionBase {
     /**
      * {@inheritDoc}
      *
-     * <p>Where the description holds tables: every hierarchy reads the source the cube's facts come from (an
-     * order number, a kind of sale is a column of the sale). Without the relational half of the description
+     * <p>Where the description holds tables: every hierarchy reads the source the cube's facts come from, its
+     * own or, without a table of its own, the facts themselves (an order number, a kind of sale is a column of the
+     * sale). Without the relational half of the description
      * there is nothing to compare and the answer is no.
      */
     @Override
@@ -62,8 +63,13 @@ public class RuntimeDimension extends DimensionBase {
         }
         org.eclipse.daanse.olap.metadata.relational.RelationalSource facts = def.facts().get().source();
         for (RuntimeHierarchy hierarchy : ownHierarchies) {
-            if (!(hierarchy.binding() instanceof org.eclipse.daanse.olap.metadata.model.HierarchyDef hierarchyDef)
-                    || hierarchyDef.rows().isEmpty() || !facts.equals(hierarchyDef.rows().get().source())) {
+            if (!(hierarchy.binding() instanceof org.eclipse.daanse.olap.metadata.model.HierarchyDef hierarchyDef)) {
+                return false;
+            }
+            // a hierarchy without a table of its own reads the cube's facts (Mondrian's degenerate dimension)
+            java.util.Optional<org.eclipse.daanse.olap.metadata.relational.RelationalSource> own = hierarchyDef.rows()
+                    .flatMap(org.eclipse.daanse.olap.metadata.relational.HierarchyRows::ownSource);
+            if (own.isPresent() && !facts.equals(own.get())) {
                 return false;
             }
         }
