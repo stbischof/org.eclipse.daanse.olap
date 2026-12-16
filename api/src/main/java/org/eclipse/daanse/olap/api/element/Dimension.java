@@ -73,4 +73,13 @@ public interface Dimension extends OlapElement, MetaElement {
     default boolean isFactDimension() {
         return false;
     }
+
+    /**
+     * The names of the dimension's attributes ({@link Level#attributeName}) in the order the catalog defines them,
+     * which the columns of its table follow; empty where the catalog gives none, and the hierarchies' levels give the
+     * order.
+     */
+    default List<String> attributeOrder() {
+        return List.of();
+    }
 }

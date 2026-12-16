@@ -114,6 +114,14 @@ public interface Measure extends Member {
     }
 
     /**
+     * Whether a single fact behind this measure belongs to many members of that dimension at once: the many-to-many
+     * case, where a bridge table stands between the facts and the members. A star says no.
+     */
+    default boolean isManyToMany(Dimension dimension) {
+        return false;
+    }
+
+    /**
      * The cube whose facts this measure reads, empty when it reads none.
      *
      * <p>A measure a formula works out reads no facts and answers empty; a measure that does read them

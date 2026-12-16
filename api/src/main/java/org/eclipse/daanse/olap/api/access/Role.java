@@ -132,6 +132,14 @@ public interface Role {
 
     boolean canAccess(DatabaseSchema databaseSchema, Catalog catalog);
 
+    /**
+     * Whether the role sees the member property {@code property} of {@code level} in {@code cube} (SSAS: an attribute
+     * the role may see). A role that knows no such grant sees every property.
+     */
+    default boolean canAccess(Cube cube, Level level, String property) {
+        return true;
+    }
+
     AccessDatabaseSchema getAccess(DatabaseSchema databaseSchema, Catalog catalog);
 
     AccessDatabaseTable getAccess(DatabaseTable databaseTable, AccessDatabaseSchema accessDatabaseSchemaParent);

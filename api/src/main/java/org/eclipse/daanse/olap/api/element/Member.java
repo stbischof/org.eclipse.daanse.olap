@@ -136,6 +136,14 @@ public interface Member extends OlapElement, Comparable, MetaElement {
     boolean isCalculated();
 
     /**
+     * Whether this is an unknown member: the member of a dimension that holds the facts whose key is NULL or names no
+     * row of the dimension (Analysis Services' unknown member). The default answers no.
+     */
+    default boolean isUnknownMember() {
+        return false;
+    }
+
+    /**
      * Returns whether this member should be evaluated within the Evaluator.
      *
      * Normally #isCalculated and #isEvaluated should return the same value, but in

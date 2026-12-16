@@ -28,6 +28,7 @@
  */
 package org.eclipse.daanse.olap.api.element;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
@@ -64,6 +65,23 @@ public interface Level extends OlapElement, MetaElement {
     Level getParentLevel();
 
     boolean isAll();
+
+    /**
+     * The attribute this level stands for, as Analysis Services builds hierarchies of attributes: levels of two
+     * hierarchies of a dimension over the same key are one attribute. Compared by {@code equals}; the level itself
+     * where the engine knows no attributes.
+     */
+    default Object attribute() {
+        return this;
+    }
+
+    /**
+     * The name of the attribute this level shows: a level of a user hierarchy may be named otherwise than its
+     * attribute. The level's own name where the catalog names no attribute.
+     */
+    default String attributeName() {
+        return getName();
+    }
 
     boolean areMembersUnique();
 
@@ -124,8 +142,94 @@ public interface Level extends OlapElement, MetaElement {
         return Property.Datatype.TYPE_OTHER;
     }
 
+    /**
+     * The kind of value the keys of this level hold as a client is told it ({@code LEVEL_DBTYPE}): the kind the level
+     * says ({@link #getKeyType()}) where nothing more is known.
+     *
+     * @return the kind of value a client is told the keys hold
+     */
+    default Property.Datatype getKeyColumnType() {
+        return getKeyType();
+    }
+
+    /**
+     * The kinds of the columns of the members' keys, one per column, the first column first: the properties KEY0,
+     * KEY1, ... a client reads. One part of the kind of {@link #getKeyColumnType()} where nothing more is known.
+     *
+     * @return the kinds of the parts of a key, one at least
+     */
+    default List<Property.Datatype> keyPartTypes() {
+        return Collections.singletonList(getKeyColumnType());
+    }
+
+    /**
+     * The kind of the value a member of this level holds (MEMBER_VALUE): that of its key as a client is told it where
+     * the level has no value column.
+     *
+     * @return the kind of a member's value
+     */
+    default Property.Datatype memberValueType() {
+        return getKeyColumnType();
+    }
+
     default Optional<OrderByProperty> getOrderByProperty() {
         return Optional.empty();
+    }
+
+    /**
+     * How many columns the key of a member of this level has: one, or each column of a key of several (Analysis
+     * Services' KeyColumns).
+     *
+     * @return the number of key columns, at least one
+     */
+    default int keyColumnCount() {
+        return 1;
+    }
+
+    /**
+     * Whether the members' names are read from a column other than their key (Analysis Services: a NameColumn beside
+     * the KeyColumns), so that a key shows apart from the name. False where the key is the name.
+     */
+    default boolean namedApartFromKey() {
+        return false;
+    }
+
+    /**
+     * Whether a member's value (MEMBER_VALUE) is read from a column of its own (Analysis Services' ValueColumn).
+     * False where the value is the name or the key.
+     */
+    default boolean hasValueColumn() {
+        return false;
+    }
+
+    /**
+     * Whether the members' value is read from a column of its own, apart from their name (Analysis Services'
+     * ValueColumn beside the NameColumn), which a dimension's table shows as the column {@code <Attr>.Value}. False
+     * where the value is read from the name column.
+     */
+    default boolean valueApartFromName() {
+        return hasValueColumn();
+    }
+
+    /**
+     * Whether the members are in the order of their keys: no column of their own orders them. A numeric key in another
+     * order is shown apart from the name, as Analysis Services shows an attribute ordered by its name.
+     */
+    default boolean orderedByKey() {
+        return true;
+    }
+
+    /**
+     * Whether a member's key may be empty: a column of the key may be left empty by a row. Then a member may have no
+     * usable key, as Analysis Services shows a unique name beside the key of such an attribute.
+     */
+    default boolean keyMayBeEmpty() {
+        return false;
+    }
+
+    /** Whether the members are buckets the values of the key fall into (Analysis Services' discretization). */
+    default boolean isDiscretized() {
+        return false;
     }
 
 }

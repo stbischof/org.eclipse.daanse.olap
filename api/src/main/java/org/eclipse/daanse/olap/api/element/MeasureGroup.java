@@ -26,6 +26,16 @@ public interface MeasureGroup {
     /** The name a client sees, MEASUREGROUP_NAME on the wire. */
     String getName();
 
+    /** The caption a client sees; the name where the description gives none. */
+    default String getCaption() {
+        return getName();
+    }
+
+    /** The description a client sees, or {@code null}. */
+    default String getDescription() {
+        return null;
+    }
+
     /** The cube that shows this group. */
     Cube getCube();
 
