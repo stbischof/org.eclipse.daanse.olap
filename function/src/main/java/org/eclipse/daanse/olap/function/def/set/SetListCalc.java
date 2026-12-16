@@ -20,7 +20,6 @@ import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.MemberCalc;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.calc.TupleCalc;
-import org.eclipse.daanse.olap.api.calc.VoidCalc;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
@@ -31,7 +30,6 @@ import org.eclipse.daanse.olap.api.type.LevelType;
 import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.Type;
-import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedVoidCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
 import org.eclipse.daanse.olap.fun.FunUtil;
@@ -49,8 +47,13 @@ import org.eclipse.daanse.olap.query.component.UnresolvedFunCallImpl;
  * Also, does not process high-cardinality dimensions specially.
  */
 public class SetListCalc  extends AbstractNestedTupleListCalc {
-    private TupleList result;
-    private final VoidCalc[] voidCalcs;
+    /** One part of the set: appends its tuples to the list of the evaluation it is called in. */
+    private interface Part {
+        void appendTo(TupleList result, Evaluator evaluator);
+    }
+
+    private final Part[] parts;
+    private final Calc<?>[] partCalcs;
 
     public SetListCalc(
         Type type,
@@ -59,28 +62,20 @@ public class SetListCalc  extends AbstractNestedTupleListCalc {
         List<ResultStyle> resultStyles)
     {
         super(type, null);
-        voidCalcs = compileSelf(args, compiler, resultStyles);
-        result = TupleCollections.createList(getType().getArity());
+        partCalcs = new Calc<?>[args.length];
+        parts = new Part[args.length];
+        for (int i = 0; i < args.length; i++) {
+            parts[i] = createPart(i, args[i], compiler, resultStyles);
+        }
     }
 
     @Override
     public Calc<?>[] getChildCalcs() {
-        return voidCalcs;
+        return partCalcs;
     }
 
-    private VoidCalc[] compileSelf(
-        Expression[] args,
-        ExpressionCompiler compiler,
-        List<ResultStyle> resultStyles)
-    {
-        VoidCalc[] voidCalcs = new VoidCalc[args.length];
-        for (int i = 0; i < args.length; i++) {
-            voidCalcs[i] = createCalc(args[i], compiler, resultStyles);
-        }
-        return voidCalcs;
-    }
-
-    private VoidCalc createCalc(
+    private Part createPart(
+        int i,
         Expression arg,
         ExpressionCompiler compiler,
         List<ResultStyle> resultStyles)
@@ -89,82 +84,62 @@ public class SetListCalc  extends AbstractNestedTupleListCalc {
         if (type instanceof SetType) {
             // TODO use resultStyles
             final TupleListCalc tupleListCalc = compiler.compileList(arg);
-            return new AbstractNestedVoidCalc<>(type, new Calc[] {tupleListCalc}) {
-                // name "Sublist..."
-                @Override
-                public Void evaluateInternal(Evaluator evaluator) {
-                    TupleList list =
-                        tupleListCalc.evaluate(evaluator);
-                    // Add only tuples which are not null. Tuples with
-                    // any null members are considered null.
-                    outer:
-                    for (List<Member> members : list) {
-                        for (Member member : members) {
-                            if (member == null || member.isNull()) {
-                                continue outer;
-                            }
+            partCalcs[i] = tupleListCalc;
+            return (result, evaluator) -> {
+                TupleList list = tupleListCalc.evaluate(evaluator);
+                // Add only tuples which are not null. Tuples with
+                // any null members are considered null.
+                outer:
+                for (List<Member> members : list) {
+                    for (Member member : members) {
+                        if (member == null || member.isNull()) {
+                            continue outer;
                         }
-                        result.add(members);
                     }
-                    return null;
+                    result.add(members);
                 }
-
             };
         } else if (type instanceof LevelType) {
             UnresolvedFunCallImpl unresolvedFunCall = new UnresolvedFunCallImpl(
                     new PlainPropertyOperationAtom("Members"),
                     new Expression[] {arg});
             final TupleListCalc tupleListCalc = compiler.compileList(unresolvedFunCall.accept(compiler.getValidator()));
-            return new AbstractNestedVoidCalc<>(type, new Calc[] {tupleListCalc}) {
-                @Override
-                public Void evaluateInternal(Evaluator evaluator) {
-                    TupleList list =
-                            tupleListCalc.evaluate(evaluator);
-                    result = list;
-                    return null;
-                }
-            };
+            partCalcs[i] = tupleListCalc;
+            return (result, evaluator) -> result.addAll(tupleListCalc.evaluate(evaluator));
         } else if (type.getArity() == 1 && arg instanceof MemberType) {
             final MemberCalc memberCalc = compiler.compileMember(arg);
-            return new AbstractNestedVoidCalc<>(type, new Calc[]{memberCalc}) {
-                final Member[] members = {null};
-                @Override
-                public Void evaluateInternal(Evaluator evaluator) {
-                    // Don't add null or partially null tuple to result.
-                    Member member = memberCalc.evaluate(evaluator);
-                    if (member == null || member.isNull()) {
-                        return null;
-                    }
-                    members[0] = member;
-                    result.addTuple(members);
-                    return null;
+            partCalcs[i] = memberCalc;
+            return (result, evaluator) -> {
+                // Don't add null or partially null tuple to result.
+                Member member = memberCalc.evaluate(evaluator);
+                if (member != null && !member.isNull()) {
+                    result.addTuple(new Member[] {member});
                 }
             };
         } else {
             final TupleCalc tupleCalc = compiler.compileTuple(arg);
-            return new AbstractNestedVoidCalc<>(type, new Calc[]{tupleCalc}) {
-                @Override
-                public Void evaluateInternal(Evaluator evaluator) {
-                    // Don't add null or partially null tuple to result.
-                    Member[] members = tupleCalc.evaluate(evaluator);
-                    if (members == null
-                        || FunUtil.tupleContainsNullMember(members))
-                    {
-                        return null;
-                    }
+            partCalcs[i] = tupleCalc;
+            return (result, evaluator) -> {
+                // Don't add null or partially null tuple to result.
+                Member[] members = tupleCalc.evaluate(evaluator);
+                if (members != null && !FunUtil.tupleContainsNullMember(members)) {
                     result.addTuple(members);
-                    return null;
                 }
             };
         }
     }
 
+    /**
+     * A list of its own per evaluation: a set literal is evaluated again while it is being evaluated when a slicer
+     * member aggregates a set whose order reads a measure over this literal, and one buffer for all evaluations
+     * then held the inner evaluation's tuples beside the outer's -- Aggregate counted every member twice.
+     */
     @Override
     public TupleList evaluateInternal(final Evaluator evaluator) {
-        result.clear();
-        for (VoidCalc voidCalc : voidCalcs) {
-            voidCalc.evaluate(evaluator);
+        TupleList result = TupleCollections.createList(getType().getArity());
+        for (Part part : parts) {
+            part.appendTo(result, evaluator);
         }
-        return result.copyList(-1);
+        return result;
     }
 }
