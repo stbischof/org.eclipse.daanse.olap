@@ -39,6 +39,7 @@ import org.eclipse.daanse.olap.api.element.KeyMember;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.MatchType;
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.element.VisualTotalMember;
 import org.eclipse.daanse.olap.api.element.MetaData;
 import org.eclipse.daanse.olap.api.element.Property;
 import org.eclipse.daanse.olap.api.element.OlapElement;
@@ -58,6 +59,22 @@ import org.eclipse.daanse.olap.fun.FunUtil;
 public abstract class MemberBase
   extends OlapElementBase
   implements Member {
+
+    /**
+     * Equal as an element and, besides, to a visual total that wraps this member: the total already answers equal to
+     * the member it wraps, and the member must answer the same the other way round, or Distinct, Intersect and Except
+     * would give one answer with the total on the left and another with it on the right. The hash is the element's,
+     * which the total hands on from its member.
+     */
+    @Override
+    public boolean equals(Object o) {
+        return super.equals(o) || o instanceof VisualTotalMember total && total.getMember() == this;
+    }
+
+    @Override
+    public int hashCode() {
+        return super.hashCode();
+    }
 
   protected Member parentMember;
   protected Level level;
