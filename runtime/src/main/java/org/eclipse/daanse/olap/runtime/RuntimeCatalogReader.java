@@ -554,6 +554,13 @@ public class RuntimeCatalogReader extends CatalogReaderBase
             // first member
             return member;
         }
+        if (member.isCalculated() && !member.isMeasure()
+                && !(member instanceof org.eclipse.daanse.olap.api.element.VisualTotalMember)) {
+            // a calculated member, as one aggregating the members of a slicer, is not among the members of its level:
+            // it has no neighbours, PrevMember, NextMember and Lag(n) are the null member, as the SQL way's reader
+            // answers. A visual total stands for its member and keeps its neighbours
+            return member.getHierarchy().getNullMember();
+        }
         // a source may know the neighbour without the level being read
         if (stored(member) instanceof RuntimeMember pm && pm.getHierarchy() instanceof RuntimeHierarchy h
                 && h.loader() != null && !restricts(h)) {
