@@ -34,7 +34,6 @@ import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.calc.TupleCalc;
 import org.eclipse.daanse.olap.api.calc.TupleIterableCalc;
-import org.eclipse.daanse.olap.api.calc.VoidCalc;
 import org.eclipse.daanse.olap.api.calc.profile.CalculationProfile;
 import org.eclipse.daanse.olap.api.calc.profile.ProfileCounters;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIterable;
@@ -147,9 +146,6 @@ public abstract class ProfilingCalc<T> implements Calc<T> {
         }
         if (calc instanceof TupleIterableCalc typed) {
             return new ProfilingTupleIterable(typed, name, counter);
-        }
-        if (calc instanceof VoidCalc typed) {
-            return new ProfilingVoid(typed, name, counter);
         }
         return new ProfilingCalc(calc, name, counter) {
         };
@@ -286,11 +282,6 @@ public abstract class ProfilingCalc<T> implements Calc<T> {
     }
     static final class ProfilingTupleList extends ProfilingCalc<TupleList> implements TupleListCalc {
         ProfilingTupleList(TupleListCalc calc, String name, ProfileCounters.Function counter) {
-            super(calc, name, counter);
-        }
-    }
-    static final class ProfilingVoid extends ProfilingCalc<Void> implements VoidCalc {
-        ProfilingVoid(VoidCalc calc, String name, ProfileCounters.Function counter) {
             super(calc, name, counter);
         }
     }

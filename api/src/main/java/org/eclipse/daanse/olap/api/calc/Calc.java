@@ -80,7 +80,6 @@ import org.eclipse.daanse.olap.api.type.Type;
  * element types</li>
  * <li>{@link TupleIterableCalc} - tuple collections</li>
  * <li>{@link ConstantCalc} - constant values</li>
- * <li>{@link VoidCalc} - void expressions (side effects only)</li>
  * </ul>
  *
  * <p>
