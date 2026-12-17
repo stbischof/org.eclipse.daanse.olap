@@ -13,12 +13,15 @@
  */
 package org.eclipse.daanse.olap.xmla.connector.execute;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.time.temporal.Temporal;
 import java.util.AbstractList;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 import org.eclipse.daanse.olap.api.element.Level;
-import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.result.Cell;
 import org.eclipse.daanse.olap.api.result.Property;
@@ -50,6 +53,9 @@ public final class TabularResults {
 
     private static final XmlaFactory FACTORY = XmlaFactory.eINSTANCE;
 
+    /** What a cell of a moment in time names as its type; {@code ValueInfo} has no constant for it. */
+    private static final String XSD_DATETIME = "xsd:dateTime";
+
     private TabularResults() {
         // static access only
     }
@@ -74,14 +80,15 @@ public final class TabularResults {
         abstract void render(Cell cell, Member[] members, RowsetRow into);
     }
 
+    /**
+     * A column of cells, declared without a type as Analysis Services declares one: each cell names the type of its
+     * value, of those ADOMD.NET reads - a whole number {@code xsd:int} ({@code xsd:long} beyond it, {@code xsd:short}
+     * a short), a double {@code xsd:double}, a decimal {@code xsd:decimal}; a text names none.
+     */
     private static final class CellColumn extends Column {
 
-        // The measure's datatype; without one, the type of the first cell rendered.
-        private String xsdType;
-
-        CellColumn(String name, String xsdType) {
+        CellColumn(String name) {
             super(name);
-            this.xsdType = xsdType;
         }
 
         @Override
@@ -90,20 +97,48 @@ public final class TabularResults {
                 return;
             }
             Object value = cell.getValue();
+            if (value == null) {
+                return;
+            }
             String dataType = (String) cell.getPropertyValue(StandardProperty.DATATYPE.getName());
-            ValueInfo info = new ValueInfo(dataType, value);
-            if (xsdType == null) {
-                xsdType = info.valueType;
-            }
-            String text = info.value.toString();
-            if (info.isDecimal) {
-                text = ElementNames.normalizeNumericString(text);
-            }
             RowsetCell rendered = FACTORY.createRowsetCell();
             rendered.setName(encodedName);
-            rendered.setValue(text);
+            if (value instanceof String text) {
+                rendered.setValue(text);
+            } else {
+                // a measure of whole numbers has whole cells, whatever type its source sums them in
+                Object typed = "Integer".equals(dataType) ? new ValueInfo(dataType, value).value : value;
+                String text = typed instanceof BigDecimal decimal ? decimal.toPlainString() : typed.toString();
+                if (typed instanceof Double number && number.isInfinite()) {
+                    // the same spelling as the dataset: INF and -INF
+                    text = number > 0 ? "INF" : "-INF";
+                } else if (typed instanceof Double || typed instanceof Float || typed instanceof BigDecimal) {
+                    text = ElementNames.normalizeNumericString(text);
+                }
+                rendered.setValue(text);
+                rendered.setXsiType(cellType(typed));
+            }
             into.getCells().add(rendered);
         }
+    }
+
+    /** The type a cell names of its value, as ADOMD.NET reads it; never {@code xsd:integer}. */
+    private static String cellType(Object value) {
+        return switch (value) {
+        case Short s -> ValueInfo.XSD_SHORT;
+        case Byte b -> ValueInfo.XSD_SHORT;
+        case Integer i -> ValueInfo.XSD_INTEGER;
+        case Long l -> l >= ValueInfo.XSD_INT_MIN_INCLUSIVE && l <= ValueInfo.XSD_INT_MAX_INCLUSIVE
+                ? ValueInfo.XSD_INTEGER : ValueInfo.XSD_LONG;
+        case BigInteger i -> ValueInfo.XSD_DECIMAL;
+        case Double d -> ValueInfo.XSD_DOUBLE;
+        case Float f -> ValueInfo.XSD_DOUBLE;
+        case BigDecimal d -> ValueInfo.XSD_DECIMAL;
+        case Boolean b -> ValueInfo.XSD_BOOLEAN;
+        case Date d -> XSD_DATETIME;
+        case Temporal t -> XSD_DATETIME;
+        default -> ValueInfo.XSD_STRING;
+        };
     }
 
     private static final class MemberColumn extends Column {
@@ -159,8 +194,6 @@ public final class TabularResults {
         }
 
         Level[] levels = new Level[dimensionCount];
-        // the All level has a column only where the All member stands on the rows
-        boolean[] allOnTheAxis = new boolean[dimensionCount];
         List<Column> columns = new ArrayList<>();
         int memberOrdinal = 0;
         if (!empty) {
@@ -174,9 +207,6 @@ public final class TabularResults {
                         if (positionIndex == 0 || member.getLevel().getDepth() > levels[memberOrdinal].getDepth()) {
                             levels[memberOrdinal] = member.getLevel();
                         }
-                        if (member.getLevel().isAll()) {
-                            allOnTheAxis[memberOrdinal] = true;
-                        }
                         memberOrdinal++;
                     }
                     positionIndex++;
@@ -189,7 +219,8 @@ public final class TabularResults {
                     Level level = levels[j];
                     for (int k = 0; k <= level.getDepth(); k++) {
                         Level upper = level.getHierarchy().getLevels().get(k);
-                        if (upper.isAll() && !allOnTheAxis[j]) {
+                        // the All level has no column; the All member's row leaves the columns below it out
+                        if (upper.isAll()) {
                             continue;
                         }
                         for (Property property : dimensionProperties) {
@@ -202,20 +233,15 @@ public final class TabularResults {
         Member[] members = new Member[memberOrdinal + 1];
 
         if (!axes.isEmpty()) {
-            Measure slicerMeasure = slicerMeasure(cellSet);
             for (Position position : axes.getFirst().getPositions()) {
                 StringBuilder name = new StringBuilder();
-                Measure measure = null;
                 for (Member member : position.getMembers()) {
                     if (name.length() > 0) {
                         name.append('.');
                     }
                     name.append(member.getUniqueName());
-                    if (measure == null && member instanceof Measure m) {
-                        measure = m;
-                    }
                 }
-                columns.add(new CellColumn(name.toString(), xsdTypeOf(measure != null ? measure : slicerMeasure)));
+                columns.add(new CellColumn(name.toString()));
             }
         }
 
@@ -237,47 +263,15 @@ public final class TabularResults {
             }
         }
 
-        // Declared after the rows: a cell column whose measure names no datatype,
-        // as a calculated measure, takes the type of its cells.
         for (Column column : columns) {
             RowsetColumn declared = FACTORY.createRowsetColumn();
             declared.setField(column.name);
             declared.setName(column.encodedName);
-            // A member property is a string; a cell column without measure datatype
-            // or cells names none, like a variant rowset column.
-            declared.setXsdType(column instanceof CellColumn cellColumn ? cellColumn.xsdType : ValueInfo.XSD_STRING);
+            // a member property is text; a cell column has no type, each cell names its own
+            declared.setXsdType(column instanceof CellColumn ? null : ValueInfo.XSD_STRING);
             result.getColumns().add(declared);
         }
         return result;
-    }
-
-    /** The measure of the WHERE clause, for columns whose position names none. */
-    private static Measure slicerMeasure(CellSet cellSet) {
-        CellSetAxis filter = cellSet.getFilterAxis();
-        if (filter == null || filter.getPositions().isEmpty()) {
-            return null;
-        }
-        for (Member member : filter.getPositions().getFirst().getMembers()) {
-            if (member instanceof Measure measure) {
-                return measure;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * The schema type of a measure's cells. An integer measure is declared
-     * {@code xsd:long}, since its values may exceed {@code xsd:int}.
-     */
-    private static String xsdTypeOf(Measure measure) {
-        if (measure == null) {
-            return null;
-        }
-        Object dataType = measure.getPropertyValue(StandardProperty.DATATYPE.getName());
-        if ("Integer".equals(dataType)) {
-            return ValueInfo.XSD_LONG;
-        }
-        return ValueInfo.getValueTypeHint(dataType instanceof String s ? s : null);
     }
 
     private static void renderAxis(CellSet cellSet, int axis, int memberStart, List<Column> columns, Member[] members,

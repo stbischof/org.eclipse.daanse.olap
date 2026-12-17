@@ -53,10 +53,10 @@ class TabularResultsTest {
 
     /**
      * SELECT {[Measures].[Profit]} ON COLUMNS, a calculated measure naming no
-     * DATATYPE: the cell column takes the type of its cells.
+     * DATATYPE: the cell column has no type, its cell names the type of its value.
      */
     @Test
-    void calculatedMeasureColumnTakesTypeOfItsCells() {
+    void calculatedMeasureCellNamesTheTypeOfItsValue() {
         Measure profit = mock(Measure.class);
         when(profit.getUniqueName()).thenReturn("[Measures].[Profit]");
         Position position = mock(Position.class);
@@ -75,7 +75,8 @@ class TabularResultsTest {
         RowsetResult result = TabularResults.fromCellSet(cellSet, true);
 
         assertThat(result.getColumns()).singleElement()
-                .satisfies(column -> assertThat(column.getXsdType()).isEqualTo(ValueInfo.XSD_DOUBLE));
-        assertThat(result.getRows()).hasSize(1);
+                .satisfies(column -> assertThat(column.getXsdType()).isNull());
+        assertThat(result.getRows()).singleElement().satisfies(row -> assertThat(row.getCells()).singleElement()
+                .satisfies(c -> assertThat(c.getXsiType()).isEqualTo(ValueInfo.XSD_DOUBLE)));
     }
 }

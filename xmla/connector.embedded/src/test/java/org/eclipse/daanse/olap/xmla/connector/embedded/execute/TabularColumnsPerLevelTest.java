@@ -91,9 +91,12 @@ class TabularColumnsPerLevelTest {
         }
     }
 
-    /** The All level has a column only where the All member stands on the rows. */
+    /**
+     * As Analysis Services: a column per level on the rows, none for the {@code (All)} level, also where the All
+     * member stands on the rows; its row leaves the columns of the levels out.
+     */
     @Test
-    void theAllLevelHasAColumnOnlyWhereTheAllMemberStandsOnTheRows() {
+    void theAllLevelHasNoColumn() {
         try (World world = World.of(shop(),
                 store -> store.fact("Sales").at("Geo", "DE", "Berlin").value("Amount", 1).add())) {
             RowsetResult below = tabular(XmlaWorld.of(world), "SELECT {[Measures].[Amount]} ON 0, "
@@ -102,8 +105,9 @@ class TabularColumnsPerLevelTest {
                     .extracting(column -> column.getField()).noneMatch(f -> f.contains("[(All)]"));
             RowsetResult all = tabular(XmlaWorld.of(world),
                     "SELECT {[Measures].[Amount]} ON 0, {[Geo].[Geo].[All Geo], [Geo].[Geo].[DE]} ON 1 FROM [Sales]");
-            assertThat(all.getColumns()).as("the All member on the rows has its level's column")
-                    .extracting(column -> column.getField()).anyMatch(f -> f.contains("[(All)]"));
+            assertThat(all.getColumns()).as("no column of the All level, also with the All member on the rows")
+                    .extracting(column -> column.getField()).noneMatch(f -> f.contains("[(All)]"));
+            assertThat(byLevel(all, all.getRows().get(0))).as("the All member's row").isEmpty();
         }
     }
 }
