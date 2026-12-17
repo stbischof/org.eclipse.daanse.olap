@@ -39,6 +39,7 @@ import org.eclipse.daanse.olap.api.query.StatementLanguage;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
 import org.eclipse.daanse.olap.xmla.connector.session.SessionScenarios;
 import org.eclipse.daanse.xmla.api.XmlaCommandFailedException;
+import org.eclipse.daanse.xmla.api.XmlaRefusedException;
 import org.eclipse.daanse.xmla.api.XmlaRequest;
 import org.eclipse.daanse.xmla.model.multipleresults.Results;
 import org.eclipse.daanse.xmla.model.xmla.Execute;
@@ -163,6 +164,25 @@ class StatementLanguageTest {
 
         assertThatThrownBy(() -> execute.execute(request("EVALUATE 'Nope'", null), XmlaRequest.anonymous()))
                 .isInstanceOf(XmlaCommandFailedException.class).hasMessage("the table 'Nope' does not exist");
+        verify(connection).close();
+    }
+
+    /**
+     * A failure the language gives Analysis Services' number is a fault with that number, as Analysis Services
+     * answers a DAX query it refuses ({@code XMLAnalysisError.0xc13a0038}), its place in the text in front.
+     */
+    @Test
+    void aFailureWithItsNumberIsAFaultWithThatNumber() throws Exception {
+        when(language.execute(any(), anyString(), any())).thenThrow(new SQLSyntaxErrorException(
+                "Query (1, 23) The function SUM takes an argument that evaluates to numbers or dates and cannot work"
+                        + " with values of type String.",
+                "42000", (int) 3241803832L));
+
+        assertThatThrownBy(() -> execute.execute(request("EVALUATE ROW(\"x\", SUM('Shop'[Name]))", null),
+                XmlaRequest.anonymous())).isInstanceOfSatisfying(XmlaRefusedException.class, refused -> {
+                    assertThat(refused.errorCode()).isEqualTo(3241803832L);
+                    assertThat(refused.getMessage()).startsWith("Query (1, 23) The function SUM");
+                });
         verify(connection).close();
     }
 

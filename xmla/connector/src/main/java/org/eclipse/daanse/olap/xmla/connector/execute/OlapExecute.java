@@ -396,6 +396,12 @@ public class OlapExecute {
         try {
             resultSets = language.execute(connection, statement, languageProperties);
         } catch (SQLException e) {
+            if (e.getErrorCode() != 0) {
+                // the language gives Analysis Services' number: a fault with it, XMLAnalysisError.0x..., as a
+                // refused DAX query is answered; the place in the text stands in front of the message
+                throw new XmlaRefusedException(XmlaRefusedException.Side.CLIENT,
+                        Integer.toUnsignedLong(e.getErrorCode()), e.getMessage());
+            }
             throw new XmlaCommandFailedException(null, e.getMessage(), SOURCE, null, e);
         }
         try {
