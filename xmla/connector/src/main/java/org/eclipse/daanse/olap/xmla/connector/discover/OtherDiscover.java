@@ -72,6 +72,7 @@ import org.eclipse.daanse.xmla.model.io.EcoreXmlWriter;
 import org.eclipse.daanse.xmla.model.io.HardenedXml;
 import org.eclipse.daanse.xmla.model.io.PropertyCatalog;
 import org.eclipse.daanse.xmla.model.io.XmlaNamespaces;
+import org.eclipse.daanse.xmla.model.xmla.PropertyList;
 import org.eclipse.daanse.xmla.api.RestrictionValues;
 import org.eclipse.daanse.xmla.model.rowset.server.DiscoverCsdlMetadataRow;
 import org.eclipse.daanse.xmla.model.rowset.core.DiscoverDatasourcesRow;
@@ -82,6 +83,7 @@ import org.eclipse.daanse.xmla.model.rowset.core.DiscoverPropertiesRow;
 import org.eclipse.daanse.xmla.model.rowset.server.DiscoverXmlMetadataRow;
 import org.eclipse.daanse.xmla.model.rowset.core.RowsetCoreFactory;
 import org.eclipse.daanse.xmla.model.rowset.server.RowsetServerFactory;
+import org.eclipse.daanse.xmla.api.XmlaRefusedException;
 import org.eclipse.daanse.xmla.api.XmlaRequest;
 import org.eclipse.daanse.xmla.model.io.RowsetCatalog;
 import org.eclipse.emf.ecore.EEnum;
@@ -789,6 +791,10 @@ public class OtherDiscover {
      * {@code discover/csdl/dimensional} intact; an unnamed catalog falls back to
      * the first one, exactly like DISCOVER_XML_METADATA above.
      * <p>
+     * The document describes one cube: the one PERSPECTIVE_NAME names, else the one
+     * the {@code Cube} property names, else the catalog's only cube. A catalog of
+     * several cubes asked without either is refused as Analysis Services refuses it.
+     * <p>
      * The VERSION restriction is honoured: an unsupported version is refused the way
      * Analysis Services refuses it (error {@code 0xC114022F}), never silently
      * answered with a different one.
@@ -817,21 +823,49 @@ public class OtherDiscover {
             return List.of();
         }
 
-        // The DAX statements that follow name the catalog but not the cube.
-        if (perspectiveName.isPresent()) {
-            contexts.rememberCube(caller, catalogName.orElse(catalog.getName()), perspectiveName.get());
-        }
-
         Connection connection = contexts.getConnection(caller,
                 catalog.getName());
         CatalogReader reader = connection.getCatalogReader();
+        String cubeName = perspectiveName.or(() -> cubeProperty(restrictions)).or(() -> onlyCube(reader))
+                .orElseThrow(OtherDiscover::noCubeNamed);
+
+        // The DAX statements that follow name the catalog but not the cube.
+        contexts.rememberCube(caller, catalogName.orElse(catalog.getName()), cubeName);
+
         LocalePolicy localePolicy = new LocalePolicy.ServerDefault(Locale.getDefault());
         // the context of the catalog is set to one view, which every client is shown
-        CsdlRequest csdlRequest = new CsdlRequest(version, perspectiveName, localePolicy,
+        CsdlRequest csdlRequest = new CsdlRequest(version, Optional.of(cubeName), localePolicy,
                 connection.getContext().getConfig().tableView());
         DiscoverCsdlMetadataRow row = SERVER.createDiscoverCsdlMetadataRow();
         row.setMetaData(CsdlDocuments.asString(new CsdlEmitterImpl().emit(reader, csdlRequest)));
         return List.of((EObject) row);
+    }
+
+    /** The {@code Cube} property: Power BI sends it beside PERSPECTIVE_NAME, a connection string names it. */
+    private static Optional<String> cubeProperty(RestrictionValues restrictions) {
+        PropertyList properties = restrictions.properties();
+        if (properties == null || properties.getCube() == null || properties.getCube().isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(properties.getCube());
+    }
+
+    /**
+     * The catalog's cube where it has exactly one. DAX Studio names a cube only when it is a perspective, so a
+     * catalog of one cube is asked for without a name, and Analysis Services answers it with that cube.
+     */
+    private static Optional<String> onlyCube(CatalogReader reader) {
+        List<String> names = reader.getCubes().stream().map(cube -> cube.getName()).toList();
+        return names.size() == 1 ? Optional.of(names.get(0)) : Optional.empty();
+    }
+
+    /** Analysis Services' number for a CSDL request that names no cube in a database of several. */
+    private static final long MORE_THAN_ONE_CUBE = 0xC1140231L;
+
+    private static XmlaRefusedException noCubeNamed() {
+        return new XmlaRefusedException(XmlaRefusedException.Side.CLIENT, MORE_THAN_ONE_CUBE,
+                "Errors in the metadata manager. The database contains more than one cube. You must specify a "
+                        + "specific cube or perspective name.");
     }
 
     /**
