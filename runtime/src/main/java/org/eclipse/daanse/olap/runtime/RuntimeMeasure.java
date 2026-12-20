@@ -24,7 +24,6 @@ import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Member;
-import org.eclipse.daanse.olap.api.element.VirtualCubeMeasure;
 import org.eclipse.daanse.olap.cellformatter.FormatStringCellFormatter;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.metadata.model.DimensionUsageDef;
@@ -33,13 +32,15 @@ import org.eclipse.daanse.olap.metadata.model.MeasureUsageDef;
 import org.eclipse.daanse.olap.metadata.relational.UsageJoin;
 import org.eclipse.daanse.olap.provider.api.spi.CubeRef;
 import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
+import org.eclipse.daanse.olap.api.element.MeasureGroup;
+import org.eclipse.daanse.olap.api.element.StoredMeasure;
 
 /**
  * A member of the measures hierarchy, stored or calculated. The engine tells a measure from any
  * other member by this type, not by the dimension it sits in.
  */
 public class RuntimeMeasure extends RuntimeMember
-        implements VirtualCubeMeasure {
+        implements StoredMeasure {
 
     /**
      * The cube this measure's facts are read from: in a virtual cube the base cube of its usage, else the
@@ -51,12 +52,7 @@ public class RuntimeMeasure extends RuntimeMember
         if (isCalculated()) {
             return null;
         }
-        if (binding() instanceof MeasureUsageDef usage
-                && getDimension().getCube() instanceof RuntimeCube own && own.getCatalog() != null) {
-            Optional<? extends Cube> base = own.getCatalog().lookupCube(usage.cube().name());
-            return base.isPresent() ? base.get() : own;
-        }
-        return getDimension().getCube();
+        return group != null ? group.originCube() : getDimension().getCube();
     }
 
     /**
@@ -78,7 +74,7 @@ public class RuntimeMeasure extends RuntimeMember
     }
 
     private Object binding;
-    private MeasureGroupDef measureGroup;
+    private RuntimeMeasureGroup group;
     private FormatStringCellFormatter formatter;
 
     /** Turns the value of a cell of this measure into text, when a format string is not enough. */
@@ -96,33 +92,28 @@ public class RuntimeMeasure extends RuntimeMember
     }
 
     /**
-     * The name of the measure group this measure belongs to.
+     * {@inheritDoc}
      *
      * <p>The group is the granularity its measures share, and with it the facts they are read from.
      */
     @Override
-    public Optional<String> measureGroup() {
-        return Optional.ofNullable(measureGroup != null ? measureGroup : baseGroup()).map(
-                MeasureGroupDef::name);
+    public Optional<MeasureGroup> getMeasureGroup() {
+        return Optional.ofNullable(group);
     }
 
-    /** For a measure a virtual cube takes over: the group of its base cube it is read in, else null. */
-    private MeasureGroupDef baseGroup() {
-        if (!(binding() instanceof MeasureUsageDef usage)
-                || usage.cube() == null) {
-            return null;
-        }
-        return usage.cube().measureGroups().stream().filter(group -> group.measures().contains(usage.measure()))
-                .findFirst().orElse(null);
+    /** The group this measure is read in, or null for a measure of no group. */
+    public RuntimeMeasureGroup group() {
+        return group;
     }
 
-    void measureGroup(MeasureGroupDef group) {
-        this.measureGroup = group;
+    void group(RuntimeMeasureGroup value) {
+        this.group = value;
+        value.add(this);
     }
 
     /** The group as the description wrote it, or null when the catalog speaks of no group. */
     MeasureGroupDef groupDef() {
-        return measureGroup;
+        return group == null ? null : group.def();
     }
 
     /**
@@ -138,16 +129,18 @@ public class RuntimeMeasure extends RuntimeMember
         if (tuple == null) {
             return Set.of();
         }
-        if (measureGroup == null || measureGroup.dimensions().isEmpty()) {
-            // A group that names no dimensions varies by every dimension of its cube, and by no other: the base cube
-            // decides. Answering nothing here would let a measure of the other base cube of a virtual cube count where
+        MeasureGroupDef def = groupDef();
+        if (def == null || def.dimensions().isEmpty()) {
+            // A group that names no dimensions varies by every dimension of the cube its facts are in, and by no
+            // other: that cube decides. Answering nothing here would let a measure of the other base cube of a
+            // virtual cube count where
             // ignoreMeasureForNonJoiningDimension has to leave it out.
             return getCube() instanceof RuntimeCube base ? base.nonJoiningDimensions(tuple) : Set.of();
         }
         Set<Dimension> beyond = new LinkedHashSet<>();
         for (Member member : tuple) {
             Dimension dimension = member.getDimension();
-            if (!dimension.isMeasures() && !measureGroup.varies(dimension.getName())) {
+            if (!dimension.isMeasures() && !def.varies(dimension.getName())) {
                 beyond.add(dimension);
             }
         }
@@ -162,16 +155,13 @@ public class RuntimeMeasure extends RuntimeMember
      */
     @Override
     public boolean varies(Dimension dimension) {
-        if (dimension.isMeasures()) {
-            return true;
-        }
-        if (measureGroup == null || measureGroup.dimensions().isEmpty()) {
-            // a group that names no dimensions varies by the dimensions of its base cube, and by no other -- the
-            // same answer dimensionsNotReached gives; answering yes to everything let ValidMeasure and the
+        if (group != null) {
+            // the same answer dimensionsNotReached gives; answering yes to everything let ValidMeasure and the
             // shortening of a virtual cube treat a measure of one base cube as varying by the other's dimensions
-            return !(getCube() instanceof RuntimeCube base) || base.nonJoiningDimensions(Set.of(dimension)).isEmpty();
+            return group.reaches(dimension);
         }
-        return measureGroup.varies(dimension.getName());
+        return dimension.isMeasures() || !(getCube() instanceof RuntimeCube base)
+                || base.nonJoiningDimensions(Set.of(dimension)).isEmpty();
     }
 
     /**
@@ -183,10 +173,8 @@ public class RuntimeMeasure extends RuntimeMember
     @Override
     public Optional<Level> granularityIn(
             Dimension dimension) {
-        MeasureGroupDef group =
-                measureGroup != null ? measureGroup : baseGroup();
-        Optional<String> named = group == null ? Optional.empty()
-                : group.granularityOf(dimension.getName());
+        Optional<String> named = groupDef() == null ? Optional.empty()
+                : groupDef().granularityOf(dimension.getName());
         if (named.isEmpty() && binding() instanceof MeasureUsageDef usage
                 && usage.cube() != null) {
             // a measure a virtual cube takes over reaches what it reaches in its base cube: the level the base
@@ -258,11 +246,7 @@ public class RuntimeMeasure extends RuntimeMember
         if (isCalculated() || !(getDimension().getCube() instanceof RuntimeCube cube)) {
             return Optional.empty();
         }
-        String named = originCube(cube);
-        if (named.equals(cube.getName())) {
-            return Optional.of(cube);
-        }
-        return cube.getCatalog().lookupCube(named).map(Cube.class::cast);
+        return Optional.of(group != null ? group.originCube() : cube);
     }
 
     /**
@@ -270,8 +254,7 @@ public class RuntimeMeasure extends RuntimeMember
      * measures of other cubes, and a value written through it lands where the measure comes from.
      */
     public String originCube(RuntimeCube cube) {
-        return binding() instanceof MeasureUsageDef usage
-                ? usage.cube().name() : cube.getName();
+        return group != null ? group.origin().name() : cube.getName();
     }
 
     /** The name this measure has in the cube the facts live in; a virtual cube may rename it. */
@@ -282,12 +265,6 @@ public class RuntimeMeasure extends RuntimeMember
 
     /** The measure group a written value belongs to, in the cube the facts live in. */
     String originGroup(RuntimeCube cube) {
-        if (binding() instanceof MeasureUsageDef usage) {
-            return usage.cube().measureGroups().stream()
-                    .filter(g -> g.measures().contains(usage.measure())).findFirst()
-                    .map(MeasureGroupDef::name)
-                    .orElse(usage.cube().name());
-        }
         return measureGroup().orElse(cube.getName());
     }
 

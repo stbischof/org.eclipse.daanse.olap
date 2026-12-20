@@ -28,6 +28,8 @@ package org.eclipse.daanse.olap.element;
 import java.text.MessageFormat;
 import java.util.List;
 
+import org.eclipse.daanse.olap.api.element.Measure;
+import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Cube;
@@ -44,6 +46,36 @@ import org.eclipse.daanse.olap.common.Util;
  * @since 6 August, 2001
  */
 public abstract class CubeBase extends OlapElementBase implements Cube {
+
+    /** Whether some stored measure misses some dimension; worked out once, the stored measures do not change. */
+    private volatile Boolean partialReach;
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Asks each stored measure whether it varies by each dimension of the cube ({@code Measure.varies}).
+     */
+    @Override
+    public boolean hasMeasuresOfPartialReach() {
+        Boolean known = partialReach;
+        if (known == null) {
+            boolean partial = false;
+            search:
+            for (Member member : getMeasures()) {
+                if (member.isCalculated() || !(member instanceof Measure measure)) {
+                    continue;
+                }
+                for (Dimension dimension : getDimensions()) {
+                    if (!dimension.isMeasures() && !measure.varies(dimension)) {
+                        partial = true;
+                        break search;
+                    }
+                }
+            }
+            partialReach = known = partial;
+        }
+        return known;
+    }
 
     protected final String name;
     private final String uniqueName;

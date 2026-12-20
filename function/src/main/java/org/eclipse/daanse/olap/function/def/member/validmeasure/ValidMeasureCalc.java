@@ -17,10 +17,9 @@ import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
+import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.MemberCalc;
@@ -29,7 +28,6 @@ import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
-import org.eclipse.daanse.olap.api.element.VirtualCubeMeasure;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedUnknownCalc;
@@ -49,7 +47,6 @@ public class ValidMeasureCalc extends AbstractNestedUnknownCalc {
 
     @Override
     public Object evaluateInternal(Evaluator evaluator) {
-        Cube baseCube;
         Cube virtualCube = evaluator.getCube();
         final List<Member> memberList = getCalcsMembers(evaluator);
 
@@ -58,8 +55,8 @@ public class ValidMeasureCalc extends AbstractNestedUnknownCalc {
           return null;
         }
 
-        if (!virtualCube.drawsFromOtherCubes()) {
-            // this is not a virtual cube,
+        if (!virtualCube.hasMeasuresOfPartialReach()) {
+            // every measure of this cube varies by every dimension of it:
             // there's nothing for ValidMeasure to do.
             // just evaluate sub-expression
             evaluator.setContext(memberList.toArray(
@@ -78,17 +75,15 @@ public class ValidMeasureCalc extends AbstractNestedUnknownCalc {
         final Member vcMeasure = memberList.get(measurePosition);
 
         // a calculated measure stands for no base measure, also where it is a measure of the virtual cube
-        if (!(vcMeasure instanceof  VirtualCubeMeasure) || vcMeasure.isCalculated())
+        if (!(vcMeasure instanceof Measure measure) || vcMeasure.isCalculated())
         {
             // Cannot use calculated members in ValidMeasure.
             throw new OlapRuntimeException(MessageFormat.format(validMeasureUsingCalculatedMember,vcMeasure.getUniqueName()));
         }
 
-        baseCube = ((VirtualCubeMeasure)vcMeasure).getCube();
-
         List<Dimension> vMinusBDimensions =
             getDimensionsToForceToAllLevel(
-                virtualCube, baseCube, memberList);
+                virtualCube, measure, memberList);
         // declare members array and fill in with all needed members
         final List<Member> validMeasureMembers =
             new ArrayList<>(memberList);
@@ -158,19 +153,20 @@ public class ValidMeasureCalc extends AbstractNestedUnknownCalc {
         return new Calc[]{calc};
     }
 
+    /**
+     * The dimensions of the virtual cube the measure does not vary by, and that the tuple does not name: these
+     * are forced to their All (or default) member. Asked of the measure, which knows what it reaches, not of the
+     * cube it is stored in.
+     */
     private List<Dimension> getDimensionsToForceToAllLevel(
         Cube virtualCube,
-        Cube baseCube,
+        Measure measure,
         List<Member> memberList)
     {
         List<Dimension> vMinusBDimensions = new ArrayList<>();
-        Set<Dimension> virtualCubeDims = new HashSet<>(virtualCube.getDimensions());
-        Set<Dimension> nonJoiningDims =
-            baseCube.nonJoiningDimensions(virtualCubeDims);
-
-        for (Dimension nonJoiningDim : nonJoiningDims) {
-            if (!isDimInMembersList(memberList, nonJoiningDim)) {
-                vMinusBDimensions.add(nonJoiningDim);
+        for (Dimension dimension : virtualCube.getDimensions()) {
+            if (!measure.varies(dimension) && !isDimInMembersList(memberList, dimension)) {
+                vMinusBDimensions.add(dimension);
             }
         }
         return vMinusBDimensions;

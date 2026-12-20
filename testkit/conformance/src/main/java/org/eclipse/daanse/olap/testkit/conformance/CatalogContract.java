@@ -60,12 +60,17 @@ public abstract class CatalogContract {
         return cubes;
     }
 
+    /**
+     * Every cube names its measure groups and says whether some of its measures miss some of its dimensions;
+     * neither may fail. The groups, not the class of the cube, say whether it is virtual.
+     */
     @Test
-    void everyCubeSaysWhetherItTakesItsMeasuresFromOtherCubes() {
+    void everyCubeSaysWhatItsGroupsReach() {
         for (Cube cube : cubes()) {
-            assertThatCode(cube::drawsFromOtherCubes)
-                    .as("%s: cube %s", world().implementation(), cube.getName())
-                    .doesNotThrowAnyException();
+            assertThatCode(() -> {
+                cube.getMeasureGroups();
+                cube.hasMeasuresOfPartialReach();
+            }).as("%s: cube %s", world().implementation(), cube.getName()).doesNotThrowAnyException();
         }
     }
 
@@ -77,9 +82,9 @@ public abstract class CatalogContract {
      * its measures some other way than by cube has no such cube to name.
      */
     @Test
-    void aCubeThatDrawsFromOthersAnswersAboutAnyMeasureItIsAskedAbout() {
+    void aCubeOfPartialReachAnswersAboutAnyMeasureItIsAskedAbout() {
         for (Cube cube : cubes()) {
-            if (!cube.drawsFromOtherCubes()) {
+            if (!cube.hasMeasuresOfPartialReach()) {
                 continue;
             }
             for (Member measure : cube.getMeasures()) {

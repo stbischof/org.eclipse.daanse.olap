@@ -20,7 +20,7 @@ import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.CubeLevel;
 import org.eclipse.daanse.olap.api.element.LevelProperty;
 import org.eclipse.daanse.olap.api.element.OlapElement;
-import org.eclipse.daanse.olap.api.element.PhysicalCubeMeasure;
+import org.eclipse.daanse.olap.api.element.Measure;
 
 /**
  * The MDX a drillthrough action turns into.
@@ -80,7 +80,7 @@ public final class DrillThroughUtils {
         sb.append("FROM ").append(cubeName);
         boolean flag = true;
         for (OlapElement olapElement : olapElements) {
-            if (olapElement instanceof PhysicalCubeMeasure || olapElement instanceof CubeLevel
+            if (olapElement instanceof Measure || olapElement instanceof CubeLevel
                     || olapElement instanceof LevelProperty) {
                 if (flag) {
                     flag = false;

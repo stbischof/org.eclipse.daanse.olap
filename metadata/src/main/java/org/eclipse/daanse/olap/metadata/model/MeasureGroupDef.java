@@ -16,6 +16,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.eclipse.daanse.olap.metadata.relational.CubeFacts;
+import java.util.function.Predicate;
+import org.eclipse.daanse.olap.metadata.relational.UsageJoin;
 
 /**
  * Measures that share their facts, and with them the dimensions they vary by.
@@ -29,11 +31,16 @@ import org.eclipse.daanse.olap.metadata.relational.CubeFacts;
  * @param ignoreUnrelatedDimensions whether a member of a usage the group does not vary by is read as
  *                   the whole of it (the builders' default, as SSAS) instead of leaving the cell empty anywhere but
  *                   at the default member of that usage
- * @param facts      where the group's facts lie in tables, where they are not the cube's (a measure group per fact
- *                   table); {@code null} for the cube's
+ * @param facts      where the group's facts lie in tables, for an art that reads tables, where they are not the
+ *                   cube's (a measure group per fact table); {@code null} for the cube's
+ * @param factSet    the set of facts the group reads, for an art that is handed its facts, where it is not the
+ *                   cube's; {@code null} for the cube's
+ * @param factFilter which facts of that set the group reads; {@code null} for all of them. Only read where the group
+ *                   names facts of its own -- otherwise the cube's filter stands
  */
 public record MeasureGroupDef(String name, List<MeasureDef> measures, List<MeasureGroupDimensionDef> dimensions,
-        boolean ignoreUnrelatedDimensions, CubeFacts facts) {
+        boolean ignoreUnrelatedDimensions, CubeFacts facts,
+        String factSet, Predicate<FactRow> factFilter) {
 
     public MeasureGroupDef {
         measures = List.copyOf(measures);
@@ -43,7 +50,25 @@ public record MeasureGroupDef(String name, List<MeasureDef> measures, List<Measu
     /** A group that reads the facts of its cube. */
     public MeasureGroupDef(String name, List<MeasureDef> measures, List<MeasureGroupDimensionDef> dimensions,
             boolean ignoreUnrelatedDimensions) {
-        this(name, measures, dimensions, ignoreUnrelatedDimensions, null);
+        this(name, measures, dimensions, ignoreUnrelatedDimensions, null, null, null);
+    }
+
+    /**
+     * Whether the group names facts of its own -- in tables, or as a set of facts -- rather than reading the
+     * cube's. A cube whose groups all do is a cube over several fact tables.
+     */
+    public boolean hasFactsOfItsOwn() {
+        return facts != null || factSet != null;
+    }
+
+    /**
+     * How the group's facts reach the dimension of that usage, where the group says so: its own foreign key in its
+     * own fact table. Nothing means the cube usage's join stands (SSAS: a measure group dimension carries its own
+     * attribute binding to its fact table).
+     */
+    public Optional<UsageJoin> joinOf(String usage) {
+        return dimensions.stream().filter(d -> d.usage().equals(usage)).map(MeasureGroupDimensionDef::join)
+                .filter(Objects::nonNull).findFirst();
     }
 
     /** Whether this group varies by the usage of that name; a group that names none varies by all. */

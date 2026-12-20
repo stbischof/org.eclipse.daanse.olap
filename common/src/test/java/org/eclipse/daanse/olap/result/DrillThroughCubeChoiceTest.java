@@ -23,25 +23,25 @@ import java.util.Optional;
 
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Measure;
+import org.eclipse.daanse.olap.api.element.MeasureGroup;
 import org.eclipse.daanse.olap.api.element.Member;
-import org.eclipse.daanse.olap.api.element.VirtualCube;
 import org.eclipse.daanse.olap.query.component.NumericLiteralImpl;
 import org.eclipse.daanse.olap.result.DrillThroughCubeChoice.Mode;
 import org.junit.jupiter.api.Test;
 
 /**
- * Which cube carries the rows behind a cell: the cube of its stored measure; none where two measures read
- * different facts; for a measure over no facts the cube asked of -- and in a virtual cube the one set of facts
- * it draws on, or, where it draws on several, what the mode says.
+ * Which measure group carries the rows behind a cell: the group of its stored measure; none where two measures read
+ * different facts; for a measure over no facts the groups of the cube asked of -- the one set of facts they read, or,
+ * where they read several (a cube folded from others), what the mode says.
  */
 class DrillThroughCubeChoiceTest {
 
-    private final Cube sales = cube();
-    private final Cube salesAgain = cube();
-    private final Cube warehouse = cube();
+    private final MeasureGroup sales = group();
+    private final MeasureGroup salesAgain = group();
+    private final MeasureGroup warehouse = group();
 
     {
-        // two cubes over the same table stand for the same facts
+        // two groups over the same table stand for the same facts
         lenient().when(sales.standsForTheSameFactsAs(salesAgain)).thenReturn(true);
         lenient().when(salesAgain.standsForTheSameFactsAs(sales)).thenReturn(true);
     }
@@ -52,48 +52,51 @@ class DrillThroughCubeChoiceTest {
     private final Measure one = constant();
 
     @Test
-    void aStoredMeasureNamesItsCube() {
-        assertThat(DrillThroughCubeChoice.cubeBehind(new Member[] { amount }, warehouse, Mode.NONE)).contains(sales);
-    }
-
-    @Test
-    void twoMeasuresOverDifferentFactsNameNoRows() {
-        assertThat(DrillThroughCubeChoice.cubeBehind(new Member[] { amount, stock }, sales, Mode.FIRST_FACT_SET))
-                .isEmpty();
-        assertThat(DrillThroughCubeChoice.cubeBehind(new Member[] { amount, amountAgain }, sales, Mode.NONE))
+    void aStoredMeasureNamesItsGroup() {
+        assertThat(DrillThroughCubeChoice.groupBehind(new Member[] { amount }, cube(stock), Mode.NONE))
                 .contains(sales);
     }
 
     @Test
-    void aMeasureOverNoFactsLeavesTheCubeAskedOf() {
-        assertThat(DrillThroughCubeChoice.cubeBehind(new Member[] { one }, warehouse, Mode.NONE)).contains(warehouse);
+    void twoMeasuresOverDifferentFactsNameNoRows() {
+        Cube cube = cube(amount, stock);
+        assertThat(DrillThroughCubeChoice.groupBehind(new Member[] { amount, stock }, cube, Mode.FIRST_FACT_SET))
+                .isEmpty();
+        assertThat(DrillThroughCubeChoice.groupBehind(new Member[] { amount, amountAgain }, cube, Mode.NONE))
+                .contains(sales);
     }
 
-    /** A virtual cube over cubes of the same facts answers with them, and ones over no facts count for none. */
     @Test
-    void aVirtualCubeOverOneSetOfFactsAnswersWithIt() {
-        VirtualCube virtual = virtual(amount, one, amountAgain);
-
-        assertThat(DrillThroughCubeChoice.factSetsOf(virtual)).containsExactly(sales);
-        assertThat(DrillThroughCubeChoice.cubeBehind(new Member[] { one }, virtual, Mode.NONE)).contains(sales);
-    }
-
-    /** Over several sets of facts the mode decides: none, or the one declared first. */
-    @Test
-    void aVirtualCubeOverSeveralSetsOfFactsAnswersAsTheModeSays() {
-        VirtualCube virtual = virtual(stock, amount);
-
-        assertThat(DrillThroughCubeChoice.factSetsOf(virtual)).containsExactly(warehouse, sales);
-        assertThat(DrillThroughCubeChoice.cubeBehind(new Member[] { one }, virtual, Mode.NONE)).isEmpty();
-        assertThat(DrillThroughCubeChoice.cubeBehind(new Member[] { one }, virtual, Mode.FIRST_FACT_SET))
+    void aMeasureOverNoFactsLeavesTheGroupOfTheCubeAskedOf() {
+        assertThat(DrillThroughCubeChoice.groupBehind(new Member[] { one }, cube(stock, one), Mode.NONE))
                 .contains(warehouse);
-        // a stored measure still names its own cube, whatever the mode
-        assertThat(DrillThroughCubeChoice.cubeBehind(new Member[] { amount }, virtual, Mode.NONE)).contains(sales);
+    }
+
+    /** A cube whose groups read the same facts answers with them, and measures over no facts count for none. */
+    @Test
+    void aCubeOverOneSetOfFactsAnswersWithIt() {
+        Cube cube = cube(amount, one, amountAgain);
+
+        assertThat(DrillThroughCubeChoice.factSetsOf(cube)).containsExactly(sales);
+        assertThat(DrillThroughCubeChoice.groupBehind(new Member[] { one }, cube, Mode.NONE)).contains(sales);
+    }
+
+    /** Over several sets of facts -- a cube folded from others -- the mode decides: none, or the one declared first. */
+    @Test
+    void aCubeOverSeveralSetsOfFactsAnswersAsTheModeSays() {
+        Cube folded = cube(stock, amount);
+
+        assertThat(DrillThroughCubeChoice.factSetsOf(folded)).containsExactly(warehouse, sales);
+        assertThat(DrillThroughCubeChoice.groupBehind(new Member[] { one }, folded, Mode.NONE)).isEmpty();
+        assertThat(DrillThroughCubeChoice.groupBehind(new Member[] { one }, folded, Mode.FIRST_FACT_SET))
+                .contains(warehouse);
+        // a stored measure still names its own group, whatever the mode
+        assertThat(DrillThroughCubeChoice.groupBehind(new Member[] { amount }, folded, Mode.NONE)).contains(sales);
     }
 
     @Test
-    void aVirtualCubeOverNoFactsNamesNoRows() {
-        assertThat(DrillThroughCubeChoice.cubeBehind(new Member[] { one }, virtual(one), Mode.FIRST_FACT_SET))
+    void aCubeOverNoFactsNamesNoRows() {
+        assertThat(DrillThroughCubeChoice.groupBehind(new Member[] { one }, cube(one), Mode.FIRST_FACT_SET))
                 .isEmpty();
     }
 
@@ -107,16 +110,16 @@ class DrillThroughCubeChoiceTest {
         assertThat(Mode.named(null)).isEqualTo(Mode.NONE);
     }
 
-    private static Cube cube() {
-        Cube cube = mock(Cube.class);
-        lenient().when(cube.standsForTheSameFactsAs(cube)).thenReturn(true);
-        return cube;
+    private static MeasureGroup group() {
+        MeasureGroup group = mock(MeasureGroup.class);
+        lenient().when(group.standsForTheSameFactsAs(group)).thenReturn(true);
+        return group;
     }
 
-    private static Measure stored(Cube facts) {
+    private static Measure stored(MeasureGroup facts) {
         Measure measure = mock(Measure.class);
         lenient().when(measure.standsFor()).thenReturn(measure);
-        lenient().when(measure.factCube()).thenReturn(Optional.of(facts));
+        lenient().doReturn(Optional.of(facts)).when(measure).getMeasureGroup();
         return measure;
     }
 
@@ -124,15 +127,15 @@ class DrillThroughCubeChoiceTest {
     private static Measure constant() {
         Measure measure = mock(Measure.class);
         lenient().when(measure.standsFor()).thenReturn(measure);
-        lenient().when(measure.factCube()).thenReturn(Optional.empty());
+        lenient().doReturn(Optional.empty()).when(measure).getMeasureGroup();
         lenient().when(measure.isCalculated()).thenReturn(true);
         lenient().when(measure.getExpression()).thenReturn(NumericLiteralImpl.create(BigDecimal.ONE));
         return measure;
     }
 
-    private static VirtualCube virtual(Member... measures) {
-        VirtualCube virtual = mock(VirtualCube.class);
-        doReturn(List.of(measures)).when(virtual).getMeasures();
-        return virtual;
+    private static Cube cube(Member... measures) {
+        Cube cube = mock(Cube.class);
+        doReturn(List.of(measures)).when(cube).getMeasures();
+        return cube;
     }
 }

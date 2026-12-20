@@ -14,7 +14,6 @@ package org.eclipse.daanse.olap.runtime;
 import java.util.*;
 
 import org.eclipse.daanse.olap.api.aggregator.Aggregator;
-import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.OlapElement;
@@ -132,13 +131,15 @@ public class RuntimeCell extends ResultCell {
     /**
      * Where the rows are read, and under which restrictions.
      *
-     * <p>The cube asked is the one the measure's facts live in, not the one the statement named: a cube that
-     * draws on others has no facts of its own, and the rows behind a cell of it lie in the cube its measure
-     * belongs to. The shared rule that works that cube out is the same one that decided the cell has rows
+     * <p>The cube asked is the one the facts of the measure's group live in, not the one the statement named: a
+     * group a fold made reads the facts of its base cube, and the rows behind a cell of it lie there. The shared rule that works that cube out is the same one that decided the cell has rows
      * at all.
      */
     private CellQuery address(RuntimeMeasure measure) {
-        String cube = cubeBehind(drillThroughCoordinates()).map(Cube::getName)
+        // the group behind the cell names the facts: its own cube's, or the base cube's for a group a fold made
+        String cube = groupBehind(drillThroughCoordinates())
+                .map(group -> group instanceof RuntimeMeasureGroup own ? own.origin().name()
+                        : group.getCube().getName())
                 .orElseGet(() -> providerResult.getCube().getName());
         List<CellFilter> filters = new ArrayList<>();
         for (RuntimeMember member : restricting()) {
@@ -160,9 +161,9 @@ public class RuntimeCell extends ResultCell {
     @Override
     protected boolean rowsLieBehind(Member[] coordinates) {
         if (family() != null) {
-            return cubeBehind(coordinates).isPresent();
+            return groupBehind(coordinates).isPresent();
         }
-        return context().drillThroughSource() != null && measure() != null && cubeBehind(coordinates).isPresent();
+        return context().drillThroughSource() != null && measure() != null && groupBehind(coordinates).isPresent();
     }
 
     /** The family of the queried cube when it delivers the rows behind a cell by itself, else {@code null}. */

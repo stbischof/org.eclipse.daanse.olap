@@ -31,9 +31,8 @@ import org.eclipse.daanse.olap.api.calc.tuple.TupleIterator;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
-import org.eclipse.daanse.olap.api.element.Cube;
-import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -187,6 +186,12 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
         Evaluator evaluator,
         TupleList tupleList)
     {
+        // Only a stored measure says which dimensions it varies by; a calculated one (or none) leaves the tuples
+        // as they are. Asked of the measure, not of the cube it is stored in, which a catalog that groups its
+        // measures some other way than by cube does not have.
+        if (!(evaluator.getMembers()[0] instanceof Measure measure) || measure.isCalculated()) {
+            return false;
+        }
         // If members of this hierarchy are controlled by a role which
         // enforces a rollup policy of partial, we cannot safely
         // optimize the tuples list as it might end up rolling up to
@@ -226,7 +231,7 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
             optimizeChildren(
                 tupleList,
                 evaluator.getCatalogReader(),
-                evaluator.getMeasureCube());
+                evaluator.getMembers()[0] instanceof Measure measure ? measure : null);
         if (checkSize) {
             checkIfAggregationSizeIsTooLarge(tupleList,
                 evaluator.getCatalogReader().getContext().getConfig().maxConstraints());
@@ -348,13 +353,10 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
      *
      * @param tuples Tuples
      * @param reader Schema reader
-     * @param baseCubeForMeasure Cube
+     * @param measure the measure in context; it says which dimensions it varies by
      * @return xxxx
  */
-    public static TupleList optimizeChildren(
-        TupleList tuples,
-        CatalogReader reader,
-        Cube baseCubeForMeasure)
+    public static TupleList optimizeChildren(TupleList tuples, CatalogReader reader, Measure measure)
     {
         Map<Member, Integer>[] membersOccurencesInTuple =
             membersVersusOccurencesInTuple(tuples);
@@ -371,7 +373,7 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
                     optimizeMemberSet(
                         new LinkedHashSet<>(members),
                         reader,
-                        baseCubeForMeasure);
+                        measure);
                 if (sets[i].size() != originalSize) {
                     optimized = true;
                 }
@@ -381,10 +383,33 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
                         membersOccurencesInTuple[i].keySet());
             }
         }
-        if (optimized) {
+        if (optimized && namesEveryTupleOnce(tuples, membersOccurencesInTuple)) {
             return crossProd(sets);
         }
         return tuples;
+    }
+
+    /**
+     * Whether the list holds every tuple its own members can form, each of them once.
+     *
+     * <p>Equal occurrences at a place are not enough to tell: {@code {(X, M), (Y, N)}} has every member
+     * once at both places and is still not a cross product. Shortening such a list would name tuples
+     * nobody asked for -- {@code (X, N)} here -- and a total over it would read facts that lie outside it.
+     * A tuple named twice fails this too, because a total counts it twice and the cross product would not.
+     *
+     * @param tuples     the list as it was given
+     * @param perPosition the members at each place, from {@link #membersVersusOccurencesInTuple}
+     * @return whether the list and the cross product of its members name the same tuples
+     */
+    private static boolean namesEveryTupleOnce(TupleList tuples, Map<Member, Integer>[] perPosition) {
+        long product = 1;
+        for (Map<Member, Integer> atPosition : perPosition) {
+            product *= atPosition.size();
+            if (product > tuples.size()) {
+                return false;
+            }
+        }
+        return product == tuples.size() && new HashSet<>(tuples).size() == tuples.size();
     }
 
     /**
@@ -421,7 +446,7 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
     private static Set<Member> optimizeMemberSet(
         Set<Member> members,
         CatalogReader reader,
-        Cube baseCubeForMeasure)
+        Measure measure)
     {
         boolean didOptimize;
         Set<Member> membersToBeOptimized = new LinkedHashSet<>();
@@ -464,7 +489,7 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
             }
             if (childCountOfParent != -1
                 && membersToBeOptimized.size() == childCountOfParent
-                && firstParentMember != null && canOptimize(firstParentMember, baseCubeForMeasure))
+                && firstParentMember != null && canOptimize(firstParentMember, measure))
             {
                 optimizedMembers.add(firstParentMember);
                 didOptimize = true;
@@ -501,12 +526,17 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
         return true;
     }
 
+    /**
+     * A list of all the children of an All member may become that All member only where the measure varies by
+     * the dimension at all: where it does not, the All member would read as "everything" of a dimension the
+     * measure says nothing about. Asked of the measure, not of the cube it is stored in.
+     */
     private static boolean canOptimize(
         Member parentMember,
-        Cube baseCube)
+        Measure measure)
     {
-        return dimensionJoinsToBaseCube(
-            parentMember.getDimension(), baseCube)
+        return measure == null
+            || measure.varies(parentMember.getDimension())
             || !parentMember.isAll();
     }
 
@@ -521,15 +551,6 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
             return tupleLists.get(0);
         }
         return TupleCollections.mutableCrossJoin(tupleLists);
-    }
-
-    private static boolean dimensionJoinsToBaseCube(
-        Dimension dimension,
-        Cube baseCube)
-    {
-        HashSet<Dimension> dimensions = new HashSet<>();
-        dimensions.add(dimension);
-        return baseCube.nonJoiningDimensions(dimensions).isEmpty();
     }
 
     private static int getChildCount(

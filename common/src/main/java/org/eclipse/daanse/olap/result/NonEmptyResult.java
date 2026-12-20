@@ -170,20 +170,21 @@ import org.slf4j.LoggerFactory;
     // synchronized because we use 'pos'
     @Override
 	public synchronized Cell getCell( int[] externalPos ) {
-      try {
-        System.arraycopy(
-          externalPos, 0, this.pos, 0, externalPos.length );
-        int offset = externalPos[ axis ];
-        int mappedOffset = mapOffsetToUnderlying( offset );
-        this.pos[ axis ] = mappedOffset;
-        return underlying.getCell( this.pos );
-      } catch ( NullPointerException npe ) {
-        return underlying.getCell( externalPos );
-      }
+      System.arraycopy(
+        externalPos, 0, this.pos, 0, externalPos.length );
+      int offset = externalPos[ axis ];
+      this.pos[ axis ] = mapOffsetToUnderlying( offset );
+      return underlying.getCell( this.pos );
     }
 
     private int mapOffsetToUnderlying( int offset ) {
-      return map.get( offset );
+      Integer mapped = map.get( offset );
+      if ( mapped == null ) {
+        // a coordinate beyond the filtered axis is a caller's error, not the cell of the unfiltered position
+        throw new IllegalArgumentException( "coordinates out of range: " + offset + " on axis " + axis
+            + " of " + map.size() + " positions after NON EMPTY" );
+      }
+      return mapped;
     }
 
     @Override

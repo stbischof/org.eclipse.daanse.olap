@@ -17,12 +17,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 import org.eclipse.daanse.olap.metadata.model.Access;
 import org.eclipse.daanse.olap.metadata.model.AggregatorDef;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
 import org.eclipse.daanse.olap.metadata.model.ExplicitHierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.Grants;
+import org.eclipse.daanse.olap.metadata.builder.MeasureGroupBuilder;
+import org.eclipse.daanse.olap.metadata.model.FactRow;
+import org.eclipse.daanse.olap.metadata.model.MeasureGroupDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.metadata.model.ValueKind;
 import org.eclipse.daanse.olap.metadata.relational.AggregationExcludeDef;
@@ -111,6 +117,109 @@ class RelationalHalfTest {
         Olap.catalog("Shop").cube("Sales", c -> c.facts(new RelationalSource.SqlSelect("f", List.of()))
                 .dimension("Store", d -> d.hierarchy(h -> h.level("City", l -> l.column(store.columnNamed("city")))))
                 .measure("Amount", m -> m.column(sales.columnNamed("amount")))).build();
+    }
+
+    /**
+     * A cube over two fact tables: it names no facts of its own, each group names its table, and each group
+     * reaches the dimensions it varies by from its own table -- by a foreign key of its own, or by the cube usage's
+     * where that column lies in the group's table. A key in another table is named, and so is a group that reads the
+     * cube's facts where the cube names none.
+     */
+    @Test
+    void aGroupWithAFactTableOfItsOwnReachesItsDimensionsFromThatTable() {
+        DatabaseSchemaDef trade = DatabaseSchemaDef.build("trade", s -> s
+                .table("sales", t -> t.column("store_id", ValueKind.INTEGER).column("amount", ValueKind.NUMERIC))
+                .table("stock", t -> t.column("shop_id", ValueKind.INTEGER).column("units", ValueKind.NUMERIC))
+                .table("store", t -> t.column("id", ValueKind.INTEGER).column("city", ValueKind.STRING)));
+        TableDef sales = trade.table("sales").orElseThrow();
+        TableDef stock = trade.table("stock").orElseThrow();
+        TableDef store = trade.table("store").orElseThrow();
+        CatalogDef catalog = Olap.catalog("Trade").cube("Trade", c -> c
+                .dimension("Store", d -> d.hierarchy(h -> h.rows(RelationalSource.Table.of(store), store.columnNamed("id"))
+                        .level("City", l -> l.column(store.columnNamed("city")))))
+                .join("Store", UsageJoin.by(sales.columnNamed("store_id")))
+                .measureGroup("Sales", g -> g.facts(RelationalSource.Table.of(sales)))
+                .measureGroup("Stock", g -> g.facts(RelationalSource.Table.of(stock))
+                        .dimensionBy("Store", stock.columnNamed("shop_id")))
+                .measure("Sales", "Amount", m -> m.column(sales.columnNamed("amount")))
+                .measure("Stock", "Units", m -> m.column(stock.columnNamed("units")))).build();
+        PhysicalCubeDef cube = (PhysicalCubeDef) catalog.cube("Trade").orElseThrow();
+        assertThat(cube.facts()).isEmpty();
+        assertThat(cube.measureGroups()).allMatch(MeasureGroupDef::hasFactsOfItsOwn);
+        assertThat(cube.measureGroups().get(1).joinOf("Store")).get()
+                .extracting(UsageJoin::foreignKey).isSameAs(stock.columnNamed("shop_id"));
+        assertThat(cube.measureGroups().get(0).joinOf("Store")).isEmpty();
+
+        // the Stock group reaching Store by the cube usage's key, which lies in the sales table
+        assertThatThrownBy(() -> Olap.catalog("Trade").cube("Trade", c -> c
+                .dimension("Store", d -> d.hierarchy(h -> h.rows(RelationalSource.Table.of(store), store.columnNamed("id"))
+                        .level("City", l -> l.column(store.columnNamed("city")))))
+                .join("Store", UsageJoin.by(sales.columnNamed("store_id")))
+                .measureGroup("Sales", g -> g.facts(RelationalSource.Table.of(sales)))
+                .measureGroup("Stock", g -> g.facts(RelationalSource.Table.of(stock)))
+                .measure("Sales", "Amount", m -> m.column(sales.columnNamed("amount")))
+                .measure("Stock", "Units", m -> m.column(stock.columnNamed("units")))).build())
+                .hasMessageContaining("cube Trade / measure group Stock / dimension Store: foreign key trade.sales.store_id"
+                        + " lies in none of the tables it is read from ([trade.stock])")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("measure group Sales"));
+        // a group that reads the cube's facts where the cube names none
+        assertThatThrownBy(() -> Olap.catalog("Trade").cube("Trade", c -> c
+                .dimension("Store", d -> d.hierarchy(h -> h.rows(RelationalSource.Table.of(store), store.columnNamed("id"))
+                        .level("City", l -> l.column(store.columnNamed("city")))))
+                .join("Store", UsageJoin.by(sales.columnNamed("store_id")))
+                .measureGroup("Stock", g -> g.facts(RelationalSource.Table.of(stock))
+                        .dimensionBy("Store", stock.columnNamed("shop_id")))
+                .measure("Sales", "Amount", m -> m.column(sales.columnNamed("amount")))
+                .measure("Stock", "Units", m -> m.column(stock.columnNamed("units")))).build())
+                .hasMessageContaining("dimension Store: joins by a foreign key, but the cube names no fact table");
+    }
+
+    /**
+     * A dimension in the fact table of a group (in Analysis Services a degenerate measure group dimension):
+     * its rows are the group's facts and it needs no join. Only groups over that table vary by it; a group
+     * over another table that does is named.
+     */
+    @Test
+    void aDimensionInTheFactTableOfAGroupIsVariedByThatGroupOnly() {
+        DatabaseSchemaDef trade = DatabaseSchemaDef.build("trade", s -> s
+                .table("sales", t -> t.column("order_no", ValueKind.STRING).column("amount", ValueKind.NUMERIC))
+                .table("stock", t -> t.column("units", ValueKind.NUMERIC)));
+        TableDef sales = trade.table("sales").orElseThrow();
+        TableDef stock = trade.table("stock").orElseThrow();
+        Consumer<MeasureGroupBuilder> stockGroup =
+                g -> g.facts(RelationalSource.Table.of(stock));
+        Function<Consumer<MeasureGroupBuilder>,
+                CatalogDef> catalog = stockTraits -> Olap.catalog("Trade").cube("Trade", c -> c
+                        .dimension("Order", d -> d.hierarchy(h -> h.rows(RelationalSource.Table.of(sales), null)
+                                .level("Order No", l -> l.column(sales.columnNamed("order_no")))))
+                        .dimension("Kind", d -> d.hierarchy(h -> h.rows(RelationalSource.Table.of(stock), null)
+                                .level("Kind", l -> l.column(stock.columnNamed("units")))))
+                        .measureGroup("Sales", g -> g.facts(RelationalSource.Table.of(sales)).dimension("Order"))
+                        .measureGroup("Stock", stockTraits)
+                        .measure("Sales", "Amount", m -> m.column(sales.columnNamed("amount")))
+                        .measure("Stock", "Units", m -> m.column(stock.columnNamed("units")))).build();
+
+        catalog.apply(g -> g.facts(RelationalSource.Table.of(stock)).dimension("Kind"));
+        assertThatThrownBy(() -> catalog.apply(stockGroup))
+                .hasMessageContaining("cube Trade / measure group Stock / dimension Order: varies by a dimension that lies"
+                        + " in the fact table of measure group Sales");
+    }
+
+    /** A group names a set of facts of its own, and which of its rows it reads, for an art that is handed its facts. */
+    @Test
+    void aGroupNamesASetOfFactsOfItsOwn() {
+        Predicate<FactRow> filter = row -> true;
+        CatalogDef catalog = Olap.catalog("Trade").cube("Trade", c -> c
+                .dimension("Store", d -> d.hierarchy(h -> h.level("City")))
+                .measureGroup("Stock", g -> g.factSet("Inventory", filter)).measure("Stock", "Units", m -> { })
+                .measure("Amount")).build();
+        PhysicalCubeDef cube = (PhysicalCubeDef) catalog.cube("Trade").orElseThrow();
+        var stockGroup = cube.measureGroups().stream().filter(g -> g.name().equals("Stock")).findFirst().orElseThrow();
+        assertThat(stockGroup.hasFactsOfItsOwn()).isTrue();
+        assertThat(stockGroup.factSet()).isEqualTo("Inventory");
+        assertThat(stockGroup.factFilter()).isSameAs(filter);
+        assertThat(cube.measureGroups().stream().filter(g -> g.name().equals("Trade")).findFirst().orElseThrow()
+                .hasFactsOfItsOwn()).isFalse();
     }
 
     @Test

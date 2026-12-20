@@ -284,7 +284,8 @@ public boolean mightReturnNullForUnrelatedDimension() {
             .getConfig().ignoreMeasureForNonJoiningDimension() ) {
       return false;
     }
-    return getCube().drawsFromOtherCubes();
+    // a cell can only be empty for an unrelated dimension where some measure misses some dimension
+    return getCube().hasMeasuresOfPartialReach();
   }
 
   @Override
