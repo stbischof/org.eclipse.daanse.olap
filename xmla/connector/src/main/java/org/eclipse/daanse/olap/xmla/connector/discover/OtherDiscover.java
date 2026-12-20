@@ -45,6 +45,7 @@ import org.eclipse.daanse.olap.xmla.connector.discover.csdl.LocalePolicy;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
 import org.eclipse.daanse.olap.xmla.connector.common.DiscoverScope;
 import org.eclipse.daanse.xmla.model.engine.AggregateFunctionEnum;
+import org.eclipse.daanse.xmla.model.engine.CardinalityEnum;
 import org.eclipse.daanse.xmla.model.engine.Cube;
 import org.eclipse.daanse.xmla.model.engine.CubeDimension;
 import org.eclipse.daanse.xmla.model.engine.CubeHierarchy;
@@ -60,6 +61,8 @@ import org.eclipse.daanse.xmla.model.engine.Level;
 import org.eclipse.daanse.xmla.model.engine.Measure;
 import org.eclipse.daanse.xmla.model.engine.MeasureDataTypeEnum;
 import org.eclipse.daanse.xmla.model.engine.MeasureGroup;
+import org.eclipse.daanse.xmla.model.engine.MeasureGroupAttribute;
+import org.eclipse.daanse.xmla.model.engine.MeasureGroupAttributeTypeEnum;
 import org.eclipse.daanse.xmla.model.engine.RegularMeasureGroupDimension;
 import org.eclipse.daanse.xmla.model.engine.Server;
 import org.eclipse.daanse.xmla.model.engine.StateEnum;
@@ -396,6 +399,8 @@ public class OtherDiscover {
         AmoNames cubeNames = new AmoNames();
         AmoNames cubeIds = new AmoNames();
         Map<String, String> idsByName = new HashMap<>();
+        // by database dimension ID: the attribute ID of each level name
+        Map<String, Map<String, String>> attributeIds = new HashMap<>();
         for (org.eclipse.daanse.olap.api.element.Cube olapCube : catalog.getCubes()) {
             Map<String, String> dimensionIds = new HashMap<>();
             for (var olapDimension : olapCube.getDimensions()) {
@@ -407,13 +412,14 @@ public class OtherDiscover {
                         // from the name, so that every answer names the dimension alike
                         id = dimensionIdsByName.id(name);
                         idsByName.put(key, id);
-                        Dimension dimension = dimensionOf(olapDimension, id, dimensionNames.name(name), date);
+                        Dimension dimension = dimensionOf(olapDimension, id, dimensionNames.name(name), date,
+                                attributeIds.computeIfAbsent(id, dimensionId -> new HashMap<>()));
                         database.getDimensions().add(shape == Shape.FULL ? dimension : reference(dimension, shape));
                     }
                     dimensionIds.put(olapDimension.getUniqueName(), id);
                 }
             }
-            Cube cube = cubeOf(olapCube, dimensionIds, cubeNames.name(olapCube.getName()),
+            Cube cube = cubeOf(olapCube, dimensionIds, attributeIds, cubeNames.name(olapCube.getName()),
                     cubeIds.id(olapCube.getUniqueName()), date);
             database.getCubes().add(shape == Shape.FULL ? cube : reference(cube, shape));
         }
@@ -473,7 +479,7 @@ public class OtherDiscover {
      * the schema declares.
      */
     private static Dimension dimensionOf(org.eclipse.daanse.olap.api.element.Dimension olapDimension, String id,
-            String dimensionName, XMLGregorianCalendar date) {
+            String dimensionName, XMLGregorianCalendar date, Map<String, String> attributeIds) {
         Dimension dimension = ENGINE.createDimension();
         dimension.setName(dimensionName);
         dimension.setId(id);
@@ -518,6 +524,7 @@ public class OtherDiscover {
                     a.setName(name);
                     a.setId(ids.id(name));
                     a.setAttributeHierarchyVisible(Boolean.FALSE);
+                    attributeIds.put(levelName, a.getId());
                     return a;
                 });
                 Level level = ENGINE.createLevel();
@@ -535,7 +542,7 @@ public class OtherDiscover {
 
     /** {@code dimensionIds} maps a dimension unique name to the ID of its database dimension. */
     private static Cube cubeOf(org.eclipse.daanse.olap.api.element.Cube olapCube, Map<String, String> dimensionIds,
-            String name, String id, XMLGregorianCalendar date) {
+            Map<String, Map<String, String>> attributeIds, String name, String id, XMLGregorianCalendar date) {
         Cube cube = ENGINE.createCube();
         cube.setName(name);
         cube.setId(id);
@@ -574,6 +581,8 @@ public class OtherDiscover {
         // Calculated measures are no part of a measure group - they live in the
         // MDX script.
         Map<String, MeasureGroup> measureGroups = new LinkedHashMap<>();
+        Map<MeasureGroup, List<StoredMeasure>> groupMeasures = new HashMap<>();
+        Map<MeasureGroup, org.eclipse.daanse.olap.api.element.Cube> factCubes = new HashMap<>();
         Map<MeasureGroup, AmoNames> measureNames = new HashMap<>();
         Map<MeasureGroup, AmoNames> measureIds = new HashMap<>();
         AmoNames groupNames = new AmoNames();
@@ -584,37 +593,80 @@ public class OtherDiscover {
             }
             org.eclipse.daanse.olap.api.element.Cube factCube = stored.getCube() != null ? stored.getCube() : olapCube;
             MeasureGroup measureGroup = measureGroups.computeIfAbsent(factCube.getUniqueName(),
-                    key -> measureGroupOf(factCube, cube, groupNames.name(factCube.getName()),
-                            groupIds.id(factCube.getUniqueName()), date));
+                    key -> measureGroupOf(groupNames.name(factCube.getName()), groupIds.id(factCube.getUniqueName()),
+                            date));
+            factCubes.putIfAbsent(measureGroup, factCube);
+            groupMeasures.computeIfAbsent(measureGroup, group -> new ArrayList<>()).add(stored);
             measureGroup.getMeasures().add(measureOf(stored,
                     measureNames.computeIfAbsent(measureGroup, group -> new AmoNames()),
                     measureIds.computeIfAbsent(measureGroup, group -> new AmoNames())));
+        }
+        for (MeasureGroup measureGroup : measureGroups.values()) {
+            addDimensions(measureGroup, olapCube, factCubes.get(measureGroup), groupMeasures.get(measureGroup),
+                    dimensionIds, attributeIds);
         }
         cube.getMeasureGroups().addAll(measureGroups.values());
         return cube;
     }
 
-    private static MeasureGroup measureGroupOf(org.eclipse.daanse.olap.api.element.Cube factCube,
-            Cube cube, String name, String id, XMLGregorianCalendar date) {
+    private static MeasureGroup measureGroupOf(String name, String id, XMLGregorianCalendar date) {
         MeasureGroup measureGroup = ENGINE.createMeasureGroup();
         measureGroup.setName(name);
         measureGroup.setId(id);
         measureGroup.setCreatedTimestamp(date);
         measureGroup.setLastSchemaUpdate(date);
-        // Only the cube dimensions the fact cube itself joins - for a virtual cube
-        // not every dimension reaches every base cube.
+        return measureGroup;
+    }
+
+    /**
+     * The dimensions of a measure group, the ones MDSCHEMA_MEASUREGROUP_DIMENSIONS
+     * lists: a dimension of the cube that the fact cube joins - for a virtual cube
+     * not every dimension reaches every base cube - and a measure of the group
+     * varies by. Each is written as a recorded Analysis Services writes it:
+     * cardinality One, and the attribute of the level the facts reach as the
+     * granularity.
+     */
+    private static void addDimensions(MeasureGroup measureGroup, org.eclipse.daanse.olap.api.element.Cube olapCube,
+            org.eclipse.daanse.olap.api.element.Cube factCube, List<StoredMeasure> measures,
+            Map<String, String> dimensionIds, Map<String, Map<String, String>> attributeIds) {
         Set<String> factDimensions = new HashSet<>();
         for (var olapDimension : factCube.getDimensions()) {
-            factDimensions.add(idOf(olapDimension.getUniqueName()));
+            factDimensions.add(olapDimension.getUniqueName());
         }
-        for (CubeDimension cubeDimension : cube.getDimensions()) {
-            if (factDimensions.contains(cubeDimension.getId())) {
-                RegularMeasureGroupDimension dimension = ENGINE.createRegularMeasureGroupDimension();
-                dimension.setCubeDimensionID(cubeDimension.getId());
-                //measureGroup.getDimensions().add(dimension);
+        for (var olapDimension : olapCube.getDimensions()) {
+            if (olapDimension.isMeasures() || !factDimensions.contains(olapDimension.getUniqueName())) {
+                continue;
             }
+            Optional<StoredMeasure> varying = measures.stream().filter(measure -> measure.varies(olapDimension))
+                    .findFirst();
+            if (varying.isEmpty()) {
+                continue;
+            }
+            RegularMeasureGroupDimension dimension = ENGINE.createRegularMeasureGroupDimension();
+            dimension.setCubeDimensionID(idOf(olapDimension.getUniqueName()));
+            dimension.setCardinality(CardinalityEnum.ONE);
+            Map<String, String> ofDimension = attributeIds.getOrDefault(
+                    dimensionIds.get(olapDimension.getUniqueName()), Map.of());
+            varying.get().granularityIn(olapDimension).or(() -> lowestLevelOf(olapDimension))
+                    .map(level -> ofDimension.get(level.getName())).ifPresent(attributeId -> {
+                        MeasureGroupAttribute granularity = ENGINE.createMeasureGroupAttribute();
+                        granularity.setAttributeID(attributeId);
+                        granularity.setType(MeasureGroupAttributeTypeEnum.GRANULARITY);
+                        dimension.getAttributes().add(granularity);
+                    });
+            measureGroup.getDimensions().add(dimension);
         }
-        return measureGroup;
+    }
+
+    /** The lowest level of a dimension's first hierarchy: where facts that name no level reach it. */
+    private static Optional<org.eclipse.daanse.olap.api.element.Level> lowestLevelOf(
+            org.eclipse.daanse.olap.api.element.Dimension dimension) {
+        List<? extends org.eclipse.daanse.olap.api.element.Hierarchy> hierarchies = dimension.getHierarchies();
+        if (hierarchies == null || hierarchies.isEmpty() || hierarchies.getFirst().getLevels() == null
+                || hierarchies.getFirst().getLevels().isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(hierarchies.getFirst().getLevels().getLast());
     }
 
     private static Measure measureOf(StoredMeasure olapMeasure, AmoNames names, AmoNames ids) {

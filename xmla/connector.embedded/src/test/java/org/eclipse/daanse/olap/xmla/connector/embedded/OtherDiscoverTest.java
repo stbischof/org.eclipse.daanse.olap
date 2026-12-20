@@ -492,6 +492,56 @@ class OtherDiscoverTest {
     }
 
     /**
+     * A measure group names the cube dimensions it relates to, as a recorded
+     * Analysis Services writes them: {@code <Dimension
+     * xsi:type="RegularMeasureGroupDimension">} with the cube dimension, the
+     * cardinality One and the attribute of the level the facts reach as the
+     * granularity. Without them SSMS shows no dimension usage.
+     */
+    @Test
+    void aMeasureGroupNamesItsDimensionsAndTheirGranularity() throws Exception {
+        Catalog pegel = pegelCatalog();
+        when(contexts.tryGetFirstByName(eq("Pegel Saale + Unstrut"), any(XmlaRequest.class)))
+                .thenReturn(Optional.of(pegel));
+
+        Element database = parsed(documentOf(discover("DISCOVER_XML_METADATA",
+                Map.of("DatabaseID", "Pegel Saale + Unstrut", "ObjectExpansion", "ExpandFull"))));
+
+        Element messstelle = descendants(database, "Dimension").getFirst();
+        Element cube = descendants(database, "Cube").getFirst();
+        Element cubeDimension = descendants(cube, "Dimension").getFirst();
+        Element group = descendants(cube, "MeasureGroup").getFirst();
+        List<Element> groupDimensions = descendants(group, "Dimension");
+        assertThat(groupDimensions).hasSize(1);
+        Element dimension = groupDimensions.getFirst();
+        assertThat(dimension.getAttributeNS("http://www.w3.org/2001/XMLSchema-instance", "type"))
+                .isEqualTo("RegularMeasureGroupDimension");
+        assertThat(childText(dimension, "CubeDimensionID")).isEqualTo(childText(cubeDimension, "ID"));
+        assertThat(childText(dimension, "Cardinality")).isEqualTo("One");
+        Element granularity = descendants(dimension, "Attribute").getFirst();
+        assertThat(childText(granularity, "Type")).isEqualTo("Granularity");
+        // the lowest level of the hierarchy, the level a measure that names none reaches
+        Element station = descendants(messstelle, "Attribute").stream()
+                .filter(attribute -> "Ort_Station".equals(childText(attribute, "Name"))).findFirst().orElseThrow();
+        assertThat(childText(granularity, "AttributeID")).isEqualTo(childText(station, "ID"));
+    }
+
+    private static Element parsed(String document) throws Exception {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        return factory.newDocumentBuilder().parse(new InputSource(new StringReader(document))).getDocumentElement();
+    }
+
+    private static List<Element> descendants(Element element, String localName) {
+        List<Element> found = new ArrayList<>();
+        NodeList nodes = element.getElementsByTagNameNS("*", localName);
+        for (int i = 0; i < nodes.getLength(); i++) {
+            found.add((Element) nodes.item(i));
+        }
+        return found;
+    }
+
+    /**
      * A catalog of river gauges on the Saale and the Unstrut, its names full of
      * the characters AMO refuses: one cube, one dimension with one hierarchy of
      * two levels, and two measures whose names differ only in those characters.
@@ -535,6 +585,7 @@ class OtherDiscoverTest {
         when(measure.getUniqueName()).thenReturn("[Measures].[" + name + "]");
         when(measure.getCube()).thenReturn(cube);
         when(measure.getAggregateFunction()).thenReturn("sum");
+        when(measure.varies(any())).thenReturn(true);
         return measure;
     }
 
