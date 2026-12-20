@@ -126,11 +126,26 @@ public class ResultCell implements Cell {
     }
 
     /**
-     * The members a drill-through would use. The base takes them as the cell stands; a catalog whose
-     * formulas can name another member replaces such a coordinate by the member it names.
+     * The members a drill-through would use: the cell as it stands, except that a coordinate which is only
+     * another name for a member becomes that member.
+     *
+     * <p>A formula that renames says nothing about which facts the cell is built from, so the cell stands
+     * for the same rows as the member named. Without the replacement the coordinate would be a calculated
+     * member and the cell would name no rows at all. A member of a cube is stripped to the member of the
+     * shared hierarchy behind it first, because that is what such a formula names.
      */
     protected Member[] drillThroughCoordinates() {
-        return result.getCellMembers(pos);
+        Member[] coordinates = result.getCellMembers(pos);
+        for (int i = 0; i < coordinates.length; i++) {
+            Member member = coordinates[i];
+            if (member != null && member.isCalculated()) {
+                Optional<Member> named = memberBehindTrivialFormula(member.standsFor());
+                if (named.isPresent()) {
+                    coordinates[i] = named.get();
+                }
+            }
+        }
+        return coordinates;
     }
 
     /**
@@ -257,7 +272,7 @@ public class ResultCell implements Cell {
      *                    modified in place
      * @param slicerAxis  the slicer of the result the cell belongs to
      */
-    protected static void loosenForCompoundSlicer(Member[] coordinates, Axis slicerAxis) {
+    public static void loosenForCompoundSlicer(Member[] coordinates, Axis slicerAxis) {
         List<Position> positions = slicerAxis.getPositions();
         if (positions.size() <= 1) {
             return;
