@@ -24,8 +24,6 @@
  * without it is refused by name, not by class cast.</li>
  * <li>The stand-in for a slicer that holds a set of tuples is made here, not by the implementation.
  * An implementation that builds its own is doing work twice.</li>
- * <li>What an implementation wants to remember about such a slicer is opaque to this package: it is
- * handed to {@code describeSlicer} and given back untouched. Nothing here looks inside it.</li>
  * </ul>
  */
 @org.osgi.annotation.bundle.Export

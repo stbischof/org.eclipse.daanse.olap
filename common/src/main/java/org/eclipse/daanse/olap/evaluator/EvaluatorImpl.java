@@ -140,16 +140,11 @@ public class EvaluatorImpl implements Evaluator {
  */
   protected final List<List<List<Member>>> aggregationLists;
 
-  /** What a provider wants to remember about the compound slicer. Opaque here. */
-  private Object slicerPredicateInfo;
-
   private final List<Member> slicerMembers;
   private final Map<Hierarchy, Set<Member>> slicerMembersByHierarchy;
 
   // slicer tuples and extra info
   private TupleList slicerTuples;
-  private boolean disjointSlicerTuple;
-  private boolean multiLevelSlicerTuple;
 
   private boolean nativeEnabled;
   private Member[] nonAllMembers;
@@ -163,18 +158,6 @@ public class EvaluatorImpl implements Evaluator {
  */
   public Set<Expression> getActiveNativeExpansions() {
     return root.activeNativeExpansions;
-  }
-
-  public Object getSlicerPredicateInfo() {
-    return slicerPredicateInfo;
-  }
-
-  /**
-   * Keeps what an implementation worked out about the current compound slicer, handed back by
-   * {@link #getSlicerPredicateInfo()}. Opaque here; only its author reads it.
-   */
-  public void setSlicerPredicateInfo(Object slicerPredicateInfo) {
-    this.slicerPredicateInfo = slicerPredicateInfo;
   }
 
   /**
@@ -211,9 +194,6 @@ public class EvaluatorImpl implements Evaluator {
     slicerMembers = new ArrayList<>( parent.slicerMembers );
     slicerMembersByHierarchy = new HashMap<>( parent.slicerMembersByHierarchy );
     slicerTuples = parent.slicerTuples;
-    slicerPredicateInfo = parent.slicerPredicateInfo;
-    disjointSlicerTuple = parent.disjointSlicerTuple;
-    multiLevelSlicerTuple = parent.multiLevelSlicerTuple;
     expandingMember = parent.expandingMember;
 
     commands = new Object[10];
@@ -225,10 +205,6 @@ public class EvaluatorImpl implements Evaluator {
     List<List<List<Member>>> aggregationListsInner = null;
     if ( parent.aggregationLists != null ) {
       aggregationListsInner = new ArrayList<>( parent.aggregationLists );
-    }
-
-    if ( parent.slicerPredicateInfo != null ) {
-      this.slicerPredicateInfo = parent.slicerPredicateInfo;
     }
 
     if ( aggregationList != null ) {
@@ -567,14 +543,6 @@ public final int hashCode() {
  */
   public final void setSlicerTuples( TupleList tuples ) {
     slicerTuples = tuples;
-    if ( tuples != null ) {
-      disjointSlicerTuple = isDisjointSlicerTuple( tuples );
-      multiLevelSlicerTuple = hasMultipleLevelSlicer();
-      slicerPredicateInfo = describeSlicer( tuples, (Measure) currentMembers[0] );
-    } else {
-      disjointSlicerTuple = false;
-      multiLevelSlicerTuple = false;
-    }
   }
 
   /**
@@ -582,14 +550,6 @@ public final int hashCode() {
  */
   public final TupleList getSlicerTuples() {
     return slicerTuples;
-  }
-
-  public boolean isDisjointSlicerTuple() {
-    return disjointSlicerTuple;
-  }
-
-  public boolean isMultiLevelSlicerTuple() {
-    return multiLevelSlicerTuple;
   }
 
   /**
@@ -1475,28 +1435,6 @@ public final void setEvalAxes( boolean evalAxes ) {
 
   // ---- what only a provider can answer ------------------------------------
 
-  /**
-   * Whether the tuples of a compound slicer come from unrelated hierarchies, which
-   * changes how the slicer may be pushed down. A provider that pushes nothing down says
-   * {@code false}.
-   */
-  protected boolean isDisjointSlicerTuple( TupleList tuples ) {
-    return false;
-  }
-
-  /** Whether the compound slicer spans more than one level of the same hierarchy. */
-  protected boolean hasMultipleLevelSlicer() {
-    return false;
-  }
-
-  /**
-   * What the provider wants to remember about this compound slicer, handed back later by
-   * {@link #getSlicerPredicateInfo()}. The engine never looks inside it. A provider that
-   * needs nothing returns {@code null}.
-   */
-  protected Object describeSlicer( TupleList tuples, Measure measure ) {
-    return null;
-  }
 
 
 
