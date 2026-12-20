@@ -130,6 +130,9 @@ public final class DescriptionRules {
     public static final Rule M083 = stops("description/M083",
             "Every column a level, hierarchy or measure reads lies in one of the tables it is read from.");
 
+    public static final Rule M084 = stops("description/M084",
+            "A measure group varies only by dimensions that lie in its own fact table or are joined by a foreign key.");
+
     public static final Rule M085 = stops("description/M085",
             "An aggregation table given by name has a fact count column.");
 
@@ -229,9 +232,8 @@ public final class DescriptionRules {
     public static final List<Rule> ALL = List.of(
             M001, M010, M011, M012, M013, M014, M016, M017, M018, M019, M020, M021, M023, M024, M025, M026, M027, M028,
             M029, M031, M032, M033, M034, M035, M036, M039, M040, M041, M045, M046, M047, M048, M049, M050, M051, M052,
-            M077, M078, M079, M080, M081, M083, M085, M086, M087, M099, M100, M103, M104, M107, M108, M111, M112, M115,
-            O3, O4, O5, O8, O10, O15, K1, K2, K3, K4, K5, K6, K7, K8, K9, K10, K11, K12, K13,
-            K14, K15, K16, K17);
+            M077, M078, M079, M080, M081, M083, M084, M085, M086, M087, M099, M100, M103, M104, M107, M108, M111, M112,
+            M115, O3, O4, O5, O8, O10, O15, K1, K2, K3, K4, K5, K6, K7, K8, K9, K10, K11, K12, K13, K14, K15, K16, K17);
 
     /** The families whose rules the description knows all of. */
     public static final List<String> FAMILIES = List.of("description", "olap", "knowledge");

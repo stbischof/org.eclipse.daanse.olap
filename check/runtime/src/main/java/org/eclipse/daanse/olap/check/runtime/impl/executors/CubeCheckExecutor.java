@@ -22,6 +22,7 @@ import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Dimension;
+import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.check.model.check.AttributeCheckResult;
 import org.eclipse.daanse.olap.check.model.check.CheckStatus;
@@ -29,6 +30,7 @@ import org.eclipse.daanse.olap.check.model.check.CubeAttribute;
 import org.eclipse.daanse.olap.check.model.check.CubeAttributeCheck;
 import org.eclipse.daanse.olap.check.model.check.CubeCheck;
 import org.eclipse.daanse.olap.check.model.check.CubeCheckResult;
+import org.eclipse.daanse.olap.check.model.check.CubeType;
 import org.eclipse.daanse.olap.check.model.check.DimensionCheck;
 import org.eclipse.daanse.olap.check.model.check.DimensionCheckResult;
 import org.eclipse.daanse.olap.check.model.check.DrillThroughActionCheck;
@@ -232,7 +234,22 @@ public class CubeCheckExecutor {
         case CAPTION -> cube.getCaption();
         case DESCRIPTION -> cube.getDescription();
         case VISIBLE -> String.valueOf(cube.isVisible());
-        case CUBE_TYPE -> cube.getClass().getSimpleName();
+        case CUBE_TYPE -> kindOf(cube).getName();
         };
+    }
+
+    /**
+     * A cube that stands on measures of other cubes is virtual, every other one is a cube of its own. Asked
+     * of its stored measures -- the cube their facts are read in -- since a cube folded from others is a cube
+     * like any other at run time; the check model keeps the word virtual for it.
+     */
+    private static CubeType kindOf(Cube cube) {
+        for (Member member : cube.getMeasures()) {
+            if (member instanceof Measure measure && !measure.isCalculated()
+                    && measure.factCube().filter(facts -> facts != cube).isPresent()) {
+                return CubeType.VIRTUAL_CUBE;
+            }
+        }
+        return CubeType.CUBE;
     }
 }

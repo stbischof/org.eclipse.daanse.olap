@@ -13,9 +13,7 @@
  */
 package org.eclipse.daanse.olap.api.query.component;
 
-import java.util.Collection;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -83,11 +81,7 @@ public non-sealed interface Query extends QueryComponent {
 
     Validator createValidator();
 
-    Collection<Cube> getBaseCubes();
-
     void addMeasuresMembers(OlapElement olapElement);
-
-    void setBaseCubes(List<Cube> baseCubeList);
 
     boolean nativeCrossJoinVirtualCube();
 

@@ -48,6 +48,7 @@ import org.eclipse.daanse.olap.metadata.relational.HierarchyRows;
 import org.eclipse.daanse.olap.metadata.relational.PhysicalColumnDef;
 import org.eclipse.daanse.olap.metadata.relational.RelationalSource;
 import org.eclipse.daanse.olap.metadata.relational.TableDef;
+import org.eclipse.daanse.olap.metadata.relational.UsageJoin;
 
 /** Holds a catalog description to the {@link DescriptionRules}; finds every breach, never stops at the first. */
 final class ModelValidator {
@@ -484,7 +485,10 @@ final class ModelValidator {
         for (DimensionUsageDef usage : cube.dimensions()) {
             Place usagePath = path.then("dimension", usage.name());
             if (usage.join() != null) {
-                if (!factsNamed) {
+                // a cube without facts of its own is read through groups with fact tables of their own:
+                // only a group that reads the cube's facts needs the cube to name a table
+                if (!factsNamed && cube.measureGroups().stream()
+                        .anyMatch(group -> group.facts() == null && group.varies(usage.name()))) {
                     problem(DescriptionRules.M080, usagePath,
                             "joins by a foreign key, but the cube names no fact table");
                 }
@@ -528,6 +532,46 @@ final class ModelValidator {
                     : tablesOf(group.facts().source());
             for (MeasureDef measure : group.measures()) {
                 measure.column().ifPresent(c -> inTables(path.then("measure", measure.name()), "column", c, source));
+            }
+            if (group.facts() == null) {
+                continue;
+            }
+            // a dimension whose rows are the fact table of another group (a degenerate dimension of that group) is not
+            // one this group can vary by: its facts carry no column of it
+            for (DimensionUsageDef usage : cube.dimensions()) {
+                if (!group.varies(usage.name()) || usage.join() != null || usage.dimension() == null) {
+                    continue;
+                }
+                for (HierarchyDef hierarchy : usage.dimension().hierarchies()) {
+                    var own = hierarchy.rows().flatMap(HierarchyRows::ownSource)
+                            .orElse(null);
+                    if (own == null || own.equals(group.facts().source())) {
+                        continue;
+                    }
+                    cube.measureGroups().stream()
+                            .filter(other -> other != group && other.facts() != null
+                                    && other.facts().source().equals(own))
+                            .findFirst()
+                            .ifPresent(owner -> problem(DescriptionRules.M084,
+                                    path.then("measure group", group.name()).then("dimension",
+                                    usage.name()), "varies by a dimension that lies in the fact table of measure group "
+                                    + owner.name() + ", not in its own"));
+                }
+            }
+            // a group over a fact table of its own reaches each dimension it varies by from that table: by a foreign
+            // key of its own, or by the cube usage's where that column lies in the group's table as well, as Analysis
+            // Services binds the attributes of a measure group dimension
+            Place groupPath = path.then("measure group", group.name());
+            for (DimensionUsageDef usage : cube.dimensions()) {
+                if (!group.varies(usage.name())) {
+                    continue;
+                }
+                UsageJoin join = group.joinOf(usage.name())
+                        .orElse(usage.join());
+                if (join != null) {
+                    join.foreignKeyColumn().ifPresent(
+                            key -> inTables(groupPath.then("dimension", usage.name()), "foreign key", key, source));
+                }
             }
         }
         cube.facts().ifPresent(f -> {

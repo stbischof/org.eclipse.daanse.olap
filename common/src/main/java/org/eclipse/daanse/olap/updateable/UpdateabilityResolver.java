@@ -58,7 +58,9 @@ public final class UpdateabilityResolver {
         if (measure == null || !measure.addsUp()) {
             return Updateable.CELL_UPDATE_NOT_ENABLED_NONSUM_MEASURE;
         }
-        if (cube.drawsFromOtherCubes() && standsWhereTheMeasureDoesNotReach(measure, coordinates)) {
+        // The reason the wire gives names the measure group, not the virtual cube: a cell at a member of a
+        // dimension the group does not reach does not exist, whichever kind of cube it stands in.
+        if (standsWhereTheMeasureDoesNotReach(measure, coordinates)) {
             return Updateable.CELL_UPDATE_NOT_ENABLED_NACELL_VIRTUALCUBE;
         }
         if (role.isEmpty() || role.get().getAccess(cube) == AccessCube.NONE) {

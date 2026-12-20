@@ -38,8 +38,8 @@ import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.Member;
-import org.eclipse.daanse.olap.api.element.StoredMeasure;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.Validator;
@@ -183,22 +183,22 @@ public abstract class AbstractAggregateFunDef extends AbstractFunctionDefinition
         }
 
         Cube virtualCube = evaluator.getCube();
-        if (virtualCube.drawsFromOtherCubes()) {
-            // this should be a safe cast since we've eliminated calcs above
-            StoredMeasure stored = (StoredMeasure) measure;
-            Cube baseCube = stored.getCube();
-            if (baseCube == null) {
+        if (virtualCube.hasMeasuresOfPartialReach()) {
+            // The measure says which dimensions it reaches (Measure.dimensionsNotReached); the cube in context
+            // says whether what it does not reach is left standing. Neither needs the cube the measure is stored
+            // in, so a catalog that groups its measures some other way than by cube answers too.
+            if (!(measure instanceof Measure reaches)) {
                 return tuplesForAggregation;
             }
-            if (virtualCube.unrelatedDimensionsStayFor(stored))
+            if (virtualCube.unrelatedDimensionsStayFor(reaches))
             {
                 return AbstractAggregateFunDef.ignoreUnrelatedDimensions(
-                    tuplesForAggregation, baseCube);
+                    tuplesForAggregation, reaches);
             } else if (evaluator.getQuery().getConnection().getContext()
                     .getConfig().ignoreMeasureForNonJoiningDimension())
             {
                 return AbstractAggregateFunDef.ignoreMeasureForNonJoiningDimension(
-                    tuplesForAggregation, baseCube);
+                    tuplesForAggregation, reaches);
             }
         }
         return tuplesForAggregation;
@@ -241,15 +241,15 @@ public abstract class AbstractAggregateFunDef extends AbstractFunctionDefinition
      *
      * @param tuplesForAggregation is a list of members or tuples used in
      * computing the aggregate
-     * @param baseCube the cube to scan for nonjoining dimensions.
+     * @param measure the measure whose reach decides
      * @return list of members or tuples
      */
     private static TupleList ignoreMeasureForNonJoiningDimension(
         TupleList tuplesForAggregation,
-        Cube baseCube)
+        Measure measure)
     {
         Set<Dimension> nonJoiningDimensions =
-            AbstractAggregateFunDef.nonJoiningDimensions(baseCube, tuplesForAggregation);
+            AbstractAggregateFunDef.dimensionsNotReached(measure, tuplesForAggregation);
         if (!nonJoiningDimensions.isEmpty()) {
             return TupleCollections.emptyList(tuplesForAggregation.getArity());
         }
@@ -267,10 +267,10 @@ public abstract class AbstractAggregateFunDef extends AbstractFunctionDefinition
      */
     private static TupleList ignoreUnrelatedDimensions(
         TupleList tuplesForAggregation,
-        Cube baseCube)
+        Measure measure)
     {
         Set<Dimension> nonJoiningDimensions =
-            AbstractAggregateFunDef.nonJoiningDimensions(baseCube, tuplesForAggregation);
+            AbstractAggregateFunDef.dimensionsNotReached(measure, tuplesForAggregation);
         final Set<List<Member>> processedTuples =
             new LinkedHashSet<>(tuplesForAggregation.size());
         for (List<Member> tuple : tuplesForAggregation) {
@@ -299,12 +299,13 @@ public abstract class AbstractAggregateFunDef extends AbstractFunctionDefinition
                 processedTuples));
     }
 
-    private static Set<Dimension> nonJoiningDimensions(
-        Cube baseCube,
+    /** The dimensions of the first tuple the measure does not reach; the tuples share their dimensions. */
+    private static Set<Dimension> dimensionsNotReached(
+        Measure measure,
         TupleList tuplesForAggregation)
     {
         List<Member> tuple = tuplesForAggregation.get(0);
-        return baseCube.nonJoiningDimensions(
+        return measure.dimensionsNotReached(
             tuple.toArray(new Member[tuple.size()]));
     }
 }
