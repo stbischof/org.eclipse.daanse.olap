@@ -218,7 +218,6 @@ public class QueryImpl extends AbstractQueryPart implements Query {
      * Used for virtual cubes.
      * Comtains a list of base cubes related to a virtual cube
      */
-    private List<Cube> baseCubes;
 
     /**
      * If true, enforce validation even when ignoreInvalidMembers is set.
@@ -1552,26 +1551,6 @@ public class QueryImpl extends AbstractQueryPart implements Query {
      */
     public boolean nativeCrossJoinVirtualCube() {
         return nativeCrossJoinVirtualCube;
-    }
-
-    /**
-     * Saves away the base cubes related to the virtual cube
-     * referenced in this query
-     *
-     * @param baseCubes set of base cubes
-     */
-    public void setBaseCubes(List<Cube> baseCubes) {
-        this.baseCubes = baseCubes;
-    }
-
-    /**
-     * return the set of base cubes associated with the virtual cube referenced
-     * in this query
-     *
-     * @return set of base cubes
-     */
-    public List<Cube> getBaseCubes() {
-        return baseCubes;
     }
 
     @Override

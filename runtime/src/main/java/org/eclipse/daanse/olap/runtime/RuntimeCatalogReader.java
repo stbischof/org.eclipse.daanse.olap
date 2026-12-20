@@ -50,13 +50,12 @@ import org.eclipse.daanse.olap.common.NameResolverImpl;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.evaluator.NativeEvaluatorFactory;
 import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
-import org.eclipse.daanse.olap.metadata.model.CubeUsageDef;
-import org.eclipse.daanse.olap.metadata.model.VirtualCubeDef;
 import org.eclipse.daanse.olap.provider.api.spi.CellFilter;
 import org.eclipse.daanse.olap.provider.api.spi.CellQuery;
 import org.eclipse.daanse.olap.provider.api.spi.CubeRef;
 import org.eclipse.daanse.olap.provider.api.spi.MeasureRef;
 import org.eclipse.daanse.olap.provider.api.spi.QueryContext;
+import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 
 /**
  * Answers navigation questions by walking the element tree the catalog holds.
@@ -947,7 +946,7 @@ public class RuntimeCatalogReader extends CatalogReaderBase
      * Whether two members of hierarchies of one dimension stand in rows together: here the facts are the rows, as a
      * member source names no rows of the dimension -- a pair without facts does not stand together, where SSAS reads
      * the dimension table and would. A cube drawing on others asks each cube it draws on that has the
-     * dimension; a context without a source of rows restricts nothing.
+     * dimension, each group asking the facts it reads; a context without a source of rows restricts nothing.
      */
     @Override
     public boolean standTogether(Cube onCube, Member a, Member b) {
@@ -956,22 +955,28 @@ public class RuntimeCatalogReader extends CatalogReaderBase
                 || RuntimeContext.of(context).drillThroughSource() == null) {
             return true;
         }
-        Map<String, String> factsAndMeasure = new LinkedHashMap<>();
-        Object def = on.binding();
-        if (def instanceof VirtualCubeDef virtual) {
-            String dimension = first.getDimension().getName();
-            for (CubeUsageDef usage : virtual.cubes()) {
-                boolean knows = usage.cube().dimensions().stream().anyMatch(d -> d.name().equals(dimension));
-                if (knows && !usage.cube().measures().isEmpty()) {
-                    factsAndMeasure.put(usage.cube().name(), usage.cube().measures().get(0).name());
+        // the facts of each group of the cube whose cube has the dimension: one set for a cube over its own facts, one
+        // per base cube for a cube folded from others. A base cube the fold took no measure from has no group and is
+        // not asked: a group without a measure is no group
+        // keyed by the facts asked: a cube and a group over a set of its own are asked apart
+        Map<String, String[]> factsAndMeasure = new LinkedHashMap<>();
+        String dimension = first.getDimension().getName();
+        for (RuntimeMeasureGroup group : on.getMeasureGroups()) {
+            PhysicalCubeDef facts = group.origin();
+            if (facts.name().equals(on.getName())) {
+                // the cube's own facts, asked with its first stored measure as it lists them; a group over a set of
+                // its own, if it varies by the dimension, with its own first measure
+                if (group.hasFactsOfItsOwn() && !group.reaches(first.getDimension())) {
+                    continue;
                 }
-            }
-        } else {
-            for (Member measure : on.getMeasures()) {
-                if (measure instanceof RuntimeMeasure m && !m.isCalculated()) {
-                    factsAndMeasure.put(on.getName(), m.getName());
-                    break;
-                }
+                String key = group.hasFactsOfItsOwn() ? facts.name() + "\u0000" + group.getName() : facts.name();
+                group.getMeasures().stream().findFirst().ifPresent(
+                        measure -> factsAndMeasure.putIfAbsent(key, new String[] { facts.name(), measure.getName() }));
+            } else if (facts.dimensions().stream().anyMatch(d -> d.name().equals(dimension))
+                    && !facts.measures().isEmpty()) {
+                // a base cube's facts, asked with a measure under the name the base cube gives it
+                factsAndMeasure.putIfAbsent(facts.name(),
+                        new String[] { facts.name(), facts.measures().get(0).name() });
             }
         }
         if (factsAndMeasure.isEmpty()) {
@@ -983,10 +988,10 @@ public class RuntimeCatalogReader extends CatalogReaderBase
             both.add(new CellFilter.In(loader.ref(),
                     List.of(loader.ref(member.stored()))));
         }
-        for (var facts : factsAndMeasure.entrySet()) {
+        for (String[] facts : factsAndMeasure.values()) {
             CellQuery query = new CellQuery(
-                    new CubeRef(facts.getKey()),
-                    List.of(new MeasureRef(facts.getKey(), facts.getValue())),
+                    new CubeRef(facts[0]),
+                    List.of(new MeasureRef(facts[0], facts[1])),
                     List.of(), new CellFilter.And(both));
             if (RuntimeContext.of(context).drillThroughSource().count(query,
                     QueryContext.UNBOUNDED) > 0) {

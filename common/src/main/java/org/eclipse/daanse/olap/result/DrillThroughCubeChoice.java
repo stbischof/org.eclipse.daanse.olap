@@ -20,26 +20,25 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.eclipse.daanse.olap.api.element.Cube;
-import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.Measure;
-import org.eclipse.daanse.olap.api.element.VirtualCube;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.eclipse.daanse.olap.api.element.MeasureGroup;
+import org.eclipse.daanse.olap.api.element.Member;
 
 /**
- * Which cube carries the rows behind a cell.
+ * Which measure group carries the rows behind a cell.
  *
- * <p>A cell's coordinates name the rows; the cube says where they live. Usually the cell's measure
- * answers it, because a stored measure belongs to the cube whose facts it reads. Three cases need a rule:
+ * <p>A cell's coordinates name the rows; the group of its measure says which facts they are -- SSAS drills through one
+ * measure group at a time. Usually the cell's measure answers it. Two cases need a rule:
  *
  * <ul>
- * <li>Two stored measures from cubes over different facts: no rows. There is no single set of rows that
+ * <li>Two stored measures from groups over different facts: no rows. There is no single set of rows that
  * would answer both.</li>
- * <li>A cell whose measure names no facts at all -- a constant, or an expression over no measure -- in a
- * cube of its own: that cube. The measure does not narrow the facts, so the other coordinates alone say
- * which rows are meant, which is the point of offering a drill-through for such a cell.</li>
- * <li>The same in a <em>virtual</em> cube: the cubes it draws on answer, if they stand for the same facts.
- * Where they do not, the answer depends on {@link Mode}.</li>
+ * <li>A cell whose measure names no facts at all -- a constant, or an expression over no measure: the groups of the
+ * cube asked of answer, if they stand for the same facts. A cube over one set of facts has that one; one whose groups
+ * read several -- a virtual cube -- has none to name, and the answer depends on
+ * {@link Mode}.</li>
  * </ul>
  */
 public final class DrillThroughCubeChoice {
@@ -48,7 +47,7 @@ public final class DrillThroughCubeChoice {
     private static final Logger LOGGER =
             LoggerFactory.getLogger(DrillThroughCubeChoice.class);
 
-    /** What to answer where a virtual cube draws on more than one set of facts. */
+    /** What to answer where a cube's groups read more than one set of facts. */
     public enum Mode {
 
         /** No rows: an arbitrary set is worse than none. */
@@ -76,35 +75,32 @@ public final class DrillThroughCubeChoice {
     }
 
     /**
-     * The cube whose rows lie behind these coordinates, empty when none does.
+     * The measure group whose rows lie behind these coordinates, empty when none does.
      *
      * @param coordinates the members of the cell, its measure among them
      * @param queried     the cube the statement was asked of
-     * @param mode        what to answer where a virtual cube draws on several sets of facts
+     * @param mode        what to answer where the cube's groups read several sets of facts
      */
-    public static Optional<Cube> cubeBehind(Member[] coordinates, Cube queried, Mode mode) {
+    public static Optional<MeasureGroup> groupBehind(Member[] coordinates, Cube queried, Mode mode) {
         Visitor visitor = new Visitor();
         if (!visitor.accepts(coordinates)) {
             return Optional.empty();
         }
-        if (visitor.cube != null) {
-            return Optional.of(visitor.cube);
+        if (visitor.group != null) {
+            return Optional.of(visitor.group);
         }
-        // No measure named a cube: the coordinates alone say which rows are meant, so the cube asked of
-        // answers -- unless it is virtual and has no single set of facts of its own.
-        if (queried instanceof VirtualCube) {
-            return oneFactSetOf(queried, mode);
-        }
-        return Optional.ofNullable(queried);
+        // No measure named a group: the coordinates alone say which rows are meant, so the groups of the cube asked
+        // of answer -- one set of facts among them, or the mode decides
+        return queried == null ? Optional.empty() : oneFactSetOf(queried, mode);
     }
 
     /**
      * The stored measures the members of a cell lead to, in the order they are met: a stored measure
      * itself, and the ones a formula reads where the formula does no more than combine them with
      * arithmetic, {@code CoalesceEmpty} and constants. Empty where the formula does more, which is the
-     * same reading {@link #cubeBehind(Member[], Cube, Mode)} applies.
+     * same reading {@link #groupBehind(Member[], Cube, Mode)} applies.
      *
-     * <p>Rows behind a cell are the facts of a cube restricted by the cell's coordinates, so any of these
+     * <p>Rows behind a cell are the facts of a group restricted by the cell's coordinates, so any of these
      * measures addresses the same rows. A source that needs a stored measure to ask for them can take the
      * first.
      *
@@ -116,13 +112,13 @@ public final class DrillThroughCubeChoice {
     }
 
     /**
-     * The one set of facts a virtual cube draws on, by the cubes of its stored measures. Cubes that stand
-     * for the same facts count once.
+     * The sets of facts a cube's measures are read from, as the groups of its stored measures in the order the cube
+     * lists them. Groups that stand for the same facts count once.
      */
-    public static List<Cube> factSetsOf(Cube virtual) {
-        List<Cube> distinct = new ArrayList<>();
-        for (Member measure : measuresOf(virtual)) {
-            Optional<Cube> facts = measure.standsFor() instanceof Measure named ? named.factCube()
+    public static List<MeasureGroup> factSetsOf(Cube cube) {
+        List<MeasureGroup> distinct = new ArrayList<>();
+        for (Member measure : measuresOf(cube)) {
+            Optional<MeasureGroup> facts = measure.standsFor() instanceof Measure named ? named.getMeasureGroup()
                     : Optional.empty();
             if (facts.isPresent() && distinct.stream().noneMatch(seen -> seen.standsForTheSameFactsAs(facts.get()))) {
                 distinct.add(facts.get());
@@ -131,22 +127,22 @@ public final class DrillThroughCubeChoice {
         return distinct;
     }
 
-    private static Optional<Cube> oneFactSetOf(Cube virtual, Mode mode) {
-        List<Cube> factSets = factSetsOf(virtual);
+    private static Optional<MeasureGroup> oneFactSetOf(Cube cube, Mode mode) {
+        List<MeasureGroup> factSets = factSetsOf(cube);
         if (factSets.size() == 1) {
             return Optional.of(factSets.getFirst());
         }
         if (factSets.isEmpty()) {
-            LOGGER.debug("no rows behind a cell of cube {}: it draws on no facts of its own", virtual.getName());
+            LOGGER.debug("no rows behind a cell of cube {}: none of its measures reads facts", cube.getName());
             return Optional.empty();
         }
         if (mode == Mode.FIRST_FACT_SET) {
             LOGGER.debug("a cell of cube {} names no fact, so its rows are read from {}, declared first of {}",
-                    virtual.getName(), factSets.getFirst().getName(), factSets.size());
+                    cube.getName(), factSets.getFirst().getName(), factSets.size());
             return Optional.of(factSets.getFirst());
         }
-        LOGGER.debug("no rows behind a cell of cube {} that names no fact: it draws on {} fact sets",
-                virtual.getName(), factSets.size());
+        LOGGER.debug("no rows behind a cell of cube {} that names no fact: its groups read {} fact sets",
+                cube.getName(), factSets.size());
         return Optional.empty();
     }
 
@@ -159,13 +155,13 @@ public final class DrillThroughCubeChoice {
     }
 
     /**
-     * What a member means when the rows behind a cell are looked for: a stored measure names the cube the
+     * What a member means when the rows behind a cell are looked for: a stored measure names the group the
      * rows live in, a member standing for another is followed to it, and a calculated member is followed
      * into its formula by the base.
      */
     private static final class Visitor extends DrillThroughExpressionCheck {
 
-        private Cube cube;
+        private MeasureGroup group;
         private final List<Member> measures = new ArrayList<>();
 
         @Override
@@ -182,15 +178,15 @@ public final class DrillThroughCubeChoice {
                 return;
             }
             if (member instanceof Measure measure) {
-                Optional<Cube> facts = measure.factCube();
+                Optional<MeasureGroup> facts = measure.isCalculated() ? Optional.empty() : measure.getMeasureGroup();
                 if (facts.isEmpty()) {
-                    // a measure over no facts names no cube of its own; its formula may name one
+                    // a measure over no facts is in no group; its formula may name one
                     super.handleMember(member);
                     return;
                 }
-                if (cube == null) {
-                    cube = facts.get();
-                } else if (!cube.standsForTheSameFactsAs(facts.get())) {
+                if (group == null) {
+                    group = facts.get();
+                } else if (!group.standsForTheSameFactsAs(facts.get())) {
                     // two measures over different facts: no single set of rows answers both
                     throw tooComplex();
                 }

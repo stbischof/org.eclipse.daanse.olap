@@ -23,6 +23,7 @@ import java.util.Optional;
 import org.eclipse.daanse.olap.api.access.Role;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.MeasureGroup;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
@@ -183,6 +184,23 @@ public class ResultCell implements Cell {
     /** Whether anything lies behind these coordinates that a client could be shown. */
     protected boolean rowsLieBehind(Member[] coordinates) {
         return false;
+    }
+
+    /**
+     * The group behind the cell by {@link DrillThroughCubeChoice}, the same for every provider; whether anyone can
+     * deliver the rows is {@link #rowsLieBehind(Member[])}.
+     */
+    protected Optional<MeasureGroup> groupBehind(Member[] coordinates) {
+        Cube queried =
+                result.getQuery() == null ? null : result.getQuery().getCube();
+        return DrillThroughCubeChoice.groupBehind(coordinates, queried, ambiguityMode());
+    }
+
+    /** What a drill-through answers where the cube's groups read more than one set of facts. */
+    protected DrillThroughCubeChoice.Mode ambiguityMode() {
+        return DrillThroughCubeChoice.Mode
+                .named(result.getQuery().getConnection().getContext().getConfig()
+                        .drillThroughOnAmbiguousVirtualCube());
     }
 
     /**
@@ -371,21 +389,4 @@ public class ResultCell implements Cell {
         return null;
     }
 
-    /**
-     * The cube whose rows lie behind these coordinates, empty when none does. The rule is the same for
-     * every provider; what differs is whether anyone can deliver the rows, which {@link
-     * #rowsLieBehind(Member[])} answers.
-     */
-    protected Optional<Cube> cubeBehind(Member[] coordinates) {
-        Cube queried =
-                result.getQuery() == null ? null : result.getQuery().getCube();
-        return DrillThroughCubeChoice.cubeBehind(coordinates, queried, ambiguityMode());
-    }
-
-    /** What a drill-through answers where a virtual cube draws on more than one set of facts. */
-    protected DrillThroughCubeChoice.Mode ambiguityMode() {
-        return DrillThroughCubeChoice.Mode
-                .named(result.getQuery().getConnection().getContext().getConfig()
-                        .drillThroughOnAmbiguousVirtualCube());
-    }
 }

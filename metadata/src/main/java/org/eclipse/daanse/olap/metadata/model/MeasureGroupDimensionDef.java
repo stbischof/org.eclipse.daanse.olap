@@ -11,6 +11,8 @@
  */
 package org.eclipse.daanse.olap.metadata.model;
 
+import org.eclipse.daanse.olap.metadata.relational.UsageJoin;
+
 /**
  * A dimension a measure group varies by, and how finely.
  *
@@ -19,8 +21,16 @@ package org.eclipse.daanse.olap.metadata.model;
  *                    level there is. Above the lowest level the facts are already summed up: a group whose
  *                    time granularity is the month says nothing about a single day, and a client that asks
  *                    for one is told so rather than shown a number that was never measured
+ * @param join        how the facts of the group reach the dimension, for a group with a fact table of its own: its
+ *                    foreign key there; {@code null} where the cube usage's join stands
  */
-public record MeasureGroupDimensionDef(String usage, String granularity) {
+public record MeasureGroupDimensionDef(String usage, String granularity,
+        UsageJoin join) {
+
+    /** A dimension the group varies by, joined as the cube usage says. */
+    public MeasureGroupDimensionDef(String usage, String granularity) {
+        this(usage, granularity, null);
+    }
 
     /** A dimension the group varies by as finely as the dimension goes. */
     public static MeasureGroupDimensionDef of(String usage) {

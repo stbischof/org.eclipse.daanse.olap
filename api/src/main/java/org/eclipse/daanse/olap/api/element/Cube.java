@@ -34,7 +34,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Supplier;
 
 import org.eclipse.daanse.olap.api.DataTypeJdbc;
@@ -76,22 +75,6 @@ public interface Cube extends OlapElement, MetaElement {
      * profile of that role; if role is null, it has no access control.
      */
     CatalogReader getCatalogReader(Role role);
-
-    /**
-     * Finds out non joining dimensions for this cube.
-     *
-     * @param tuple array of members
-     * @return Set of dimensions that do not exist (non joining) in this cube
-     */
-    Set<Dimension> nonJoiningDimensions(Member[] tuple);
-
-    /**
-     * Finds out non joining dimensions for this cube.
-     *
-     * @param otherDims Set of dimensions to be tested for existence in this cube
-     * @return Set of dimensions that do not exist (non joining) in this cube
-     */
-    Set<Dimension> nonJoiningDimensions(Set<Dimension> otherDims);
 
     Member createCalculatedMember(Formula formula);
 
@@ -185,27 +168,42 @@ public interface Cube extends OlapElement, MetaElement {
     boolean isLoadInProgress();
 
     /**
-     * Whether this cube takes its measures from other cubes instead of holding facts of its own. A
-     * cube that does has dimensions a given measure never reaches, so a cell of such a pairing is
-     * empty rather than wrong.
-     *
-     * <p>Asked rather than tested for a type, so that a catalog which groups its measures some other
-     * way can answer it too.
+     * Whether some stored measure of this cube does not vary by some dimension of it: a measure of a group folded
+     * from another cube, or of a group that names fewer dimensions than its cube has. Only then can a cell be empty
+     * because its measure says nothing about one of its coordinates, so the engine asks this before it checks cells
+     * one by one. Asked of the groups, not of the way the cube is built: a group that does not reach a dimension
+     * of the cube is what makes the reach partial.
      */
-    default boolean drawsFromOtherCubes() {
+    default boolean hasMeasuresOfPartialReach() {
+        for (MeasureGroup group : getMeasureGroups()) {
+            for (Dimension dimension : getDimensions()) {
+                if (!dimension.isMeasures() && !group.reaches(dimension)) {
+                    return true;
+                }
+            }
+        }
         return false;
     }
 
     /**
-     * Whether a dimension that the cube holding the measure does not reach is left as it stands instead
-     * of emptying the cell. Only a cube that draws from others is ever asked.
+     * Whether a dimension that the measure's group does not reach is left as it stands instead of emptying the
+     * cell. The group says so ({@link MeasureGroup#ignoreUnrelatedDimensions()}); a measure of no group leaves
+     * nothing standing.
      *
      * <p>
      * Asked with the measure itself rather than with the cube it comes from: a catalog whose measures are
      * not grouped by cube has no such cube to name, and the caller holds the measure anyway.
      */
     default boolean unrelatedDimensionsStayFor(Measure measure) {
-        return false;
+        return measure.getMeasureGroup().map(MeasureGroup::ignoreUnrelatedDimensions).orElse(false);
+    }
+
+    /**
+     * The measure groups of this cube: one for a cube over one set of facts, one per set of facts it reads
+     * otherwise. Empty for a catalog that does not speak of groups.
+     */
+    default List<? extends MeasureGroup> getMeasureGroups() {
+        return List.of();
     }
 
     /**

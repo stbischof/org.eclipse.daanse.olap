@@ -14,6 +14,7 @@ import org.eclipse.daanse.olap.element.OlapMetaDataBase;
 import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
 import org.eclipse.daanse.olap.query.component.QueryAxisImpl;
 import org.eclipse.daanse.olap.query.component.QueryImpl;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.*;
@@ -43,10 +44,14 @@ import org.eclipse.daanse.olap.api.query.component.Formula;
 import org.eclipse.daanse.olap.api.result.AllocationPolicy;
 import org.eclipse.daanse.olap.cache.CachePolicy;
 import org.eclipse.daanse.olap.element.CubeBase;
+import org.eclipse.daanse.olap.metadata.model.MeasureGroupDef;
+import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 
 /**
- * A cube of the element tree; {@link RuntimePhysicalCube} and {@link RuntimeVirtualCube} say whether its
- * measures are its own or taken from other cubes.
+ * A cube of the runtime tree: it shows dimensions and the measures of one or more measure groups, each group read from
+ * one set of facts. A cube whose groups read the facts of other cubes (a virtual cube) is told apart by nothing but
+ * its groups, and what depends on the difference asks them ({@link #hasMeasuresOfPartialReach()},
+ * {@link RuntimeMeasureGroup#originCube()}).
  */
 public class RuntimeCube extends CubeBase {
 
@@ -67,6 +72,26 @@ public class RuntimeCube extends CubeBase {
     private final List<Formula> namedSets =
             new CopyOnWriteArrayList<>();
     private Object binding;
+    private final List<RuntimeMeasureGroup> measureGroups = new ArrayList<>();
+
+    /** {@inheritDoc} The groups the binder made, in the order of the description. */
+    @Override
+    public List<RuntimeMeasureGroup> getMeasureGroups() {
+        return Collections.unmodifiableList(measureGroups);
+    }
+
+    /** The group of these facts, made on first asking: one per set of facts the cube's measures read. */
+    RuntimeMeasureGroup measureGroup(String name, PhysicalCubeDef origin,
+            MeasureGroupDef def, boolean ignoreUnrelatedDimensions) {
+        for (RuntimeMeasureGroup known : measureGroups) {
+            if (known.origin() == origin && known.def() == def) {
+                return known;
+            }
+        }
+        RuntimeMeasureGroup group = new RuntimeMeasureGroup(this, name, origin, def, ignoreUnrelatedDimensions);
+        measureGroups.add(group);
+        return group;
+    }
 
     public RuntimeCube(String name) {
         this(name, name, true, null);
@@ -156,9 +181,6 @@ public class RuntimeCube extends CubeBase {
     public boolean takesWrites() {
         if (family instanceof WritesThrough writes) {
             return writes.takesWrites();
-        }
-        if (sink() == null && !(this instanceof RuntimeVirtualCube)) {
-            return false;
         }
         // Asked of the measures, and each of them asks with the cube its facts live in -- the same name the
         // write itself uses. Asking with this cube's name answered a different question for a cube that
@@ -478,8 +500,7 @@ public class RuntimeCube extends CubeBase {
      * {@code Measure.dimensionsNotReached}/{@code varies}, which a catalog that groups its measures some other way
      * than by cube can answer too); a measure of this art answers from its cube through here.
      */
-    @Override
-    public Set<Dimension> nonJoiningDimensions(
+    Set<Dimension> nonJoiningDimensions(
             Set<Dimension> dimensions) {
         // the dimensions among the given ones this cube does not have, compared by unique name because a virtual cube
         // and its base cubes hold dimension objects of their own
@@ -496,8 +517,7 @@ public class RuntimeCube extends CubeBase {
         return nonJoining;
     }
 
-    @Override
-    public Set<Dimension> nonJoiningDimensions(
+    Set<Dimension> nonJoiningDimensions(
             Member[] members) {
         Set<Dimension> dimensions = new LinkedHashSet<>();
         for (Member member : members) {

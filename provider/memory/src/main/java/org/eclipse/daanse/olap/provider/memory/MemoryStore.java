@@ -33,6 +33,7 @@ import org.eclipse.daanse.olap.metadata.model.HierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.LevelDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureDef;
 import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
+import org.eclipse.daanse.olap.metadata.model.MeasureGroupDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.metadata.relational.OrderedColumnDef;
 import org.eclipse.daanse.olap.provider.api.spi.CellFilter;
@@ -302,7 +303,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
     public boolean takes(CubeRef cube, String measureGroup) {
         // a cube that reads its set through a filter takes a write only when the filter would keep the written fact,
         // which carries nothing but the measure
-        var filter = filterOf(cube.cube());
+        var filter = readingOfGroup(cube.cube(), measureGroup).filter();
         return (writable.isEmpty() || writable.contains(cube.cube())) && (filter == null || filter.test(name -> null));
     }
 
@@ -315,20 +316,86 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
                     return new FactBuilder(physical.name(), cube);
                 }
             }
+            // the set of a measure group with facts of its own: its keys read as the dimensions of its cube
+            for (CubeDef any : catalog.cubes()) {
+                if (any instanceof PhysicalCubeDef physical && physical.measureGroups().stream()
+                        .anyMatch(group -> cube.equals(group.factSet()))) {
+                    return new FactBuilder(physical.name(), cube);
+                }
+            }
             throw new IllegalArgumentException("The catalog " + catalog.name() + " has no cube or set of facts " + cube);
         }
         return new FactBuilder(cube, setOf(cube));
     }
 
-    /** The cubes that read a set of facts: the cube of that name, or every cube that shares the set. */
-    private List<String> readersOf(String set) {
-        List<String> readers = new ArrayList<>();
+    /**
+     * The cubes that read a set of facts, each with the filter it reads them through: the cube of that name, every
+     * cube that shares the set, and every cube with a measure group over the set.
+     */
+    private List<Map.Entry<String, Predicate<FactRow>>> readersOf(
+            String set) {
+        List<Map.Entry<String, Predicate<FactRow>>> readers =
+                new ArrayList<>();
         for (CubeDef any : catalog.cubes()) {
             if (any instanceof PhysicalCubeDef physical ? physical.factSet().equals(set) : any.name().equals(set)) {
-                readers.add(any.name());
+                readers.add(new AbstractMap.SimpleImmutableEntry<>(any.name(), filterOf(any.name())));
+            }
+            if (any instanceof PhysicalCubeDef physical) {
+                for (MeasureGroupDef group : physical.measureGroups()) {
+                    if (set.equals(group.factSet())) {
+                        readers.add(new AbstractMap.SimpleImmutableEntry<>(any.name(), group.factFilter()));
+                    }
+                }
             }
         }
         return readers;
+    }
+
+    /** The set of facts read and the filter it is read through. */
+    private record Reading(String set,
+            Predicate<FactRow> filter) {
+    }
+
+    /**
+     * Where a cube reads a measure from: the set of the measure's group, through the group's filter, where the group
+     * names a set of its own -- else the cube's set through the cube's filter. Every query names measures
+     * of one group only (the cell reader fetches per group), so its first measure says which.
+     */
+    private Reading readingOf(String cube, String measure) {
+        if (measure != null && catalog.cube(cube).orElse(null) instanceof PhysicalCubeDef physical) {
+            for (MeasureGroupDef group : physical.measureGroups()) {
+                if (group.factSet() != null && group.measures().stream().anyMatch(m -> m.name().equals(measure))) {
+                    return new Reading(group.factSet(), group.factFilter());
+                }
+            }
+        }
+        return new Reading(setOf(cube), filterOf(cube));
+    }
+
+    /** Where a cube reads the measures of a group from, as {@link #readingOf(String, String)} by the group's name. */
+    private Reading readingOfGroup(String cube, String measureGroup) {
+        if (measureGroup != null && catalog.cube(cube).orElse(null) instanceof PhysicalCubeDef physical) {
+            for (MeasureGroupDef group : physical.measureGroups()) {
+                if (group.factSet() != null && group.name().equals(measureGroup)) {
+                    return new Reading(group.factSet(), group.factFilter());
+                }
+            }
+        }
+        return new Reading(setOf(cube), filterOf(cube));
+    }
+
+    /** Every set a cube reads, through its filter: the cube's own, and that of each group with a set of its own. */
+    private List<Reading> readingsOf(String cube) {
+        List<Reading> readings = new ArrayList<>();
+        readings.add(new Reading(setOf(cube), filterOf(cube)));
+        if (catalog.cube(cube).orElse(null) instanceof PhysicalCubeDef physical) {
+            for (MeasureGroupDef group : physical.measureGroups()) {
+                if (group.factSet() != null) {
+                    readings.add(new Reading(group.factSet(), group.factFilter()));
+                }
+            }
+        }
+        return readings;
     }
 
     /** The set of facts a cube reads: its own name, or the set it shares with other cubes. */
@@ -348,8 +415,21 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
      * safety goes through here, so two cubes over one set answer each from their own rows.
      */
     private List<Fact> factsOf(String cube) {
-        List<Fact> all = facts.getOrDefault(setOf(cube), List.of());
-        var filter = filterOf(cube);
+        List<Fact> every = new ArrayList<>();
+        for (Reading reading : readingsOf(cube)) {
+            every.addAll(factsOf(reading));
+        }
+        return every;
+    }
+
+    /** The facts a cube reads a measure from (see {@link #readingOf(String, String)}). */
+    private List<Fact> factsOf(String cube, List<MeasureRef> measures) {
+        return factsOf(readingOf(cube, measures.isEmpty() ? null : measures.get(0).measure()));
+    }
+
+    private List<Fact> factsOf(Reading reading) {
+        List<Fact> all = facts.getOrDefault(reading.set(), List.of());
+        var filter = reading.filter();
         return filter == null ? all : all.stream().filter(f -> filter.test(f.values()::get)).toList();
     }
 
@@ -399,15 +479,15 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
                 // every cube on the set whose filter keeps the fact knows its members, as a member query over a
                 // filtered table reads only the kept rows
                 Fact added = facts.get(set).get(facts.get(set).size() - 1);
-                for (String reader : readersOf(set)) {
-                    var filter = filterOf(reader);
+                for (var reader : readersOf(set)) {
+                    var filter = reader.getValue();
                     if (filter != null && !filter.test(added.values()::get)) {
                         continue;
                     }
                     paths.forEach((key, path) -> {
                         if (!path.isEmpty()) {
                             String[] names = key.split("\u0000");
-                            membersOf(reader, names[0], names[1]).add(path.toArray());
+                            membersOf(reader.getKey(), names[0], names[1]).add(path.toArray());
                         }
                     });
                 }
@@ -709,7 +789,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
         List<Field> fields = returns == null || returns.isEmpty() ? everyField(cube) : askedFields(cube, returns);
         List<String> columns = label(fields);
         List<Object[]> found = new ArrayList<>();
-        for (Fact fact : factsOf(cube.name())) {
+        for (Fact fact : factsOf(cube.name(), cell.measures())) {
             if (!matches(cell.filter(), fact) || (maxRows > 0 && found.size() >= maxRows)) {
                 continue;
             }
@@ -746,7 +826,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
 
     @Override
     public synchronized long count(CellQuery cell, QueryContext context) {
-        return factsOf(cell.cube().cube()).stream().filter(f -> matches(cell.filter(), f))
+        return factsOf(cell.cube().cube(), cell.measures()).stream().filter(f -> matches(cell.filter(), f))
                 .count();
     }
 
@@ -810,8 +890,9 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
         PhysicalCubeDef cubeDef = (PhysicalCubeDef) catalog.cube(measure.cube()).orElseThrow();
         boolean sums = cubeDef.measures().stream().filter(m -> m.name().equals(measure.measure())).findFirst()
                 .map(m -> m.aggregator() == AggregatorDef.Standard.SUM).orElse(true);
-        String set = setOf(measure.cube());
-        var filter = filterOf(measure.cube());
+        Reading reading = readingOf(measure.cube(), measure.measure());
+        String set = reading.set();
+        var filter = reading.filter();
         List<Fact> rows = facts.computeIfAbsent(set, c -> new ArrayList<>());
         if (!sums) {
             // Any aggregator but a sum: the leaf's own values give way to the written one. They are taken out
@@ -909,7 +990,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
         cube.measures().forEach(m -> measures.put(m.name(), m));
         Map<List<MemberRef>, Map<MeasureRef, Aggregation>> cells = new LinkedHashMap<>();
 
-        for (Fact fact : factsOf(cube.name())) {
+        for (Fact fact : factsOf(cube.name(), query.measures())) {
             if (context.isCancelled()) {
                 return;
             }

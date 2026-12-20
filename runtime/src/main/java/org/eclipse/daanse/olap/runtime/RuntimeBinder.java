@@ -181,7 +181,7 @@ public class RuntimeBinder {
     /** The runtime cube, carrying what its description says a client shows of it. */
     private static RuntimeCube cube(RuntimeCatalogBuilder builder, CubeDef def) {
         RuntimeCube cube = builder.cube(def.name(), text(def.info().caption(), def.name()), def.info().visible(),
-                text(def.info().description(), null), def instanceof VirtualCubeDef);
+                text(def.info().description(), null));
         annotations(def.info(), cube::meta);
         // the captions per locale reach the cube as they reach its dimensions and measures
         caption(def.info().caption(), plain -> { }, cube::meta);
@@ -194,6 +194,10 @@ public class RuntimeBinder {
 
     protected void bindCube(RuntimeCube cube, PhysicalCubeDef def) {
         cube.binding(def);
+        // a group per group of the description, in its order; each reads the cube's own facts
+        for (MeasureGroupDef group : def.measureGroups()) {
+            cube.measureGroup(group.name(), def, group, group.ignoreUnrelatedDimensions());
+        }
         RuntimeHierarchy measures = cube.measures().hierarchy(MEASURES, false);
         measures.level("MeasuresLevel");
         // the measures in the order their ordinals give (MEMBER_ORDINAL), the others where the description puts them
@@ -217,7 +221,7 @@ public class RuntimeBinder {
                     measure.setProperty(StandardProperty.MEMBER_ORDINAL.getName(), measureDef.ordinal());
                 }
                 measure.binding(measureDef);
-                measure.measureGroup(group);
+                measure.group(cube.measureGroup(group.name(), def, group, group.ignoreUnrelatedDimensions()));
                 bindMeasure(measure, measureDef);
                 caption(measure, measureDef.info().caption() == null ? null : measureDef.info().caption().text());
                 caption(measureDef.info().caption(), plain -> { }, measure::meta);
@@ -304,6 +308,11 @@ public class RuntimeBinder {
         for (MeasureUsageDef usage : def.measures()) {
             RuntimeMeasure measure = (RuntimeMeasure) measures.member(usage.name());
             measure.binding(usage);
+            // the measure keeps the group of its facts: XMLA knows no virtual cube, Analysis Services shows one cube
+            // with a group per set of facts, so MDSCHEMA_MEASUREGROUPS lists the groups of the base cubes, not one
+            // named like this cube. The cube is folded into a group per group of a base cube it takes measures from,
+            // leaving unrelated dimensions standing where the cube usage says so, not where the base group does
+            measure.group(foldedGroup(cube, def, usage));
             bindMeasure(measure, usage.measure());
             // the caption is the base measure's (its own caption, else its name), also under another usage name
             caption(measure, usage.measure().info().caption() == null ? usage.measure().name()
@@ -350,12 +359,29 @@ public class RuntimeBinder {
         }
     }
 
+    /** The group of the folded cube that reads the facts of this measure: its base cube's group of it. */
+    private static RuntimeMeasureGroup foldedGroup(RuntimeCube cube, VirtualCubeDef def, MeasureUsageDef usage) {
+        MeasureGroupDef base = groupOf(usage).orElse(null);
+        boolean ignore = def.cubes().stream()
+                .anyMatch(c -> c.cube() == usage.cube() && c.ignoreUnrelatedDimensions());
+        return cube.measureGroup(base != null ? base.name() : usage.cube().name(), usage.cube(), base, ignore);
+    }
+
+    /** The group the base cube keeps a measure in, if the base cube's description names it. */
+    private static Optional<MeasureGroupDef> groupOf(
+            MeasureUsageDef usage) {
+        return usage.cube().measureGroups().stream()
+                .filter(group -> group.measures().stream().anyMatch(m -> m == usage.measure()))
+                .findFirst()
+                .or(() -> usage.cube().measureGroups().stream()
+                        .filter(group -> group.measures().contains(usage.measure())).findFirst());
+    }
+
     /**
      * Says once, while the catalog is built, that this cube takes measures from more than one cube --
      * because a cell whose measure names no facts, a constant or purely computed measure, then has no rows
-     * a client could be shown. A source that knows two of its cubes to deliver the same rows says so by
-     * answering {@link org.eclipse.daanse.olap.api.element.Cube#standsForTheSameFactsAs}, and then this
-     * stays quiet.
+     * a client could be shown. Whether two of the groups deliver the same rows is asked at the cell
+     * ({@link org.eclipse.daanse.olap.api.element.MeasureGroup#standsForTheSameFactsAs}).
      */
     private void warnIfItDrawsOnSeveralCubes(RuntimeCube cube, VirtualCubeDef def) {
         List<String> drawnFrom = new ArrayList<>();

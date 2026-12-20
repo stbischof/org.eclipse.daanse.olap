@@ -174,9 +174,10 @@ public final class CubeBuilder extends AbstractCubeBuilder<CubeBuilder> {
         List<MeasureGroupDef> groups = measureGroups.entrySet().stream()
                 .map(e -> {
                     MeasureGroupBuilder traits = groupTraits.get(e.getKey());
-                    return new MeasureGroupDef(e.getKey(), e.getValue(),
-                            traits == null ? List.of() : traits.dimensions(),
-                            traits == null || traits.ignoreUnrelated(), traits == null ? null : traits.facts());
+                    return traits == null
+                            ? new MeasureGroupDef(e.getKey(), e.getValue(), List.of(), true)
+                            : new MeasureGroupDef(e.getKey(), e.getValue(), traits.dimensions(),
+                                    traits.ignoreUnrelated(), traits.facts(), traits.factSet(), traits.factFilter());
                 }).toList();
         return new PhysicalCubeDef(name, resolveUsages(shared), groups, calculatedMembers, namedSets, kpis, actions,
                 defaultMeasure, cachePolicy, info(), factSet, factFilter, tables());

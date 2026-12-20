@@ -59,7 +59,6 @@ import org.eclipse.daanse.olap.api.element.db.DatabaseSchema;
 import org.eclipse.daanse.olap.api.element.db.DatabaseTable;
 import org.eclipse.daanse.olap.common.ExecutionConfig;
 import org.eclipse.daanse.olap.common.Util;
-import org.eclipse.daanse.olap.element.OlapElementBase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -456,27 +455,10 @@ public class RoleImpl implements Role {
             }
             final List<? extends Dimension> dimensions = cubeGrant.getKey().getDimensions();
             for (Dimension dimension1 : dimensions) {
-                // If the dimensions have the same identity,
-                // we found an access rule.
+                // a grant on a cube reaches the dimension objects of that cube, by identity; a dimension of another
+                // cube, equal by name, is not reached -- a cube folded from others holds dimension objects of its own
+                // so a grant on it needs no rule of its own either
                 if (dimension == dimension1) {
-                    return cubeGrant.getValue();
-                }
-                // If the passed dimension argument is of class
-                // RolapCubeDimension, we must validate the cube
-                // assignment and make sure the cubes are the same.
-                // If not, skip to the next grant.
-                if (dimension.equals(dimension1)
-                    && dimension.getCube() != null
-                    && dimension.getCube() instanceof OlapElementBase oeb 
-                    && !oeb.equalsOlapElement(cubeGrant.getKey()))
-                {
-                    continue;
-                }
-                // Last thing is to allow for equality correspondences
-                // to work with virtual cubes.
-                if (cubeGrant.getKey() instanceof Cube keyed && keyed.drawsFromOtherCubes()
-                    && dimension.equals(dimension1))
-                {
                     return cubeGrant.getValue();
                 }
             }

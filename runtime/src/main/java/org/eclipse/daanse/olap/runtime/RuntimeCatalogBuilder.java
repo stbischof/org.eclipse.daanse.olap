@@ -49,15 +49,7 @@ class RuntimeCatalogBuilder {
 
     /** Adds a cube that shows itself under a caption, or not at all. */
     public RuntimeCube cube(String cubeName, String caption, boolean visible, String description) {
-        return cube(cubeName, caption, visible, description, false);
-    }
-
-    /** Adds a cube of its own, or one that takes its measures from other cubes. */
-    public RuntimeCube cube(String cubeName, String caption, boolean visible, String description,
-            boolean drawsFromOtherCubes) {
-        RuntimeCube cube = drawsFromOtherCubes
-                ? new RuntimeVirtualCube(cubeName, caption, visible, description)
-                : new RuntimePhysicalCube(cubeName, caption, visible, description);
+        RuntimeCube cube = new RuntimeCube(cubeName, caption, visible, description);
         cubes.add(cube);
         return cube;
     }

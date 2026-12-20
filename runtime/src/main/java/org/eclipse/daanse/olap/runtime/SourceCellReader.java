@@ -36,11 +36,8 @@ import org.eclipse.daanse.olap.evaluator.EvaluatorImpl;
 import org.eclipse.daanse.olap.metadata.model.CubeDef;
 import org.eclipse.daanse.olap.metadata.model.DimensionDef;
 import org.eclipse.daanse.olap.metadata.model.DimensionUsageDef;
-import org.eclipse.daanse.olap.metadata.model.MeasureDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureGroupDef;
-import org.eclipse.daanse.olap.metadata.model.MeasureUsageDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
-import org.eclipse.daanse.olap.metadata.model.VirtualCubeDef;
 import org.eclipse.daanse.olap.provider.api.spi.CellFilter;
 import org.eclipse.daanse.olap.provider.api.spi.CellQuery;
 import org.eclipse.daanse.olap.provider.api.spi.CellSource;
@@ -663,21 +660,14 @@ public class SourceCellReader implements CellReader {
             MeasureGroupDef group) {
     }
 
-    /** The group of the cube that holds this measure, for a measure a virtual cube takes over. */
-    private static MeasureGroupDef groupOf(PhysicalCubeDef cube,
-            MeasureDef measure) {
-        return cube.measureGroups().stream().filter(g -> g.measures().contains(measure)).findFirst().orElse(null);
-    }
-
+    /** The measure's group says it all: the cube whose facts it reads, that cube's group, what stays standing. */
     private Origin origin(RuntimeMeasure measure) {
-        Object binding = measure.binding();
-        if (binding instanceof MeasureUsageDef usage) {
-            boolean ignore = cube.binding() instanceof VirtualCubeDef virtual && virtual.cubes().stream()
-                    .anyMatch(c -> c.cube() == usage.cube() && c.ignoreUnrelatedDimensions());
-            return new Origin(usage.cube(), usage.measure().name(), ignore, groupOf(usage.cube(), usage.measure()));
+        RuntimeMeasureGroup group = measure.group();
+        if (group != null) {
+            return new Origin(group.origin(), measure.originMeasure(), group.ignoreUnrelatedDimensions(), group.def());
         }
         return new Origin(cube.binding() instanceof PhysicalCubeDef physical ? physical : null, measure.getName(),
-                measure.groupDef() != null && measure.groupDef().ignoreUnrelatedDimensions(), measure.groupDef());
+                false, null);
     }
 
     /**

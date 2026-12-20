@@ -66,6 +66,15 @@ public interface Measure extends Member {
      * of groups says.
      */
     default Optional<String> measureGroup() {
+        return getMeasureGroup().map(MeasureGroup::getName);
+    }
+
+    /**
+     * The measure group this measure belongs to: the facts it is read from, and what they reach.
+     *
+     * <p>Empty for a measure a formula works out, and for a catalog that does not speak of groups.
+     */
+    default Optional<MeasureGroup> getMeasureGroup() {
         return Optional.empty();
     }
 
