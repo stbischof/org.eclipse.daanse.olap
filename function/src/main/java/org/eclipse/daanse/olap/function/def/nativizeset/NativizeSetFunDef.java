@@ -188,6 +188,11 @@ public class NativizeSetFunDef extends AbstractFunctionDefinition {
             .append(NativizeSetFunDef.q(NativizeSetFunDef.createMangledName(level, NativizeSetFunDef.MEMBER_NAME_PREFIX)));
     }
 
+    /** The name of the placeholder set made for a level. */
+    static String setName(Level level) {
+        return NativizeSetFunDef.createMangledName(level, NativizeSetFunDef.SET_NAME_PREFIX);
+    }
+
     static Id createSetId(Level level) {
         return new IdImpl(
             NativizeSetFunDef.q(NativizeSetFunDef.createMangledName(level, NativizeSetFunDef.SET_NAME_PREFIX)));

@@ -13,7 +13,6 @@
  */
 package org.eclipse.daanse.olap.evaluator;
 
-import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -90,15 +89,7 @@ public class CompoundSlicerMemberImpl extends CalculableMemberBase implements Co
 
     @Override
     public boolean isOnSameHierarchyChainInternal(MemberBase otherMember) {
-        for (List<Member> tuple : tuples) {
-            if (tuple.isEmpty() || !otherMember.getHierarchy().equals(tuple.get(0).getHierarchy())) {
-                return false;
-            }
-            if (otherMember.isOnSameHierarchyChainInternal((MemberBase) tuple.get(0))) {
-                return true;
-            }
-        }
-        return false;
+        return CompoundSlicerMember.onSameChain(tuples, nullMember, otherMember);
     }
 
     @Override

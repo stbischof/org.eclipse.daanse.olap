@@ -13,17 +13,21 @@
  */
 package org.eclipse.daanse.olap.function.def.crossjoin;
 
+import java.util.Arrays;
+import java.util.HashMap;
 import org.eclipse.daanse.olap.api.calc.compiler.CompileRequest;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.eclipse.daanse.olap.api.result.NotLoaded;
 
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleCursor;
+import org.eclipse.daanse.olap.api.calc.tuple.TupleIterable;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIteratorCalc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
@@ -31,6 +35,7 @@ import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
+import org.eclipse.daanse.olap.api.evaluator.NativeEvaluator;
 import org.eclipse.daanse.olap.api.execution.Execution;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.Validator;
@@ -44,9 +49,11 @@ import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
 import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.evaluator.CompoundSlicerMember;
 import org.eclipse.daanse.olap.exceptions.ResultStyleException;
 import org.eclipse.daanse.olap.fun.FunUtil;
 import org.eclipse.daanse.olap.fun.MemberExtractingVisitor;
+import org.eclipse.daanse.olap.fun.VanishesWithFacts;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 import org.eclipse.daanse.olap.function.def.set.ExprIterCalc;
 import org.eclipse.daanse.olap.function.def.set.SetListCalc;
@@ -315,7 +322,7 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
 
         int size = list.size();
 
-        if (size > opSize && evaluator.isNonEmpty()) {
+        if (size > opSize && evaluator.isNonEmpty() && measuresVanishWithFacts(evaluator, ctag)) {
             // instead of overflow exception try to further
             // optimize nonempty(crossjoin(a,b)) ==
             // nonempty(crossjoin(nonempty(a),nonempty(b))
@@ -421,6 +428,39 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
      * @return List of elements from the input parameter list that have evaluated to
      *         non-null.
      */
+    /**
+     * The tuples a native evaluator gives, checked against the cells when it said they are more than asked for: the
+     * same per-tuple check the interpreter makes, over the short native list instead of the whole crossing.
+     */
+    public static TupleList nativeList(NativeEvaluator nativeEvaluator,
+            Evaluator evaluator, ResolvedFunCall call, int ctag) {
+        Object answer = nativeEvaluator.execute(ResultStyle.LIST);
+        if (answer == null) {
+            // the source declined the read when it built it: the caller evaluates the crossing itself
+            return null;
+        }
+        TupleList list = TupleCollections.materialize(
+                (TupleIterable) answer, false);
+        return nativeEvaluator.complete() ? list : nonEmptyList(evaluator, list, call, ctag);
+    }
+
+    /**
+     * Whether the facts can stand in for the cells under the axis's NON EMPTY: the check below reads the facts of the
+     * stored measures, NON EMPTY reads the cells, and the two agree only when every measure of the query is empty
+     * without facts. A constant measure has a value where there are none, and SSAS keeps those tuples (WITH MEMBER F AS
+     * 1 ... NON EMPTY CrossJoin(Categories, {2004}) keeps all four); then the cross join goes on whole and the cells
+     * decide. NonEmptyCrossJoin is another matter: the check is what that function means.
+     */
+    private static boolean measuresVanishWithFacts(Evaluator evaluator, int ctag) {
+        final String key = "VANISHES_WITH_FACTS-" + ctag;
+        Boolean vanishes = (Boolean) evaluator.getQuery().getEvalCache(key);
+        if (vanishes == null) {
+            vanishes = VanishesWithFacts.ofCells(evaluator.getQuery(), evaluator.getMembers()[0]);
+            evaluator.getQuery().putEvalCache(key, vanishes);
+        }
+        return vanishes;
+    }
+
     public static TupleList nonEmptyList(Evaluator evaluator, TupleList list, ResolvedFunCall call, int ctag) {
         if (list.isEmpty()) {
             return list;
@@ -436,13 +476,21 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
 
         final String memberSetKey = "MEMBER_SET-" + ctag;
         Set<Member> memberSet = Util.cast((Set) query.getEvalCache(memberSetKey));
+        final String navigatedKey = "NAVIGATED_WITHOUT_ALL-" + ctag;
+        Set<Hierarchy> navigatedWithoutAll = Util.cast((Set) query.getEvalCache(navigatedKey));
         // If not in query cache, then create and place into cache.
         // This information is used for each iteration so it makes
         // sense to create and cache it.
-        if (measureSet == null || memberSet == null) {
+        if (measureSet == null || memberSet == null || navigatedWithoutAll == null) {
             measureSet = new HashSet<>();
             memberSet = new HashSet<>();
-            Set<Member> queryMeasureSet = query.getMeasuresMembers();
+            navigatedWithoutAll = new HashSet<>();
+            // the measures of the cells decide, as on the native side (VanishesWithFacts.ofCells); a formula the query
+            // defines but shows nowhere does not take the place of the cells' measure (WITH MEMBER F1 AS [Warehouse
+            // Cost] beside a crossing over weeks and store sizes read Warehouse Cost and dropped tuples with sales).
+            // A query that shows no measure is checked at the context's measure.
+            Set<Member> cellMeasures = VanishesWithFacts.cellMeasures(query);
+            Set<Member> queryMeasureSet = cellMeasures != null ? cellMeasures : query.getMeasuresMembers();
             MeasureVisitor measureVisitor = new MeasureVisitor(measureSet, call);
 
             // MemberExtractingVisitor will collect the dimension members
@@ -450,16 +498,43 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
             // One or more measures may conflict with the members in the tuple,
             // overriding the context of the tuple member when determining
             // non-emptiness.
-            MemberExtractingVisitor memVisitor = new MemberExtractingVisitor(memberSet, call, false);
+            MemberExtractingVisitor memVisitor = new MemberExtractingVisitor(memberSet, call, false,
+                    navigatedWithoutAll);
 
+            // only a measure a cell shows overrides the tuple's members: one the query names but shows nowhere
+            // (a formula used by no axis) has no cell to be read in, and its members ([Time].[Weekly] day 33.7)
+            // dropped every quarter but the one holding that day
+            // the hierarchies each measure of the cells fixes: a member other than All narrows the check, so it
+            // redirects only where every one of them reads it -- Max([USA].[WA].Children, ...) beside Sales Count moved
+            // the check of Sales Count to WA and dropped the store sizes with sales elsewhere. An All member (a
+            // navigated hierarchy, PrevMember of the year) only widens it and stays for all.
+            List<Set<Hierarchy>> fixedByEach = new ArrayList<>();
             for (Member m : queryMeasureSet) {
                 if (m.isCalculated()) {
                     Expression exp = m.getExpression();
                     exp.accept(measureVisitor);
-                    exp.accept(memVisitor);
+                    if (cellMeasures == null || cellMeasures.contains(m)) {
+                        // only the parts that decide whether the cell is empty: the denominator of
+                        // [Unit Sales] / ([Unit Sales], [Store].[All Stores]) fixes a store the row's emptiness
+                        // does not depend on
+                        Set<Member> fixed = new HashSet<>();
+                        MemberExtractingVisitor own = new MemberExtractingVisitor(fixed, call, false);
+                        for (Expression part : VanishesWithFacts.decidingParts(m)) {
+                            part.accept(memVisitor);
+                            part.accept(own);
+                        }
+                        Set<Hierarchy> hierarchies = new HashSet<>();
+                        fixed.forEach(member -> hierarchies.add(member.getHierarchy()));
+                        fixedByEach.add(hierarchies);
+                    }
                 } else {
                     measureSet.add(m);
+                    fixedByEach.add(Set.of());
                 }
+            }
+            if (cellMeasures != null) {
+                memberSet.removeIf(member -> !member.isAll() && fixedByEach.stream()
+                        .anyMatch(hierarchies -> !hierarchies.contains(member.getHierarchy())));
             }
             Formula[] formula = query.getFormulas();
             if (formula != null) {
@@ -468,11 +543,15 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
                         // short circuit if VM is present.
                         return list;
                     }
-                    f.accept(measureVisitor);
+                    if (cellMeasures == null) {
+                        // with the cells' measures known, their formulas were walked above
+                        f.accept(measureVisitor);
+                    }
                 }
             }
             query.putEvalCache(measureSetKey, measureSet);
             query.putEvalCache(memberSetKey, memberSet);
+            query.putEvalCache(navigatedKey, navigatedWithoutAll);
         }
 
         final String allMemberListKey = "ALL_MEMBER_LIST-" + ctag;
@@ -532,25 +611,33 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
                 if (mapOfSlicerMembers != null) {
                     Set<Member> members = mapOfSlicerMembers.get(em.getHierarchy());
                     if (members != null) {
-                        isSlicerMember = members.contains(em);
+                        // The one member that stands for a slicer holding a set belongs to the slicer
+                        // as much as a plain one does, although it is none of the members it covers.
+                        isSlicerMember = members.contains(em)
+                                || em instanceof CompoundSlicerMember;
                     }
                 }
 
                 //
-                // The unconstrained members need to be replaced by the "All"
-                // member based on its usage and property. This is currently
-                // also the behavior of native cross join evaluation. See
-                // SqlConstraintUtils.addContextConstraint()
+                // Which context members are replaced by the "All" member:
                 //
                 // on slicer? | calculated? | replace with All?
                 // -----------------------------------------------
                 // Y | Y | Y always
                 // Y | N | N
                 // N | Y | N
-                // N | N | Y if not "All"
+                // N | N | N -- the cell's context stands; in a hierarchy without All: Y, its roots
                 // -----------------------------------------------
                 //
-                if ((isSlicerMember && !em.isCalculated()) || (!isSlicerMember && em.isCalculated())) {
+                // The last row is not replaced by All: a NonEmptyCrossJoin in a cell under a member of an axis would
+                // then count the pairs of every member. Analysis Services reads the cell's context -- a count of a
+                // NonEmptyCrossJoin on the calendar years gives each year its own count -- and so does a native read,
+                // so the two ways of one query agree. A hierarchy without All keeps its roots: its context member is
+                // mostly the default the query never chose, and without attribute relationships (auto-exists) a
+                // crossjoin member of the same dimension cannot overwrite it as Analysis Services would -- Country DE
+                // stayed under a crossjoin over the regions and lost the French one.
+                if (!(isSlicerMember && em.isCalculated())
+                        && (isSlicerMember || em.isCalculated() || em.getHierarchy().hasAll())) {
                     // If the slicer contains multiple members from this one's
                     // hierarchy, add them to nonAllMemberList
                     if (isSlicerMember) {
@@ -608,22 +695,43 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
             final TupleCursor cursor = list.tupleCursor();
             int currentIteration = 0;
             Execution execution = query.getStatement().getCurrentExecution();
+            // a calculated measure that fixes one member of a hierarchy is read there: the check goes to that member,
+            // as the cell will (Analysis Services decides by the cell); where the measures name several members of one
+            // hierarchy, the check stays at its All member. No calc is evaluated here -- doing so cost 400 times the
+            // work.
+            final Map<Hierarchy, Member> redirect = new HashMap<>();
+            for (Member member : memberSet) {
+                redirect.merge(member.getHierarchy(), member,
+                        (one, other) -> one.equals(other) ? one : one.getHierarchy().getAllMember());
+            }
+            // a measure that navigates a hierarchy without an All member (PeriodsToDate over a Time without one)
+            // is checked over the hierarchy's top-level members, as one with an All member is checked at All above
+            Member[][] checked = nonAllMembers;
+            if (!navigatedWithoutAll.isEmpty()) {
+                List<Member[]> widened = new ArrayList<>(Arrays.asList(nonAllMembers));
+                for (Hierarchy hierarchy : navigatedWithoutAll) {
+                    widened.add(evaluator.getCatalogReader().getHierarchyRootMembers(hierarchy)
+                            .toArray(Member[]::new));
+                }
+                checked = widened.toArray(Member[][]::new);
+            }
+            // arrays, not the set and the map: walked for every tuple
+            final Member[] redirected = redirect.values().toArray(Member[]::new);
+            final Member[] measures = measureSet.toArray(Member[]::new);
+            final int arity = list.getArity();
             while (cursor.forward()) {
                 cursor.setContext(evaluator);
-                for (Member member : memberSet) {
-                    // memberSet contains members referenced within measures.
-                    // Make sure that we don't incorrectly assume a context
-                    // that will be changed by the measure, so conservatively
-                    // push context to [All] for each of the associated
-                    // hierarchies.
-                    evaluator.setContext(member.getHierarchy().getAllMember());
+                // NonEmptyCrossJoin too: Analysis Services checks the tuple's own facts there, but clients send
+                // NONEMPTYCROSSJOIN with measures that redirect to All and rely on the redirect
+                for (Member member : redirected) {
+                    evaluator.setContext(member);
                 }
                 // Check if the MDX query was canceled.
                 // Throws an exception in case of timeout is exceeded
                 // see MONDRIAN-2425
                 CancellationChecker.checkCancelOrTimeout(currentIteration++, execution);
-                if (tupleContainsCalcs(cursor.current())
-                        || CrossJoinFunDef.checkData(nonAllMembers, nonAllMembers.length - 1, measureSet, evaluator)) {
+                if (tupleContainsCalcs(cursor, arity)
+                        || CrossJoinFunDef.checkData(checked, checked.length - 1, measures, evaluator) != NOTHING) {
                     result.addCurrent(cursor);
                 }
             }
@@ -633,55 +741,61 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
         }
     }
 
-    private static boolean tupleContainsCalcs(List<Member> current) {
-        return current.stream().anyMatch(Member::isCalculated);
-    }
-
-    /**
-     * Return true if for some combination of Members from the
-     * nonAllMembers array of Member arrays and Measures from the Set of Measures
-     * evaluate to a non-null value. Even if a particular combination is non-null,
-     * all combinations are tested just to make sure that the data is loaded.
-     *
-     * @param nonAllMembers array of Member arrays of top-level Members for
-     *                      Hierarchies that have no All Member.
-     * @param cnt           which Member array is to be processed.
-     * @param measureSet    Set of all that should be tested against.
-     * @param evaluator     the Evaluator.
-     * @return True if at least one combination evaluated to non-null.
-     */
-    private static boolean checkData(Member[][] nonAllMembers, int cnt, Set<Member> measureSet, Evaluator evaluator) {
-        if (cnt < 0) {
-            // no measures found, use standard algorithm
-            if (measureSet.isEmpty()) {
-                Object value = evaluator.evaluateCurrent();
-                if (value != null && !(value instanceof Throwable)) {
-                    return true;
-                }
-            } else {
-                // Here we evaluate across all measures just to
-                // make sure that the data is all loaded
-                boolean found = false;
-                for (Member measure : measureSet) {
-                    evaluator.setContext(measure);
-                    Object value = evaluator.evaluateCurrent();
-                    if (value != null && !(value instanceof Throwable)) {
-                        found = true;
-                    }
-                }
-                return found;
+    private static boolean tupleContainsCalcs(TupleCursor cursor, int arity) {
+        // a loop over the members in place, not a stream and no list: asked for every tuple of a NON EMPTY crossjoin
+        //
+        for (int i = 0; i < arity; i++) {
+            if (cursor.member(i).isCalculated()) {
+                return true;
             }
-        } else {
-            boolean found = false;
-            for (Member m : nonAllMembers[cnt]) {
-                evaluator.setContext(m);
-                if (CrossJoinFunDef.checkData(nonAllMembers, cnt - 1, measureSet, evaluator)) {
-                    found = true;
-                }
-            }
-            return found;
         }
         return false;
+    }
+
+    /** What {@link #checkData} saw: nothing, only cells not loaded yet, or a value. */
+    private static final int NOTHING = 0, NOT_LOADED = 1, VALUE = 2;
+
+    /**
+     * Whether some combination of the members of {@code nonAllMembers} and the measures holds a value:
+     * {@link #VALUE} as soon as one does -- the other measures and combinations are not read;
+     * {@link #NOT_LOADED} when only cells that are not loaded yet were met, every one of them read so that
+     * the pass books them all; {@link #NOTHING} when every cell was empty. A cell not loaded counts as found:
+     * the next pass decides.
+     */
+    private static int checkData(Member[][] nonAllMembers, int cnt, Member[] measures, Evaluator evaluator) {
+        if (cnt >= 0) {
+            int seen = NOTHING;
+            for (Member m : nonAllMembers[cnt]) {
+                evaluator.setContext(m);
+                int found = CrossJoinFunDef.checkData(nonAllMembers, cnt - 1, measures, evaluator);
+                if (found == VALUE) {
+                    return VALUE;
+                }
+                seen = Math.max(seen, found);
+            }
+            return seen;
+        }
+        if (measures.length == 0) {
+            // no measures found, use standard algorithm
+            return seen(evaluator.evaluateCurrent());
+        }
+        int seen = NOTHING;
+        for (Member measure : measures) {
+            evaluator.setContext(measure);
+            int found = seen(evaluator.evaluateCurrent());
+            if (found == VALUE) {
+                return VALUE;
+            }
+            seen = Math.max(seen, found);
+        }
+        return seen;
+    }
+
+    private static int seen(Object value) {
+        if (value == null || value instanceof Throwable) {
+            return NOTHING;
+        }
+        return value instanceof NotLoaded ? NOT_LOADED : VALUE;
     }
 
     public int getCtag() {

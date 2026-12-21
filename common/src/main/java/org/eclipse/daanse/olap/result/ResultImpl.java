@@ -34,6 +34,7 @@ import java.util.*;
 import org.eclipse.daanse.mdx.model.api.expression.operation.InternalOperationAtom;
 import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
 import org.eclipse.daanse.olap.access.RoleImpl;
+import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.result.CellValue;
 import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.api.result.NullValue;
@@ -452,6 +453,7 @@ public abstract class ResultImpl extends ResultBase {
         // memory, we need the first member below, and besides, slicer
         // axes are generally small.
         TupleList tupleList = TupleCollections.materialize( tupleIterable, true );
+        refuseCalculatedMembersThatAreNoAggregate( tupleList );
 
         this.slicerAxis = new AxisImpl( tupleList );
         // the slicerAxis may be overwritten during slicer execution
@@ -466,6 +468,7 @@ public abstract class ResultImpl extends ResultBase {
         // total) purchases exceeded 100.
         internalSlicerEvaluator = this.evaluator;
         if ( tupleList.size() > 1 ) {
+          tupleList = withoutCoveredTuples( tupleList );
           tupleList = removeUnaryMembersFromTupleList( tupleList, evaluator );
           tupleList = AggregateCalc.optimizeTupleList( evaluator, tupleList, false );
           evaluator.setSlicerTuples( tupleList );
@@ -700,6 +703,30 @@ public abstract class ResultImpl extends ResultBase {
   }
 
   /**
+   * A slicer set of several tuples holds no calculated member that is no Aggregate. Analysis Services refuses
+   * any calculated member in such a set with these words; an Aggregate member, which covers the members of
+   * its set, is kept, and the rest is refused, as its value over the set has no meaning.
+   */
+  private static void refuseCalculatedMembersThatAreNoAggregate( TupleList tupleList ) {
+    if ( tupleList.size() < 2 ) {
+      return;
+    }
+    for ( List<Member> tuple : tupleList ) {
+      for ( Member member : tuple ) {
+        if ( member.isCalculated() && !member.isMeasure() && !isAggregate( member.getExpression() ) ) {
+          throw new OlapRuntimeException(
+              "A set has been encountered that cannot contain calculated members." );
+        }
+      }
+    }
+  }
+
+  private static boolean isAggregate( Expression expression ) {
+    return expression instanceof ResolvedFunCall call
+        && "Aggregate".equalsIgnoreCase( call.getFunDef().getFunctionMetaData().operationAtom().name() );
+  }
+
+  /**
    * Sets slicerAxis to a dummy placeholder AxisImpl containing a single item TupleList with the null member of
    * hierarchy. This is used with compound slicer evaluation to avoid the slicer tuple list from interacting with the
    * aggregate calc which rolls up the set. This member will contain the AggregateCalc which rolls up the set on the
@@ -742,6 +769,49 @@ public abstract class ResultImpl extends ResultBase {
    *          The slicer evaluator.
    * @return a new list of tuples reduced in size.
  */
+  /**
+   * The slicer covers facts, it does not add its tuples up: a tuple that another one of the set covers (a
+   * duplicate, or one whose every member lies at or below the other's member in its hierarchy) adds no fact
+   * and is left out, so {Boats, Boats} and {Boats, Sail Boats} slice exactly as {Boats}, as in Analysis
+   * Services. Aggregate() over the same set leaves out a covered tuple too but counts a duplicate twice --
+   * that is a function over a list, not the slicer's set of facts
+   * ({@code AggregateCalc.withoutCoveredTuples}). Tuples that overlap only in part (neither covers the other)
+   * still add up. The slicer axis keeps every tuple; only the evaluation reads the reduced list.
+   */
+  static TupleList withoutCoveredTuples( TupleList tupleList ) {
+    List<List<Member>> kept = new ArrayList<>();
+    outer:
+    for ( List<Member> tuple : tupleList ) {
+      for ( ListIterator<List<Member>> it = kept.listIterator(); it.hasNext(); ) {
+        List<Member> other = it.next();
+        if ( covers( other, tuple ) ) {
+          continue outer;
+        }
+        if ( covers( tuple, other ) ) {
+          it.remove();
+        }
+      }
+      kept.add( tuple );
+    }
+    if ( kept.size() == tupleList.size() ) {
+      return tupleList;
+    }
+    TupleList reduced = TupleCollections.createList( tupleList.getArity() );
+    kept.forEach( reduced::add );
+    return reduced;
+  }
+
+  private static boolean covers( List<Member> outer, List<Member> inner ) {
+    for ( int i = 0; i < outer.size(); i++ ) {
+      Member o = outer.get( i );
+      Member n = inner.get( i );
+      if ( !o.equals( n ) && ( o.isCalculated() || n.isCalculated() || !n.isChildOrEqualTo( o ) ) ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   private TupleList removeUnaryMembersFromTupleList( TupleList tupleList, EvaluatorImpl evaluator ) {
     // we can remove any unary coordinates from the compound slicer, and
     // account for them in the slicer evaluator.
@@ -770,6 +840,15 @@ public abstract class ResultImpl extends ResultBase {
         evaluator.setContext( first.get( i ) );
         toRemove++;
       }
+    }
+
+    // Every coordinate the same in every tuple: the slicer names one point, and the context
+    // stands on it now. One tuple says that; a tuple without coordinates has no width at all,
+    // and everything that later divides by the width would divide by zero.
+    if ( toRemove == unary.length ) {
+      TupleList onePoint = new ListTupleList( tupleList.getArity(), new ArrayList<>() );
+      onePoint.add( first );
+      return onePoint;
     }
 
     // remove the unnecessary members from the compound slicer
@@ -1178,12 +1257,12 @@ public Cell getCell( int[] pos ) {
     if ( axisOrdinal < 0 ) {
       AxisImpl axis = (AxisImpl) slicerAxis;
       TupleList tupleList = axis.getTupleList();
-      final Iterator<List<Member>> tupleIterator = tupleList.iterator();
-      if ( tupleIterator.hasNext() ) {
-        final List<Member> members = tupleIterator.next();
+      // the slicer tuple through a cursor: an iterator and a list for it were made for every cell
+      final TupleCursor slicerCursor = tupleList.tupleCursor();
+      if ( slicerCursor.forward() ) {
         execution.checkCancelOrTimeout();
         final int savepoint = revaluator.savepoint();
-        revaluator.setContext( members );
+        slicerCursor.setContext( revaluator );
         Object o;
         try {
           o = revaluator.evaluateCurrent();
@@ -1251,22 +1330,31 @@ public Cell getCell( int[] pos ) {
       TupleList tupleList = axis.getTupleList();
      tupleList.size();  // force materialize
 
-        for ( List<Member> tuple : tupleList ) {
-          List<Member> measures = new ArrayList<>( statement.getQuery().getMeasuresMembers() );
-          for ( Member measure : measures ) {
-            if ( needsDistinctRewrite( measure ) ) {
-                processDistinctMeasureExpr( tuple, measure );
+        // which measures need the rewrite does not depend on the tuple: asked once, and the axis is walked only when
+        // one does (the list was copied for every tuple)
+        List<Member> rewritten = new ArrayList<>();
+        for ( Member measure : statement.getQuery().getMeasuresMembers() ) {
+          if ( needsDistinctRewrite( measure ) ) {
+            rewritten.add( measure );
+          }
+        }
+        if ( !rewritten.isEmpty() ) {
+          for ( List<Member> tuple : tupleList ) {
+            for ( Member measure : rewritten ) {
+              processDistinctMeasureExpr( tuple, measure );
             }
           }
         }
 
         int tupleIndex = 0;
-        for ( final List<Member> tuple : tupleList ) {
+        // the members in place: the list's iterator made a list for every position
+        final TupleCursor cursor = tupleList.tupleCursor();
+        while ( cursor.forward() ) {
           point.setAxis( axisOrdinal, tupleIndex );
           final int savepoint = revaluator.savepoint();
           try {
             revaluator.setEvalAxes( true );
-            revaluator.setContext( tuple );
+            cursor.setContext( revaluator );
             execution.checkCancelOrTimeout();
             executeStripe( axisOrdinal - 1, revaluator, pos );
           } finally {

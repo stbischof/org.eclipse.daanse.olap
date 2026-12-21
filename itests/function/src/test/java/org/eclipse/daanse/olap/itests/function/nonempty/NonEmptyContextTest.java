@@ -19,7 +19,6 @@ import static org.eclipse.daanse.olap.testkit.result.ResultAssertions.on;
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.testkit.world.OlapExtension;
 import org.eclipse.daanse.olap.testkit.world.World;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -144,16 +143,18 @@ class NonEmptyContextTest {
     }
 
     /**
-     * The crossjoin form checks the stored measures' facts at the tuple itself: Paris stays with an empty
-     * In2023 while the slicer form drops it. Evaluating the calculated measures themselves in the check made
-     * the three forms agree but cost 400 times the work and recursed on a measure that counts the crossjoin,
-     * so it stays open.
+     * The crossjoin form under NON EMPTY checks where the calculated measure reads: In2023 fixes the year 2023, so
+     * the check goes there and keeps Jena and Erfurt -- the slicer form's answer, as Analysis Services decides by the
+     * cell. The function NonEmptyCrossJoin checks the same way; Analysis Services checks the tuple's own facts there,
+     * but clients send NONEMPTYCROSSJOIN with measures that redirect and rely on it. No calculated measure is
+     * evaluated for the check.
      */
     @Test
-    @Disabled("the crossjoin form checks stored measures at the tuple itself (Mondrian); a cheap redirected check is undecided")
-    void theCrossJoinFormWouldCheckInTheRedirectedContext(World world) {
-        assertThatMdx(world.run("SELECT {[Measures].[In2023]} ON 0, NON EMPTY CrossJoin(" + CITIES + ", {[Time].[Time].[2024]}) ON 1 FROM [Sales]")).rows().hasSize(2);
-        assertThatMdx(world.run("SELECT {[Measures].[In2023]} ON 0, NonEmptyCrossJoin(" + CITIES + ", {[Time].[Time].[2024]}) ON 1 FROM [Sales]")).rows().hasSize(2);
+    void bothCrossJoinFormsCheckWhereTheMeasureReads(World world) {
+        assertThatMdx(world.run("SELECT {[Measures].[In2023]} ON 0, NON EMPTY CrossJoin(" + CITIES + ", {[Time].[Time].[2024]}) ON 1 FROM [Sales]"))
+                .rows().hasNames("Jena / 2024", "Erfurt / 2024");
+        assertThatMdx(world.run("SELECT {[Measures].[In2023]} ON 0, NonEmptyCrossJoin(" + CITIES + ", {[Time].[Time].[2024]}) ON 1 FROM [Sales]"))
+                .rows().hasNames("Jena / 2024", "Erfurt / 2024");
     }
 
     // ---- 007 an empty input, a wholly empty input ------------------------------------------------------------------

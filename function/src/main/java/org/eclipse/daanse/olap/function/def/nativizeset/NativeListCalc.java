@@ -137,7 +137,7 @@ public class NativeListCalc  extends AbstractNestedTupleListCalc {
 
     private Expression getOriginalExp(final Query query) {
         originalExp.accept(
-            new TransformFromFormulasVisitor(query, compiler));
+            new TransformFromFormulasVisitor(query, compiler, substitutionMap.values()));
         if (originalExp instanceof NamedSetExpression namedSetExpr) {
             //named sets get their evaluator cached in RolapResult.
             //We do not want to use the cached evaluator, so pass along the

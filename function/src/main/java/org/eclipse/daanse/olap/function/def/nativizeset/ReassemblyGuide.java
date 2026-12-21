@@ -42,6 +42,18 @@ public class ReassemblyGuide {
         }
     }
 
+    /**
+     * A tuple that repeats the one before it as a whole starts a path of its own: merged into the path before, as a
+     * shared prefix is, it stood once ({CrossJoin(a, b), CrossJoin(a, b)} and CrossJoin({x, x}, b) keep both).
+     */
+    void addRepeatedCommandTuple(List<ReassemblyCommand> commandTuple) {
+        ReassemblyCommand curr = commandTuple.get(index);
+        commands.add(curr);
+        if (index < commandTuple.size() - 1) {
+            curr.forNextCol(index + 1).addCommandTuple(commandTuple);
+        }
+    }
+
     private ReassemblyCommand currentCommand(
         List<ReassemblyCommand> commandTuple)
     {

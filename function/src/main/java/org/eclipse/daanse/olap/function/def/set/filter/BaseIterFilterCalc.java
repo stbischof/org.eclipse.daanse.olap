@@ -42,12 +42,8 @@ public abstract class BaseIterFilterCalc extends AbstractNestedTupleIteratorCalc
             NativeEvaluator nativeEvaluator =
                 schemaReader.getNativeSetEvaluator(
                     call.getFunDef(), call.getArgs(), evaluator, this);
-            if (nativeEvaluator != null) {
-                return (TupleIterable)
-                    nativeEvaluator.execute(ResultStyle.ITERABLE);
-            } else {
-                return makeIterable(evaluator);
-            }
+            Object answer = nativeEvaluator != null ? nativeEvaluator.execute(ResultStyle.ITERABLE) : null;
+            return answer != null ? (TupleIterable) answer : makeIterable(evaluator);
         } finally {
             evaluator.getTiming().markEnd(FilterFunDef.TIMING_NAME);
         }

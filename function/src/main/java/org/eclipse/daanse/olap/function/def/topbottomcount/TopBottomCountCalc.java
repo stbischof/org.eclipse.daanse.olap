@@ -13,12 +13,12 @@
  */
 package org.eclipse.daanse.olap.function.def.topbottomcount;
 
-import java.util.AbstractList;
 import java.util.List;
 
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
+import org.eclipse.daanse.olap.api.calc.tuple.TupleIterable;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
@@ -59,36 +59,48 @@ public class TopBottomCountCalc extends AbstractNestedTupleListCalc {
       NativeEvaluator nativeEvaluator =
         schemaReader.getNativeSetEvaluator(
           call.getFunDef(), call.getArgs(), evaluator, this );
-      if ( nativeEvaluator != null ) {
-        return
-          (TupleList) nativeEvaluator.execute( ResultStyle.LIST );
+      // a native answer that can only be walked is gathered into a list, not cast
+      Object answer = nativeEvaluator != null ? nativeEvaluator.execute( ResultStyle.LIST ) : null;
+      if ( answer != null ) {
+        return TupleCollections.materialize(
+            (TupleIterable) answer, false );
       }
 
-      Integer n = integerCalc.evaluate( evaluator );
-      if ( n == 0 || n ==null) {
-        return TupleCollections.emptyList( arity );
-      }
-
-      TupleList list = tupleListCalc.evaluate( evaluator );
-      assert list.getArity() == arity;
-      if ( list.isEmpty() ) {
-        return list;
-      }
-
-      if ( orderCalc == null ) {
-        // REVIEW: Why require "instanceof AbstractList"?
-        if ( list instanceof AbstractList && list.size() <= n ) {
-          return list;
-        } else if ( top ) {
-          return list.subList( 0, n );
-        } else {
-          return list.subList( list.size() - n, list.size() );
+      // The axis's NON EMPTY applies to what this function gives, not to the set it counts in: asked under it, a
+      // native set inside drops its empty members before this one picks (NON EMPTY BottomCount(TopCount(...), 1, x)
+      // gave a member with facts where SSAS gives the empty one and removes it). The native ask above keeps the
+      // flag, as NON EMPTY removes its empty answers afterwards anyway.
+      final int savepoint = evaluator.savepoint();
+      try {
+        evaluator.setNonEmpty( false );
+        Integer n = integerCalc.evaluate( evaluator );
+        // NULL, zero and a negative count all ask for no tuple
+        if ( n == null || n <= 0 ) {
+          return TupleCollections.emptyList( arity );
         }
-      }
 
-      return partiallySortList(
-        evaluator, list, 
-        Math.min( n, list.size() ), orderCalc );
+        TupleList list = tupleListCalc.evaluate( evaluator );
+        assert list.getArity() == arity;
+        if ( list.isEmpty() ) {
+          return list;
+        }
+
+        if ( orderCalc == null ) {
+          if ( list.size() <= n ) {
+            return list;
+          } else if ( top ) {
+            return list.subList( 0, n );
+          } else {
+            return list.subList( list.size() - n, list.size() );
+          }
+        }
+
+        return partiallySortList(
+          evaluator, list,
+          Math.min( n, list.size() ), orderCalc );
+      } finally {
+        evaluator.restore( savepoint );
+      }
     }
 
     private TupleList partiallySortList(

@@ -14,7 +14,6 @@
 package org.eclipse.daanse.olap.function.def.crossjoin;
 
 import org.eclipse.daanse.olap.api.calc.Calc;
-import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
@@ -43,7 +42,11 @@ public abstract class BaseListCalc extends AbstractNestedTupleListCalc {
     NativeEvaluator nativeEvaluator =
         schemaReader.getNativeSetEvaluator( call.getFunDef(), call.getArgs(), evaluator, this );
     if ( nativeEvaluator != null ) {
-      return (TupleList) nativeEvaluator.execute( ResultStyle.LIST );
+      // a native answer that can only be walked is gathered into a list, not cast
+      TupleList answer = CrossJoinFunDef.nativeList( nativeEvaluator, evaluator, call, ctag );
+      if ( answer != null ) {
+        return answer;
+      }
     }
 
     Calc[] calcs = getChildCalcs();

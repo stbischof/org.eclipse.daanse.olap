@@ -37,6 +37,7 @@ import org.eclipse.daanse.olap.api.calc.tuple.TupleIterator;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
+import org.eclipse.daanse.olap.evaluator.EvaluatorImpl;
 
 /**
  * Abstract implementation of {@link TupleList}.
@@ -191,14 +192,22 @@ implements RandomAccess, Cloneable, TupleList
             }
         }
 
+        /** The members in place: {@code current()} builds a list for each tuple. */
         @Override
         public void setContext(Evaluator evaluator) {
-            evaluator.setContext(current());
+            for (int i = 0; i < arity; i++) {
+                Member member = AbstractTupleList.this.get(i, lastRet);
+                if (member == null) {
+                    throw new IllegalArgumentException(
+                            EvaluatorImpl.NULL_MEMBER_IN + current());
+                }
+                evaluator.setContext(member);
+            }
         }
 
         @Override
         public Member member(int column) {
-            return get(lastRet).get(column);
+            return AbstractTupleList.this.get(column, lastRet);
         }
     }
 }

@@ -34,14 +34,15 @@ public class ImmutableListCalc extends BaseListCalc {
         final int arity = l1.getArity() + l2.getArity();
         return new DelegatingTupleList( arity, new AbstractList<List<Member>>() {
           final List<List<List<Member>>> lists = Arrays. asList( l1, l2 );
-          final Member[] members = new Member[arity];
 
           final CartesianProductList cartesianProductList = new CartesianProductList<>( lists );
 
+          // an array per call: readers on several threads share the list, an array of the list would mix their tuples
           @Override
           public List<Member> get( int index ) {
+            final Member[] members = new Member[arity];
             cartesianProductList.getIntoArray( index, members );
-            return List.of(members.clone());
+            return List.of( members );
           }
 
           @Override
