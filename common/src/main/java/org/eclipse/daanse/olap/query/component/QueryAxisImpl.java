@@ -46,12 +46,14 @@ import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.FunctionCall;
 import org.eclipse.daanse.olap.api.query.component.Id;
 import org.eclipse.daanse.olap.api.query.component.LevelExpression;
+import org.eclipse.daanse.olap.api.query.component.NullLiteral;
 import org.eclipse.daanse.olap.api.query.component.QueryAxis;
 import org.eclipse.daanse.olap.api.query.component.visit.QueryComponentVisitor;
 import org.eclipse.daanse.olap.api.result.SubtotalVisibility;
 import org.eclipse.daanse.olap.api.type.DimensionType;
 import org.eclipse.daanse.olap.api.type.HierarchyType;
 import org.eclipse.daanse.olap.api.type.MemberType;
+import org.eclipse.daanse.olap.api.type.NullType;
 import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.common.AbstractQueryPart;
@@ -167,6 +169,12 @@ public class QueryAxisImpl extends AbstractQueryPart implements QueryAxis {
     }
 
     private static Expression normalizeSlicerExpression(Expression exp) {
+        if (exp instanceof NullLiteral
+            || exp.getType() instanceof NullType)
+        {
+            // WHERE null slices nothing: SSAS answers with an empty cell, no error -- the slicer is the empty set
+            return new UnresolvedFunCallImpl(new BracesOperationAtom(), new Expression[0]);
+        }
         Expression slicer = exp;
         if (slicer instanceof LevelExpression
             || slicer instanceof HierarchyExpressionImpl

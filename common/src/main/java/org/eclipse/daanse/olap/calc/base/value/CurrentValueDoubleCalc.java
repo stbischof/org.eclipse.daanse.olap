@@ -13,6 +13,8 @@
 package org.eclipse.daanse.olap.calc.base.value;
 
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
+import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
+import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.AbstractValueCalc;
 
@@ -27,12 +29,16 @@ public class CurrentValueDoubleCalc extends AbstractValueCalc<Double> implements
 	protected Double convertCurrentValue(Object evaluatedCurrentValue) {
 		if (evaluatedCurrentValue == null) {
 			return null;
+		} else if (evaluatedCurrentValue == NotLoaded.INSTANCE) {
+			// Dirty evaluation pass: the cell is not loaded yet and the results of this
+			// pass are discarded, as in UnknownToDoubleCalc.
+			return 0.0;
 		} else if (evaluatedCurrentValue instanceof Double d) {
 			return d;
 		} else if (evaluatedCurrentValue instanceof Number n) {
 			return n.doubleValue();
 		}
-		throw new RuntimeException("wring value");
+		throw new OlapRuntimeException("The current value is not a number: " + evaluatedCurrentValue);
 	}
 
 }

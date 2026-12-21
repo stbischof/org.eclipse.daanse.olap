@@ -44,11 +44,9 @@ import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.query.StatementLanguage;
-import org.eclipse.daanse.olap.api.query.component.CalculatedFormula;
 import org.eclipse.daanse.olap.api.query.component.DmvQuery;
 import org.eclipse.daanse.olap.api.query.component.DrillThrough;
 import org.eclipse.daanse.olap.api.query.component.SqlQuery;
-import org.eclipse.daanse.olap.api.query.component.Formula;
 import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.query.component.QueryComponent;
 import org.eclipse.daanse.olap.api.query.component.Refresh;
@@ -294,9 +292,6 @@ public class OlapExecute {
             }
             if (queryComponent instanceof Refresh refresh) {
                 return refresh(connection, refresh);
-            }
-            if (queryComponent instanceof CalculatedFormula calculatedFormula) {
-                return calculatedFormula(connection, calculatedFormula);
             }
             throw new UnsupportedOperationException("the statement kind " + queryComponent.getClass().getSimpleName()
                     + " is not run by this connector yet");
@@ -674,19 +669,6 @@ public class OlapExecute {
                 .orElseThrow(() -> new RuntimeException("cube " + cubeName + " not found"));
         CacheControl cacheControl = connection.getCacheControl(null);
         cacheControl.flush(cacheControl.createMeasuresRegion(cube));
-        return null;
-    }
-
-    private EObject calculatedFormula(Connection connection, CalculatedFormula calculatedFormula) {
-        Formula formula = calculatedFormula.getFormula();
-        String cubeName = calculatedFormula.getCubeName();
-        Cube cube = connection.getCatalog().lookupCube(cubeName)
-                .orElseThrow(() -> new RuntimeException("cube " + cubeName + " not found"));
-        if (formula.isMember()) {
-            cube.createCalculatedMember(formula);
-        } else {
-            cube.createNamedSet(formula);
-        }
         return null;
     }
 

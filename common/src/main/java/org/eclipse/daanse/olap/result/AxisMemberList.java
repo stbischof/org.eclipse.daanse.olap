@@ -103,7 +103,7 @@ final class AxisMemberList implements Iterable<Member> {
     if ( this.limit > 0 ) {
       this.totalCellCount *= this.axisCount;
       if ( this.totalCellCount > this.limit ) {
-        throw new ResourceLimitExceededException(MessageFormat.format(totalMembersLimitExceeded, String.valueOf(this.totalCellCount), String.valueOf(this.limit) ));
+        throw new ResourceLimitExceededException(MessageFormat.format(totalMembersLimitExceeded, this.totalCellCount, this.limit ));
       }
       this.axisCount = 0;
     }

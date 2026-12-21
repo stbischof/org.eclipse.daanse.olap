@@ -37,7 +37,6 @@ import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.common.AbstractQueryPart;
 import org.eclipse.daanse.olap.common.Util;
-import org.eclipse.daanse.olap.query.base.Expressions;
 
 /**
  * Drill through statement.
@@ -76,20 +75,29 @@ public class DrillThroughImpl extends AbstractQueryPart implements DrillThrough 
     @Override
     public void unparse(PrintWriter pw) {
         pw.print("DRILLTHROUGH");
-        if (maxRowCount >= 0) {
+        // No limit and no start are what a statement that names neither means, so neither is written: the
+        // text has to read back as the same statement, and a limit of none is how that is said.
+        if (maxRowCount > 0) {
             pw.print(" MAXROWS ");
             pw.print(maxRowCount);
         }
-        if (firstRowOrdinal >= 0) {
+        if (firstRowOrdinal > 0) {
             pw.print(" FIRSTROWSET ");
             pw.print(firstRowOrdinal);
         }
         pw.print(" ");
         query.unparse(pw);
-        if (returnList != null) {
-        	Expressions.unparseExpressions(
-                pw, returnList.toArray(new Expression[returnList.size()]),
-                " RETURN ", ", ", "");
+        // The fields are elements of the catalog, not expressions over it; they are written by the names
+        // they are known under. Naming no field writes no RETURN at all, because an empty one reads back
+        // as nothing.
+        if (returnList != null && !returnList.isEmpty()) {
+            pw.print(" RETURN ");
+            for (int i = 0; i < returnList.size(); i++) {
+                if (i > 0) {
+                    pw.print(", ");
+                }
+                pw.print(returnList.get(i).getUniqueName());
+            }
         }
     }
 

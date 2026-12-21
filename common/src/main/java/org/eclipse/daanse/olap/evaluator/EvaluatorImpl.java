@@ -338,11 +338,13 @@ public boolean currentIsEmpty() {
 
   @Override
 public Member getPreviousContext( Hierarchy hierarchy ) {
+    // the loop walks the parents, so it must read each parent's own commands: reading this
+    // evaluator's commands for every parent found nothing above a fresh push
     for ( EvaluatorImpl e = this; e != null; e = e.parent ) {
-      for ( int i = commandCount - 1; i > 0; ) {
-        Command command = (Command) commands[i];
+      for ( int i = e.commandCount - 1; i > 0; ) {
+        Command command = (Command) e.commands[i];
         if ( command == Command.SET_CONTEXT ) {
-          return (Member) commands[i - 2];
+          return (Member) e.commands[i - 2];
         }
         i -= command.width;
       }
@@ -1075,11 +1077,18 @@ public final Object getCachedResult( ExpCacheDescriptor cacheDescriptor ) {
     if ( result == null ) {
       boolean aggCacheDirty = cellReader.isDirty();
       int aggregateCacheMissCountBefore = cellReader.getMissCount();
+      int selfReadsBefore = root.selfReadNamedSets();
       result = cacheDescriptor.evaluate( this );
       int aggregateCacheMissCountAfter = cellReader.getMissCount();
 
       boolean isValidResult;
 
+      if ( selfReadsBefore != root.selfReadNamedSets() ) {
+        // it read a named set still being evaluated and got the set's empty stand-in: kept not even for this pass,
+        // the next reader computes it over the finished set (a TopPercent keyed by an Aggregate over a NonEmpty named
+        // set, inside a slicer that set reads, kept the choice of its first member)
+        return result;
+      }
       if ( !aggCacheDirty && ( aggregateCacheMissCountBefore == aggregateCacheMissCountAfter ) ) {
         // Cache the evaluation result as valid result if the
         // evaluation did not use any missing aggregates. Missing

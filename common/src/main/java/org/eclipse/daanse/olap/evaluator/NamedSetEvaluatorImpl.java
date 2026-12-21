@@ -93,6 +93,8 @@ public TupleIterable evaluateTupleIterable( Evaluator evaluator ) {
   private void ensureList( Evaluator evaluator ) {
     if ( list != null ) {
       if ( list == DUMMY_LIST ) {
+        // the reader gets the empty stand-in; what it computes must not be kept as valid
+        rrer.namedSetReadWhileEvaluated();
         recursionCount++;
         Integer iterationLimit = evaluator.getQuery().getConnection().getContext()
                 .getConfig().iterationLimit();

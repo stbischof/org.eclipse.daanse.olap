@@ -26,6 +26,9 @@
 
 package org.eclipse.daanse.olap.api.query.component;
 
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+
 /**
  * AxisOrdinal describes the allowable values for an axis code.
  *
@@ -88,12 +91,20 @@ public interface AxisOrdinal {
          * @return Axis
          */
         public static AxisOrdinal forLogicalOrdinal(final int ordinal) {
+            if (ordinal < -2) {
+                throw new IllegalArgumentException("There is no axis of logical ordinal " + ordinal
+                        + "; -2 is NONE, -1 the slicer, 0 and up the axes");
+            }
             if (ordinal + 2 > SECTIONS.ordinal()) {
-                return new AxisOrdinalR(ordinal, false);
+                // one object per axis beyond SECTIONS, so that comparing axes by identity holds too
+                return HIGHER.computeIfAbsent(ordinal, n -> new AxisOrdinalR(n, false));
             } else {
                 return values()[ordinal + 2];
             }
         }
+
+        private static final ConcurrentMap<Integer, AxisOrdinal> HIGHER =
+                new ConcurrentHashMap<>();
 
         @Override
         public int logicalOrdinal() {

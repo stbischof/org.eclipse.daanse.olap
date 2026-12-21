@@ -389,8 +389,14 @@ public class FunUtil extends Util {
       }
       m1 = m1.getParentMember();
     }
+    // Ancestry is a question about positions in a hierarchy, and a member worked out over others -- what a
+    // role rolls up, a visual total -- stands at the position of the member it shows. Whether either side
+    // happens to be dressed as such a stand-in says nothing about ancestry, so both are read as what they
+    // show. Under a role this is not a nicety: a role wraps the members that have descendants it hides and
+    // leaves the others alone, so a chain holds both kinds at once.
+    final Member sought = m0 == null ? null : m0.shows();
     while ( m1 != null ) {
-      if ( m1.equals( m0 ) ) {
+      if ( m1.shows().equals( sought ) ) {
         return true;
       }
       m1 = m1.getParentMember();

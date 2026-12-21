@@ -186,10 +186,4 @@ public class Bug {
      * level behind restricted"</a> is fixed.
      */
     public static final boolean Bug2440Fixed = false;
-    /**
-     * Whether RolapCubeMember and RolapMember have been fully segregated; any
-     * piece of code should be working with one or the other, not both.
-     */
-    public static final boolean BugSegregateRolapCubeMemberFixed = false;
-
 }
