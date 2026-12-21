@@ -132,6 +132,8 @@ public class OlapExecute {
     private final LcidService lcidService;
     private final Discoverer discoverer;
     private final List<StatementLanguage> languages;
+    /** What runs now, so that a cancel on another request can reach it. */
+    private final RunningStatements running = new RunningStatements();
 
     public OlapExecute(ContextListSupplyer contexts, SessionScenarios scenarios, LcidService lcidService,
             Discoverer discoverer) {
@@ -160,8 +162,8 @@ public class OlapExecute {
         if (request.getCommand() instanceof Statement statement) {
             return statement(statement, request, context);
         }
-        if (request.getCommand() instanceof Cancel) {
-            return cancel(context);
+        if (request.getCommand() instanceof Cancel command) {
+            return cancel(command, context);
         }
         if (request.getCommand() instanceof Batch batch) {
             return batch(batch, request, context);
@@ -179,27 +181,15 @@ public class OlapExecute {
     }
 
     /**
-     * Cancels every running statement the caller's roles can reach, as the bridge
-     * did.
+     * Cancels the statements of the caller's own session, or of the connection it names. [MS-SSAS]: a Cancel that
+     * names no ConnectionID, SessionID or SPID cancels the current session, and its answer is the empty result.
+     * <p>
+     * It opens no connection: a connection opened for the cancel runs nothing, and opening one per catalog fails for
+     * a catalog that grants the caller no role. Power BI sends a Cancel after each query, so that failure ended its
+     * session and its next connection came without credentials.
      */
-    private EObject cancel(XmlaRequest context) {
-        for (Context<?> olapContext : contexts.getContexts()) {
-            try {
-                Connection connection = olapContext
-                        .getConnection(new ConnectionProps(contexts.rolesOf(context, olapContext)));
-                try {
-                    @SuppressWarnings("unchecked")
-                    Context<Connection> typed = (Context<Connection>) connection.getContext();
-                    for (org.eclipse.daanse.olap.api.execution.Statement statement : typed.getStatements(connection)) {
-                        statement.cancel();
-                    }
-                } finally {
-                    connection.close();
-                }
-            } catch (SQLException e) {
-                throw new RuntimeException("Cancel failed against " + olapContext.getName(), e);
-            }
-        }
+    private EObject cancel(Cancel command, XmlaRequest context) {
+        running.cancel(command, context == null ? null : context.sessionId());
         return null;
     }
 
@@ -476,7 +466,13 @@ public class OlapExecute {
         // this one.
         return cube.withPendingRows(scenario.pendingRows(cube), () -> {
             org.eclipse.daanse.olap.api.execution.Statement statement = query.getConnection().createStatement();
-            CellSet cellSet = statement.executeQuery(query);
+            RunningStatements.Running entry = running.add(sessionId, query.getConnection().getId(), statement);
+            CellSet cellSet;
+            try {
+                cellSet = statement.executeQuery(query);
+            } finally {
+                running.remove(entry);
+            }
 
             // Format=Native/Multidimensional answers a dataset; Tabular flattens to a
             // rowset.
@@ -816,17 +812,19 @@ public class OlapExecute {
             connection.setScenario(scenario);
             Supplier<EObject> run = () -> {
                 ResultSet resultSet = null;
+                org.eclipse.daanse.olap.api.execution.Statement statement = connection.createStatement();
+                RunningStatements.Running entry = running.add(sessionId, connection.getId(), statement);
                 try {
                     // The model carries no TableFields property (the api had one); nothing is
                     // passed.
-                    resultSet = connection.createStatement().executeQuery(drillThrough, Optional.empty(),
-                            rowCountSlot);
+                    resultSet = statement.executeQuery(drillThrough, Optional.empty(), rowCountSlot);
                     int rowCount = enableRowCount ? rowCountSlot[0] : -1;
                     return applyContent(RowsetResults.fromResultSet(resultSet, rowCount, schemaIncluded(properties)),
                             properties);
                 } catch (SQLException e) {
                     throw new RuntimeException("Drill through SQL failed", e);
                 } finally {
+                    running.remove(entry);
                     if (resultSet != null) {
                         try {
                             resultSet.close();

@@ -18,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -80,17 +81,18 @@ class ExecuteRolesTest {
         verify(connection).close();
     }
 
+    /**
+     * A cancel opens no connection: one opened for it runs nothing, and a catalog that grants the caller no role
+     * refuses it, which ended Power BI's session after its first query.
+     */
     @Test
-    @SuppressWarnings({ "unchecked", "rawtypes" })
-    void aCancelReachesTheStatementsOfTheRolesTheSupplierKeeps() {
-        when(connection.getContext()).thenReturn((Context) context);
+    void aCancelOpensNoConnection() {
+        when(context.getConnection(any(ConnectionProps.class)))
+                .thenThrow(new IllegalStateException("User doesn't have any roles assigned"));
         Execute cancel = XmlaFactory.eINSTANCE.createExecute();
         cancel.setCommand(XmlaFactory.eINSTANCE.createCancel());
-
-        execute.execute(cancel, caller);
-
-        assertThat(rolesOpenedWith()).containsExactly("reader");
-        verify(connection).close();
+        assertThat(execute.execute(cancel, caller)).as("the empty result").isNull();
+        verify(context, never()).getConnection(any(ConnectionProps.class));
     }
 
     private List<String> rolesOpenedWith() {
