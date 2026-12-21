@@ -122,6 +122,10 @@ public class IdentifierParser {
             } else if (c == ')') {
                 builder.tupleComplete();
                 break;
+            } else {
+                // a missing ')' or anything else ends the tuple with an error instead of running on past the end of the
+                // text
+                throw fail(string, i, ", or )");
             }
         }
         return i;
@@ -206,13 +210,13 @@ public class IdentifierParser {
 
                         case '.':
                             // TODO: test this, case: ".abc"
-                            throw new IllegalArgumentException("unexpected: '.'");
+                            throw new IllegalArgumentException("unexpected: '.' in '" + string + "'");
 
                         case '&':
                             // Note that we have seen ampersand, but don't change state.
                             ++i;
                             if (syntax != IdentifierParser.Builder.Syntax.NAME) {
-                                throw new IllegalArgumentException("unexpected: '&'");
+                                throw new IllegalArgumentException("unexpected: '&' in '" + string + "'");
                             }
                             syntax = IdentifierParser.Builder.Syntax.FIRST_KEY;
                             break;

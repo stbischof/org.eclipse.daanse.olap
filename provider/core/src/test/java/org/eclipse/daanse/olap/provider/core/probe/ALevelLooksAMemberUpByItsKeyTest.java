@@ -85,4 +85,15 @@ class ALevelLooksAMemberUpByItsKeyTest {
             assertThat(level.lookupChild(reader, key("9"), MatchType.EXACT)).isNull();
         }
     }
+
+    /** A level of one key column has no member with a key of two parts: not found, as written. */
+    @Test
+    void aKeyOfSeveralPartsFindsNoMemberOfALevelWithOneKeyColumn() {
+        try (ProviderProbe probe = probe()) {
+            CatalogReader reader = probe.reader();
+            Level level = theLevel(reader, probe);
+
+            assertThat(level.lookupChild(reader, key("7", "8"), MatchType.EXACT)).isNull();
+        }
+    }
 }

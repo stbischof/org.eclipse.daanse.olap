@@ -117,7 +117,8 @@ public class Olap4jUtil {
 			return buf;
 		}
 		int k = buf.length();
-		while (k > 0) {
+		// down to 0 inclusive: a match at the very start was skipped ("aa" became "ab")
+		while (k >= 0) {
 			int i = buf.lastIndexOf(find, k);
 			if (i < start) {
 				break;

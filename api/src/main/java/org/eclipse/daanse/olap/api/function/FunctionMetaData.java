@@ -92,20 +92,17 @@ public interface FunctionMetaData {
 
     /** Minimum number of arguments: non-optional, non-skippable parameters, repeat groups counted once. */
     default int minArity() {
+        // every required parameter counts, also each of a repeat group: one unit of CASE WHEN c THEN v takes two
+        // arguments; no parameter list means no argument
+        FunctionParameter[] parameters = parameters();
+        if (parameters == null) {
+            return 0;
+        }
         int min = 0;
-        int countedGroup = -1;
-        for (FunctionParameter parameter : parameters()) {
-            if (parameter.optional() || parameter.skippable()) {
-                continue;
+        for (FunctionParameter parameter : parameters) {
+            if (!parameter.optional() && !parameter.skippable()) {
+                min++;
             }
-            int group = parameter.repeatGroup();
-            if (group > 0) {
-                if (group == countedGroup) {
-                    continue;
-                }
-                countedGroup = group;
-            }
-            min++;
         }
         return min;
     }

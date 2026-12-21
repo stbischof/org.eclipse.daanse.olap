@@ -297,18 +297,17 @@ public class MdxToQueryConverter {
     }
 
     /**
-     * Today every part of a key becomes a name segment of its own, so {@code &[7]} reaches the tree as
-     * {@code [7]} and the key is gone. A key is <em>one</em> segment, and making it one is a change the
-     * relational side feels: it then refuses
-     * {@code [Warehouse].[State Province].&[DF].[Mexico City].[Freeman And Co]}, whose level has a key
-     * of two columns, where a client's query relies on the name. The decision belongs to the owner.
+     * A key is one segment: {@code &[7]} names the key 7 and {@code &[a]&[b]} a key of two parts, as Analysis
+     * Services reads them; a level resolves it by its key, never by a name, so the key reaches the tree as a
+     * key.
      *
      * @param keyObjectIdentifier the key the parser read
-     * @return one name segment per part of the key
+     * @return the one key segment
      */
     static List<Segment> getExpressionByKeyObjectIdentifier(KeyObjectIdentifier keyObjectIdentifier) {
-        return keyObjectIdentifier.nameObjectIdentifiers().stream()
-                .map(MdxToQueryConverter::getExpressionByNameObjectIdentifier).toList();
+        List<NameSegment> parts = keyObjectIdentifier.nameObjectIdentifiers().stream()
+                .map(part -> (NameSegment) new IdImpl.NameSegmentImpl(part.name())).toList();
+        return List.of(new IdImpl.KeySegment(parts));
     }
 
     static IdImpl getExpressionByCompoundId(CompoundId compoundId) {

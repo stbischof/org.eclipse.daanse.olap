@@ -198,11 +198,13 @@ public abstract class HierarchyBase
                 oe = Util.lookupHierarchyRootMember(
                     schemaReader, this, nameSegment, matchType);
             }
+
         } else {
             // Key segment searches bottom level by default. For example,
             // [Products].&[1] is shorthand for [Products].[Product Name].&[1].
             final IdImpl.KeySegment keySegment = (IdImpl.KeySegment) s;
-            oe = levels.getLast()
+            // through getLevels(): a hierarchy that keeps its levels elsewhere leaves the field empty
+            oe = getLevels().getLast()
                 .lookupChild(schemaReader, keySegment, matchType);
         }
 

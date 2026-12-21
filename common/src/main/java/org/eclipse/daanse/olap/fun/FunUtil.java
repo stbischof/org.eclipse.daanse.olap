@@ -1523,8 +1523,8 @@ public class FunUtil extends Util {
     String string,
     List<Hierarchy> hierarchies ) {
     final Member[] members = new Member[ hierarchies.size() ];
-    FunUtil.parseTuple( evaluator, string, 0, members, hierarchies );
-    // todo: check for garbage at end of string
+    int end = FunUtil.parseTuple( evaluator, string, 0, members, hierarchies );
+    nothingAfter( string, end );
     if ( FunUtil.tupleContainsNullMember( members ) ) {
       return null;
     }
@@ -1565,8 +1565,8 @@ public class FunUtil extends Util {
   public static Member parseMember(
     Evaluator evaluator, String string, Hierarchy hierarchy ) {
     Member[] members = { null };
-    FunUtil.parseMember( evaluator, string, 0, members, hierarchy );
-    // todo: check for garbage at end of string
+    int end = FunUtil.parseMember( evaluator, string, 0, members, hierarchy );
+    nothingAfter( string, end );
     final Member member = members[ 0 ];
     if ( member == null ) {
       throw new MdxChildObjectNotFoundException(
@@ -1581,6 +1581,17 @@ public class FunUtil extends Util {
    * @param exp Expression
    * @return Whether worth caching
  */
+  /**
+   * Text after a member or a tuple is an error, not something to drop: StrToMember("[A].[B] junk") does not
+   * name [A].[B].
+   */
+  private static void nothingAfter( String string, int end ) {
+    if ( end >= 0 && end < string.length() && !string.substring( end ).isBlank() ) {
+      throw new OlapRuntimeException( "Unexpected text after the member or tuple in '" + string + "': '"
+        + string.substring( end ).trim() + "'" );
+    }
+  }
+
   public static boolean worthCaching( Expression exp ) {
     // Literal is not worth caching.
     if ( exp instanceof Literal ) {
