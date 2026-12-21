@@ -15,6 +15,7 @@ package org.eclipse.daanse.olap.function.def.set.filter;
 
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
+import org.eclipse.daanse.olap.api.calc.tuple.TupleIterable;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
@@ -22,6 +23,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.evaluator.NativeEvaluator;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
+import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
 
 public abstract class BaseListFilterCalc extends AbstractNestedTupleListCalc {
@@ -40,12 +42,13 @@ public abstract class BaseListFilterCalc extends AbstractNestedTupleListCalc {
         NativeEvaluator nativeEvaluator =
             schemaReader.getNativeSetEvaluator(
                 call.getFunDef(), call.getArgs(), evaluator, this);
-        if (nativeEvaluator != null) {
-            return (TupleList) nativeEvaluator.execute(
-                ResultStyle.ITERABLE);
-        } else {
+        // asked for ITERABLE, a native evaluator may answer with a plain iterable; this calc hands out a
+        // list, so such an answer is gathered into one rather than cast
+        Object answer = nativeEvaluator != null ? nativeEvaluator.execute(ResultStyle.ITERABLE) : null;
+        if (answer == null) {
             return makeList(evaluator);
         }
+        return answer instanceof TupleList list ? list : TupleCollections.materialize((TupleIterable) answer, false);
     }
     protected abstract TupleList makeList(Evaluator evaluator);
 

@@ -45,7 +45,11 @@ public class TransformToFormulasVisitor extends MdxVisitorImpl {
         NativizeSetFunDef.LOGGER.debug("visit " + call);
         Object result = null;
         if (call.getFunDef() instanceof LevelMembersFunDef) {
-            result = replaceLevelMembersReferences(call);
+            // a level the query works out (Levels(n), Level(...)) found no set in FindLevelsVisitor and stays as it is;
+            // casting it failed inside a crossing
+            if (call.getArg(0) instanceof LevelExpression) {
+                result = replaceLevelMembersReferences(call);
+            }
         } else if (
             NativizeSetFunDef.functionWhitelist.contains(call.getFunDef().getClass()))
         {

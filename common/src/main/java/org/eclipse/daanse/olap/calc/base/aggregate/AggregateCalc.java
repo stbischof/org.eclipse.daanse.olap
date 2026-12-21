@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.eclipse.daanse.olap.api.access.AccessHierarchy;
 import org.eclipse.daanse.olap.api.access.RollupPolicy;
 import org.eclipse.daanse.olap.api.aggregator.Aggregator;
 import org.eclipse.daanse.olap.api.Context;
@@ -42,6 +43,7 @@ import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.evaluator.EvaluatorImpl;
 import org.eclipse.daanse.olap.fun.FunUtil;
 import org.eclipse.daanse.olap.function.core.AbstractAggregateFunDef;
 import org.eclipse.daanse.olap.api.relational.RelationalContext;
@@ -71,6 +73,9 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
         final int savepoint = evaluator.savepoint();
         try {
             TupleList list = AbstractAggregateFunDef.evaluateCurrentList(tupleListCalc, evaluator);
+            if (expandsASlicerMember(evaluator)) {
+                list = withoutCoveredTuples(evaluator, list);
+            }
             if (member != null) {
                 evaluator.setContext(member);
             }
@@ -174,6 +179,118 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
         // cancel nonEmpty context
         evaluator2.setNonEmpty(false);
         return evaluator2.evaluateCurrent();
+    }
+
+    /**
+     * Whether the aggregate is the formula of a calculated member that stands in the slicer. Analysis
+     * Services reads such a member as the facts its set covers, and the same member on an axis as the sum of
+     * its set: Aggregate({Boats, Sail Boats}) slices as Boats, and shows as Boats plus Sail Boats on
+     * rows; Aggregate({Sail Boats, Sail Boats}) is twice Sail Boats in both places.
+     */
+    private static boolean expandsASlicerMember(Evaluator evaluator) {
+        if (!(evaluator instanceof EvaluatorImpl impl)) {
+            return false;
+        }
+        Member expanding = impl.getExpanding();
+        return expanding != null && expanding.isCalculated() && evaluator.getSlicerMembers().contains(expanding);
+    }
+
+    /**
+     * A calculated member in the slicer counts the facts its set covers: a tuple that another tuple of the
+     * set covers -- every member at or below the other's member in its hierarchy, the two not equal -- adds
+     * no fact and is left out; a tuple named twice still counts twice, as Analysis Services answers (see
+     * {@link #expandsASlicerMember}). The native slicer read forms the union and leaves a duplicate to this
+     * calc, so both ways answer alike.
+     *
+     * <p>Calculated members neither cover nor are covered. Under a role that limits a hierarchy the list
+     * stays as named, as for the other shortenings here: what the role lets the wider member total is not the
+     * narrower member's facts. Only ancestors that the set names at the same place are looked up, so a set
+     * without overlap costs one walk up each member.
+     */
+    static TupleList withoutCoveredTuples(Evaluator evaluator, TupleList tupleList) {
+        if (tupleList.size() < 2) {
+            return tupleList;
+        }
+        int arity = tupleList.getArity();
+        for (int i = 0; i < arity; i++) {
+            Member any = tupleList.get(0).get(i);
+            if (evaluator.getCatalogReader().getRole().getAccess(any.getHierarchy())
+                    == AccessHierarchy.CUSTOM) {
+                return tupleList;
+            }
+        }
+        List<Set<Member>> named = new ArrayList<>(arity);
+        for (int i = 0; i < arity; i++) {
+            named.add(new HashSet<>(tupleList.slice(i)));
+        }
+        Set<List<Member>> tuples = new HashSet<>();
+        if (arity > 1) {
+            for (List<Member> tuple : tupleList) {
+                tuples.add(List.copyOf(tuple));
+            }
+        }
+        TupleList kept = null;
+        int index = 0;
+        for (List<Member> tuple : tupleList) {
+            boolean covered = isCovered(tuple, named, tuples);
+            if (covered && kept == null) {
+                kept = TupleCollections.createList(arity);
+                for (int j = 0; j < index; j++) {
+                    kept.add(tupleList.get(j));
+                }
+            } else if (!covered && kept != null) {
+                kept.add(tuple);
+            }
+            index++;
+        }
+        return kept == null ? tupleList : kept;
+    }
+
+    /** The most combinations of ancestors one tuple is checked against; a wider tuple stays as named. */
+    private static final int MAX_COVERING_COMBINATIONS = 4096;
+
+    private static boolean isCovered(List<Member> tuple, List<Set<Member>> named, Set<List<Member>> tuples) {
+        int arity = tuple.size();
+        List<List<Member>> chains = new ArrayList<>(arity);
+        long combinations = 1;
+        for (int i = 0; i < arity; i++) {
+            Member member = tuple.get(i);
+            List<Member> chain = new ArrayList<>(2);
+            chain.add(member);
+            if (!member.isCalculated()) {
+                for (Member up = member.getParentMember(); up != null; up = up.getParentMember()) {
+                    if (!up.isCalculated() && named.get(i).contains(up)) {
+                        if (arity == 1) {
+                            return true;
+                        }
+                        chain.add(up);
+                    }
+                }
+            }
+            chains.add(chain);
+            combinations *= chain.size();
+        }
+        if (combinations == 1 || combinations > MAX_COVERING_COMBINATIONS) {
+            return false;
+        }
+        int[] at = new int[arity];
+        while (true) {
+            int i = 0;
+            while (i < arity && ++at[i] == chains.get(i).size()) {
+                at[i] = 0;
+                i++;
+            }
+            if (i == arity) {
+                return false;
+            }
+            List<Member> wider = new ArrayList<>(arity);
+            for (int j = 0; j < arity; j++) {
+                wider.add(chains.get(j).get(at[j]));
+            }
+            if (tuples.contains(wider)) {
+                return true;
+            }
+        }
     }
 
     /**

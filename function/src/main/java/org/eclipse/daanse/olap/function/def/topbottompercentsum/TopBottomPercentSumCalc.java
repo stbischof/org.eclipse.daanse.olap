@@ -48,19 +48,25 @@ public class TopBottomPercentSumCalc extends AbstractNestedTupleListCalc {
         TupleListCalc tupleListCalc = getChildCalc(0, TupleListCalc.class);
         DoubleCalc doubleCalc = getChildCalc(1, DoubleCalc.class);
         Calc<?> calc = getChildCalc(2, Calc.class);
-        TupleList list = tupleListCalc.evaluate(evaluator);
-        Double target = doubleCalc.evaluate(evaluator);
-        if (list.isEmpty()) {
-            return list;
-        }
-        if (target == null) {
-            // A NULL target behaves like 0 .
-            target = 0.0;
-        }
-        Map<List<Member>, Object> mapMemberToValue = Sorter.evaluateTuples(evaluator, calc, list);
+        // The axis's NON EMPTY applies to what this function gives, not to the set it sums over: asked under it, the
+        // set dropped its empty members before the values were read, and an expression that fails at every member
+        // (CurrentMember under a set in the slicer) was never asked -- as TopCount and BottomCount do
+        TupleList list;
+        Double target;
+        Map<List<Member>, Object> mapMemberToValue;
         final int savepoint = evaluator.savepoint();
         try {
             evaluator.setNonEmpty(false);
+            list = tupleListCalc.evaluate(evaluator);
+            target = doubleCalc.evaluate(evaluator);
+            if (list.isEmpty()) {
+                return list;
+            }
+            if (target == null) {
+                // A NULL target behaves like 0 .
+                target = 0.0;
+            }
+            mapMemberToValue = Sorter.evaluateTuples(evaluator, calc, list);
             list = Sorter.sortTuples(evaluator, list, list, calc, top, true, getType().getArity());
         } finally {
             evaluator.restore(savepoint);

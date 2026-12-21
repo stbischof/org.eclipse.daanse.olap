@@ -20,6 +20,7 @@ import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.LevelCalc;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
+import org.eclipse.daanse.olap.api.calc.tuple.TupleIterable;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
@@ -32,6 +33,7 @@ import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
+import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
 import org.eclipse.daanse.olap.fun.FunUtil;
@@ -64,8 +66,10 @@ public class DrilldownLevelTopBottomCalc extends AbstractNestedTupleListCalc {
         CatalogReader schemaReader = evaluator.getCatalogReader();
         NativeEvaluator nativeEvaluator = schemaReader.getNativeSetEvaluator(call.getFunDef(), call.getArgs(),
                 evaluator, this);
-        if (nativeEvaluator != null) {
-            return (TupleList) nativeEvaluator.execute(ResultStyle.LIST);
+        Object answer = nativeEvaluator != null ? nativeEvaluator.execute(ResultStyle.LIST) : null;
+        if (answer != null) {
+            return TupleCollections.materialize(
+                    (TupleIterable) answer, false);
         }
 
         TupleList list = tupleListCalc.evaluate(evaluator);

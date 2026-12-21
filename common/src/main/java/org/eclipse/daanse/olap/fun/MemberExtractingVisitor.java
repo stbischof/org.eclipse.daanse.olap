@@ -79,13 +79,28 @@ public class MemberExtractingVisitor extends MdxVisitorImpl {
         "LastSibling", "ParallelPeriod", "PeriodsToDate", "Parent",
         "PrevMember", "NextMember", "Ancestor", "Ancestors");
 
+    /** The hierarchies without an All member that a navigating function reaches, when the caller asks for them. */
+    private final Set<Hierarchy> navigatedWithoutAll;
+
     public MemberExtractingVisitor(
         Set<Member> memberSet, ResolvedFunCall call, boolean mapToAllMember)
+    {
+        this(memberSet, call, mapToAllMember, null);
+    }
+
+    /**
+     * As {@link #MemberExtractingVisitor(Set, ResolvedFunCall, boolean)}, and also naming each hierarchy
+     * without an All member that a navigating function reaches: where an art adds a hidden All member, the
+     * hierarchy stands here, so a caller can see the conflict all the same.
+     */
+    public MemberExtractingVisitor(
+        Set<Member> memberSet, ResolvedFunCall call, boolean mapToAllMember, Set<Hierarchy> navigatedWithoutAll)
     {
         this.memberSet = memberSet;
         this.finder = new ResolvedFunCallFinder(call);
         this.call = call;
         this.mapToAllMember = mapToAllMember;
+        this.navigatedWithoutAll = navigatedWithoutAll;
     }
 
     @Override
@@ -149,7 +164,7 @@ public class MemberExtractingVisitor extends MdxVisitorImpl {
             turnOffVisitChildren();
         } else if (MemberExtractingVisitor.blacklist.contains(funCall.getOperationAtom().name())) {
             for (Expression arg : funCall.getArgs()) {
-                arg.accept(new MemberExtractingVisitor(memberSet, call, true));
+                arg.accept(new MemberExtractingVisitor(memberSet, call, true, navigatedWithoutAll));
             }
             turnOffVisitChildren();
         }
@@ -166,7 +181,21 @@ public class MemberExtractingVisitor extends MdxVisitorImpl {
 
     private void addToDimMemberSet(Hierarchy hierarchy) {
         if (mapToAllMember && !hierarchy.getDimension().isMeasures()) {
-            memberSet.add(hierarchy.getAllMember());
+            addAllMemberOf(hierarchy);
+        }
+    }
+
+    /**
+     * The All member a navigated hierarchy maps to. A hierarchy without one has nothing to map to and adds
+     * nothing: the check then stays where the tuple is, and the set holds no null that NonEmptyCrossJoin
+     * would fail on.
+     */
+    private void addAllMemberOf(Hierarchy hierarchy) {
+        Member all = hierarchy.getAllMember();
+        if (all != null) {
+            memberSet.add(all);
+        } else if (navigatedWithoutAll != null) {
+            navigatedWithoutAll.add(hierarchy);
         }
     }
 }

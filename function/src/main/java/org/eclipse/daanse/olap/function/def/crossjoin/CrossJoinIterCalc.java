@@ -32,6 +32,7 @@ import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleItera
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractTupleCursor;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractTupleIterable;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
+import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.util.CancellationChecker;
 
 public class CrossJoinIterCalc extends AbstractNestedTupleIteratorCalc {
@@ -52,7 +53,12 @@ public class CrossJoinIterCalc extends AbstractNestedTupleIteratorCalc {
       NativeEvaluator nativeEvaluator =
           schemaReader.getNativeSetEvaluator( call.getFunDef(), call.getArgs(), evaluator, this );
       if ( nativeEvaluator != null ) {
-        return (TupleIterable) nativeEvaluator.execute( ResultStyle.ITERABLE );
+        TupleIterable answer = nativeEvaluator.complete()
+            ? (TupleIterable) nativeEvaluator.execute( ResultStyle.ITERABLE )
+            : CrossJoinFunDef.nativeList( nativeEvaluator, evaluator, call, ctag );
+        if ( answer != null ) {
+          return answer;
+        }
       }
 
       Calc[] calcs = getChildCalcs();
@@ -77,6 +83,12 @@ public class CrossJoinIterCalc extends AbstractNestedTupleIteratorCalc {
         o2 = l2;
       }
 
+      // two lists know their sizes: the crossing fails over its whole size, as the list form does, before a list that
+      // collects it or an axis stops it part way (12 tuples under a limit of 10 reported 11 in a named set and the
+      // members of the axis, 24, on an axis)
+      if ( o1 instanceof TupleList l1 && o2 instanceof TupleList l2 ) {
+        Util.checkCJResultLimit( (long) l1.size() * l2.size() );
+      }
       return makeIterable( o1, o2 );
     }
 

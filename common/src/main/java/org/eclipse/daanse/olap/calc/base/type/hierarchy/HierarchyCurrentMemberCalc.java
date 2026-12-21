@@ -21,6 +21,8 @@ import org.eclipse.daanse.olap.api.calc.HierarchyCalc;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
+import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
+import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
 import org.eclipse.daanse.olap.exceptions.CurrentMemberWithCompoundSlicerException;
@@ -61,7 +63,7 @@ public class HierarchyCurrentMemberCalc extends AbstractNestedMemberCalc {
             Map<Hierarchy, Set<Member>> map = evaluator.getSlicerMembersByHierarchy();
             Set<Member> members = map.get(hierarchy);
 
-            if (members != null && members.size() > 1) {
+            if (members != null && (members.size() > 1 || standsForASet(members, hierarchy, evaluator))) {
                 OlapRuntimeException exception = new CurrentMemberWithCompoundSlicerException(hierarchy.getUniqueName());
 
                 if (alertValue.equalsIgnoreCase("WARN")) {
@@ -71,6 +73,36 @@ public class HierarchyCurrentMemberCalc extends AbstractNestedMemberCalc {
                 }
             }
         //}
+    }
+
+
+    /**
+     * Whether the one slicer member of the hierarchy stands for a set where CurrentMember reads it: a
+     * calculated member whose formula aggregates more than one element, the form a client sends for a choice
+     * of several in a filter. Analysis Services refuses CurrentMember there as it does for several members.
+     * Inside that formula, where the context holds one element of the set, CurrentMember is that element and
+     * nothing is refused.
+     */
+    private static boolean standsForASet(Set<Member> members, Hierarchy hierarchy, Evaluator evaluator) {
+        if (members.size() != 1) {
+            return false;
+        }
+        Member only = members.iterator().next();
+        if (!only.isCalculated() || !only.equals(evaluator.getContext(hierarchy))) {
+            return false;
+        }
+        if (!(only.getExpression() instanceof ResolvedFunCall call)
+                || !"Aggregate".equalsIgnoreCase(call.getFunDef().getFunctionMetaData().operationAtom().name())
+                || call.getArgs().length == 0) {
+            return false;
+        }
+        // a set literal of one element names one member -- unless that element is a set itself, as the range in
+        // Aggregate({a: b}), which Analysis Services refuses as a set; any other set may hold several
+        return !(call.getArgs()[0] instanceof ResolvedFunCall set
+                && "{}".equals(set.getFunDef().getFunctionMetaData().operationAtom().name())
+                && set.getArgs().length <= 1
+                && (set.getArgs().length == 0
+                        || !(set.getArgs()[0].getType() instanceof SetType)));
     }
 
 }

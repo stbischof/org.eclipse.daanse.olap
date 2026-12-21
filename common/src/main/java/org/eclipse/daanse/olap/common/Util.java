@@ -2766,9 +2766,13 @@ public class Util {
     }
 
     public static boolean containsValidMeasure( Expression... expressions ) {
+        // Every argument counts, not only the first call among them: IIf(IsEmpty(a), a, ValidMeasure(b)) holds one in
+        // its third argument, and stopping at the first call made the non-empty check of a crossjoin drop what
+        // ValidMeasure fills.
         for ( Expression expression : expressions ) {
-          if ( expression instanceof ResolvedFunCall fun ) {
-            return fun.getFunDef() instanceof ValidMeasureFunction || containsValidMeasure( fun.getArgs() );
+          if ( expression instanceof ResolvedFunCall fun
+              && ( fun.getFunDef() instanceof ValidMeasureFunction || containsValidMeasure( fun.getArgs() ) ) ) {
+            return true;
           }
         }
         return false;

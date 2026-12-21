@@ -40,16 +40,26 @@ public final class FakeNativeEvaluator implements NativeEvaluator {
 
     private final TupleList tuples;
     private final boolean iterableOnly;
+    private final boolean declines;
     private final List<ResultStyle> askedFor = new CopyOnWriteArrayList<>();
 
-    private FakeNativeEvaluator(TupleList tuples, boolean iterableOnly) {
+    private FakeNativeEvaluator(TupleList tuples, boolean iterableOnly, boolean declines) {
         this.tuples = Objects.requireNonNull(tuples, "tuples");
         this.iterableOnly = iterableOnly;
+        this.declines = declines;
     }
 
     /** An evaluator that answers exactly these tuples. */
     public static FakeNativeEvaluator returning(TupleList tuples) {
-        return new FakeNativeEvaluator(tuples, false);
+        return new FakeNativeEvaluator(tuples, false, false);
+    }
+
+    /**
+     * An evaluator that declines when asked: it answers {@code null}, as a source does that finds only while building
+     * its query that it cannot express the read. The calling function then computes the set itself.
+     */
+    public static FakeNativeEvaluator declining() {
+        return new FakeNativeEvaluator(new UnaryTupleList(List.of()), false, true);
     }
 
     /** An evaluator that answers these members of one hierarchy, each as a tuple of its own. */
@@ -68,7 +78,7 @@ public final class FakeNativeEvaluator implements NativeEvaluator {
 
     /** The same answer, but as a set that can only be walked, not indexed. */
     public FakeNativeEvaluator asAnIterableOnly() {
-        return new FakeNativeEvaluator(tuples, true);
+        return new FakeNativeEvaluator(tuples, true, declines);
     }
 
     /** The tuples this evaluator answers, as unique names, one line per tuple. */
@@ -89,6 +99,9 @@ public final class FakeNativeEvaluator implements NativeEvaluator {
     @Override
     public Object execute(ResultStyle resultStyle) {
         askedFor.add(resultStyle);
+        if (declines) {
+            return null;
+        }
         if (iterableOnly) {
             return new IterableOnly(tuples);
         }

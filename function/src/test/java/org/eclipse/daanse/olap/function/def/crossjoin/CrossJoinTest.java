@@ -28,13 +28,19 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import java.util.Map;
+import org.assertj.core.api.Assertions;
 import org.eclipse.daanse.mdx.model.api.expression.operation.FunctionOperationAtom;
 import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
 import org.eclipse.daanse.olap.api.Context;
@@ -173,6 +179,55 @@ public class CrossJoinTest {
         getResolvedFunCall(), null, crossJoinFunDef.getCtag() );
 
     doTupleTupleListTest( calc );
+  }
+
+  /** The immutable CrossJoin list refuses changes. */
+  @Test
+  void theImmutableListRefusesChanges() {
+    TupleList list = new ImmutableListCalc( getResolvedFunCall(), null, crossJoinFunDef.getCtag() )
+      .makeList( makeListTuple( m4 ), makeListTuple( m3 ) );
+    Assertions.assertThatThrownBy( () -> list.remove( 0 ) )
+      .isInstanceOf( UnsupportedOperationException.class );
+    Assertions.assertThatThrownBy( () -> list.add( list.get( 0 ) ) )
+      .isInstanceOf( UnsupportedOperationException.class );
+    Assertions.assertThatThrownBy( () -> list.get( 0 ).set( 0, list.get( 1 ).get( 0 ) ) )
+      .isInstanceOf( UnsupportedOperationException.class );
+  }
+
+  /**
+   * Readers on several threads each get their own tuple: a tuple is assembled per call, not in an array the list
+   * shares.
+   */
+  @Test
+  void theImmutableListIsSafeForConcurrentReaders() throws Exception {
+    TupleList list = new ImmutableListCalc( getResolvedFunCall(), null, crossJoinFunDef.getCtag() )
+      .makeList( makeListTuple( m4 ), makeListTuple( m3 ) );
+    List<List<Member>> expected = new ArrayList<>();
+    for ( int i = 0; i < list.size(); i++ ) {
+      expected.add( list.get( i ) );
+    }
+    ExecutorService pool = Executors.newFixedThreadPool( 8 );
+    try {
+      AtomicInteger wrong = new AtomicInteger();
+      List<Future<?>> readers = new ArrayList<>();
+      for ( int t = 0; t < 8; t++ ) {
+        final int offset = t;
+        readers.add( pool.submit( () -> {
+          for ( int round = 0; round < 200_000; round++ ) {
+            int i = ( round + offset ) % list.size();
+            if ( !list.get( i ).equals( expected.get( i ) ) ) {
+              wrong.incrementAndGet();
+            }
+          }
+        } ) );
+      }
+      for ( Future<?> reader : readers ) {
+        reader.get();
+      }
+      assertEquals( 0, wrong.get(), "tuples mixed between readers" );
+    } finally {
+      pool.shutdownNow();
+    }
   }
 
   protected void doTupleTupleListTest(

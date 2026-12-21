@@ -28,9 +28,7 @@
 package org.eclipse.daanse.olap.result;
 
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import org.eclipse.daanse.olap.api.calc.tuple.TupleCursor;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
@@ -87,7 +85,9 @@ import org.slf4j.LoggerFactory;
 
     public final Result underlying;
     private final int axis;
-    private final Map<Integer, Integer> map;
+    /** For each position after NON EMPTY the position before it (a map of boxes it was). */
+    private int[] underlyingPositions = new int[16];
+    private int positionCount;
     /**
      * workspace. Synchronized access only.
      */
@@ -105,7 +105,6 @@ import org.slf4j.LoggerFactory;
 
       this.underlying = result;
       this.axis = axis;
-      this.map = new HashMap<>();
       int axisCount = underlying.getAxes().length;
       this.pos = new int[ axisCount ];
       this.slicerAxis = underlying.getSlicerAxis();
@@ -121,7 +120,10 @@ import org.slf4j.LoggerFactory;
 		while (tupleCursor.forward()) {
 			++i;
 			if (!isEmpty(i, axis)) {
-				map.put(filteredTupleList.size(), i);
+				if (positionCount == underlyingPositions.length) {
+					underlyingPositions = Arrays.copyOf(underlyingPositions, positionCount * 2);
+				}
+				underlyingPositions[positionCount++] = i;
 				filteredTupleList.addCurrent(tupleCursor);
 			}
 		}
@@ -178,13 +180,12 @@ import org.slf4j.LoggerFactory;
     }
 
     private int mapOffsetToUnderlying( int offset ) {
-      Integer mapped = map.get( offset );
-      if ( mapped == null ) {
+      if ( offset < 0 || offset >= positionCount ) {
         // a coordinate beyond the filtered axis is a caller's error, not the cell of the unfiltered position
         throw new IllegalArgumentException( "coordinates out of range: " + offset + " on axis " + axis
-            + " of " + map.size() + " positions after NON EMPTY" );
+            + " of " + positionCount + " positions after NON EMPTY" );
       }
-      return mapped;
+      return underlyingPositions[ offset ];
     }
 
     @Override

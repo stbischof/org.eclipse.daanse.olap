@@ -34,5 +34,20 @@ import org.eclipse.daanse.olap.api.calc.ResultStyle;
  */
 
 public interface NativeEvaluator {
+
+    /**
+     * The tuples, or {@code null} when the source declines the read after all -- a shape its query cannot express,
+     * found only when the query is built. The caller then evaluates the set itself, as if no native evaluator had
+     * been offered.
+     */
     Object execute(ResultStyle resultStyle);
+
+    /**
+     * Whether {@link #execute} gives exactly the tuples asked for. A source may answer with more -- the non-empty
+     * tuples of a crossjoin read over a hierarchy a measure navigates (Time.PrevMember) without restricting it -- and
+     * says so here; the caller then checks each tuple against the cells.
+     */
+    default boolean complete() {
+        return true;
+    }
 }

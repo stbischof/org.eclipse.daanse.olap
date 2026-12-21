@@ -41,6 +41,7 @@ public class CrossJoinAnalyzer {
     private final List<Collection<String>> nativeMembers;
     private final ReassemblyGuide reassemblyGuide;
     private final TupleList resultList;
+    private final Bounds bounds;
 
     public CrossJoinAnalyzer(
         TupleList simplifiedList, SubstitutionMap substitutionMap,
@@ -55,6 +56,7 @@ public class CrossJoinAnalyzer {
 
         resultList = TupleCollections.createList(arity);
 
+        bounds = Bounds.of(simplifiedList, substitutionMap);
         reassemblyGuide = classifyMembers(simplifiedList, substitutionMap);
         nativeMembers = findNativeMembers();
         nativeIndices = findNativeIndices();
@@ -65,20 +67,88 @@ public class CrossJoinAnalyzer {
         SubstitutionMap substitutionMap)
     {
         ReassemblyGuide guide = new ReassemblyGuide(0);
+        Bounds columns = Bounds.of(simplifiedList, substitutionMap);
 
         List<ReassemblyCommand> cmdTuple =
             new ArrayList<>(arity);
+        List<Member> previous = null;
         for (List<Member> srcTuple : simplifiedList) {
             cmdTuple.clear();
-            for (Member mbr : srcTuple) {
-                cmdTuple.add(zz(substitutionMap, mbr));
+            for (int col = 0; col < srcTuple.size(); col++) {
+                ReassemblyCommand command = zz(substitutionMap, srcTuple.get(col));
+                NativeElementType type = command.getMemberType();
+                if (columns.leftOut(col) && (type == NativeElementType.ENUMERATED_VALUE
+                        || type == NativeElementType.OTHER_NATIVE)) {
+                    command = new ReassemblyCommand(srcTuple.get(col), NativeElementType.NON_NATIVE);
+                }
+                cmdTuple.add(command);
             }
-            guide.addCommandTuple(cmdTuple);
+            if (srcTuple.equals(previous)) {
+                guide.addRepeatedCommandTuple(cmdTuple);
+            } else {
+                guide.addCommandTuple(cmdTuple);
+            }
+            previous = new ArrayList<>(srcTuple);
         }
         return guide;
     }
 
-    private ReassemblyCommand zz(
+    /**
+     * The columns whose rows the native list does not bound by itself: they mix members the source reads one
+     * by one (enumerated or other native) with calculated members or the All member, and name no whole level.
+     * Read alone, the native rows of those members leave out the rows where only a calculated member has a
+     * value (City.Members x {Jazz, Loud}: Loud of the cities without Jazz). Where the read members share one
+     * level, the native CrossJoin reads that whole level instead ({F, M, All} of a hierarchy's members stays
+     * native); otherwise the column is left out of it and its members come in as given, as in a column of
+     * calculated members alone. NON EMPTY drops the empty rows afterwards. A whole level bounds the rows of
+     * its calculated aggregates and of All.
+     *
+     * @param wholeLevel per column the level read whole in its place, {@code null} where none is
+     * @param leftOut    per column whether it is left out of the native CrossJoin
+     */
+    private record Bounds(Level[] wholeLevel, boolean[] leftOut) {
+
+        static Bounds of(TupleList simplifiedList, SubstitutionMap substitutionMap) {
+            int width = simplifiedList.getArity();
+            boolean[] calculated = new boolean[width];
+            boolean[] level = new boolean[width];
+            List<Set<Level>> readLevels = new ArrayList<>(width);
+            for (int col = 0; col < width; col++) {
+                readLevels.add(new LinkedHashSet<>());
+            }
+            for (List<Member> tuple : simplifiedList) {
+                for (int col = 0; col < width; col++) {
+                    Member member = tuple.get(col);
+                    switch (zz(substitutionMap, member).getMemberType()) {
+                    case NON_NATIVE -> calculated[col] = true;
+                    case LEVEL_MEMBERS -> level[col] = true;
+                    case ENUMERATED_VALUE, OTHER_NATIVE -> readLevels.get(col).add(member.getLevel());
+                    default -> {
+                    }
+                    }
+                }
+            }
+            Level[] wholeLevel = new Level[width];
+            boolean[] leftOut = new boolean[width];
+            for (int col = 0; col < width; col++) {
+                if (calculated[col] && !level[col] && !readLevels.get(col).isEmpty()) {
+                    Set<Level> levels = readLevels.get(col);
+                    if (levels.size() == 1 && levels.iterator().next() != null) {
+                        wholeLevel[col] = levels.iterator().next();
+                    } else {
+                        leftOut[col] = true;
+                    }
+                }
+            }
+            return new Bounds(wholeLevel, leftOut);
+        }
+
+        boolean leftOut(int col) {
+            return leftOut[col];
+        }
+    }
+
+    private static ReassemblyCommand zz(
         SubstitutionMap substitutionMap, Member mbr)
     {
         ReassemblyCommand c;
@@ -109,6 +179,13 @@ public class CrossJoinAnalyzer {
         }
 
         findNativeMembers(reassemblyGuide, nativeMembers);
+        for (int col = 0; col < arity; col++) {
+            if (bounds.wholeLevel()[col] != null) {
+                nativeMembers.set(col, new LinkedHashSet<>(List.of(
+                        new ReassemblyCommand(bounds.wholeLevel()[col], NativeElementType.LEVEL_MEMBERS)
+                                .getElementName())));
+            }
+        }
         return nativeMembers;
     }
 
@@ -157,7 +234,7 @@ public class CrossJoinAnalyzer {
         return result;
     }
 
-    private boolean isNativeCompatible(Member member) {
+    private static boolean isNativeCompatible(Member member) {
         return member.isParentChildLeaf()
             || (!member.isMeasure()
             && !member.isCalculated() && !member.isAll());

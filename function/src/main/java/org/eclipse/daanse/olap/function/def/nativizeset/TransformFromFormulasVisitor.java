@@ -13,7 +13,10 @@
  */
 package org.eclipse.daanse.olap.function.def.nativizeset;
 
+import java.util.Collection;
+import java.util.List;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
+import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.NamedSetExpression;
 import org.eclipse.daanse.olap.api.query.component.Query;
@@ -23,8 +26,16 @@ import org.eclipse.daanse.olap.query.component.MdxVisitorImpl;
 public class TransformFromFormulasVisitor  extends MdxVisitorImpl {
     private final Query query;
     private final ExpressionCompiler compiler;
+    private final Collection<Level> levels;
 
     public TransformFromFormulasVisitor(Query query, ExpressionCompiler compiler) {
+        this(query, compiler, List.of());
+    }
+
+    /** With the levels the placeholders were made for, so a set name is looked up rather than unmangled. */
+    public TransformFromFormulasVisitor(Query query, ExpressionCompiler compiler,
+            Collection<Level> levels) {
+        this.levels = levels;
         NativizeSetFunDef.LOGGER.debug("---- TransformFromFormulasVisitor constructor");
         this.query = query;
         this.compiler = compiler;
@@ -45,11 +56,19 @@ public class TransformFromFormulasVisitor  extends MdxVisitorImpl {
         Expression membersExpr;
 
         if (exprName.contains(NativizeSetFunDef.SET_NAME_PREFIX)) {
-            String levelMembers = new StringBuilder(exprName.replaceAll(
-                NativizeSetFunDef.SET_NAME_PREFIX, "\\[")
-                .replaceAll("_$", "\\]")
-                .replaceAll("_", "\\]\\.\\["))
-                .append(".members").toString();
+            // The level the placeholder set was made for, found by the name made for it: the name itself
+            // cannot be read back, since it turns every "." into "_" and keeps a "_" a name already had, so
+            // [Dim].[Hier].[Order_Line] came back as [Dim].[Hier].[Order].[Line] (the
+            // original unmangles the same way). Without the levels the old reading stays.
+            String levelMembers = levels.stream()
+                .filter(level -> exprName.equals(NativizeSetFunDef.setName(level)))
+                .findFirst()
+                .map(level -> level.getUniqueName() + ".members")
+                .orElseGet(() -> new StringBuilder(exprName.replaceAll(
+                    NativizeSetFunDef.SET_NAME_PREFIX, "\\[")
+                    .replaceAll("_$", "\\]")
+                    .replaceAll("_", "\\]\\.\\["))
+                    .append(".members").toString());
             membersExpr =
                 query.getConnection().parseExpression(levelMembers);
             membersExpr =
