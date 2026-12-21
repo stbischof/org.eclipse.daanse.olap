@@ -21,7 +21,6 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Consumer;
-import java.util.regex.Pattern;
 
 import javax.xml.datatype.DatatypeConfigurationException;
 import javax.xml.datatype.DatatypeFactory;
@@ -61,6 +60,7 @@ import org.eclipse.daanse.xmla.model.engine.MeasureDataTypeEnum;
 import org.eclipse.daanse.xmla.model.engine.MeasureGroup;
 import org.eclipse.daanse.xmla.model.engine.RegularMeasureGroupDimension;
 import org.eclipse.daanse.xmla.model.engine.Server;
+import org.eclipse.daanse.xmla.model.engine.StateEnum;
 import org.eclipse.daanse.xmla.model.engine.StorageModeEnum;
 import org.eclipse.daanse.xmla.model.io.EcoreXmlWriter;
 import org.eclipse.daanse.xmla.model.io.HardenedXml;
@@ -271,7 +271,8 @@ public class OtherDiscover {
      * engine model and serialized into its own namespace - the shape every live
      * server answers with. No restriction means the Server; {@code DatabaseID}
      * selects that Database as the root instead; every {@code ObjectExpansion}
-     * except ObjectProperties attaches the Databases children.
+     * except ObjectProperties attaches the Databases children, ExpandObject as
+     * references only.
      */
     public List<EObject> xmlMetaData(RestrictionValues restrictions, XmlaRequest caller) {
         // Only a restriction picks the object. [MS-SSAS] lists this rowset's additional
@@ -281,7 +282,9 @@ public class OtherDiscover {
         // a connected client sends with a Database as the root, and never the Server
         // element AMO reads the version and compatibility level from.
         Optional<String> databaseId = restrictions.value("DatabaseID");
-        String expansion = restrictions.value("ObjectExpansion").orElse("ExpandObject");
+        // Without an ObjectExpansion a recorded Analysis Services 17 answers the Server
+        // expanded to the bottom, so the absent value is ExpandFull.
+        String expansion = restrictions.value("ObjectExpansion").orElse("ExpandFull");
         // Only ObjectProperties keeps the contained objects out. [MS-SSAS] on the four
         // values: ReferenceOnly "returns only the name/ID/timestamp/state ... for the
         // requested objects and all descendant major objects recursively";
@@ -289,13 +292,14 @@ public class OtherDiscover {
         // contained objects"; ExpandObject is ObjectProperties plus the name, ID and
         // timestamp of contained major objects; ExpandFull expands everything.
         boolean withDatabases = !"ObjectProperties".equalsIgnoreCase(expansion);
+        boolean asReferences = "ExpandObject".equalsIgnoreCase(expansion);
         XMLGregorianCalendar date = timestampNow();
 
         List<EObject> result = new ArrayList<>();
         if (databaseId.isPresent()) {
             Optional<Catalog> catalog = contexts.tryGetFirstByName(databaseId.get(), caller);
             if (catalog.isPresent()) {
-                result.add(metadataRow(engineDocument(databaseOf(catalog.get(), date), "Database")));
+                result.add(metadataRow(engineDocument(databaseOf(catalog.get(), date, asReferences), "Database")));
             }
             return result;
         }
@@ -321,7 +325,8 @@ public class OtherDiscover {
         server.setEditionID(1804890536L);
         if (withDatabases) {
             for (Catalog catalog : catalogs) {
-                server.getDatabases().add(databaseOf(catalog, date));
+                server.getDatabases()
+                        .add(asReferences ? databaseReference(catalog, date) : databaseOf(catalog, date, false));
             }
         }
         result.add(metadataRow(engineDocument(server, "Server")));
@@ -340,12 +345,30 @@ public class OtherDiscover {
     private static final BigInteger MULTIDIMENSIONAL_COMPATIBILITY_LEVEL = BigInteger
             .valueOf(1100);
 
-    private static Database databaseOf(Catalog catalog, XMLGregorianCalendar date) {
-        Database database = EngineFactory.eINSTANCE.createDatabase();
+    /**
+     * A database as a reference: name, ID, timestamps and state. A ROLAP catalog
+     * answers queries as it stands, which is what Processed says.
+     */
+    private static Database databaseReference(Catalog catalog, XMLGregorianCalendar date) {
+        Database database = ENGINE.createDatabase();
         database.setName(catalog.getName());
         database.setId(idOf(catalog.getName()));
         database.setCreatedTimestamp(date);
         database.setLastSchemaUpdate(date);
+        database.setState(StateEnum.PROCESSED);
+        return database;
+    }
+
+    /**
+     * The database with its dimensions and cubes, or with only their name, ID and
+     * timestamps when {@code asReferences}. Every name below the database is one AMO
+     * accepts.
+     */
+    private static Database databaseOf(Catalog catalog, XMLGregorianCalendar date, boolean asReferences) {
+        Database database = databaseReference(catalog, date);
+        AmoNames dimensionNames = new AmoNames();
+        AmoNames cubeNames = new AmoNames();
+        AmoNames cubeIds = new AmoNames();
         Map<String, String> idsByName = new HashMap<>();
         for (org.eclipse.daanse.olap.api.element.Cube olapCube : catalog.getCubes()) {
             Map<String, String> dimensionIds = new HashMap<>();
@@ -357,14 +380,37 @@ public class OtherDiscover {
                     if (id == null) {
                         id = UUID.randomUUID().toString();
                         idsByName.put(key, id);
-                        database.getDimensions().add(dimensionOf(olapDimension, id, name, date));
+                        Dimension dimension = dimensionOf(olapDimension, id, dimensionNames.name(name), date);
+                        database.getDimensions().add(asReferences ? reference(dimension) : dimension);
                     }
                     dimensionIds.put(olapDimension.getUniqueName(), id);
                 }
             }
-            database.getCubes().add(cubeOf(olapCube, dimensionIds, date));
+            Cube cube = cubeOf(olapCube, dimensionIds, cubeNames.name(olapCube.getName()),
+                    cubeIds.id(olapCube.getUniqueName()), date);
+            database.getCubes().add(asReferences ? reference(cube) : cube);
         }
         return database;
+    }
+
+    /** What ExpandObject shows of a contained dimension. */
+    private static Dimension reference(Dimension full) {
+        Dimension dimension = ENGINE.createDimension();
+        dimension.setName(full.getName());
+        dimension.setId(full.getId());
+        dimension.setCreatedTimestamp(full.getCreatedTimestamp());
+        dimension.setLastSchemaUpdate(full.getLastSchemaUpdate());
+        return dimension;
+    }
+
+    /** What ExpandObject shows of a contained cube. */
+    private static Cube reference(Cube full) {
+        Cube cube = ENGINE.createCube();
+        cube.setName(full.getName());
+        cube.setId(full.getId());
+        cube.setCreatedTimestamp(full.getCreatedTimestamp());
+        cube.setLastSchemaUpdate(full.getLastSchemaUpdate());
+        return cube;
     }
 
     /**
@@ -388,40 +434,42 @@ public class OtherDiscover {
         // Attributes and hierarchies share one namespace in a dimension - AMO refuses
         // a hierarchy whose ID or name an attribute already holds. A single-level
         // hierarchy is usually named like its level, so the attribute steps aside.
-        Set<String> hierarchyNames = new HashSet<>();
+        AmoNames names = new AmoNames();
+        AmoNames ids = new AmoNames();
+        Map<org.eclipse.daanse.olap.api.element.Hierarchy, String> hierarchyNames = new HashMap<>();
         for (var olapHierarchy : olapDimension.getHierarchies()) {
-            hierarchyNames.add(olapHierarchy.getName());
+            hierarchyNames.put(olapHierarchy, names.name(olapHierarchy.getName()));
+            // kept as it is: a cube hierarchy names it by this ID
+            ids.unique(idOf(olapHierarchy.getUniqueName()));
         }
-        Set<String> attributeNames = new HashSet<>();
         Map<String, DimensionAttribute> attributes = new LinkedHashMap<>();
         for (var olapHierarchy : olapDimension.getHierarchies()) {
             Hierarchy hierarchy = ENGINE.createHierarchy();
-            hierarchy.setName(olapHierarchy.getName());
+            hierarchy.setName(hierarchyNames.get(olapHierarchy));
             hierarchy.setId(idOf(olapHierarchy.getUniqueName()));
             setIfPresent(olapHierarchy.getDescription(), hierarchy::setDescription);
             setIfPresent(olapHierarchy.getDisplayFolder(), hierarchy::setDisplayFolder);
             if (olapHierarchy.hasAll() && olapHierarchy.getAllMember() != null) {
                 hierarchy.setAllMemberName(olapHierarchy.getAllMember().getName());
             }
+            AmoNames levelNames = new AmoNames();
+            AmoNames levelIds = new AmoNames();
             for (var olapLevel : olapHierarchy.getLevels()) {
                 if (olapLevel.isAll()) {
                     continue;
                 }
                 DimensionAttribute attribute = attributes.computeIfAbsent(olapLevel.getName(), levelName -> {
-                    String name = levelName;
-                    for (int i = 1; hierarchyNames.contains(name) || attributeNames.contains(name); i++) {
-                        name = levelName + " Attribute" + (i == 1 ? "" : " " + i);
-                    }
-                    attributeNames.add(name);
+                    String name = names.holdsName(levelName) ? names.name(levelName + " Attribute")
+                            : names.name(levelName);
                     DimensionAttribute a = ENGINE.createDimensionAttribute();
                     a.setName(name);
-                    a.setId(idOf(name));
+                    a.setId(ids.id(name));
                     a.setAttributeHierarchyVisible(Boolean.FALSE);
                     return a;
                 });
                 Level level = ENGINE.createLevel();
-                level.setName(olapLevel.getName());
-                level.setId(idOf(olapLevel.getUniqueName()));
+                level.setName(levelNames.name(olapLevel.getName()));
+                level.setId(levelIds.id(olapLevel.getUniqueName()));
                 setIfPresent(olapLevel.getDescription(), level::setDescription);
                 level.setSourceAttributeID(attribute.getId());
                 hierarchy.getLevels().add(level);
@@ -434,10 +482,10 @@ public class OtherDiscover {
 
     /** {@code dimensionIds} maps a dimension unique name to the ID of its database dimension. */
     private static Cube cubeOf(org.eclipse.daanse.olap.api.element.Cube olapCube, Map<String, String> dimensionIds,
-            XMLGregorianCalendar date) {
+            String name, String id, XMLGregorianCalendar date) {
         Cube cube = ENGINE.createCube();
-        cube.setName(olapCube.getName());
-        cube.setId(idOf(olapCube.getUniqueName()));
+        cube.setName(name);
+        cube.setId(id);
         cube.setCreatedTimestamp(date);
         cube.setLastSchemaUpdate(date);
         setIfPresent(olapCube.getDescription(), cube::setDescription);
@@ -445,13 +493,14 @@ public class OtherDiscover {
             cube.setVisible(Boolean.FALSE);
         }
 
+        AmoNames cubeDimensionNames = new AmoNames();
         for (var olapDimension : olapCube.getDimensions()) {
             if (olapDimension.isMeasures()) {
                 continue;
             }
             CubeDimension cubeDimension = ENGINE.createCubeDimension();
             cubeDimension.setId(idOf(olapDimension.getUniqueName()));
-            cubeDimension.setName(olapDimension.getName());
+            cubeDimension.setName(cubeDimensionNames.name(olapDimension.getName()));
             cubeDimension.setDimensionID(dimensionIds.get(olapDimension.getUniqueName()));
             if (!olapDimension.isVisible()) {
                 cubeDimension.setVisible(Boolean.FALSE);
@@ -472,24 +521,31 @@ public class OtherDiscover {
         // Calculated measures are no part of a measure group - they live in the
         // MDX script.
         Map<String, MeasureGroup> measureGroups = new LinkedHashMap<>();
+        Map<MeasureGroup, AmoNames> measureNames = new HashMap<>();
+        Map<MeasureGroup, AmoNames> measureIds = new HashMap<>();
+        AmoNames groupNames = new AmoNames();
+        AmoNames groupIds = new AmoNames();
         for (Member olapMeasure : olapCube.getMeasures()) {
             if (!(olapMeasure instanceof StoredMeasure stored)) {
                 continue;
             }
             org.eclipse.daanse.olap.api.element.Cube factCube = stored.getCube() != null ? stored.getCube() : olapCube;
             MeasureGroup measureGroup = measureGroups.computeIfAbsent(factCube.getUniqueName(),
-                    id -> measureGroupOf(factCube, cube, date));
-            measureGroup.getMeasures().add(measureOf(stored));
+                    key -> measureGroupOf(factCube, cube, groupNames.name(factCube.getName()),
+                            groupIds.id(factCube.getUniqueName()), date));
+            measureGroup.getMeasures().add(measureOf(stored,
+                    measureNames.computeIfAbsent(measureGroup, group -> new AmoNames()),
+                    measureIds.computeIfAbsent(measureGroup, group -> new AmoNames())));
         }
         cube.getMeasureGroups().addAll(measureGroups.values());
         return cube;
     }
 
     private static MeasureGroup measureGroupOf(org.eclipse.daanse.olap.api.element.Cube factCube,
-            Cube cube, XMLGregorianCalendar date) {
+            Cube cube, String name, String id, XMLGregorianCalendar date) {
         MeasureGroup measureGroup = ENGINE.createMeasureGroup();
-        measureGroup.setName(factCube.getName());
-        measureGroup.setId(idOf(factCube.getUniqueName()));
+        measureGroup.setName(name);
+        measureGroup.setId(id);
         measureGroup.setCreatedTimestamp(date);
         measureGroup.setLastSchemaUpdate(date);
         // Only the cube dimensions the fact cube itself joins - for a virtual cube
@@ -508,10 +564,10 @@ public class OtherDiscover {
         return measureGroup;
     }
 
-    private static Measure measureOf(StoredMeasure olapMeasure) {
+    private static Measure measureOf(StoredMeasure olapMeasure, AmoNames names, AmoNames ids) {
         Measure measure = ENGINE.createMeasure();
-        measure.setName(olapMeasure.getName());
-        measure.setId(idOf(olapMeasure.getUniqueName()));
+        measure.setName(names.name(olapMeasure.getName()));
+        measure.setId(ids.id(olapMeasure.getUniqueName()));
         setIfPresent(olapMeasure.getDescription(), measure::setDescription);
         aggregateFunctionOf(olapMeasure.getAggregateFunction()).ifPresent(measure::setAggregateFunction);
         olapMeasure.getDataType().flatMap(OtherDiscover::measureDataTypeOf).ifPresent(measure::setDataType);
@@ -560,12 +616,9 @@ public class OtherDiscover {
     }
 
 
-    /** Characters left out of every ID. */
-    private static final Pattern ID_RESERVED = Pattern
-            .compile("[.,;'`:/\\\\*|?\"&%$!+=()\\[\\]{}<>]");
-
+    /** The characters AMO refuses, left out of every ID. */
     private static String idOf(String value) {
-        return ID_RESERVED.matcher(value).replaceAll("");
+        return AmoNames.REFUSED.matcher(value).replaceAll("");
     }
 
     private static void setIfPresent(String value, Consumer<String> setter) {

@@ -21,17 +21,28 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.StringReader;
 import java.security.Principal;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
+
+import javax.xml.parsers.DocumentBuilderFactory;
 
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Catalog;
 import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Dimension;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Level;
+import org.eclipse.daanse.olap.api.element.StoredMeasure;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
 import org.eclipse.daanse.xmla.api.RowsetProvider;
 import org.eclipse.daanse.xmla.api.RowsetScope;
@@ -51,6 +62,9 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
 
 /**
  * The bridge's {@code OtherDiscoverServiceTest}, ported onto the connector's
@@ -289,6 +303,188 @@ class OtherDiscoverTest {
     private static String documentOf(List<EObject> rows) {
         assertThat(rows).hasSize(1);
         return (String) rows.get(0).eGet(rows.get(0).eClass().getEStructuralFeature("metaData"));
+    }
+
+    /** ExpandObject on the Server: each database by name, ID, timestamps and state, nothing inside it. */
+    @Test
+    void expandObjectListsEachDatabaseAsAReference() {
+        Catalog pegel = pegelCatalog();
+        when(contexts.get(any(XmlaRequest.class))).thenReturn(List.of(pegel));
+
+        String document = documentOf(discover("DISCOVER_XML_METADATA", Map.of("ObjectExpansion", "ExpandObject")));
+
+        assertThat(document).contains("<Server").contains("<Name>Pegel Saale + Unstrut</Name>")
+                .contains("<State>Processed</State>").doesNotContain("<Cubes>").doesNotContain("<Dimensions>");
+    }
+
+    /** ExpandObject on a Database: its cubes and dimensions by name, ID and timestamps only. */
+    @Test
+    void expandObjectOnADatabaseNamesWhatItContains() {
+        Catalog pegel = pegelCatalog();
+        when(contexts.tryGetFirstByName(eq("Pegel Saale + Unstrut"), any(XmlaRequest.class)))
+                .thenReturn(Optional.of(pegel));
+
+        String document = documentOf(discover("DISCOVER_XML_METADATA",
+                Map.of("DatabaseID", "Pegel Saale + Unstrut", "ObjectExpansion", "ExpandObject")));
+
+        assertThat(document).startsWith("<Database").contains("<Name>Pegel _Saale_</Name>")
+                .contains("<Name>Messstelle</Name>").doesNotContain("<MeasureGroups>")
+                .doesNotContain("<Hierarchies>");
+    }
+
+    /**
+     * Without an ObjectExpansion the Server comes expanded to the bottom, as a
+     * recorded Analysis Services 17 answers it.
+     */
+    @Test
+    void withoutAnExpansionTheServerIsExpandedToTheBottom() {
+        Catalog pegel = pegelCatalog();
+        when(contexts.get(any(XmlaRequest.class))).thenReturn(List.of(pegel));
+
+        String document = documentOf(discover("DISCOVER_XML_METADATA", Map.of()));
+
+        assertThat(document).contains("<Databases>").contains("<MeasureGroups>").contains("<Hierarchies>");
+    }
+
+    /**
+     * Every Name and ID below the database passes the checks AMO runs while it
+     * reads them; the database keeps its own name, which a client connects with.
+     */
+    @Test
+    void everyNameBelowTheDatabaseIsOneAmoAccepts() throws Exception {
+        Catalog pegel = pegelCatalog();
+        when(contexts.tryGetFirstByName(eq("Pegel Saale + Unstrut"), any(XmlaRequest.class)))
+                .thenReturn(Optional.of(pegel));
+
+        String document = documentOf(discover("DISCOVER_XML_METADATA",
+                Map.of("DatabaseID", "Pegel Saale + Unstrut", "ObjectExpansion", "ExpandFull")));
+
+        assertThat(amoRefusals(document)).as("what AMO would refuse").isEmpty();
+        assertThat(document).contains("<Name>Pegel Saale + Unstrut</Name>").contains("<Name>Anteil 0_25</Name>")
+                .contains("<Name>Anteil 0_25 2</Name>").contains("<Name>Messstelle _Fluss_</Name>")
+                .contains("<Name>Ort_Station</Name>");
+    }
+
+    /**
+     * A catalog of river gauges on the Saale and the Unstrut, its names full of
+     * the characters AMO refuses: one cube, one dimension with one hierarchy of
+     * two levels, and two measures whose names differ only in those characters.
+     */
+    private static Catalog pegelCatalog() {
+        Level fluss = Mockito.mock(Level.class);
+        when(fluss.getName()).thenReturn("Fluss");
+        when(fluss.getUniqueName()).thenReturn("[Messstelle].[Messstelle (Fluss)].[Fluss]");
+        Level station = Mockito.mock(Level.class);
+        when(station.getName()).thenReturn("Ort/Station");
+        when(station.getUniqueName()).thenReturn("[Messstelle].[Messstelle (Fluss)].[Ort/Station]");
+        Hierarchy hierarchy = Mockito.mock(Hierarchy.class);
+        when(hierarchy.getName()).thenReturn("Messstelle (Fluss)");
+        when(hierarchy.getUniqueName()).thenReturn("[Messstelle].[Messstelle (Fluss)]");
+        Mockito.doReturn(List.of(fluss, station)).when(hierarchy).getLevels();
+        when(hierarchy.isVisible()).thenReturn(true);
+        Dimension dimension = Mockito.mock(Dimension.class);
+        when(dimension.getName()).thenReturn("Messstelle");
+        when(dimension.getUniqueName()).thenReturn("[Messstelle]");
+        Mockito.doReturn(List.of(hierarchy)).when(dimension).getHierarchies();
+        when(dimension.isVisible()).thenReturn(true);
+
+        Cube pegelCube = Mockito.mock(Cube.class);
+        when(pegelCube.getName()).thenReturn("Pegel (Saale)");
+        when(pegelCube.getUniqueName()).thenReturn("[Pegel (Saale)]");
+        when(pegelCube.isVisible()).thenReturn(true);
+        Mockito.doReturn(List.of(dimension)).when(pegelCube).getDimensions();
+        StoredMeasure point = measure("Anteil 0.25", pegelCube);
+        StoredMeasure comma = measure("Anteil 0,25", pegelCube);
+        when(pegelCube.getMeasures()).thenReturn(List.of(point, comma));
+
+        Catalog pegel = Mockito.mock(Catalog.class);
+        when(pegel.getName()).thenReturn("Pegel Saale + Unstrut");
+        when(pegel.getCubes()).thenReturn(List.of(pegelCube));
+        return pegel;
+    }
+
+    private static StoredMeasure measure(String name, Cube cube) {
+        StoredMeasure measure = Mockito.mock(StoredMeasure.class);
+        when(measure.getName()).thenReturn(name);
+        when(measure.getUniqueName()).thenReturn("[Measures].[" + name + "]");
+        when(measure.getCube()).thenReturn(cube);
+        when(measure.getAggregateFunction()).thenReturn("sum");
+        return measure;
+    }
+
+    /** The characters AMO refuses in a Name or ID below a database. */
+    private static final Pattern AMO_REFUSED = Pattern.compile("[.,;'`:/\\\\*|?\"&%$!+=()\\[\\]{}<>]");
+
+    /**
+     * What AMO would refuse while reading the document: a Name or ID below the
+     * root with a refused character or over 100 characters, and a Name or ID
+     * twice in one collection. Attributes and hierarchies of a dimension count as
+     * one collection.
+     */
+    private static List<String> amoRefusals(String document) throws Exception {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        Element root = factory.newDocumentBuilder().parse(new InputSource(new StringReader(document)))
+                .getDocumentElement();
+        List<String> refusals = new ArrayList<>();
+        check(root, true, refusals);
+        return refusals;
+    }
+
+    private static void check(Element element, boolean root, List<String> refusals) {
+        if (!root) {
+            for (String field : List.of("Name", "ID")) {
+                String value = childText(element, field);
+                if (value != null && (AMO_REFUSED.matcher(value).find() || value.length() > 100)) {
+                    refusals.add(element.getLocalName() + " " + field + " '" + value + "'");
+                }
+            }
+        }
+        Set<String> names = new HashSet<>();
+        Set<String> ids = new HashSet<>();
+        for (Element child : children(element)) {
+            unique(child, "Name", names, element, refusals);
+            unique(child, "ID", ids, element, refusals);
+            check(child, false, refusals);
+        }
+        if ("Dimension".equals(element.getLocalName())) {
+            Set<String> shared = new HashSet<>();
+            for (Element collection : children(element)) {
+                if ("Attributes".equals(collection.getLocalName()) || "Hierarchies".equals(collection.getLocalName())) {
+                    for (Element member : children(collection)) {
+                        unique(member, "Name", shared, element, refusals);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void unique(Element object, String field, Set<String> seen, Element collection,
+            List<String> refusals) {
+        String value = childText(object, field);
+        if (value != null && !seen.add(value.toLowerCase(Locale.ROOT))) {
+            refusals.add(field + " twice in " + collection.getLocalName() + ": '" + value + "'");
+        }
+    }
+
+    private static String childText(Element element, String localName) {
+        for (Element child : children(element)) {
+            if (localName.equals(child.getLocalName())) {
+                return child.getTextContent();
+            }
+        }
+        return null;
+    }
+
+    private static List<Element> children(Element element) {
+        List<Element> children = new ArrayList<>();
+        NodeList nodes = element.getChildNodes();
+        for (int i = 0; i < nodes.getLength(); i++) {
+            if (nodes.item(i) instanceof Element child) {
+                children.add(child);
+            }
+        }
+        return children;
     }
 
     @Test
