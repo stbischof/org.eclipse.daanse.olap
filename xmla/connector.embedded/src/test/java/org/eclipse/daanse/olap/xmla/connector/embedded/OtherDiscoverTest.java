@@ -171,6 +171,21 @@ class OtherDiscoverTest {
         assertThat(row.getValue()).isEqualTo("foo");
     }
 
+    @Test
+    void theCurrentCatalogIsTheFirstTheCallerMayOpen() {
+        when(contexts.getContexts()).thenReturn(List.of(context1, context2));
+        when(context1.getName()).thenReturn("Wardens");
+        when(context1.getAccessRoles()).thenReturn(List.of("Warden"));
+        when(context2.getName()).thenReturn("Visitors");
+        when(context2.getAccessRoles()).thenReturn(List.of());
+
+        List<EObject> rows = discover("DISCOVER_PROPERTIES", Map.of("PropertyName", "Catalog"),
+                named("ranger", Set.of("Visitor")));
+
+        assertThat(((DiscoverPropertiesRow) rows.get(0)).getValue())
+                .as("the catalog the schema rowsets answer for when a request names none").isEqualTo("Visitors");
+    }
+
     /**
      * DISCOVER_XML_METADATA answers the engine model's DDL, serialized into the
      * engine namespace rather than the rowset one.

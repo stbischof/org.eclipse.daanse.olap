@@ -232,11 +232,11 @@ public class OlapExecute {
 
         // Parsing needs a connection, but a DMV does not need *this* one: it asks about
         // metadata rather than about a cube, and its rows come from the discover
-        // implementations, which already span every catalog the caller may see when no
-        // Catalog property names one. So where none is named, borrow the first
-        // reachable catalog to parse with, and insist on a real one only for the
-        // statement kinds that genuinely need it - refusing here would answer a client
-        // that names no catalog with the empty root, which it reads as "not a rowset".
+        // implementations, which answer for the current catalog when no Catalog
+        // property names one. So where none is named, borrow the first reachable
+        // catalog to parse with, and insist on a real one only for the statement kinds
+        // that genuinely need it - refusing here would answer a client that names no
+        // catalog with the empty root, which it reads as "not a rowset".
         Optional<Context<?>> olapContext = named.isPresent() ? named : available.stream().findFirst();
         if (olapContext.isEmpty()) {
             LOGGER.warn("this server has no catalog to run a statement against; nothing is run");

@@ -44,11 +44,19 @@ class DiscoverScopeTest {
 
     private final XmlaRequest anonymous = XmlaRequest.anonymous();
 
+    /** Analysis Services answers a schema rowset for the current database, the first the caller may see. */
     @Test
-    void withoutARestrictionEveryCatalogTheCallerMaySeeIsInScope() {
+    void withoutARestrictionTheCurrentCatalogIsInScope() {
         when(contexts.get(any())).thenReturn(List.of(named, other));
 
-        assertThat(DiscoverScope.catalogs(contexts, Optional.empty(), anonymous)).containsExactly(named, other);
+        assertThat(DiscoverScope.catalogs(contexts, Optional.empty(), anonymous)).containsExactly(named);
+    }
+
+    @Test
+    void withoutACatalogTheCallerMaySeeNothingIsInScope() {
+        when(contexts.get(any())).thenReturn(List.of());
+
+        assertThat(DiscoverScope.catalogs(contexts, Optional.empty(), anonymous)).isEmpty();
     }
 
     @Test

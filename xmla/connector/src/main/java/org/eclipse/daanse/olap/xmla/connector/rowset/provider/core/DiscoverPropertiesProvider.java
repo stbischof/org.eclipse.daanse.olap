@@ -34,6 +34,6 @@ public class DiscoverPropertiesProvider implements RowsetProvider<ContextListSup
 
     @Override
     public List<EObject> rows(RowsetScope<ContextListSupplyer> scope) {
-        return new OtherDiscover(scope.backend()).properties(scope.restrictions());
+        return new OtherDiscover(scope.backend()).properties(scope.restrictions(), scope.caller());
     }
 }

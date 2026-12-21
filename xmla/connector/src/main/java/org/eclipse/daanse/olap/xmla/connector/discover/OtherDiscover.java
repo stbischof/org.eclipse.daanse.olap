@@ -43,6 +43,7 @@ import org.eclipse.daanse.olap.xmla.connector.discover.csdl.CsdlRequest;
 import org.eclipse.daanse.olap.xmla.connector.discover.csdl.CsdlVersion;
 import org.eclipse.daanse.olap.xmla.connector.discover.csdl.LocalePolicy;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
+import org.eclipse.daanse.olap.xmla.connector.common.DiscoverScope;
 import org.eclipse.daanse.xmla.model.engine.AggregateFunctionEnum;
 import org.eclipse.daanse.xmla.model.engine.Cube;
 import org.eclipse.daanse.xmla.model.engine.CubeDimension;
@@ -214,7 +215,7 @@ public class OtherDiscover {
         return result;
     }
 
-    public List<EObject> properties(RestrictionValues restrictions) {
+    public List<EObject> properties(RestrictionValues restrictions, XmlaRequest caller) {
         List<String> wanted = restrictions.values("PropertyName");
         Optional<String> catalogProperty = restrictions.catalogProperty();
 
@@ -234,17 +235,19 @@ public class OtherDiscover {
             row.setPropertyType(property.type());
             row.setPropertyAccessType(property.access());
             row.setIsRequired(Boolean.FALSE);
-            row.setValue(propertyValue(property, catalogProperty));
+            row.setValue(propertyValue(property, catalogProperty, caller));
             result.add(row);
         }
         return result;
     }
 
-    private String propertyValue(PropertyCatalog.Property property, Optional<String> catalogProperty) {
+    private String propertyValue(PropertyCatalog.Property property, Optional<String> catalogProperty,
+            XmlaRequest caller) {
         if ("Catalog".equals(property.name())) {
             // The current catalog: the one the client named where this server has it,
-            // the first one otherwise. A server with no catalog at all answers with no
-            // value rather than throwing - the property exists, it is just unset.
+            // else the first the caller may open, the one the schema rowsets answer for.
+            // A caller with no catalog at all gets no value rather than a fault - the
+            // property exists, it is just unset.
             if (catalogProperty.isPresent()) {
                 Optional<Context<?>> context = contexts.getContext(catalogProperty.get());
                 if (context.isPresent()) {
@@ -252,7 +255,9 @@ public class OtherDiscover {
                 }
             }
             List<Context<?>> all = contexts.getContexts();
-            return all == null || all.isEmpty() ? null : all.get(0).getName();
+            return all == null ? null
+                    : all.stream().filter(context -> DiscoverScope.mayOpen(context, caller)).findFirst()
+                            .map(Context::getName).orElse(null);
         }
         String serverTruth = SupportedProperties.VALUES.get(property.name());
         if (serverTruth != null) {

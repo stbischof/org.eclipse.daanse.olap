@@ -37,7 +37,14 @@ public final class DiscoverScope {
 
     /**
      * The catalogs a request reaches: the named one when the server has it and the
-     * caller may see it, all of the caller's otherwise.
+     * caller may see it, the current one otherwise - the first of the caller's, which
+     * DISCOVER_PROPERTIES reports as {@code Catalog}.
+     * <p>
+     * Analysis Services answers the schema rowsets for the current database alone.
+     * DAX Studio asks MDSCHEMA_CUBES with neither a restriction nor the property and
+     * keys the cubes by their names, so cubes of other catalogs would show as models
+     * of this one, and two of one name would break it. DBSCHEMA_CATALOGS lists every
+     * catalog and does not come here.
      * <p>
      * A named catalog the server does not have yields nothing rather than
      * everything — a restriction that matches no object must not widen the answer.
@@ -47,7 +54,8 @@ public final class DiscoverScope {
             Optional<Catalog> catalog = contexts.tryGetFirstByName(catalogName.get(), caller);
             return catalog.map(List::of).orElseGet(List::of);
         }
-        return contexts.get(caller);
+        List<Catalog> all = contexts.get(caller);
+        return all == null || all.isEmpty() ? List.of() : List.of(all.get(0));
     }
 
     /**
