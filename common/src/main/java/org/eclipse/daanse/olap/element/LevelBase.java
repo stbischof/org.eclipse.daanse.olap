@@ -226,10 +226,15 @@ public abstract class LevelBase
      * @return the member carrying that key, or null when no member does
      */
     private OlapElement memberByKey(CatalogReader schemaReader, Segment key) {
-        List<NameSegment> parts = key.getKeyParts();
-        if (parts == null || parts.size() != 1) {
+        // the All level has no key columns: a key there is a mistake of the query, not a missing member
+        if (isAll()) {
             throw new OlapRuntimeException(
-                "a compound key is not resolved: " + key + " of level " + getUniqueName());
+                "The level " + getUniqueName() + " has no key columns, so the key " + key + " names no member of it");
+        }
+        List<NameSegment> parts = key.getKeyParts();
+        // a level of one key column has no member with a key of several parts: not found, with the text as written
+        if (parts == null || parts.size() != 1) {
+            return null;
         }
         String wanted = parts.get(0).getName();
         for (Member member : schemaReader.getLevelMembers(this, false)) {

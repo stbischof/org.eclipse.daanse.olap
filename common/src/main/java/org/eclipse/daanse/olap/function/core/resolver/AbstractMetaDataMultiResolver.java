@@ -42,6 +42,10 @@ public abstract class AbstractMetaDataMultiResolver implements FunctionResolver 
 		this.fmds = fmds;
 		this.reservedWords = reservedWords == null ? List.of() : reservedWords;
 
+		if (fmds == null || fmds.isEmpty()) {
+			// a resolver resolves at least one signature
+			throw new IllegalArgumentException(getClass().getSimpleName() + ": a resolver needs at least one function signature");
+		}
 		this.operationAtom = fmds.getFirst().operationAtom();
 		for (FunctionMetaData fmd : fmds) {
 			OperationAtom operationAtomTemp = fmd.operationAtom();

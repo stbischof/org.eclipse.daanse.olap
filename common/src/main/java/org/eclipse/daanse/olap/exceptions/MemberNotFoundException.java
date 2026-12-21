@@ -25,4 +25,9 @@ public class MemberNotFoundException extends OlapRuntimeException {
 	public MemberNotFoundException(String o) {
 		super(MessageFormat.format(memberNotFound, o));
 	}
+
+	/** Not found in that cube; without a cube the message is the one above. */
+	public MemberNotFoundException(String o, String cube) {
+		super(MessageFormat.format(memberNotFound, o) + (cube == null ? "" : " in cube '" + cube + "'"));
+	}
 }

@@ -103,7 +103,8 @@ public class IdImpl
         String[] names = new String[segments.size()];
         int k = 0;
         for (Segment segment : segments) {
-            names[k++] = ((NameSegmentImpl) segment).getName();
+            // a key segment has no plain name: it is written as its key (no ClassCastException)
+            names[k++] = segment instanceof NameSegmentImpl nameSegment ? nameSegment.getName() : segment.toString();
         }
         return names;
     }

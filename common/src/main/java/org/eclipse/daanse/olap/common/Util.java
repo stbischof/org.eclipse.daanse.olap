@@ -612,6 +612,7 @@ public class Util {
         MatchType matchType)
     {
         Util.assertPrecondition(parent != null, "parent != null");
+        final OlapElement start = parent;
 
         if (LOGGER.isDebugEnabled()) {
             StringBuilder buf = new StringBuilder(64);
@@ -641,7 +642,10 @@ public class Util {
             }
         }
 
-        // Now resolve the name one part at a time.
+        // Now resolve the name one part at a time. A part read as a level whose next part is no member of it
+        // is read again as the member of that name in the hierarchy's first level (as NameResolverImpl).
+        int levelAt = -1;
+        OlapElement beforeLevel = null;
         for (int i = 0; i < names.size(); i++) {
             OlapElement child;
             NameSegment name;
@@ -688,9 +692,15 @@ public class Util {
                 && !Util.equalName(child.getName(), name.getName()))
             {
                 for (int j = i + 1; j < names.size(); j++) {
+                    // a copy: the reader hands out its children unmodifiable, and they are sorted here
                     List<Member> childrenList =
-                        catalogReader.getMemberChildren(bestChild);
+                        new ArrayList<>(catalogReader.getMemberChildren(bestChild));
                     Sorter.hierarchizeMemberList(childrenList, false);
+                    if (childrenList.isEmpty()) {
+                        // a leaf has no first or last child to stand for the inexact hit below it
+                        child = null;
+                        break;
+                    }
                     if (matchType == MatchType.AFTER) {
                         bestChild = childrenList.get(0);
                     } else {
@@ -705,6 +715,29 @@ public class Util {
                 parent = bestChild;
                 break;
             }
+            // a short name under a hierarchy the path names: the first member of that name in level order, as SSAS
+            // reads [Geo].[Springfield]. Only where the path names the hierarchy -- a bare name looked up
+            // across the cube does not load every level of every hierarchy and stays unknown
+            if (child == null && i > 0 && name != null && matchType.isExact()
+                && (parent instanceof Hierarchy || parent instanceof Dimension)) {
+                Hierarchy named = parent instanceof Hierarchy h ? h : ((Dimension) parent).getHierarchy();
+                for (Level level : catalogReader.getHierarchyLevels(named)) {
+                    child = level.lookupChild(catalogReader, name, matchType);
+                    if (child != null) {
+                        break;
+                    }
+                }
+            }
+            if (child == null && levelAt >= 0 && beforeLevel instanceof Hierarchy hierarchy
+                && names.get(levelAt) instanceof NameSegment levelName) {
+                OlapElement member = lookupHierarchyRootMember(catalogReader, hierarchy, levelName, matchType);
+                if (member != null) {
+                    parent = member;
+                    i = levelAt;
+                    levelAt = -1;
+                    continue;
+                }
+            }
             if (child == null) {
                 if (LOGGER.isDebugEnabled()) {
                     LOGGER.debug(
@@ -715,11 +748,16 @@ public class Util {
                 if (!failIfNotFound) {
                     return null;
                 } else if (category == DataType.MEMBER) {
-                    throw new MemberNotFoundException(
-                        quoteMdxIdentifier(names));
+                    // the message names the cube the name was looked up in (/009)
+                    throw new MemberNotFoundException(quoteMdxIdentifier(names),
+                        start instanceof Cube cube ? cube.getName() : null);
                 } else {
                     throw new MdxChildObjectNotFoundException(name.toString(), parent.getQualifiedName());
                 }
+            }
+            if (child instanceof Level && i + 1 < names.size()) {
+                levelAt = i;
+                beforeLevel = parent;
             }
             parent = child;
             if (matchType == MatchType.EXACT_SCHEMA) {
@@ -1014,7 +1052,16 @@ public class Util {
             int rc;
             // when searching on the ALL hierarchy, match must be exact
             if (matchType.isExact() || hierarchy.hasAll()) {
-                rc = rootMember.getName().compareToIgnoreCase(memberName.getName());
+                rc = caseSensitive() ? rootMember.getName().compareTo(memberName.getName())
+                    : rootMember.getName().compareToIgnoreCase(memberName.getName());
+            } else if (equalName(rootMember.getName(), memberName.getName())) {
+                // the name itself is there: that is the hit, whatever a comparison through a member made up for the
+                // search would say (the provider's members compare by identity, and an inexact lookup of an existing
+                // year would find nothing)
+                rc = 0;
+            } else if (searchMember == null) {
+                rc = caseSensitive() ? rootMember.getName().compareTo(memberName.getName())
+                    : rootMember.getName().compareToIgnoreCase(memberName.getName());
             } else {
                 rc = FunUtil.compareSiblingMembers(
                     rootMember,
@@ -1070,7 +1117,9 @@ public class Util {
     public static Level lookupHierarchyLevel(Hierarchy hierarchy, String s) {
         final List<? extends Level> levels = hierarchy.getLevels();
         for (Level level : levels) {
-            if (level.getName().equalsIgnoreCase(s)) {
+            // as names are compared everywhere: with caseSensitive on, a wrongly spelt level is not found
+            //
+            if (equalName(level.getName(), s)) {
                 return level;
             }
         }

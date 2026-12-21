@@ -114,36 +114,31 @@ public final class FunctionMetaDataMatcher {
     /** True when a SET argument is possible at position k for this overload. */
     public static boolean setPossibleAt(FunctionMetaData functionMetaData, int k) {
         FunctionParameter[] params = functionMetaData.parameters();
-        boolean flexible = false;
+        // Argument k lands on parameter k, on a later one when optional parameters before it are left out
+        // (as many as there are to leave out), or on an earlier one of a repeat group.
+        int leaveOut = 0;
         for (int idx = 0; idx < params.length; idx++) {
             FunctionParameter parameter = params[idx];
-            boolean flagged = parameter.optional() || parameter.skippable() || parameter.repeatGroup() > 0;
             if (parameter.dataType() == DataType.SET) {
-                if (idx == k || (flexible && idx <= k) || (parameter.repeatGroup() > 0 && idx <= k)) {
+                if (idx == k || (idx > k && idx - k <= leaveOut) || (parameter.repeatGroup() > 0 && idx <= k)) {
                     return true;
                 }
             }
-            flexible |= flagged;
+            if (parameter.optional() || parameter.skippable()) {
+                leaveOut++;
+            }
         }
         return false;
     }
 
     private static int minArityOfRange(FunctionParameter[] params, int from) {
+        // as FunctionMetaData.minArity: every required parameter counts, each of a repeat group too
         int min = 0;
-        int countedGroup = -1;
         for (int idx = from; idx < params.length; idx++) {
             FunctionParameter parameter = params[idx];
-            if (parameter.optional() || parameter.skippable()) {
-                continue;
+            if (!parameter.optional() && !parameter.skippable()) {
+                min++;
             }
-            int group = parameter.repeatGroup();
-            if (group > 0) {
-                if (group == countedGroup) {
-                    continue;
-                }
-                countedGroup = group;
-            }
-            min++;
         }
         return min;
     }

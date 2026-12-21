@@ -40,6 +40,7 @@ import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.api.query.IdentifierSegment;
 import org.eclipse.daanse.olap.api.query.Segment;
+import org.eclipse.daanse.olap.api.query.KeyIdentifierSegment;
 import org.eclipse.daanse.olap.api.query.component.Formula;
 import org.eclipse.daanse.olap.query.IdentifierNode;
 
@@ -168,21 +169,95 @@ public final class NameResolverImpl implements NameResolver {
         List<Namespace> namespaces)
     {
         OlapElement element = parent;
-        for (final IdentifierSegment segment : segments) {
+        // a part read as a level whose next part is no member of it is read again as the member of that name in
+        // the hierarchy's first level: [Color].[Color].[Red].[Dark] with a level Red and a member Red
+        int levelAt = -1;
+        Hierarchy levelOf = null;
+        for (int i = 0; i < segments.size(); i++) {
+            final IdentifierSegment segment = segments.get(i);
             assert element != null;
             OlapElement child = null;
             for (Namespace namespace : namespaces) {
                 child = namespace.lookupChild(element, segment);
+                // a set has no children: where a part follows, a set of that name does not hide the dimension
+                // (WITH SET [Channel] beside the dimension Channel)
+                if (child instanceof NamedSet && i + 1 < segments.size()) {
+                    child = null;
+                }
                 if (child != null) {
                     break;
+                }
+            }
+            if (child == null && element != parent) {
+                child = shortName(element, segment, namespaces);
+            }
+            if (child == null && levelAt >= 0) {
+                OlapElement member = rootMember(levelOf, segments.get(levelAt), namespaces);
+                if (member != null) {
+                    element = member;
+                    i = levelAt;
+                    levelAt = -1;
+                    continue;
                 }
             }
             if (child == null) {
                 return null;
             }
+            if (child instanceof Level && element instanceof Hierarchy hierarchy
+                && i + 1 < segments.size()) {
+                levelAt = i;
+                levelOf = hierarchy;
+            }
             element = child;
         }
         return element;
+    }
+
+    /** The member of that name in the first level of a hierarchy. */
+    private static OlapElement rootMember(Hierarchy hierarchy, IdentifierSegment segment, List<Namespace> namespaces) {
+        List<? extends Level> levels = hierarchy.getLevels();
+        if (levels.isEmpty()) {
+            return null;
+        }
+        // below the All level, if there is one: the first level of named members
+        Level first = levels.get(0).isAll() && levels.size() > 1 ? levels.get(1)
+                : levels.get(0);
+        for (Namespace namespace : namespaces) {
+            OlapElement member = namespace.lookupChild(first, segment);
+            if (member instanceof Member) {
+                return member;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A short name under a hierarchy or dimension the path names: the first member of that name in level
+     * order, as Analysis Services reads [Geo].[Springfield]; Util.lookupCompound does the same. A bare name
+     * across the cube is not searched this way, so an unknown name does not load every level of every
+     * hierarchy.
+     */
+    private static OlapElement shortName(OlapElement element, IdentifierSegment segment, List<Namespace> namespaces) {
+        Hierarchy named = element instanceof Hierarchy h ? h
+                : element instanceof Dimension d ? d.getHierarchy() : null;
+        if (named == null) {
+            return null;
+        }
+        for (Level level : named.getLevels()) {
+            // a key below a hierarchy names a member of a level that has keys: the All level has none, and asking it
+            // threw before the level below was asked -- [Product].[Days to Manufacture].&[4] reported the All level
+            // instead of a missing member
+            if (level.isAll() && segment instanceof KeyIdentifierSegment) {
+                continue;
+            }
+            for (Namespace namespace : namespaces) {
+                OlapElement child = namespace.lookupChild(level, segment);
+                if (child != null) {
+                    return child;
+                }
+            }
+        }
+        return null;
     }
 
     /**
