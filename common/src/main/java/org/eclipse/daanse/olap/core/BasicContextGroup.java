@@ -14,6 +14,7 @@
 package org.eclipse.daanse.olap.core;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,11 +32,16 @@ import org.osgi.service.component.annotations.ReferenceCardinality;
 import org.osgi.service.component.annotations.ReferencePolicy;
 import org.osgi.service.component.annotations.ServiceScope;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import aQute.bnd.metatype.annotations.Designate;
 
 @Designate(ocd = BasicContextGroupConfig.class, factory = true)
 @Component(service = ContextGroup.class, scope = ServiceScope.SINGLETON, configurationPid = Constants.BASIC_CONTEXT_GROUP_PID)
 public class BasicContextGroup implements ContextGroup {
+
+	private static final Logger LOGGER = LoggerFactory.getLogger(BasicContextGroup.class);
 
 
 
@@ -64,32 +70,40 @@ public class BasicContextGroup implements ContextGroup {
 
 	}
 
+	/**
+	 * Sorts the bound contexts into valid and failing ones. A context whose name
+	 * cannot be read fails alone: it once made every later rebuild throw, which
+	 * froze the valid list and hid every catalog bound after it.
+	 */
 	private void createUniqueCheckedLists() {
-		// TODO: MUST: Unique check!
 		// TODO: NICE: Quality check! (description) NONE;INFO;WARN;IGNORE,UNIQUE
-		// TODO Auto-generated method stub
+		Map<Context<?>, String> names = new LinkedHashMap<>();
+		List<Context<?>> tmpFailing = new ArrayList<>();
+		for (Context<?> context : contexts) {
+			try {
+				String name = context.getName();
+				if (name == null) {
+					LOGGER.warn("A context has no name and is not served: {}", context);
+					tmpFailing.add(context);
+				} else {
+					names.put(context, name);
+				}
+			} catch (RuntimeException e) {
+				LOGGER.warn("The name of a context cannot be read, so it is not served: {}", context, e);
+				tmpFailing.add(context);
+			}
+		}
 
-		Set<String> duplicates = contexts.stream()
-				// Group the elements along
-				// with their frequency in a map
-				.collect(Collectors.groupingBy(Context::getName, Collectors.counting()))
-				// Convert this map into a stream
-				.entrySet().stream()
-				// Check if frequency > 1
-				// for duplicate elements
-				.filter(m -> m.getValue() > 1)
-				// Find such elements
-				.map(Map.Entry::getKey)
-				// And Collect them in a Set
-				.collect(Collectors.toSet());
+		Set<String> duplicates = names.values().stream()
+				.collect(Collectors.groupingBy(name -> name, Collectors.counting())).entrySet().stream()
+				.filter(m -> m.getValue() > 1).map(Map.Entry::getKey).collect(Collectors.toSet());
 
 		List<Context<?>> tmpValid = new ArrayList<>();
-		List<Context<?>> tmpFailing = new ArrayList<>();
-		contexts.stream().forEach(c -> {
-			if (duplicates.contains(c.getName())) {
-				tmpFailing.add(c);
+		names.forEach((context, name) -> {
+			if (duplicates.contains(name)) {
+				tmpFailing.add(context);
 			} else {
-				tmpValid.add(c);
+				tmpValid.add(context);
 			}
 		});
 		contextsValid = List.copyOf(tmpValid);
