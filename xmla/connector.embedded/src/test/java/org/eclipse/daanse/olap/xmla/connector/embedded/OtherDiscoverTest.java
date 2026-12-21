@@ -408,6 +408,90 @@ class OtherDiscoverTest {
     }
 
     /**
+     * ReferenceOnly on the Server: [MS-SSAS] gives "the name/ID/timestamp/state
+     * ... for the requested objects and all descendant major objects
+     * recursively" - the databases, their dimensions and cubes, and the measure
+     * groups of the cubes, each with its state, and nothing a major object only
+     * contains.
+     */
+    @Test
+    void referenceOnlyNamesEveryMajorObjectWithItsState() throws Exception {
+        Catalog pegel = pegelCatalog();
+        when(contexts.get(any(XmlaRequest.class))).thenReturn(List.of(pegel));
+
+        String document = documentOf(discover("DISCOVER_XML_METADATA", Map.of("ObjectExpansion", "ReferenceOnly")));
+
+        assertThat(document).as("the Server with the version AMO and Power BI read").startsWith("<Server")
+                .contains("<Version>13.0.4001.0</Version>").contains("<Edition>Enterprise64</Edition>")
+                .contains("<EditionID>1804890536</EditionID>");
+        assertThat(referenceOnlyExcess(document)).as("what a reference holds beyond name, ID, timestamps and state")
+                .isEmpty();
+        assertThat(majorObjects(document)).containsExactly("Database Pegel Saale + Unstrut", "Dimension Messstelle",
+                "Cube Pegel _Saale_", "MeasureGroup Pegel _Saale_");
+    }
+
+    /** ReferenceOnly on a Database, the request AMO refreshes its state and last processing with. */
+    @Test
+    void referenceOnlyOnADatabaseNamesWhatItContainsWithItsState() throws Exception {
+        Catalog pegel = pegelCatalog();
+        when(contexts.tryGetFirstByName(eq("Pegel Saale + Unstrut"), any(XmlaRequest.class)))
+                .thenReturn(Optional.of(pegel));
+
+        String document = documentOf(discover("DISCOVER_XML_METADATA",
+                Map.of("DatabaseID", "Pegel Saale + Unstrut", "ObjectExpansion", "ReferenceOnly")));
+
+        assertThat(document).startsWith("<Database");
+        assertThat(referenceOnlyExcess(document)).isEmpty();
+        assertThat(majorObjects(document)).containsExactly("Database Pegel Saale + Unstrut", "Dimension Messstelle",
+                "Cube Pegel _Saale_", "MeasureGroup Pegel _Saale_");
+    }
+
+    private static final Set<String> MAJOR_OBJECTS = Set.of("Database", "Dimension", "Cube", "MeasureGroup");
+
+    private static final Set<String> REFERENCE_FIELDS = Set.of("Name", "ID", "CreatedTimestamp", "LastSchemaUpdate",
+            "LastProcessed", "State", "Databases", "Dimensions", "Cubes", "MeasureGroups");
+
+    /** Every child of a major object that is no part of a reference, and every major object without a state. */
+    private static List<String> referenceOnlyExcess(String document) throws Exception {
+        List<String> excess = new ArrayList<>();
+        for (Element object : majorObjectElements(document)) {
+            for (Element child : children(object)) {
+                if (!REFERENCE_FIELDS.contains(child.getLocalName())) {
+                    excess.add(object.getLocalName() + " holds " + child.getLocalName());
+                }
+            }
+            if (!"Processed".equals(childText(object, "State"))) {
+                excess.add(object.getLocalName() + " " + childText(object, "Name") + " has no state");
+            }
+        }
+        return excess;
+    }
+
+    private static List<String> majorObjects(String document) throws Exception {
+        return majorObjectElements(document).stream()
+                .map(object -> object.getLocalName() + " " + childText(object, "Name")).toList();
+    }
+
+    private static List<Element> majorObjectElements(String document) throws Exception {
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        Element root = factory.newDocumentBuilder().parse(new InputSource(new StringReader(document)))
+                .getDocumentElement();
+        List<Element> objects = new ArrayList<>();
+        collectMajorObjects(root, objects);
+        return objects;
+    }
+
+    private static void collectMajorObjects(Element element, List<Element> objects) {
+        if (MAJOR_OBJECTS.contains(element.getLocalName())) {
+            objects.add(element);
+        }
+        for (Element child : children(element)) {
+            collectMajorObjects(child, objects);
+        }
+    }
+
+    /**
      * A catalog of river gauges on the Saale and the Unstrut, its names full of
      * the characters AMO refuses: one cube, one dimension with one hierarchy of
      * two levels, and two measures whose names differ only in those characters.

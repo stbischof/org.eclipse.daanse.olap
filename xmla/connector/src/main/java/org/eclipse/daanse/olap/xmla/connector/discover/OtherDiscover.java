@@ -51,6 +51,7 @@ import org.eclipse.daanse.xmla.model.engine.CubeHierarchy;
 import org.eclipse.daanse.xmla.model.engine.Database;
 import org.eclipse.daanse.xmla.model.engine.Dimension;
 import org.eclipse.daanse.xmla.model.engine.DimensionAttribute;
+import org.eclipse.daanse.xmla.model.engine.DimensionStateEnum;
 import org.eclipse.daanse.xmla.model.engine.DimensionTypeEnum;
 import org.eclipse.daanse.xmla.model.engine.EditionEnum;
 import org.eclipse.daanse.xmla.model.engine.EngineFactory;
@@ -293,14 +294,15 @@ public class OtherDiscover {
         // contained objects"; ExpandObject is ObjectProperties plus the name, ID and
         // timestamp of contained major objects; ExpandFull expands everything.
         boolean withDatabases = !"ObjectProperties".equalsIgnoreCase(expansion);
-        boolean asReferences = "ExpandObject".equalsIgnoreCase(expansion);
+        Shape shape = "ReferenceOnly".equalsIgnoreCase(expansion) ? Shape.REFERENCES
+                : "ExpandObject".equalsIgnoreCase(expansion) ? Shape.CONTAINED_AS_REFERENCES : Shape.FULL;
         XMLGregorianCalendar date = timestampNow();
 
         List<EObject> result = new ArrayList<>();
         if (databaseId.isPresent()) {
             Optional<Catalog> catalog = contexts.tryGetFirstByName(databaseId.get(), caller);
             if (catalog.isPresent()) {
-                result.add(metadataRow(engineDocument(databaseOf(catalog.get(), date, asReferences), "Database")));
+                result.add(metadataRow(engineDocument(databaseOf(catalog.get(), date, shape), "Database")));
             }
             return result;
         }
@@ -317,6 +319,22 @@ public class OtherDiscover {
         server.setId(serverName);
         server.setCreatedTimestamp(date);
         server.setLastSchemaUpdate(date);
+        // Every expansion states the version, ReferenceOnly too: AMO connects with a
+        // ReferenceOnly request and takes Server.Version from it, and Power BI refuses
+        // a live connection to a multidimensional model when the version is missing -
+        // it reads that as older than SQL Server 2012 SP1 CU4.
+        setProperties(server);
+        if (withDatabases) {
+            for (Catalog catalog : catalogs) {
+                server.getDatabases().add(shape == Shape.CONTAINED_AS_REFERENCES ? databaseReference(catalog, date)
+                        : databaseOf(catalog, date, shape));
+            }
+        }
+        result.add(metadataRow(engineDocument(server, "Server")));
+        return result;
+    }
+
+    private static void setProperties(Server server) {
         // Exactly the seven elements a recorded Analysis Services writes here, and in
         // its order: Name, ID, CreatedTimestamp, LastSchemaUpdate, Version, Edition,
         // EditionID. An element more is not free - a reader takes this sequence in
@@ -324,14 +342,19 @@ public class OtherDiscover {
         server.setVersion("13.0.4001.0");
         server.setEdition(EditionEnum.ENTERPRISE64);
         server.setEditionID(1804890536L);
-        if (withDatabases) {
-            for (Catalog catalog : catalogs) {
-                server.getDatabases()
-                        .add(asReferences ? databaseReference(catalog, date) : databaseOf(catalog, date, false));
-            }
-        }
-        result.add(metadataRow(engineDocument(server, "Server")));
-        return result;
+    }
+
+    /** How much of a database an answer shows, after the ObjectExpansion asked for. */
+    private enum Shape {
+        /** ExpandFull: everything down to the bottom. */
+        FULL,
+        /** ExpandObject: the database, and name, ID and timestamps of its dimensions and cubes. */
+        CONTAINED_AS_REFERENCES,
+        /**
+         * ReferenceOnly: name, ID, timestamps and state of the database and of every
+         * major object below it - dimensions, cubes and their measure groups.
+         */
+        REFERENCES
     }
 
     /**
@@ -356,16 +379,17 @@ public class OtherDiscover {
         database.setId(idOf(catalog.getName()));
         database.setCreatedTimestamp(date);
         database.setLastSchemaUpdate(date);
+        database.setLastProcessed(date);
         database.setState(StateEnum.PROCESSED);
         return database;
     }
 
     /**
      * The database with its dimensions and cubes, or with only their name, ID and
-     * timestamps when {@code asReferences}. Every name below the database is one AMO
+     * timestamps, as the shape asks. Every name below the database is one AMO
      * accepts.
      */
-    private static Database databaseOf(Catalog catalog, XMLGregorianCalendar date, boolean asReferences) {
+    private static Database databaseOf(Catalog catalog, XMLGregorianCalendar date, Shape shape) {
         Database database = databaseReference(catalog, date);
         AmoNames dimensionNames = new AmoNames();
         AmoNames dimensionIdsByName = new AmoNames();
@@ -384,36 +408,62 @@ public class OtherDiscover {
                         id = dimensionIdsByName.id(name);
                         idsByName.put(key, id);
                         Dimension dimension = dimensionOf(olapDimension, id, dimensionNames.name(name), date);
-                        database.getDimensions().add(asReferences ? reference(dimension) : dimension);
+                        database.getDimensions().add(shape == Shape.FULL ? dimension : reference(dimension, shape));
                     }
                     dimensionIds.put(olapDimension.getUniqueName(), id);
                 }
             }
             Cube cube = cubeOf(olapCube, dimensionIds, cubeNames.name(olapCube.getName()),
                     cubeIds.id(olapCube.getUniqueName()), date);
-            database.getCubes().add(asReferences ? reference(cube) : cube);
+            database.getCubes().add(shape == Shape.FULL ? cube : reference(cube, shape));
         }
         return database;
     }
 
-    /** What ExpandObject shows of a contained dimension. */
-    private static Dimension reference(Dimension full) {
+    /**
+     * A contained dimension as a reference. ReferenceOnly adds the state: processed
+     * as the catalog stands, at the time of the answer.
+     */
+    private static Dimension reference(Dimension full, Shape shape) {
         Dimension dimension = ENGINE.createDimension();
         dimension.setName(full.getName());
         dimension.setId(full.getId());
         dimension.setCreatedTimestamp(full.getCreatedTimestamp());
         dimension.setLastSchemaUpdate(full.getLastSchemaUpdate());
+        if (shape == Shape.REFERENCES) {
+            dimension.setLastProcessed(full.getLastSchemaUpdate());
+            dimension.setState(DimensionStateEnum.PROCESSED);
+        }
         return dimension;
     }
 
-    /** What ExpandObject shows of a contained cube. */
-    private static Cube reference(Cube full) {
+    /** A contained cube as a reference; ReferenceOnly adds its state and its measure groups. */
+    private static Cube reference(Cube full, Shape shape) {
         Cube cube = ENGINE.createCube();
         cube.setName(full.getName());
         cube.setId(full.getId());
         cube.setCreatedTimestamp(full.getCreatedTimestamp());
         cube.setLastSchemaUpdate(full.getLastSchemaUpdate());
+        if (shape == Shape.REFERENCES) {
+            cube.setLastProcessed(full.getLastSchemaUpdate());
+            cube.setState(StateEnum.PROCESSED);
+            for (MeasureGroup group : full.getMeasureGroups()) {
+                cube.getMeasureGroups().add(reference(group));
+            }
+        }
         return cube;
+    }
+
+    /** A measure group as ReferenceOnly shows it. */
+    private static MeasureGroup reference(MeasureGroup full) {
+        MeasureGroup group = ENGINE.createMeasureGroup();
+        group.setName(full.getName());
+        group.setId(full.getId());
+        group.setCreatedTimestamp(full.getCreatedTimestamp());
+        group.setLastSchemaUpdate(full.getLastSchemaUpdate());
+        group.setLastProcessed(full.getLastSchemaUpdate());
+        group.setState(StateEnum.PROCESSED);
+        return group;
     }
 
     /**
