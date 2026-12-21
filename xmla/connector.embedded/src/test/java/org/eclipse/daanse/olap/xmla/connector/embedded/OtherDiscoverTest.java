@@ -366,6 +366,28 @@ class OtherDiscoverTest {
     }
 
     /**
+     * A database dimension has one ID in every answer: AMO joins what it read from
+     * the Server and what it read from the Database by it.
+     */
+    @Test
+    void aDatabaseDimensionHasTheSameIdInEveryAnswer() {
+        Catalog pegel = pegelCatalog();
+        when(contexts.get(any(XmlaRequest.class))).thenReturn(List.of(pegel));
+        when(contexts.tryGetFirstByName(eq("Pegel Saale + Unstrut"), any(XmlaRequest.class)))
+                .thenReturn(Optional.of(pegel));
+        Map<String, String> database = Map.of("DatabaseID", "Pegel Saale + Unstrut", "ObjectExpansion", "ExpandFull");
+
+        String first = documentOf(discover("DISCOVER_XML_METADATA", database));
+        String second = documentOf(discover("DISCOVER_XML_METADATA", database));
+        String server = documentOf(discover("DISCOVER_XML_METADATA", Map.of("ObjectExpansion", "ExpandFull")));
+
+        for (String document : List.of(first, second, server)) {
+            assertThat(document).contains("<Dimension><Name>Messstelle</Name><ID>Messstelle</ID>")
+                    .contains("<DimensionID>Messstelle</DimensionID>");
+        }
+    }
+
+    /**
      * A catalog of river gauges on the Saale and the Unstrut, its names full of
      * the characters AMO refuses: one cube, one dimension with one hierarchy of
      * two levels, and two measures whose names differ only in those characters.

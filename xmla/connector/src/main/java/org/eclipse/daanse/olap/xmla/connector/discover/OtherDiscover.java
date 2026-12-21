@@ -367,6 +367,7 @@ public class OtherDiscover {
     private static Database databaseOf(Catalog catalog, XMLGregorianCalendar date, boolean asReferences) {
         Database database = databaseReference(catalog, date);
         AmoNames dimensionNames = new AmoNames();
+        AmoNames dimensionIdsByName = new AmoNames();
         AmoNames cubeNames = new AmoNames();
         AmoNames cubeIds = new AmoNames();
         Map<String, String> idsByName = new HashMap<>();
@@ -378,7 +379,8 @@ public class OtherDiscover {
                     String key = name.toLowerCase(Locale.ROOT);
                     String id = idsByName.get(key);
                     if (id == null) {
-                        id = UUID.randomUUID().toString();
+                        // from the name, so that every answer names the dimension alike
+                        id = dimensionIdsByName.id(name);
                         idsByName.put(key, id);
                         Dimension dimension = dimensionOf(olapDimension, id, dimensionNames.name(name), date);
                         database.getDimensions().add(asReferences ? reference(dimension) : dimension);
