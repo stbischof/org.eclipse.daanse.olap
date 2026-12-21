@@ -114,7 +114,7 @@ class CalculatedMembersInTheSlicerSetTest {
     @Nested
     class WhenTheSetHoldsAMemberThatIsNoAggregate {
 
-        /** Beside other members it is refused in the words of SSAS. */
+        /** Beside other members it is refused in the words of Analysis Services. */
         @Test
         void besideOtherMembersItIsRefused(World world) {
             MdxAssert.that(world, "WITH " + STEP

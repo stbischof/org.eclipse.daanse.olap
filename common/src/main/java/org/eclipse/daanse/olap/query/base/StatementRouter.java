@@ -14,6 +14,7 @@
 package org.eclipse.daanse.olap.query.base;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Decides what kind of statement a text is before any parser sees it.
@@ -23,6 +24,9 @@ public final class StatementRouter {
     public enum Kind {
         DMV, MDX, SQL
     }
+
+    private static final Pattern SQL_CTE = Pattern.compile(
+            "WITH\\s+(RECURSIVE\\s+)?(?!MEMBER\\b|SET\\b|CELL\\b|CALCULATED\\b)[A-Z_][A-Z0-9_]*\\s*(\\([^)]*\\)\\s*)?AS\\s*\\(");
 
     private StatementRouter() {
         // static access only
@@ -35,6 +39,11 @@ public final class StatementRouter {
         if (hasSystemTable(upper)) {
             return Kind.DMV;
         }
+        // WITH x AS (SELECT ...) is a common table expression of SQL; MDX follows WITH with MEMBER, SET,
+        // CELL or CALCULATED
+        if (SQL_CTE.matcher(upper).lookingAt()) {
+            return Kind.SQL;
+        }
         if (upper.startsWith("WITH") || upper.startsWith("DRILLTHROUGH")
                 || upper.startsWith("EXPLAIN") || upper.startsWith("REFRESH")
                 || upper.startsWith("UPDATE") || upper.startsWith("CALL")
@@ -45,7 +54,8 @@ public final class StatementRouter {
         if (upper.startsWith("SELECT")) {
             // An MDX SELECT names axes (ON COLUMNS, ON 0) or a bracketed cube; a SQL SELECT
             // does neither.
-            if (upper.contains("on 0") || upper.contains("on 1") || upper.contains(" ON COLUMNS") || upper.contains(" ON ROWS") || upper.contains("FROM [")) {
+            if (upper.contains(" ON 0") || upper.contains(" ON 1") || upper.contains(" ON COLUMNS")
+                    || upper.contains(" ON ROWS") || upper.contains("FROM [")) {
                 return Kind.MDX;
             }
             return Kind.SQL;
@@ -75,6 +85,9 @@ public final class StatementRouter {
                 quote = c;
             } else if (c == '[') {
                 depth++;
+            } else if (c == ']' && depth > 0 && i + 1 < upper.length() && upper.charAt(i + 1) == ']') {
+                // ]] inside a name is an escaped bracket, not its end
+                i++;
             } else if (c == ']' && depth > 0) {
                 depth--;
             } else if (c == '$' && depth == 0 && upper.startsWith("$SYSTEM.", i)

@@ -65,7 +65,6 @@ import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.KeyMember;
 import org.eclipse.daanse.olap.api.element.Level;
-import org.eclipse.daanse.olap.api.element.LimitedMember;
 import org.eclipse.daanse.olap.api.element.MatchType;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.MetaData;
@@ -535,9 +534,10 @@ public class QueryImpl extends AbstractQueryPart implements Query {
         for (int i = 0; i < axes.length; i++) {
             AxisOrdinal correctOrdinal =
                 AxisOrdinal.StandardAxisOrdinal.forLogicalOrdinal(i);
-            if (axes[i].getAxisOrdinal() != correctOrdinal) {
+            // by equality: an axis beyond SECTIONS is a value, made where the parser met it
+            if (!axes[i].getAxisOrdinal().equals(correctOrdinal)) {
                 for (int j = i + 1; j < axes.length; j++) {
-                    if (axes[j].getAxisOrdinal() == correctOrdinal) {
+                    if (axes[j].getAxisOrdinal().equals(correctOrdinal)) {
                         // swap axes
                         QueryAxis temp = axes[i];
                         axes[i] = axes[j];
@@ -636,7 +636,11 @@ public class QueryImpl extends AbstractQueryPart implements Query {
      */
     private void compile(ExpressionCompiler compiler) {
 
-        if(this.subcube != null) {
+        // The subcube is worked out once, against the whole cube. ResultImpl resolves the query a second time
+        // with the subcube in place, so that axes and formulas see it; the subcube's own sets must not be
+        // compiled again then -- read under their own result, the inner set of a nested subselect loses the
+        // members the outer one dropped and fails to resolve.
+        if(this.subcube != null && (subcubeHierarchies == null || subcubeHierarchies.isEmpty())) {
 
             for(Hierarchy hierarchy : getCube().getHierarchies()) {
 
@@ -839,7 +843,16 @@ public class QueryImpl extends AbstractQueryPart implements Query {
     }
 
     @Override
-	public void unparse(PrintWriter pw) {
+	public void unparse(PrintWriter given) {
+        // written through a QueryPrintWriter, so that the first use of a statement parameter defines it and
+        // later ones refer to it, whatever writer the caller hands in
+        PrintWriter pw = given instanceof QueryPrintWriter ? given
+                : new QueryPrintWriter(given);
+        unparseInto(pw);
+        pw.flush();
+    }
+
+    private void unparseInto(PrintWriter pw) {
         if (formulas != null) {
             for (int i = 0; i < formulas.length; i++) {
                 if (i == 0) {
@@ -1693,12 +1706,13 @@ public class QueryImpl extends AbstractQueryPart implements Query {
 
             Hierarchy hierarchy = level.getHierarchy();
             if(query.subcubeHierarchies.containsKey(hierarchy)) {
+                // Through the same question the rest of the subcube is asked, so a member standing in for
+                // another -- what a role rolls up -- is recognised by the position it stands at.
                 ArrayList<Member> newMembers = new ArrayList<>();
-                HashMap<Member, Member> subcubeMembers = query.subcubeHierarchies.get(hierarchy);
-                for (int i = 0; i < members.size(); i++) {
-                    Member sourceMember = members.get(i);
-                    if(subcubeMembers.containsKey(sourceMember)) {
-                        newMembers.add(subcubeMembers.get(sourceMember));
+                for (Member sourceMember : members) {
+                    Member named = query.getSubcubeMember(sourceMember, false);
+                    if(named != null) {
+                        newMembers.add(named);
                     }
                 }
                 members = newMembers;
@@ -1786,9 +1800,11 @@ public class QueryImpl extends AbstractQueryPart implements Query {
             final List<Member> calculatedMembers =
                 super.getCalculatedMembers(hierarchy);
             result.addAll(calculatedMembers);
-            // Add calculated members defined in the query.
+            // Add calculated members defined in the query, the visible ones: a member WITH ... VISIBLE = 0 is in no
+            // member list (AddCalculatedMembers, AllMembers), as Analysis Services answers. It still answers when
+            // named.
             for (Member member : query.getDefinedMembers()) {
-                if (member.getHierarchy().equals(hierarchy)) {
+                if (member.getHierarchy().equals(hierarchy) && member.isVisible()) {
                     result.add(member);
                 }
             }
@@ -2404,9 +2420,18 @@ public class QueryImpl extends AbstractQueryPart implements Query {
         return axisCalcs;
     }
 
+    /** Per hierarchy, the stand-in the subcube keeps for the member it shows. */
+    private final Map<Hierarchy, Map<Member, Member>> subcubeStandIns = new HashMap<>();
+
     @Override
     public void setSubcubeHierarchies(HashMap<Hierarchy, HashMap<Member, Member>> subcubeHierarchies) {
         this.subcubeHierarchies =  subcubeHierarchies;
+        subcubeStandIns.clear();
+        subcubeHierarchies.forEach((hierarchy, members) -> members.values().forEach(kept -> {
+            if (kept != null && kept.shows() != kept) {
+                subcubeStandIns.computeIfAbsent(hierarchy, h -> new HashMap<>()).put(kept.shows(), kept);
+            }
+        }));
     }
 
     private List<Member> getSubcubeMembers(List<Member> members, boolean addNullMember) {
@@ -2428,15 +2453,19 @@ public class QueryImpl extends AbstractQueryPart implements Query {
         return newMembers;
     }
 
+    /** The member a position shows: what a role rolls up is a member of its own, and stands in for one. */
     private Member withoutRoleLimit(Member member) {
-        if(member == null || !(member instanceof LimitedMember)) {
-            return member;
-        }
-        else {
-            return ((LimitedMember)member).getMember();
-        }
+        return member == null ? null : member.shows();
     }
 
+    /**
+     * The member a subcube names at the position this one stands at, or the hierarchy's null member when the
+     * subcube names none.
+     *
+     * <p>Asked twice: as the member itself, and as the member it shows. What a subcube holds depends on the
+     * kind of catalog -- one that works a rolled-up member out for a role keeps that stand-in as what the
+     * subcube names, another keeps the member behind it -- and a position names the same place either way.
+     */
     private Member getSubcubeMember(Member member, boolean addNullMember) {
         Hierarchy hierarchy = member.getHierarchy();
         if(this.subcubeHierarchies.containsKey(hierarchy)) {
@@ -2444,7 +2473,19 @@ public class QueryImpl extends AbstractQueryPart implements Query {
             if(subcubeMembers.containsKey(member)) {
                 return subcubeMembers.get(member);
             }
-            else if(addNullMember) {
+            // Matched as the member it shows: then the one asked about is the fuller of the two -- it carries
+            // what a role worked out over the children it may see -- so that is the one the query keeps.
+            Member shown = member.shows();
+            if(shown != member && subcubeMembers.containsKey(shown)) {
+                return member;
+            }
+            // Asked as the member a stand-in shows: the subcube keeps the stand-in that works the visible total
+            // out. A stand-in that equals only its own kind is not found by the member behind it.
+            Member standIn = subcubeStandIns.getOrDefault(hierarchy, Map.of()).get(member);
+            if (standIn != null) {
+                return standIn;
+            }
+            if(addNullMember) {
                 return hierarchy.getNullMember();
             }
             return null;

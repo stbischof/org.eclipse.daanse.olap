@@ -13,6 +13,9 @@
  */
 package org.eclipse.daanse.olap.result;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.query.component.DimensionExpression;
 import org.eclipse.daanse.olap.api.query.component.Expression;
@@ -78,9 +81,23 @@ public class DrillThroughExpressionCheck extends MdxVisitorImpl {
             if (expression == null) {
                 throw tooComplex();
             }
-            expression.accept(this);
+            // A formula that leads back to itself, directly or through another, names no rows. Following it
+            // would walk for ever, and the identity of the member is what the walk is on -- two members may
+            // compare equal by the place they stand at while being different formulas.
+            if (!walking.add(member)) {
+                throw tooComplex();
+            }
+            try {
+                expression.accept(this);
+            } finally {
+                walking.remove(member);
+            }
         }
     }
+
+    /** The formulas being walked right now, so one that leads back to itself is seen as such. */
+    private final Set<Member> walking =
+            Collections.newSetFromMap(new IdentityHashMap<>());
 
     /** Walks the members of a cell; false when one of them names no rows. */
     public final boolean accepts(Member[] members) {

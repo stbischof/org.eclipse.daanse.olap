@@ -54,7 +54,6 @@ import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.DimensionType;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Level;
-import org.eclipse.daanse.olap.api.element.LimitedMember;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.exception.CellRequestQuantumExceededException;
@@ -375,10 +374,9 @@ public abstract class ResultImpl extends ResultBase {
           Member member = cursor.member(0);
           //must be not isLeaf()
           if(member.getLevel().getDepth() < lastLevel.getDepth()) {
-            if ( member instanceof LimitedMember limited ) {
-              //it could happen if there is Roles
-              member = limited.getMember();
-            }
+            // A member a role rolls up is a member of its own; the one it shows is what the subcube
+            // names, and what gets its own rollup over what this role may see.
+            member = member.shows();
             member = limitedRollupMember( member, partialExp, hierarchyAccess );
           }
           subcubeHierarchyMembers.put(member, member);
@@ -546,10 +544,12 @@ public abstract class ResultImpl extends ResultBase {
       // reset to total member count
       axisMembers.clearTotalCellCount();
 
+      // the limit is checked after every axis, so it sees the product of all of them: every axis starts its count anew
       for ( int i = 0; i < axes.length; i++ ) {
         final QueryAxis axis = query.getAxes()[i];
         final Calc calc = query.getAxisCalcs()[i];
         loadMembers( emptyNonAllMembers, evaluator, axis, calc, axisMembers );
+        axisMembers.checkLimit();
       }
 
       if ( !axisMembers.isEmpty() ) {
@@ -577,6 +577,7 @@ public abstract class ResultImpl extends ResultBase {
             final QueryAxis axis = query.getAxes()[i];
             final Calc calc = query.getAxisCalcs()[i];
             loadMembers( nonAllMembers, evaluator, axis, calc, axisMembers );
+            axisMembers.checkLimit();
             evaluator.restore( savepoint );
           }
         } finally {
@@ -584,8 +585,6 @@ public abstract class ResultImpl extends ResultBase {
         }
       }
 
-      // throws exception if number of members exceeds limit
-      axisMembers.checkLimit();
 
       /////////////////////////////////////////////////////////////////
       // Execute Axes

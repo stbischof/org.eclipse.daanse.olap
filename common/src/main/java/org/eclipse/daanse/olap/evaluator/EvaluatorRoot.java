@@ -268,6 +268,22 @@ public EvaluatorRoot( Statement statement ) {
    * @param isValidResult
    *          indicate if this result is valid
    */
+  /** How often a named set was read while it was being evaluated, an answer from its empty stand-in each time. */
+  private int selfReadNamedSets;
+
+  /**
+   * A named set was read while it was being evaluated: whoever read it got the empty stand-in, so what it computed
+   * holds only until the set is there -- as a result computed over cells not yet loaded.
+   */
+  public final void namedSetReadWhileEvaluated() {
+    selfReadNamedSets++;
+  }
+
+  /** How often a named set was read while it was being evaluated, for a cached result to compare before and after. */
+  public final int selfReadNamedSets() {
+    return selfReadNamedSets;
+  }
+
   public final void putCacheResult( Object key, Object result, boolean isValidResult ) {
     if ( isValidResult ) {
       expResultCache.put( key, result );

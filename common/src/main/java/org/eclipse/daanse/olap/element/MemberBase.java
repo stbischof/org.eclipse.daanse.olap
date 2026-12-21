@@ -246,7 +246,6 @@ public boolean isChildOrEqualTo( Member member ) {
     // REVIEW: Using uniqueName to calculate ancestry seems inefficient,
     //   because we can't afford to store every member's unique name, so
     //   we want to compute it on the fly
-    //assert !Bug.BugSegregateRolapCubeMemberFixed;
     return ( member != null ) && isChildOrEqualTo( member.getUniqueName() );
   }
 

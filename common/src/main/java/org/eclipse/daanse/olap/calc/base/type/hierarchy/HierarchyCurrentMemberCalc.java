@@ -25,6 +25,7 @@ import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
+import org.eclipse.daanse.olap.evaluator.EvaluatorImpl;
 import org.eclipse.daanse.olap.exceptions.CurrentMemberWithCompoundSlicerException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,7 +43,29 @@ public class HierarchyCurrentMemberCalc extends AbstractNestedMemberCalc {
     public Member evaluateInternal(Evaluator evaluator) {
         Hierarchy hierarchy = hierarchyCalc.evaluate(evaluator);
         validateSlicerMembers(hierarchy, evaluator);
-        return evaluator.getContext(hierarchy);
+        return current(hierarchy, evaluator);
+    }
+
+    /**
+     * The current member of a hierarchy. Inside the formula of a calculated measure, [Measures].CurrentMember
+     * is that measure itself, as Analysis Services answers ("Foo" for a measure Foo that asks for its own
+     * name), while the context holds the default measure so that the formula reads its cells. So while the
+     * context still holds that default measure, the measure being worked out is the current one; reading its
+     * value then is the cycle Analysis Services reports too. Other hierarchies answer their context member:
+     * formulas such as Aggregate([Geo].CurrentMember.Children) build on it.
+     */
+    public static Member current(Hierarchy hierarchy, Evaluator evaluator) {
+        Member member = evaluator.getContext(hierarchy);
+        if (hierarchy.getDimension() != null && hierarchy.getDimension().isMeasures()
+                && evaluator instanceof EvaluatorImpl impl) {
+            Member expanding = impl.getExpanding();
+            if (expanding != null && expanding.isMeasure() && expanding.isCalculated()
+                    && expanding.getHierarchy().equals(hierarchy)
+                    && member.equals(impl.getRoot().defaultMembers[hierarchy.getOrdinalInCube()])) {
+                return expanding;
+            }
+        }
+        return member;
     }
 
     @Override

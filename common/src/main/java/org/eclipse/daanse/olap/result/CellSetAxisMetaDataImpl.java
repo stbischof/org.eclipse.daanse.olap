@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Level;
@@ -27,6 +28,7 @@ import org.eclipse.daanse.olap.api.query.component.LevelExpression;
 import org.eclipse.daanse.olap.api.query.component.QueryAxis;
 import org.eclipse.daanse.olap.api.result.CellSetAxisMetaData;
 import org.eclipse.daanse.olap.api.result.CellSetMetaData;
+import org.eclipse.daanse.olap.api.result.Datatype;
 import org.eclipse.daanse.olap.api.result.IAxis;
 import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.api.result.SubtotalVisibility;
@@ -72,19 +74,50 @@ public class CellSetAxisMetaDataImpl implements CellSetAxisMetaData {
                 }
             }
             if (olap4jProperty == null) {
-                final UnresolvedFunCallImpl call =
-                    (UnresolvedFunCallImpl)
-                        Util.lookup(
-                            cellSetMetaData.getQuery(), id.getSegments(), true);
-                Level level = ((LevelExpression) call.getArg(0)).getLevel();
-                olap4jProperty =
-                    new PropertyImpl(
-                        Util.lookupProperty(level, call.getOperationAtom().name()), level);
+                Object found;
+                try {
+                    found = Util.lookup(cellSetMetaData.getQuery(), id.getSegments(), true);
+                } catch (RuntimeException e) {
+                    found = null;
+                }
+                if (found instanceof UnresolvedFunCallImpl call && call.getArg(0) instanceof LevelExpression levelExp
+                        && Util.lookupProperty(levelExp.getLevel(), call.getOperationAtom().name()) != null) {
+                    Level level = levelExp.getLevel();
+                    olap4jProperty = new PropertyImpl(Util.lookupProperty(level, call.getOperationAtom().name()), level);
+                } else {
+                    // A name no property carries is no error: it stands on the axis and has no values, as the
+                    // original keeps a dimension property it does not know.
+                    olap4jProperty = unknownProperty(names[names.length - 1]);
+                }
             }
             propertyList.add(olap4jProperty);
         }
 
 
+    }
+
+    private static Property unknownProperty(String name) {
+        return new Property() {
+            @Override
+            public String getName() {
+                return name;
+            }
+
+            @Override
+            public Datatype getDatatype() {
+                return Datatype.VARIANT;
+            }
+
+            @Override
+            public Set<Property.TypeFlag> getType() {
+                return Set.of(Property.TypeFlag.MEMBER);
+            }
+
+            @Override
+            public String getCaption() {
+                return name;
+            }
+        };
     }
 
     @Override

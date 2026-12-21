@@ -174,6 +174,12 @@ public class ParameterResolver extends AbstractMetaDataMultiResolver {
         //    throw FunUtil.newEvalException(functionMetaData, new StringBuilder("Default value of parameter '")
         //            .append(parameterName).append("' is inconsistent with its type, ").append(typeName).toString());
         //}
+        // A number parameter with a text default is refused when the query is resolved, naming the parameter
+        // and its type, instead of failing later on every cell.
+        if (category == DataType.NUMERIC && exp.getCategory() == DataType.STRING) {
+            throw FunUtil.newEvalException(functionMetaData, new StringBuilder("Default value of parameter '")
+                    .append(parameterName).append("' is inconsistent with its type, NUMERIC").toString());
+        }
         if (exp.getCategory() == DataType.SET && category == DataType.MEMBER) {
             // Default value is a set; take this an indication that
             // the type is 'set of <member type>'.

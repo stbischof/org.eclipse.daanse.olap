@@ -168,7 +168,27 @@ public class ParameterImpl
 
     @Override
 	public void setValue(Object value) {
-        slot.setParameterValue(convert(value), true);
+        slot.setParameterValue(convert(numberFor(value)), true);
+    }
+
+    /**
+     * A number parameter takes numbers of any kind, a text that is a number, and null; anything else is
+     * refused with the parameter's name and type instead of failing on a cell later.
+     */
+    private Object numberFor(Object value) {
+        if (!(getType() instanceof NumericType) || value == null
+                || value instanceof Number) {
+            return value;
+        }
+        if (value instanceof String text) {
+            try {
+                return Double.valueOf(text.trim());
+            } catch (NumberFormatException e) {
+                // refused below
+            }
+        }
+        throw new IllegalArgumentException("Parameter '" + getName() + "' is of type NUMERIC and does not take '"
+                + value + "' (" + value.getClass().getSimpleName() + ")");
     }
 
     @Override

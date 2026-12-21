@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import org.eclipse.daanse.mdx.model.api.expression.operation.BracesOperationAtom;
 import org.eclipse.daanse.mdx.model.api.expression.operation.PrefixOperationAtom;
 import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
@@ -57,7 +58,9 @@ import org.eclipse.daanse.olap.api.query.component.MemberProperty;
 import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.query.component.visit.QueryComponentVisitor;
 import org.eclipse.daanse.olap.api.type.DecimalType;
+import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.NumericType;
+import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.common.AbstractQueryPart;
 import org.eclipse.daanse.olap.common.StandardProperty;
@@ -79,7 +82,7 @@ public class FormulaImpl extends AbstractQueryPart implements Formula {
     private static final String VISIBLE_IN_MDX = "VISIBLE";
 
     /** name of set or member */
-    private final Id id;
+    private Id id;
     /** defining expression */
     private Expression exp;
     // properties/solve order of member
@@ -168,7 +171,15 @@ public class FormulaImpl extends AbstractQueryPart implements Formula {
                     exp.toString());
             }
         } else {
-            if (!TypeUtil.isSet(type)) {
+            // a member or a tuple is a set of one; anything else is no set
+            if (type instanceof MemberType
+                    || type instanceof TupleType) {
+                exp = validator.validate(new UnresolvedFunCallImpl(new BracesOperationAtom(),
+                        new Expression[] { exp }), false);
+                if (mdxSet instanceof SetBase set) {
+                    set.setExp(exp);
+                }
+            } else if (!TypeUtil.isSet(type)) {
                 throw new OlapRuntimeException(MessageFormat.format(mdxSetExpNotSet, idInner));
             }
         }
@@ -313,9 +324,11 @@ public class FormulaImpl extends AbstractQueryPart implements Formula {
             this.mdxMember = (Member) mdxElement;
         } else {
             // don't need to tell query... it's already in query.formula
-            Util.assertTrue(
-                segments.size() == 1,
-                "set names must not be compound");
+            if (segments.size() != 1) {
+                // a set is named by one name; [A].[B] is refused with the name, not by an internal assertion
+                //
+                throw new OlapRuntimeException("The name of a set must not be compound: " + this.id);
+            }
             final Segment segment0 = segments.get(0);
             if (!(segment0 instanceof NameSegment)) {
                 throw Util.newError(
@@ -417,13 +430,10 @@ public class FormulaImpl extends AbstractQueryPart implements Formula {
     public void rename(String newName)
     {
         String oldName = getElement().getName();
-        final List<Segment> segments = this.id.getSegments();
-        assert Util.last(segments) instanceof NameSegment;
-        assert ((NameSegment) Util.last(segments)).getName()
-            .equalsIgnoreCase(oldName);
-        segments.set(
-            segments.size() - 1,
-            new IdImpl.NameSegmentImpl(newName));
+        // the identifier's segments may be unchangeable: the last one is replaced in a copy
+        final List<Segment> segments = new ArrayList<>(this.id.getSegments());
+        segments.set(segments.size() - 1, new IdImpl.NameSegmentImpl(newName));
+        this.id = new IdImpl(segments);
         if (isMember) {
             mdxMember.setName(newName);
         } else {
@@ -705,8 +715,11 @@ public class FormulaImpl extends AbstractQueryPart implements Formula {
         }
 
         private void returnFormula(Member member) {
-            if (getFormula(member) != null) {
-                throw new FoundOne(getFormula(member));
+            Expression format = getFormula(member);
+            // The first measure named gives its format, also an empty one: an empty format is the general format. Only
+            // a measure that has no format expression at all lets the next one speak.
+            if (format != null) {
+                throw new FoundOne(format);
             }
         }
 

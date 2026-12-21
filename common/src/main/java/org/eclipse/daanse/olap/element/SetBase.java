@@ -59,7 +59,7 @@ public class SetBase extends OlapElementBase implements NamedSet {
     private String name;
     private MetaData metaData;
     private String description;
-    private final String uniqueName;
+    private String uniqueName;
     private Expression exp;
     private boolean validated;
     private String displayFolder;
@@ -166,7 +166,9 @@ public class SetBase extends OlapElementBase implements NamedSet {
 
     @Override
 	public void setName(String name) {
+        // the unique name follows the name: it is [name]
         this.name = name;
+        this.uniqueName = "[" + name + "]";
     }
 
     public void setDescription(String description) {
@@ -184,6 +186,11 @@ public class SetBase extends OlapElementBase implements NamedSet {
     @Override
 	public Expression getExp() {
         return exp;
+    }
+
+    /** The expression after its formula made it a set: a member or a tuple becomes a set of one. */
+    public void setExp(Expression exp) {
+        this.exp = exp;
     }
 
     @Override

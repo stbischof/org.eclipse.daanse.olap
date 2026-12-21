@@ -89,4 +89,34 @@ class StatementRouterTest {
         assertThat(StatementRouter.classify("GARBAGE IN")).isEqualTo(MDX);
         assertThat(StatementRouter.classify("/* only a comment */")).isEqualTo(MDX);
     }
+
+    @Test
+    void anEscapedBracketInsideANameDoesNotEndTheName() {
+        assertThat(StatementRouter.classify("SELECT [a]] FROM $SYSTEM.x] ON 0 FROM [Cube]")).isEqualTo(MDX);
+    }
+
+    @Test
+    void anAxisWithoutABracketedCubeIsMdx() {
+        assertThat(StatementRouter.classify("select {m} on 0 from C")).isEqualTo(MDX);
+        assertThat(StatementRouter.classify("SELECT {[Measures].[m]} ON ROWS FROM Sales")).isEqualTo(MDX);
+        assertThat(StatementRouter.classify("EXPLAIN PLAN FOR SELECT FROM [C]")).isEqualTo(MDX);
+        assertThat(StatementRouter.classify("COMMIT TRANSACTION")).isEqualTo(MDX);
+    }
+
+    @Test
+    void insertDeleteAndACommonTableExpressionAreSql() {
+        assertThat(StatementRouter.classify("INSERT INTO t VALUES (1)")).isEqualTo(SQL);
+        assertThat(StatementRouter.classify("delete from t where id = 1")).isEqualTo(SQL);
+        assertThat(StatementRouter.classify("WITH recent AS (SELECT * FROM sales) SELECT * FROM recent")).isEqualTo(SQL);
+        assertThat(StatementRouter.classify("with t (a, b) as (select 1, 2) select a from t")).isEqualTo(SQL);
+        assertThat(StatementRouter.classify("WITH SET [S] AS {} SELECT [S] ON 0 FROM [C]")).isEqualTo(MDX);
+        // the documented limit of the heuristic: a bracketed SQL table reads as MDX
+        assertThat(StatementRouter.classify("SELECT a FROM [table]")).isEqualTo(MDX);
+    }
+
+    @Test
+    void anUnclosedCommentReadsAsMdx() {
+        assertThat(StatementRouter.classify("/* never closed SELECT a FROM b")).isEqualTo(MDX);
+        assertThat(StatementRouter.classify("-- no line end")).isEqualTo(MDX);
+    }
 }

@@ -34,7 +34,7 @@ public class HierarchyCurrentMemberFixedCalc extends AbstractNestedMemberCalc {
     @Override
     public Member evaluateInternal(Evaluator evaluator) {
         HierarchyCurrentMemberCalc.validateSlicerMembers(hierarchy, evaluator);
-        return evaluator.getContext(hierarchy);
+        return HierarchyCurrentMemberCalc.current(hierarchy, evaluator);
     }
 
     @Override

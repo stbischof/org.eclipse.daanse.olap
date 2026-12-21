@@ -41,7 +41,25 @@ public class UpdateImpl extends AbstractQueryPart implements Update {
 
     @Override
     public void unparse(PrintWriter pw) {
-        pw.print(new StringBuilder("UPDATE CUBE [").append(cubeName).append("]").toString());
+        // the whole statement with its SET clauses, so that it reads back as the same update; only the head was
+        // written
+        pw.print("UPDATE CUBE [");
+        pw.print(cubeName.replace("]", "]]"));
+        pw.print("]");
+        String separator = " SET ";
+        for (UpdateClause clause : updateClauses == null ? List.<UpdateClause>of() : updateClauses) {
+            pw.print(separator);
+            clause.getTupleExp().unparse(pw);
+            pw.print(" = ");
+            clause.getValueExp().unparse(pw);
+            pw.print(" ");
+            pw.print(clause.getAllocation().name());
+            if (clause.getWeight() != null) {
+                pw.print(" BY ");
+                clause.getWeight().unparse(pw);
+            }
+            separator = ", ";
+        }
     }
 
     @Override
