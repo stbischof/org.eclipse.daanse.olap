@@ -119,6 +119,10 @@ class MdSchemaDiscoverTest {
         when(contexts.getConnection(any(), any())).thenReturn(connection);
         when(connection.getCatalogReader()).thenReturn(catalogReader);
         when(catalog.getName()).thenReturn("schema2Name");
+        // the objects of these tests are visible ones unless a test hides one
+        for (var element : List.of(dimension1, dimension2, hierarchy1, hierarchy2, level1, level2)) {
+            when(element.isVisible()).thenReturn(true);
+        }
     }
 
     /**
@@ -307,6 +311,27 @@ class MdSchemaDiscoverTest {
 
     @Test
     void mdSchemaLevels() {
+        levelsFixture();
+
+        List<EObject> rows = discover("MDSCHEMA_LEVELS", Map.of("CATALOG_NAME", "foo"));
+        assertThat(rows).hasSize(16);
+        MdschemaLevelsRow row = (MdschemaLevelsRow) rows.get(0);
+        assertThat(row.getCatalogName()).isEqualTo("schema2Name");
+        assertThat(row.getCubeName()).isEqualTo("cube1Name");
+        assertThat(row.getDimensionUniqueName()).isEqualTo("dimension1UniqueName");
+        assertThat(row.getHierarchyUniqueName()).isEqualTo("hierarchy1UniqueName");
+        assertThat(row.getLevelName()).isEqualTo("level1Name");
+        assertThat(row.getLevelUniqueName()).isEqualTo("level1UniqueName");
+        assertThat(row.getLevelCaption()).isEqualTo("level1Caption");
+        MdschemaLevelsRow second = (MdschemaLevelsRow) rows.get(1);
+        assertThat(second.getDescription()).isEqualTo("level2Description");
+        MdschemaLevelsRow last = (MdschemaLevelsRow) rows.get(15);
+        assertThat(last.getCubeName()).isEqualTo("cube2Name");
+        assertThat(last.getDimensionUniqueName()).isEqualTo("dimension2UniqueName");
+        assertThat(last.getLevelName()).isEqualTo("level2Name");
+    }
+
+    private void levelsFixture() {
         twoCubes();
         when(level1.getName()).thenReturn("level1Name");
         when(level2.getName()).thenReturn("level2Name");
@@ -333,23 +358,6 @@ class MdSchemaDiscoverTest {
             when(catalogReader.getCubeDimensions(cube)).thenAnswer(invocation -> List.of(dimension1, dimension2));
             when(cube.getLevelCardinality(any(), eq(true), eq(true))).thenReturn(1);
         }
-
-        List<EObject> rows = discover("MDSCHEMA_LEVELS", Map.of("CATALOG_NAME", "foo"));
-        assertThat(rows).hasSize(16);
-        MdschemaLevelsRow row = (MdschemaLevelsRow) rows.get(0);
-        assertThat(row.getCatalogName()).isEqualTo("schema2Name");
-        assertThat(row.getCubeName()).isEqualTo("cube1Name");
-        assertThat(row.getDimensionUniqueName()).isEqualTo("dimension1UniqueName");
-        assertThat(row.getHierarchyUniqueName()).isEqualTo("hierarchy1UniqueName");
-        assertThat(row.getLevelName()).isEqualTo("level1Name");
-        assertThat(row.getLevelUniqueName()).isEqualTo("level1UniqueName");
-        assertThat(row.getLevelCaption()).isEqualTo("level1Caption");
-        MdschemaLevelsRow second = (MdschemaLevelsRow) rows.get(1);
-        assertThat(second.getDescription()).isEqualTo("level2Description");
-        MdschemaLevelsRow last = (MdschemaLevelsRow) rows.get(15);
-        assertThat(last.getCubeName()).isEqualTo("cube2Name");
-        assertThat(last.getDimensionUniqueName()).isEqualTo("dimension2UniqueName");
-        assertThat(last.getLevelName()).isEqualTo("level2Name");
     }
 
     @Test
@@ -390,6 +398,26 @@ class MdSchemaDiscoverTest {
 
     @Test
     void mdSchemaMeasures() {
+        measuresFixture();
+
+        List<EObject> rows = discover("MDSCHEMA_MEASURES", Map.of("CATALOG_NAME", "foo"));
+        assertThat(rows).hasSize(4);
+        MdschemaMeasuresRow row = (MdschemaMeasuresRow) rows.get(0);
+        assertThat(row.getCatalogName()).isEqualTo("schema2Name");
+        assertThat(row.getCubeName()).isEqualTo("cube1Name");
+        assertThat(row.getMeasureName()).isEqualTo("measure1Name");
+        assertThat(row.getMeasureUniqueName()).isEqualTo("measure1UniqueName");
+        assertThat(row.getMeasureCaption()).isEqualTo("measure1Caption");
+        assertThat(row.getDescription()).isEqualTo("cube1Name Cube - measure1Name Member");
+        assertThat(row.getLevelsList()).isEqualTo("name,name,name,name");
+        assertThat(row.getDefaultFormatString()).isEqualTo("formatString1");
+        MdschemaMeasuresRow last = (MdschemaMeasuresRow) rows.get(3);
+        assertThat(last.getCubeName()).isEqualTo("cube2Name");
+        assertThat(last.getMeasureName()).isEqualTo("measure2Name");
+        assertThat(last.getDefaultFormatString()).isEqualTo("formatString2");
+    }
+
+    private void measuresFixture() {
         twoCubes();
         for (Dimension dimension : List.of(dimension1, dimension2)) {
             when(dimension.getHierarchies()).thenAnswer(invocation -> List.of(hierarchy1, hierarchy2));
@@ -417,22 +445,108 @@ class MdSchemaDiscoverTest {
         // A role that may read the measures.
         when(catalogReader.getRole()).thenReturn(role);
         when(role.canAccess(any())).thenReturn(true);
+    }
 
-        List<EObject> rows = discover("MDSCHEMA_MEASURES", Map.of("CATALOG_NAME", "foo"));
-        assertThat(rows).hasSize(4);
-        MdschemaMeasuresRow row = (MdschemaMeasuresRow) rows.get(0);
-        assertThat(row.getCatalogName()).isEqualTo("schema2Name");
-        assertThat(row.getCubeName()).isEqualTo("cube1Name");
-        assertThat(row.getMeasureName()).isEqualTo("measure1Name");
-        assertThat(row.getMeasureUniqueName()).isEqualTo("measure1UniqueName");
-        assertThat(row.getMeasureCaption()).isEqualTo("measure1Caption");
-        assertThat(row.getDescription()).isEqualTo("cube1Name Cube - measure1Name Member");
-        assertThat(row.getLevelsList()).isEqualTo("name,name,name,name");
-        assertThat(row.getDefaultFormatString()).isEqualTo("formatString1");
-        MdschemaMeasuresRow last = (MdschemaMeasuresRow) rows.get(3);
-        assertThat(last.getCubeName()).isEqualTo("cube2Name");
-        assertThat(last.getMeasureName()).isEqualTo("measure2Name");
-        assertThat(last.getDefaultFormatString()).isEqualTo("formatString2");
+    // --- the *_VISIBILITY restrictions: [MS-SSAS] gives all six the bitmask 1
+    // visible, 2 hidden, and 1 when absent; a recorded Analysis Services answers 3
+    // with the hidden objects flagged
+
+    @Test
+    void aHiddenDimensionIsListedWhenTheVisibilityAsksForIt() {
+        mdSchemaDimensionsSetupForHierarchies();
+        when(dimension2.isVisible()).thenReturn(false);
+
+        assertThat(dimensionNames(Map.of("CATALOG_NAME", "foo"))).containsOnly("dimension1Name");
+        assertThat(dimensionNames(Map.of("CATALOG_NAME", "foo", "DIMENSION_VISIBILITY", "2")))
+                .containsOnly("dimension2Name");
+        List<EObject> both = discover("MDSCHEMA_DIMENSIONS",
+                Map.of("CATALOG_NAME", "foo", "DIMENSION_VISIBILITY", "3"));
+        assertThat(both).hasSize(4).filteredOn(row -> !((MdschemaDimensionsRow) row).getDimensionIsVisible())
+                .extracting(row -> ((MdschemaDimensionsRow) row).getDimensionName()).containsOnly("dimension2Name");
+    }
+
+    private List<String> dimensionNames(Map<String, String> restrictions) {
+        return discover("MDSCHEMA_DIMENSIONS", restrictions).stream()
+                .map(row -> ((MdschemaDimensionsRow) row).getDimensionName()).toList();
+    }
+
+    @Test
+    void aHiddenHierarchyIsListedWhenTheVisibilityAsksForIt() {
+        mdSchemaDimensionsSetupForHierarchies();
+        when(hierarchy2.isVisible()).thenReturn(false);
+
+        List<EObject> visible = discover("MDSCHEMA_HIERARCHIES", Map.of("CATALOG_NAME", "schema2Name"));
+        List<EObject> both = discover("MDSCHEMA_HIERARCHIES",
+                Map.of("CATALOG_NAME", "schema2Name", "HIERARCHY_VISIBILITY", "3"));
+
+        assertThat(visible).hasSize(4).allSatisfy(
+                row -> assertThat(((MdschemaHierarchiesRow) row).getHierarchyName()).isEqualTo("hierarchy1Name"));
+        assertThat(both).hasSize(8).filteredOn(row -> !((MdschemaHierarchiesRow) row).getHierarchyIsVisible())
+                .hasSize(4).allSatisfy(row -> assertThat(((MdschemaHierarchiesRow) row).getHierarchyName())
+                        .isEqualTo("hierarchy2Name"));
+    }
+
+    @Test
+    void aHiddenLevelIsListedWhenTheVisibilityAsksForIt() {
+        levelsFixture();
+        when(level2.isVisible()).thenReturn(false);
+
+        List<EObject> visible = discover("MDSCHEMA_LEVELS", Map.of("CATALOG_NAME", "foo"));
+        List<EObject> hidden = discover("MDSCHEMA_LEVELS", Map.of("CATALOG_NAME", "foo", "LEVEL_VISIBILITY", "2"));
+        List<EObject> both = discover("MDSCHEMA_LEVELS", Map.of("CATALOG_NAME", "foo", "LEVEL_VISIBILITY", "3"));
+
+        assertThat(visible).hasSize(8)
+                .allSatisfy(row -> assertThat(((MdschemaLevelsRow) row).getLevelName()).isEqualTo("level1Name"));
+        assertThat(hidden).hasSize(8).allSatisfy(row -> assertThat(((MdschemaLevelsRow) row).getLevelIsVisible())
+                .isFalse());
+        assertThat(both).hasSize(16);
+    }
+
+    @Test
+    void aHiddenMeasureIsListedWhenTheVisibilityAsksForIt() {
+        measuresFixture();
+        when(measure2.getPropertyValue("$visible")).thenReturn(Boolean.FALSE);
+
+        List<EObject> visible = discover("MDSCHEMA_MEASURES", Map.of("CATALOG_NAME", "foo"));
+        List<EObject> hidden = discover("MDSCHEMA_MEASURES", Map.of("CATALOG_NAME", "foo", "MEASURE_VISIBILITY", "2"));
+        List<EObject> both = discover("MDSCHEMA_MEASURES", Map.of("CATALOG_NAME", "foo", "MEASURE_VISIBILITY", "3"));
+
+        assertThat(visible).hasSize(2)
+                .allSatisfy(row -> assertThat(((MdschemaMeasuresRow) row).getMeasureName()).isEqualTo("measure1Name"));
+        assertThat(hidden).hasSize(2).allSatisfy(row -> {
+            assertThat(((MdschemaMeasuresRow) row).getMeasureName()).isEqualTo("measure2Name");
+            assertThat(((MdschemaMeasuresRow) row).getMeasureIsVisible()).isFalse();
+        });
+        assertThat(both).hasSize(4);
+    }
+
+    @Test
+    void aHiddenDimensionOfAGroupIsListedWhenTheVisibilityAsksForIt() {
+        twoCubes();
+        when(dimension1.getUniqueName()).thenReturn("dimension1UniqueName");
+        when(dimension2.getUniqueName()).thenReturn("dimension2UniqueName");
+        when(dimension2.isVisible()).thenReturn(false);
+        for (Cube cube : List.of(cube1, cube2)) {
+            when(cube.getDimensions()).thenAnswer(invocation -> List.of(dimension1, dimension2));
+        }
+
+        List<EObject> visible = discover("MDSCHEMA_MEASUREGROUP_DIMENSIONS", Map.of("CATALOG_NAME", "foo"));
+        List<EObject> both = discover("MDSCHEMA_MEASUREGROUP_DIMENSIONS",
+                Map.of("CATALOG_NAME", "foo", "DIMENSION_VISIBILITY", "3"));
+
+        assertThat(visible).hasSize(2).allSatisfy(row -> assertThat(
+                ((MdschemaMeasuregroupDimensionsRow) row).getDimensionUniqueName()).isEqualTo("dimension1UniqueName"));
+        assertThat(both).hasSize(4);
+    }
+
+    /** Every property here is a visible one, so asking for the hidden ones finds none. */
+    @Test
+    void askingForHiddenPropertiesFindsNone() {
+        twoCubes();
+
+        assertThat(discover("MDSCHEMA_PROPERTIES", Map.of("PROPERTY_TYPE", "2"))).isNotEmpty();
+        assertThat(discover("MDSCHEMA_PROPERTIES", Map.of("PROPERTY_TYPE", "2", "PROPERTY_VISIBILITY", "2")))
+                .isEmpty();
     }
 
     @Test

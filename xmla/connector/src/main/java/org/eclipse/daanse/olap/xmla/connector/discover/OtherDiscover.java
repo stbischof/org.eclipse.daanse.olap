@@ -35,6 +35,7 @@ import org.eclipse.daanse.olap.api.element.Catalog;
 import org.eclipse.daanse.olap.api.element.DimensionType;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.StoredMeasure;
+import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.xmla.connector.discover.csdl.CsdlDocuments;
 import org.eclipse.daanse.olap.xmla.connector.discover.csdl.CsdlEmitterImpl;
@@ -581,7 +582,9 @@ public class OtherDiscover {
         if (folder instanceof String s && !s.isEmpty()) {
             measure.setDisplayFolder(s);
         }
-        if (olapMeasure.isHidden()) {
+        // hidden as MDSCHEMA_MEASURES reads it, by the $visible property
+        if (olapMeasure.isHidden() || Boolean.FALSE
+                .equals(olapMeasure.getPropertyValue(Property.StandardMemberProperty.$visible.getName()))) {
             measure.setVisible(Boolean.FALSE);
         }
         return measure;

@@ -213,6 +213,16 @@ public class MdSchemaDiscover {
         return row;
     }
 
+    /**
+     * Whether a {@code *_VISIBILITY} restriction lets an object through. [MS-SSAS]
+     * gives the six rowsets that have one the same bitmask: 1 the visible objects,
+     * 2 the hidden ones, 1 when the restriction is absent.
+     */
+    private static boolean shown(RestrictionValues restrictions, String restriction, boolean visible) {
+        int mask = restrictions.value(restriction).map(String::trim).map(Integer::parseInt).orElse(1);
+        return (mask & (visible ? 1 : 2)) != 0;
+    }
+
     // --- MDSCHEMA_DIMENSIONS, ported from Utils.getMdSchemaDimensionsResponseRow
     // ---
 
@@ -235,6 +245,9 @@ public class MdSchemaDiscover {
                         continue;
                     }
                     if (dimensionName.isPresent() && !dimensionName.get().equals(dimension.getName())) {
+                        continue;
+                    }
+                    if (!shown(restrictions, "DIMENSION_VISIBILITY", dimension.isVisible())) {
                         continue;
                     }
                     result.add(dimensionRow(reader, catalog.getName(), cube, dimension, index));
@@ -347,6 +360,10 @@ public class MdSchemaDiscover {
                             }
                             if (hierarchyUniqueName.isPresent()
                                     && !hierarchyUniqueName.get().equals(hierarchy.getUniqueName())) {
+                                inDimension++;
+                                continue;
+                            }
+                            if (!shown(restrictions, "HIERARCHY_VISIBILITY", hierarchy.isVisible())) {
                                 inDimension++;
                                 continue;
                             }
@@ -464,6 +481,9 @@ public class MdSchemaDiscover {
                                 continue;
                             }
                             if (levelUniqueName.isPresent() && !levelUniqueName.get().equals(level.getUniqueName())) {
+                                continue;
+                            }
+                            if (!shown(restrictions, "LEVEL_VISIBILITY", level.isVisible())) {
                                 continue;
                             }
                             result.add(levelRow(cube, catalog.getName(), dimension.getUniqueName(), hierarchy, level));
@@ -605,14 +625,16 @@ public class MdSchemaDiscover {
             CatalogReader reader = connection.getCatalogReader();
             // the cubes the caller's role may see: a role without access to a cube is told nothing about it
             for (Cube cube : filterByName(reader.getCubes(), cubeName)) {
-                measuresOfCube(reader, catalog.getName(), cube, measureName, measureUniqueName, result);
+                measuresOfCube(reader, catalog.getName(), cube, measureName, measureUniqueName,
+                        visible -> shown(restrictions, "MEASURE_VISIBILITY", visible), result);
             }
         }
         return result;
     }
 
     private static void measuresOfCube(CatalogReader reader, String catalogName, Cube cube,
-            Optional<String> measureName, Optional<String> measureUniqueName, List<EObject> result) {
+            Optional<String> measureName, Optional<String> measureUniqueName, Predicate<Boolean> shown,
+            List<EObject> result) {
         // A role may see the cube and not its measures; the engine refuses to list them.
         Hierarchy measuresHierarchy = cube.getDimensions().getFirst().getHierarchies().getFirst();
         if (!reader.getRole().canAccess(measuresHierarchy)) {
@@ -648,6 +670,9 @@ public class MdSchemaDiscover {
             if (measureUniqueName.isPresent() && !measureUniqueName.get().equals(member.getUniqueName())) {
                 continue;
             }
+            if (!shown.test(isVisible(member))) {
+                continue;
+            }
             EObject row = measureRow(catalogName, cube.getName(), member.isCalculated() ? null : levelList.toString(),
                     member, shownGroupOf(member, cube, groups));
             if (row != null) {
@@ -675,15 +700,14 @@ public class MdSchemaDiscover {
     /** The member property by which a calculated measure names its group, as in Analysis Services. */
     private static final String ASSOCIATED_MEASURE_GROUP = "ASSOCIATED_MEASURE_GROUP";
 
+    /** A measure is shown unless its {@code $visible} property says otherwise. */
+    private static boolean isVisible(Member member) {
+        return !Boolean.FALSE.equals(member.getPropertyValue(Property.StandardMemberProperty.$visible.getName()));
+    }
+
     private static EObject measureRow(String catalogName, String cubeName, String levelList, Member member,
             Optional<String> group) {
-        Boolean visible = (Boolean) member.getPropertyValue(Property.StandardMemberProperty.$visible.getName());
-        if (visible == null) {
-            visible = Boolean.TRUE;
-        }
-        if (!visible) {
-            return null;
-        }
+        boolean visible = isVisible(member);
         String description = member.getDescription();
         if (description == null) {
             description = cubeName + " Cube - " + member.getName() + " Member";
@@ -847,6 +871,9 @@ public class MdSchemaDiscover {
                     for (Dimension dimension : dimensions) {
                         if (dimension.isMeasures() || (dimensionUniqueName.isPresent()
                                 && !dimensionUniqueName.get().equals(dimension.getUniqueName()))) {
+                            continue;
+                        }
+                        if (!shown(restrictions, "DIMENSION_VISIBILITY", dimension.isVisible())) {
                             continue;
                         }
                         // a group of no stored measure - a cube that names none - relates to every dimension
@@ -1195,6 +1222,10 @@ public class MdSchemaDiscover {
         Optional<String> propertyName = restrictions.value("PROPERTY_NAME");
         Optional<String> propertyType = restrictions.value("PROPERTY_TYPE");
 
+        // Every property this engine has is a visible one.
+        if (!shown(restrictions, "PROPERTY_VISIBILITY", true)) {
+            return List.of();
+        }
         // PROPERTY_TYPE: 1 member property (the default), 2 cell property.
         int type = 1;
         if (propertyType.isPresent()) {

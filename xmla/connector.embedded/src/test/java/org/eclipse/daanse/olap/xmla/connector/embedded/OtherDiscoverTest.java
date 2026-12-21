@@ -387,6 +387,26 @@ class OtherDiscoverTest {
         }
     }
 
+    /** A measure MDSCHEMA_MEASURES reads as hidden is a hidden one in the DDL too. */
+    @Test
+    void aHiddenMeasureIsHiddenInTheDefinition() {
+        Catalog pegel = pegelCatalog();
+        Cube pegelCube = pegel.getCubes().getFirst();
+        StoredMeasure counted = measure("Anzahl Messungen", pegelCube);
+        when(counted.getPropertyValue("$visible")).thenReturn(Boolean.FALSE);
+        when(pegelCube.getMeasures()).thenReturn(List.of(counted));
+        when(contexts.tryGetFirstByName(eq("Pegel Saale + Unstrut"), any(XmlaRequest.class)))
+                .thenReturn(Optional.of(pegel));
+
+        String document = documentOf(discover("DISCOVER_XML_METADATA",
+                Map.of("DatabaseID", "Pegel Saale + Unstrut", "ObjectExpansion", "ExpandFull")));
+
+        int start = document.indexOf("<Measure><Name>Anzahl Messungen</Name>");
+        assertThat(start).as("the measure is in the definition").isNotNegative();
+        assertThat(document.substring(start, document.indexOf("</Measure>", start)))
+                .contains("<Visible>false</Visible>");
+    }
+
     /**
      * A catalog of river gauges on the Saale and the Unstrut, its names full of
      * the characters AMO refuses: one cube, one dimension with one hierarchy of
