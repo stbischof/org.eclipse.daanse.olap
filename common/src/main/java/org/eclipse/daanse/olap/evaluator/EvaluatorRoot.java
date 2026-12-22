@@ -24,6 +24,7 @@
 package org.eclipse.daanse.olap.evaluator;
 
 import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -32,6 +33,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.eclipse.daanse.olap.api.element.Level;
+import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.fun.FollowedMembers;
+import org.eclipse.daanse.olap.fun.SharedRows;
 
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
@@ -82,6 +87,16 @@ public abstract class EvaluatorRoot {
 
   final Set<Expression> activeNativeExpansions = new HashSet<>();
 
+  /** The members CurrentMember follows from a sister hierarchy of its dimension, read once per query. */
+  public final FollowedMembers followedMembers = new FollowedMembers();
+
+  /** The row context of the query (Evaluator.rowContext), set once the slicer and the subcube are known. */
+  Map<Dimension, Set<List<Member>>> rowContext = Map.of();
+
+  public void rowContext( Map<Dimension, Set<List<Member>>> context ) {
+    this.rowContext = context == null ? Map.of() : context;
+  }
+
   /**
    * The size of the command stack at which we will next check for recursion.
    */
@@ -90,6 +105,17 @@ public abstract class EvaluatorRoot {
 
   /** The dependency check this query runs under, or null; a mode of the root, so the art keeps its evaluator. */
   private DependencyCheck dependencyCheck;
+
+  /** Shared rows of the hierarchies of a dimension, asked when a set member overwrites its related hierarchies. */
+  private SharedRows sharedRows;
+
+  /** Whether setting a member overwrites the related hierarchies of its dimension ({@code attributeOverwrite}). */
+  final boolean attributeOverwrite;
+
+  /** Per member and level: the one member of the level it shares rows with, or {@link #NONE_DETERMINED}. */
+  private final Map<Member, Map<Level, Object>> determined = new HashMap<>();
+
+  private static final Object NONE_DETERMINED = new Object();
 
   /**
    * Creates a EvaluatorRoot.
@@ -120,6 +146,7 @@ public EvaluatorRoot( Statement statement ) {
             SolveOrderMode.ABSOLUTE );
     this.schemaReader = query.getCatalogReader( true );
     this.queryStartTime = LocalDateTime.now();
+    this.attributeOverwrite = connection.getContext().getConfig().attributeOverwrite();
     List<CalculableMember> list = new ArrayList<>();
     nonAllPositions = new int[cube.getHierarchies().size()];
     nonAllPositionCount = 0;
@@ -173,6 +200,60 @@ public EvaluatorRoot( Statement statement ) {
       compiledExps.put( key, calc );
     }
     return calc;
+  }
+
+  /** Per dimension, each attribute and the attributes coarser than it ({@link #coarserOrSame}). */
+  private final Map<Dimension, Map<Object, Set<Object>>> coarser =
+      new HashMap<>();
+
+  /**
+   * Whether the attribute of {@code level} is the one of {@code than} or coarser than it, as Analysis Services relates
+   * attributes ({@link Level#attribute()}): above it in some hierarchy of the
+   * dimension, or above an attribute above it. Related is what the hierarchies declare, not what the rows happen to
+   * share: Analysis Services leaves the calendar quarter where a formula sets the fiscal year, though each calendar
+   * quarter lies in one fiscal year, and sends it to All where the formula sets the calendar year.
+   */
+  final boolean coarserOrSame( Level level,
+      Level than ) {
+    final Object attribute = level.attribute();
+    final Object finer = than.attribute();
+    if ( attribute.equals( finer ) ) {
+      return true;
+    }
+    final Set<Object> above =
+        coarser.computeIfAbsent( than.getHierarchy().getDimension(), EvaluatorRoot::coarserAttributes ).get( finer );
+    return above != null && above.contains( attribute );
+  }
+
+  /** Each attribute of the dimension and every attribute above it in a hierarchy, closed over the hierarchies. */
+  private static Map<Object, Set<Object>> coarserAttributes(
+      Dimension dimension ) {
+    final Map<Object, Set<Object>> above = new HashMap<>();
+    for ( final Hierarchy hierarchy : dimension.getHierarchies() ) {
+      final List<Object> attributes = new ArrayList<>();
+      for ( final Level level : hierarchy.getLevels() ) {
+        if ( level.isAll() ) {
+          continue;
+        }
+        final Object attribute = level.attribute();
+        above.computeIfAbsent( attribute, k -> new HashSet<>() ).addAll( attributes );
+        attributes.add( attribute );
+      }
+    }
+    // closed: an attribute above one above it is above it too (the month under the quarter under the year)
+    boolean grew = true;
+    while ( grew ) {
+      grew = false;
+      for ( final Set<Object> set : above.values() ) {
+        for ( final Object a : List.copyOf( set ) ) {
+          final Set<Object> further = above.get( a );
+          if ( further != null && set.addAll( further ) ) {
+            grew = true;
+          }
+        }
+      }
+    }
+    return above;
   }
 
   /**
@@ -331,6 +412,40 @@ public EvaluatorRoot( Statement statement ) {
    * @return the query start time
    */
   /** The dependency check this query runs under, or null when it is not being checked. */
+  /**
+   * The one member of the level that shares rows with the member, or null when none or several do: what the member
+   * determines on that level (FQ1 2012 determines F2012; F2012 determines no quarter).
+   */
+  final Member determinedBy( EvaluatorImpl evaluator, Member member, Level level ) {
+    final Map<Level, Object> byLevel =
+        determined.computeIfAbsent( member, k -> new HashMap<>() );
+    Object found = byLevel.get( level );
+    if ( found == null ) {
+      found = NONE_DETERMINED;
+      int together = 0;
+      for ( final Member candidate : evaluator.getCatalogReader().getLevelMembers( level, false ) ) {
+        // the candidate first: one read of the level's rows filtered to the member, then each candidate looked up
+        if ( sharedRows( evaluator ).standTogether( candidate, member ) ) {
+          found = candidate;
+          if ( ++together > 1 ) {
+            found = NONE_DETERMINED;
+            break;
+          }
+        }
+      }
+      byLevel.put( level, found );
+    }
+    return found == NONE_DETERMINED ? null : (Member) found;
+  }
+
+  /** The shared rows of this query, read through the evaluator that asks first. */
+  final SharedRows sharedRows( EvaluatorImpl evaluator ) {
+    if ( sharedRows == null ) {
+      sharedRows = new SharedRows( evaluator );
+    }
+    return sharedRows;
+  }
+
   public DependencyCheck dependencyCheck() {
     return dependencyCheck;
   }

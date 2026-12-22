@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 
 /**
  * Where the members of the hierarchies come from. The All member is not the source's business.
@@ -80,6 +81,17 @@ public interface MemberSource {
      */
     default Optional<List<PlacedMember>> levelMembersCalled(LevelRef level, String text, boolean caption,
             QueryContext context) {
+        return Optional.empty();
+    }
+
+    /**
+     * The rows of a dimension projected to the key paths of the levels, distinct: each row one key path per level in
+     * the order given, for a source that names rows of the dimension beside its facts (a dimension table). The
+     * levels are of one dimension and of different hierarchies, all in one cube. Empty to let the runtime read the
+     * rows from the facts -- a pair without facts then does not stand together, where Analysis Services reads the
+     * dimension and would.
+     */
+    default Optional<Set<List<List<Object>>>> rows(List<LevelRef> levels, QueryContext context) {
         return Optional.empty();
     }
 

@@ -29,6 +29,7 @@ import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.function.FunctionDefinition;
 import org.eclipse.daanse.olap.api.query.IdentifierSegment;
 import org.eclipse.daanse.olap.api.query.NameSegment;
+import org.eclipse.daanse.olap.api.catalog.DimensionRows;
 import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.calc.base.compiler.EvaluatorSimplifier;
@@ -52,10 +53,13 @@ import org.eclipse.daanse.olap.evaluator.NativeEvaluatorFactory;
 import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
 import org.eclipse.daanse.olap.provider.api.spi.CellFilter;
 import org.eclipse.daanse.olap.provider.api.spi.CellQuery;
+import org.eclipse.daanse.olap.provider.api.spi.CellSource;
 import org.eclipse.daanse.olap.provider.api.spi.CubeRef;
+import org.eclipse.daanse.olap.provider.api.spi.LevelRef;
 import org.eclipse.daanse.olap.provider.api.spi.MeasureRef;
 import org.eclipse.daanse.olap.provider.api.spi.QueryContext;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
+import org.eclipse.daanse.olap.provider.api.spi.MemberRef;
 
 /**
  * Answers navigation questions by walking the element tree the catalog holds.
@@ -476,6 +480,15 @@ public class RuntimeCatalogReader extends CatalogReaderBase
 
     private static Member stored(Member member) {
         return member instanceof RuntimeMember pm ? pm.stored() : member;
+    }
+
+    /**
+     * The key path of a stored member as the rows of its dimension carry it (DimensionRows): a role's stand-in
+     * answers with the member it stands for; {@code null} for a calculated or All member, which is in no row.
+     */
+    protected static List<Object> keyPathOf(Member member) {
+        return stored(member) instanceof RuntimeMember stored && !stored.isCalculated() && !stored.isAll()
+                ? stored.keyPath() : null;
     }
 
     /** Reads the children of many members with one call per hierarchy instead of one per member. */
@@ -943,36 +956,106 @@ public class RuntimeCatalogReader extends CatalogReaderBase
 
 
     /**
-     * Whether two members of hierarchies of one dimension stand in rows together: here the facts are the rows, as a
-     * member source names no rows of the dimension -- a pair without facts does not stand together, where SSAS reads
-     * the dimension table and would. A cube drawing on others asks each cube it draws on that has the
-     * dimension, each group asking the facts it reads; a context without a source of rows restricts nothing.
+     * The rows of a dimension projected to the key paths of levels of different hierarchies: the member source's
+     * rows where it names rows of the dimension beside its facts ({@code MemberSource.rows}); else the facts are the
+     * rows -- a pair without facts does not stand together, where SSAS reads the dimension table and would. A cube
+     * drawing on others asks each cube it draws on that has the dimension, each group asking the facts it reads;
+     * a context without a source of rows or facts restricts nothing. The rows are kept per catalog, by cube, levels
+     * and the members they were narrowed to, until members or cells change.
      */
     @Override
-    public boolean standTogether(Cube onCube, Member a, Member b) {
-        if (!(onCube instanceof RuntimeCube on) || !(a instanceof RuntimeMember first)
-                || !(b instanceof RuntimeMember second)
-                || RuntimeContext.of(context).drillThroughSource() == null) {
-            return true;
+    public Optional<DimensionRows> rowsOf(
+            Cube onCube, List<Level> levels,
+            Map<Level, Set<Member>> among) {
+        if (!(onCube instanceof RuntimeCube on) || levels.isEmpty()) {
+            return Optional.empty();
+        }
+        List<RuntimeLevel> read = new ArrayList<>(levels.size());
+        List<MemberLoader> loaders = new ArrayList<>(levels.size());
+        Dimension dimension = null;
+        for (Level level : levels) {
+            if (!(level instanceof RuntimeLevel own) || !(level.getHierarchy() instanceof RuntimeHierarchy h)
+                    || h.loader() == null || level.isParentChild() || h.isRagged() || level.isAll()
+                    || loaders.contains(h.loader())
+                    || (dimension != null && !dimension.equals(level.getDimension()))) {
+                return Optional.empty();
+            }
+            dimension = level.getDimension();
+            read.add(own);
+            loaders.add(h.loader());
+        }
+        // the narrowing as key paths, one set per level in the order of the levels; a level without one is open
+        List<Set<List<Object>>> narrowed = new ArrayList<>(levels.size());
+        for (Level level : levels) {
+            Set<Member> members = among.get(level);
+            if (members == null) {
+                narrowed.add(null);
+                continue;
+            }
+            Set<List<Object>> keyPaths = new HashSet<>();
+            for (Member member : members) {
+                List<Object> keyPath = keyPathOf(member);
+                if (keyPath != null) {
+                    keyPaths.add(keyPath);
+                }
+            }
+            // members that restrict nothing (All, calculated) leave the level open
+            narrowed.add(keyPaths.isEmpty() ? null : keyPaths);
+        }
+        List<String> levelNames = levels.stream().map(Level::getUniqueName).toList();
+        List<Object> key = List.of(on.getName(), levelNames, narrowed.stream()
+                .map(set -> set == null ? Set.<List<Object>>of(List.of((Object) "*")) : set).toList());
+        Set<List<List<Object>>> rows = catalog.dimensionRows(key, k -> readRows(on, read, loaders, narrowed));
+        if (rows == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new DimensionRows(rows,
+                RuntimeCatalogReader::keyPathOf));
+    }
+
+    /**
+     * The rows the source names, narrowed here; else the facts grouped by the levels under the narrowing.
+     * {@code null} when neither can tell.
+     */
+    private Set<List<List<Object>>> readRows(RuntimeCube on, List<RuntimeLevel> levels,
+            List<MemberLoader> loaders, List<Set<List<Object>>> narrowed) {
+        List<LevelRef> refs = new ArrayList<>(levels.size());
+        for (int i = 0; i < levels.size(); i++) {
+            refs.add(loaders.get(i).ref(levels.get(i)));
+        }
+        Optional<Set<List<List<Object>>>> named = loaders.get(0).source().rows(refs,
+                QueryContext.UNBOUNDED);
+        if (named.isPresent()) {
+            Set<List<List<Object>>> kept = new LinkedHashSet<>();
+            for (List<List<Object>> row : named.get()) {
+                if (row.size() == levels.size() && carries(row, narrowed)) {
+                    kept.add(row);
+                }
+            }
+            return kept;
+        }
+        CellSource cells = RuntimeContext.of(context).cellSource();
+        if (cells == null) {
+            return null;
         }
         // the facts of each group of the cube whose cube has the dimension: one set for a cube over its own facts, one
         // per base cube for a cube folded from others. A base cube the fold took no measure from has no group and is
         // not asked: a group without a measure is no group
         // keyed by the facts asked: a cube and a group over a set of its own are asked apart
         Map<String, String[]> factsAndMeasure = new LinkedHashMap<>();
-        String dimension = first.getDimension().getName();
+        Dimension dimension = levels.get(0).getDimension();
         for (RuntimeMeasureGroup group : on.getMeasureGroups()) {
             PhysicalCubeDef facts = group.origin();
             if (facts.name().equals(on.getName())) {
                 // the cube's own facts, asked with its first stored measure as it lists them; a group over a set of
                 // its own, if it varies by the dimension, with its own first measure
-                if (group.hasFactsOfItsOwn() && !group.reaches(first.getDimension())) {
+                if (group.hasFactsOfItsOwn() && !group.reaches(dimension)) {
                     continue;
                 }
                 String key = group.hasFactsOfItsOwn() ? facts.name() + "\u0000" + group.getName() : facts.name();
                 group.getMeasures().stream().findFirst().ifPresent(
                         measure -> factsAndMeasure.putIfAbsent(key, new String[] { facts.name(), measure.getName() }));
-            } else if (facts.dimensions().stream().anyMatch(d -> d.name().equals(dimension))
+            } else if (facts.dimensions().stream().anyMatch(d -> d.name().equals(dimension.getName()))
                     && !facts.measures().isEmpty()) {
                 // a base cube's facts, asked with a measure under the name the base cube gives it
                 factsAndMeasure.putIfAbsent(facts.name(),
@@ -980,24 +1063,50 @@ public class RuntimeCatalogReader extends CatalogReaderBase
             }
         }
         if (factsAndMeasure.isEmpty()) {
-            return true;
+            return null;
         }
-        List<CellFilter> both = new ArrayList<>();
-        for (RuntimeMember member : List.of(first, second)) {
-            MemberLoader loader = ((RuntimeHierarchy) member.getHierarchy()).loader();
-            both.add(new CellFilter.In(loader.ref(),
-                    List.of(loader.ref(member.stored()))));
+        List<CellFilter> filters = new ArrayList<>();
+        for (int i = 0; i < levels.size(); i++) {
+            if (narrowed.get(i) == null) {
+                continue;
+            }
+            List<MemberRef> members = new ArrayList<>();
+            for (List<Object> keyPath : narrowed.get(i)) {
+                members.add(new MemberRef(refs.get(i), keyPath));
+            }
+            filters.add(new CellFilter.In(loaders.get(i).ref(), members));
         }
+        CellFilter filter = filters.isEmpty()
+                ? new CellFilter.All()
+                : filters.size() == 1 ? filters.get(0)
+                        : new CellFilter.And(filters);
+        Set<List<List<Object>>> rows = new LinkedHashSet<>();
         for (String[] facts : factsAndMeasure.values()) {
             CellQuery query = new CellQuery(
                     new CubeRef(facts[0]),
-                    List.of(new MeasureRef(facts[0], facts[1])),
-                    List.of(), new CellFilter.And(both));
-            if (RuntimeContext.of(context).drillThroughSource().count(query,
-                    QueryContext.UNBOUNDED) > 0) {
-                return true;
+                    List.of(new MeasureRef(facts[0], facts[1])), refs, filter);
+            cells.fetch(query, QueryContext.UNBOUNDED,
+                    (coordinate, measure, value) -> {
+                        // a source may answer more than asked: coordinates the filter excludes, or members above
+                        // the level; the rows are the coordinates at the levels under the narrowing
+                        List<List<Object>> row = new ArrayList<>(coordinate.size());
+                        for (MemberRef member : coordinate) {
+                            row.add(member.keyPath());
+                        }
+                        if (row.size() == levels.size() && carries(row, narrowed)) {
+                            rows.add(row);
+                        }
+                    });
+        }
+        return rows;
+    }
+
+    private static boolean carries(List<List<Object>> row, List<Set<List<Object>>> narrowed) {
+        for (int i = 0; i < row.size(); i++) {
+            if (narrowed.get(i) != null && !narrowed.get(i).contains(row.get(i))) {
+                return false;
             }
         }
-        return false;
+        return true;
     }
 }

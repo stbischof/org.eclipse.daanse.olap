@@ -68,8 +68,9 @@ public interface Level extends OlapElement, MetaElement {
 
     /**
      * The attribute this level stands for, as Analysis Services builds hierarchies of attributes: levels of two
-     * hierarchies of a dimension over the same key are one attribute. Compared by {@code equals}; the level itself
-     * where the engine knows no attributes.
+     * hierarchies of a dimension over the same key are one attribute, and an attribute above another in some hierarchy
+     * of the dimension is the coarser of the two (setting a member overwrites the hierarchies related so, switch
+     * {@code attributeOverwrite}). Compared by {@code equals}; the level itself where it names no key.
      */
     default Object attribute() {
         return this;

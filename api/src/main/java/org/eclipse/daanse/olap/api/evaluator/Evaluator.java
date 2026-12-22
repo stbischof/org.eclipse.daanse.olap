@@ -40,6 +40,7 @@ import org.eclipse.daanse.olap.api.calc.compiler.ParameterSlot;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIterable;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.NamedSet;
@@ -194,6 +195,24 @@ public interface Evaluator {
      */
     void setContext(Member[] members, boolean safe);
 
+    /**
+     * The members of a tuple are set one after another from here, each worked out in the context of the ones before:
+     * none of them overwrites a related hierarchy (switch {@code attributeOverwrite}) until {@link #endTuple(Member[])}
+     * -- the members of one tuple stand together, as Analysis Services answers an explicit tuple.
+     */
+    default void beginTuple() {
+    }
+
+    /**
+     * The tuple begun with {@link #beginTuple()} is set: each of its members overwrites the hierarchies related to it
+     * outside the tuple (switch {@code attributeOverwrite}). A tuple left unfinished -- a member was null -- overwrites
+     * nothing.
+     *
+     * @param members the members of the tuple, a null among them where it was left unfinished
+     */
+    default void endTuple(Member[] members) {
+    }
+
     Member getContext(Hierarchy hierarchy);
 
     /**
@@ -327,6 +346,28 @@ public interface Evaluator {
      * @param length length to be set
      */
     void setIterationLength(int length);
+
+    /**
+     * The members of the slicer and the subcube that narrow the members of the other hierarchies of their dimension
+     * over the rows they share, by dimension (auto-exists, as Analysis Services): one alternative per slicer tuple,
+     * projected to the dimension -- a set of several tuples gives several alternatives, an Aggregate member of the
+     * slicer the members of its set, an All member, a null member or any other calculated member nothing. Empty
+     * while no hierarchy of any dimension is narrowed.
+     */
+    default Map<Dimension, Set<List<Member>>> rowContext() {
+        return Map.of();
+    }
+
+    /**
+     * Whether member reads narrow by the row context: while an axis or a named set is evaluated. In the formula of
+     * a cell they do not (Analysis Services counts the whole level there, EXISTING narrows).
+     */
+    default boolean narrowsByRows() {
+        return false;
+    }
+
+    default void setNarrowsByRows(boolean narrowsByRows) {
+    }
 
     /**
      * @return true if evaluating axes

@@ -16,6 +16,7 @@ import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.execution.Execution;
 import org.eclipse.daanse.olap.api.result.CellReader;
 import org.eclipse.daanse.olap.evaluator.NativeEvaluatorFactory;
+import org.eclipse.daanse.olap.provider.api.spi.CellSource;
 import org.eclipse.daanse.olap.provider.api.spi.DrillThroughSource;
 import org.eclipse.daanse.olap.provider.api.spi.Invalidation;
 import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
@@ -44,6 +45,14 @@ public interface RuntimeContext {
 
     /** What the context reads the rows behind a cell from; {@code null} when it has none. */
     default DrillThroughSource drillThroughSource() {
+        return null;
+    }
+
+    /**
+     * Where the cells come from, as the source itself; {@code null} when the context has none. The reader of the
+     * rows of a dimension asks it for the facts grouped by the levels when the member source names no rows.
+     */
+    default CellSource cellSource() {
         return null;
     }
 

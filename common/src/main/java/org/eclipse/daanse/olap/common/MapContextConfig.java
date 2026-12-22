@@ -151,6 +151,11 @@ public class MapContextConfig implements ContextConfig {
     }
 
     @Override
+    public boolean autoExists() {
+        return value(ConfigConstants.AUTO_EXISTS, ConfigConstants.AUTO_EXISTS_DEFAULT_VALUE, Boolean.class);
+    }
+
+    @Override
     public boolean enableNativeTopCount() {
         return value(ConfigConstants.ENABLE_NATIVE_TOP_COUNT, ConfigConstants.ENABLE_NATIVE_TOP_COUNT_DEFAULT_VALUE,
                 Boolean.class);
@@ -550,5 +555,11 @@ public class MapContextConfig implements ContextConfig {
             throw new IllegalArgumentException("The setting " + ConfigConstants.TABLE_VIEW + " '" + value
                     + "' names no table view: Dimensions or Classes.", e);
         }
+    }
+
+    @Override
+    public boolean attributeOverwrite() {
+        return value(ConfigConstants.ATTRIBUTE_OVERWRITE, ConfigConstants.ATTRIBUTE_OVERWRITE_DEFAULT_VALUE,
+                Boolean.class);
     }
 }

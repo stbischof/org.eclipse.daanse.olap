@@ -51,6 +51,7 @@ public class ConfigConstants {
     public static final String ENABLE_NATIVE_FILTER = "enableNativeFilter";
     public static final String ENABLE_NATIVE_CROSS_JOIN = "enableNativeCrossJoin";
     public static final String ENABLE_NATIVE_NON_EMPTY = "enableNativeNonEmpty";
+    public static final String AUTO_EXISTS = "autoExists";
     public static final String ENABLE_NATIVE_TOP_COUNT = "enableNativeTopCount";
     public static final String ENABLE_IN_MEMORY_ROLLUP = "enableInMemoryRollup";
     public static final String EXPAND_NON_NATIVE = "expandNonNative";
@@ -120,6 +121,7 @@ public class ConfigConstants {
     public static final boolean ENABLE_NATIVE_FILTER_DEFAULT_VALUE = true;
     public static final boolean ENABLE_NATIVE_CROSS_JOIN_DEFAULT_VALUE = true;
     public static final boolean ENABLE_NATIVE_NON_EMPTY_DEFAULT_VALUE = true;
+    public static final boolean AUTO_EXISTS_DEFAULT_VALUE = true;
     public static final boolean ENABLE_NATIVE_TOP_COUNT_DEFAULT_VALUE = true;
     public static final boolean ENABLE_IN_MEMORY_ROLLUP_DEFAULT_VALUE = true;
     public static final boolean EXPAND_NON_NATIVE_DEFAULT_VALUE = false;
@@ -140,6 +142,8 @@ public class ConfigConstants {
     public static final int CROSS_JOIN_OPTIMIZER_SIZE_DEFAULT_VALUE = 0;
     public static final String CURRENT_MEMBER_WITH_COMPOUND_SLICER_ALERT_DEFAULT_VALUE = "ERROR";
     public static final boolean IGNORE_INVALID_MEMBERS_DEFAULT_VALUE = false;
+    public static final String ATTRIBUTE_OVERWRITE = "attributeOverwrite";
+    public static final boolean ATTRIBUTE_OVERWRITE_DEFAULT_VALUE = true;
     public static final int MAX_EVAL_DEPTH_DEFAULT_VALUE = 10;
     public static final int CHECK_CANCEL_OR_TIMEOUT_INTERVAL_DEFAULT_VALUE = 1000;
     public static final boolean MEMORY_MONITOR_DEFAULT_VALUE = false;

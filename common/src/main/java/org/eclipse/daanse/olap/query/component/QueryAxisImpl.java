@@ -58,6 +58,7 @@ import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.common.AbstractQueryPart;
 import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.fun.TupleExistence;
 import org.eclipse.daanse.olap.util.type.TypeUtil;
 
 /**
@@ -156,16 +157,14 @@ public class QueryAxisImpl extends AbstractQueryPart implements QueryAxis {
             expInner = normalizeSlicerExpression(expInner);
             expInner = expInner.accept(compiler.getValidator());
         }
-        switch (resultStyle) {
-        case LIST:
-            return compiler.compileList(expInner);
-        case MUTABLE_LIST:
-            return compiler.compileMutableList(expInner);
-        case ITERABLE:
-            return compiler.compileIterable(expInner);
-        default:
-            throw Util.unexpected(resultStyle);
-        }
+        Calc<?> calc = switch (resultStyle) {
+        case LIST -> compiler.compileList(expInner);
+        case MUTABLE_LIST -> compiler.compileMutableList(expInner);
+        case ITERABLE -> compiler.compileIterable(expInner);
+        default -> throw Util.unexpected(resultStyle);
+        };
+        // the slicer keeps a tuple no row carries: it narrows the axes of its dimension to nothing
+        return axisOrdinal.isFilter() ? TupleExistence.underlying(calc) : calc;
     }
 
     private static Expression normalizeSlicerExpression(Expression exp) {

@@ -24,7 +24,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SharedRows;
 
 public class ExistsCalc extends AbstractNestedTupleListCalc {
 
@@ -47,12 +47,34 @@ public class ExistsCalc extends AbstractNestedTupleListCalc {
         List<Hierarchy> leftDims = getHierarchies(leftTuples.get(0));
         List<Hierarchy> rightDims = getHierarchies(rightTuples.get(0));
 
+        // Only the hierarchies on both sides are compared: one that only one side names restricts nothing, also when
+        // its default member is no all member, as Analysis Services answers
+        int[] leftAt = new int[leftDims.size()];
+        int[] rightAt = new int[leftDims.size()];
+        int shared = 0;
+        for (int l = 0; l < leftDims.size(); l++) {
+            int r = rightDims.indexOf(leftDims.get(l));
+            if (r >= 0) {
+                leftAt[shared] = l;
+                rightAt[shared] = r;
+                shared++;
+            }
+        }
+        // the rows of the dimension are read once per level of the left side and member of the right, not per pair
+        SharedRows rows = new SharedRows(evaluator);
         leftLoop: for (List<Member> leftTuple : leftTuples) {
-            for (List<Member> rightTuple : rightTuples) {
-                if (FunUtil.existsInTuple(leftTuple, rightTuple, leftDims, rightDims, null)) {
-                    result.add(leftTuple);
-                    continue leftLoop;
+            rightLoop: for (List<Member> rightTuple : rightTuples) {
+                for (int i = 0; i < shared; i++) {
+                    if (!leftTuple.get(leftAt[i]).isOnSameHierarchyChain(rightTuple.get(rightAt[i]))) {
+                        continue rightLoop;
+                    }
                 }
+                // other hierarchies of one dimension restrict each other over the rows they share
+                if (!rows.standTogether(leftTuple, rightTuple)) {
+                    continue rightLoop;
+                }
+                result.add(leftTuple);
+                continue leftLoop;
             }
         }
         return result;

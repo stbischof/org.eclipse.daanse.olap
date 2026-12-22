@@ -1383,7 +1383,9 @@ public class FunUtil extends Util {
     if ( evaluator.isNonEmpty() ) {
       return sr.getMemberChildren( member, evaluator );
     } else {
-      return sr.getMemberChildren( member );
+      // without NON EMPTY the children are read whole and narrowed by the row context here (auto-exists): the
+      // read with the evaluator would narrow them by the facts in the SQL family, and the rows are not the facts
+      return RowNarrowing.narrow( sr.getMemberChildren( member ), evaluator );
     }
   }
 
@@ -1418,7 +1420,8 @@ public class FunUtil extends Util {
       }
       return members;
     }
-    return sr.getLevelMembers( level, includeCalcMembers );
+    // an axis or a named set reads the level narrowed by the row context (auto-exists)
+    return RowNarrowing.narrow( sr.getLevelMembers( level, includeCalcMembers ), evaluator );
   }
 
   public static TupleList levelMembers(
@@ -1452,10 +1455,10 @@ public class FunUtil extends Util {
         memberList.addAll( members );
       }
     } else {
-      final List<Member> memberList1 = FunUtil.addMembers(
+      final List<Member> memberList1 = RowNarrowing.narrow( FunUtil.addMembers(
         evaluator.getCatalogReader(),
         new ConcatenableList<>(),
-        hierarchy);
+        hierarchy), evaluator );
       if ( includeCalcMembers ) {
         memberList.addAll( memberList1 );
       } else {
@@ -1632,13 +1635,14 @@ public class FunUtil extends Util {
    * @param rightHierarchies list of the hiearchies from rightTuple, in the same order
    * @return true if each member from leftTuple is somewhere in the hierarchy chain of the corresponding member from
    * rightTuple, false otherwise. If there is no explicit corresponding member from either right or left, then the
-   * default member is used.
+   * default member is used. Members of different hierarchies of one dimension have to stand in rows of the
+   * dimension together as well ({@code rows}).
  */
   public static boolean existsInTuple(
     final List<Member> leftTuple, final List<Member> rightTuple,
     final List<Hierarchy> leftHierarchies,
     final List<Hierarchy> rightHierarchies,
-    final Evaluator eval ) {
+    final Evaluator eval, final SharedRows rows ) {
     List<Member> checkedMembers = new ArrayList<>();
 
     for ( Member leftMember : leftTuple ) {
@@ -1663,7 +1667,7 @@ public class FunUtil extends Util {
         return false;
       }
     }
-    return true;
+    return rows.standTogether( leftTuple, rightTuple );
   }
 
   private static boolean isOnSameHierarchyChain( Member mA, Member mB ) {

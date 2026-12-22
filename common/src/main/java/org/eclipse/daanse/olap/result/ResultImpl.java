@@ -34,6 +34,7 @@ import java.util.*;
 import org.eclipse.daanse.mdx.model.api.expression.operation.InternalOperationAtom;
 import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
 import org.eclipse.daanse.olap.access.RoleImpl;
+import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.result.CellValue;
 import org.eclipse.daanse.olap.api.result.NotLoaded;
@@ -91,6 +92,7 @@ import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.exceptions.ResultLimitExceededException;
 import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
+import org.eclipse.daanse.olap.fun.RowNarrowing;
 import org.eclipse.daanse.olap.fun.sort.Sorter;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
@@ -452,6 +454,13 @@ public abstract class ResultImpl extends ResultBase {
         // axes are generally small.
         TupleList tupleList = TupleCollections.materialize( tupleIterable, true );
         refuseCalculatedMembersThatAreNoAggregate( tupleList );
+        // the row context the axes and the named sets are narrowed by (auto-exists): the slicer's tuples and the
+        // subcube's members; nothing, and so no narrowing, when the switch is off
+        evaluator.getRoot().rowContext( statement.getDaanseConnection().getContext().getConfig().autoExists()
+            ? RowNarrowing.contextOf( tupleList, subcubeHierarchies,
+                exp -> (TupleList) evaluateExp( evaluator.getRoot().getCompiled( exp, false,
+                    ResultStyle.LIST ), savedEvaluator, null ) )
+            : Map.of() );
 
         this.slicerAxis = new AxisImpl( tupleList );
         // the slicerAxis may be overwritten during slicer execution
@@ -1119,7 +1128,14 @@ public Cell getCell( int[] pos ) {
     try {
       evaluator.setNonEmpty( queryAxis.isNonEmpty() );
       evaluator.setEvalAxes( true );
-      final TupleIterable iterable = ( (TupleIteratorCalc<?>) axisCalc ).evaluate( evaluator );
+      // an axis is narrowed by the row context (auto-exists); the cells below are not
+      evaluator.setNarrowsByRows( true );
+      // the tuples of an axis stand in rows of their dimensions (auto-exists): an explicit member, a tuple or a
+      // crossjoin of two hierarchies of one dimension that no row carries falls; the slicer itself is not filtered,
+      // a slicer tuple no row carries narrows the axes of its dimension to nothing
+      final TupleIterable evaluated = ( (TupleIteratorCalc<?>) axisCalc ).evaluate( evaluator );
+      final TupleIterable iterable = Arrays.asList( query.getAxes() ).contains( queryAxis )
+          ? RowNarrowing.standingInRows( evaluated, evaluator ) : evaluated;
       if ( axisCalc.getClass().getName().indexOf( "OrderFunDef" ) != -1 ) {
         queryAxis.setOrdered( true );
       }
@@ -1203,6 +1219,9 @@ public Cell getCell( int[] pos ) {
     EvaluatorImpl evaluatorInner = slicerEvaluator.push();
     if ( contextEvaluator != null && contextEvaluator.isEvalAxes() ) {
       evaluatorInner.setEvalAxes( true );
+    }
+    if ( contextEvaluator != null && contextEvaluator.narrowsByRows() ) {
+      evaluatorInner.setNarrowsByRows( true );
     }
 
     final int savepoint = evaluatorInner.savepoint();

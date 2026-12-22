@@ -25,6 +25,7 @@
 
 package org.eclipse.daanse.olap.evaluator;
 
+import org.eclipse.daanse.olap.fun.RowNarrowing;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.eclipse.daanse.olap.api.element.Member;
@@ -113,7 +114,13 @@ public TupleIterable evaluateTupleIterable( Evaluator evaluator ) {
     list = DUMMY_LIST; // recursion detection
     try {
       final Calc calc = rrer.getCompiled( namedSet.getExp(), false, ResultStyle.ITERABLE );
-      TupleIterable iterable = (TupleIterable) rrer.evaluateExpression( calc, rrer.slicerEvaluator(), evaluator );
+      // a named set is narrowed by the row context like an axis, also when a formula counts it (Analysis
+      // Services: Count(S) under WHERE Boats counts Boats' subcategories)
+      Evaluator narrowing = evaluator.push();
+      narrowing.setNarrowsByRows( true );
+      // its tuples stand in rows too: an explicit member or tuple no row carries with the context falls
+      TupleIterable iterable = RowNarrowing.standingInRows(
+          (TupleIterable) rrer.evaluateExpression( calc, rrer.slicerEvaluator(), narrowing ), narrowing );
 
       // Axes can be in two forms: list or iterable. If iterable, we
       // need to materialize it, to ensure that all cell values are in

@@ -14,9 +14,12 @@ package org.eclipse.daanse.olap.access;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.access.AccessCatalog;
@@ -30,6 +33,7 @@ import org.eclipse.daanse.olap.api.access.db.AccessDatabaseColumn;
 import org.eclipse.daanse.olap.api.access.db.AccessDatabaseSchema;
 import org.eclipse.daanse.olap.api.access.db.AccessDatabaseTable;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
+import org.eclipse.daanse.olap.api.catalog.DimensionRows;
 import org.eclipse.daanse.olap.api.element.Catalog;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Dimension;
@@ -107,7 +111,15 @@ public final class RoleBinder {
                     AccessDimension.valueOf(grant.access().name()));
         }
         for (Grants.HierarchyGrant grant : cubeGrant.hierarchies()) {
-            bindHierarchy(role, roleDef, cube, reader, grant);
+            if (grant.throughRows() == null) {
+                bindHierarchy(role, roleDef, cube, reader, grant);
+            }
+        }
+        // after the grants of their own, which decide what the rows let through
+        for (Grants.HierarchyGrant grant : cubeGrant.hierarchies()) {
+            if (grant.throughRows() != null) {
+                throughRows(role, roleDef, reader, cube, grant);
+            }
         }
     }
 
@@ -170,6 +182,69 @@ public final class RoleBinder {
             members.add(Map.entry(member, AccessMember.valueOf(memberGrant.access().name())));
         }
         return members;
+    }
+
+    /**
+     * A hierarchy the role sees through the rows of another of its dimension, as an attribute permission of
+     * Analysis Services restricts the other attributes: a member stands when a row carries it together with a
+     * member of the other hierarchy that the role sees, at that hierarchy's deepest level; the others are
+     * hidden. A hierarchy the role restricts itself keeps its own grants and loses what stands with nothing
+     * seen. A reader that cannot name the rows hides the hierarchy: the role sees less, never more. The
+     * totals of such a hierarchy are those of everything: in every cell the other hierarchy stands at a
+     * member the role sees, at its default the aggregate of what it sees when its totals are visual, and that
+     * alone takes the hidden rows from the cell. A visual total of its own would aggregate once more over
+     * every such hierarchy of the dimension, and a product dimension may have twenty.
+     */
+    private void throughRows(RoleImpl role, RoleDef roleDef, CatalogReader reader, Cube cube,
+            Grants.HierarchyGrant grant) {
+        OlapElement element = reader.lookupCompound(cube, Util.parseIdentifier(grant.hierarchy()), false,
+                DataType.UNKNOWN);
+        if (element instanceof Dimension dimension) {
+            element = dimension.getHierarchy();
+        }
+        if (!(element instanceof Hierarchy hierarchy)) {
+            return; // a hierarchy of the dimension the catalog does not build has nothing to see
+        }
+        Hierarchy source = lookup(reader, cube, grant.throughRows(), Hierarchy.class, roleDef);
+        RollupPolicy rollup = RollupPolicy.FULL;
+        AccessHierarchy sourceAccess = role.getAccess(source);
+        if (sourceAccess == AccessHierarchy.ALL) {
+            return; // the other hierarchy is seen whole: no row is taken away
+        }
+        if (sourceAccess == AccessHierarchy.NONE) {
+            role.grant(hierarchy, AccessHierarchy.NONE, null, null, rollup);
+            return;
+        }
+        List<? extends Level> sourceLevels = source.getLevels();
+        Level deepest = sourceLevels.get(sourceLevels.size() - 1);
+        Set<Member> seen = new LinkedHashSet<>();
+        for (Member member : reader.getLevelMembers(deepest, false)) {
+            if (role.canAccess(member)) {
+                seen.add(member);
+            }
+        }
+        boolean own = role.getAccess(hierarchy) == AccessHierarchy.CUSTOM;
+        if (!own) {
+            role.grant(hierarchy, AccessHierarchy.CUSTOM, null, null, rollup);
+        }
+        for (Level level : hierarchy.getLevels()) {
+            if (level.isAll()) {
+                continue;
+            }
+            Optional<DimensionRows> rows = reader.rowsOf(cube, List.of(level, deepest), Map.of(deepest, seen));
+            if (rows.isEmpty()) {
+                role.grant(hierarchy, AccessHierarchy.NONE, null, null, rollup);
+                return;
+            }
+            for (Member member : reader.getLevelMembers(level, false)) {
+                boolean stands = !seen.isEmpty() && rows.get().has(0, member);
+                if (!own) {
+                    role.grant(member, stands ? AccessMember.ALL : AccessMember.NONE);
+                } else if (!stands && role.canAccess(member)) {
+                    role.grant(member, AccessMember.NONE);
+                }
+            }
+        }
     }
 
     /**

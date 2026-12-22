@@ -19,6 +19,7 @@ import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
+import org.eclipse.daanse.olap.fun.FollowedMembers;
 
 public class HierarchyCurrentMemberFixedCalc extends AbstractNestedMemberCalc {
     // getContext works faster if we give RolapHierarchy rather than
@@ -39,6 +40,7 @@ public class HierarchyCurrentMemberFixedCalc extends AbstractNestedMemberCalc {
 
     @Override
     public boolean dependsOn(Hierarchy hierarchy) {
-        return this.hierarchy == hierarchy;
+        // a sister hierarchy of the dimension decides what CurrentMember follows
+        return this.hierarchy == hierarchy || FollowedMembers.mayFollow(this.hierarchy, hierarchy);
     }
 }

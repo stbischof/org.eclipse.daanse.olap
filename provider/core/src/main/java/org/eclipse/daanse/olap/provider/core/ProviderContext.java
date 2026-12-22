@@ -22,6 +22,7 @@ import org.eclipse.daanse.olap.provider.api.spi.Invalidation;
 import org.eclipse.daanse.olap.provider.api.spi.ProviderCapabilities;
 import org.eclipse.daanse.olap.provider.api.spi.QueryContext;
 import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
+
 import org.eclipse.daanse.olap.runtime.QueryContexts;
 import org.eclipse.daanse.olap.runtime.RuntimeCatalog;
 import org.eclipse.daanse.olap.runtime.RuntimeCatalogReader;
@@ -347,7 +348,8 @@ public class ProviderContext extends AbstractBasicContext<Connection> implements
     private DrillThroughSource drillThroughSource;
     private WritebackSink writebackSink;
 
-    CellSource cellSource() {
+    @Override
+    public CellSource cellSource() {
         return cellSource;
     }
 
@@ -393,6 +395,7 @@ public class ProviderContext extends AbstractBasicContext<Connection> implements
         return new Invalidation() {
             @Override
             public void membersChanged(HierarchyRef hierarchy) {
+                catalog.forgetDimensionRows();
                 // A shared dimension gives every cube that uses it the same hierarchy description, while the
                 // reference names one cube: what changed there changed in each of them.
                 Set<Object> described = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -420,6 +423,8 @@ public class ProviderContext extends AbstractBasicContext<Connection> implements
             @Override
             public void cellsChanged(CubeRef cube,
                     CellFilter filter) {
+                // the rows of a dimension read from the facts changed with them
+                catalog.forgetDimensionRows();
                 // the filter narrows what changed; forgetting the whole cube is the safe superset
                 if (cellCache != null) {
                     catalog.lookupCube(cube.cube()).ifPresent(c -> cellCache.invalidate((RuntimeCube) c));
@@ -436,6 +441,7 @@ public class ProviderContext extends AbstractBasicContext<Connection> implements
 
             @Override
             public void everything() {
+                catalog.forgetDimensionRows();
                 for (Cube cube : catalog.getCubes()) {
                     for (Hierarchy h : cube.getHierarchies()) {
                         if (h instanceof RuntimeHierarchy ph && ph.loader() != null) {
