@@ -36,7 +36,7 @@ import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.StringType;
 import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 import org.eclipse.daanse.olap.query.component.UnresolvedFunCallImpl;
 
@@ -99,7 +99,7 @@ public class SetItemFunDef extends AbstractFunctionDefinition {
         }
         Calc<?>[] calcs = calcList.toArray(new Calc[calcList.size()]);
         if (elementType instanceof TupleType tupleType) {
-            final Member[] nullTuple = FunUtil.makeNullTuple(tupleType);
+            final Member[] nullTuple = NullSemantics.makeNullTuple(tupleType);
             if (isString) {
                 return new SetItemStringTupleCalc(call.getType(), calcs, tupleListCalc, stringCalcs);
             } else {
@@ -108,7 +108,7 @@ public class SetItemFunDef extends AbstractFunctionDefinition {
             }
         } else {
             final MemberType memberType = (MemberType) elementType;
-            final Member nullMember = FunUtil.makeNullMember(memberType);
+            final Member nullMember = NullSemantics.makeNullMember(memberType);
             if (isString) {
                 return new SetItemStringCalc(call.getType(), calcs, tupleListCalc, stringCalcs, nullMember) {
                 };

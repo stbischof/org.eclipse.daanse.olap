@@ -19,7 +19,7 @@ import org.eclipse.daanse.olap.api.calc.MemberCalc;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 public class AncestorNumericCalc extends AbstractNestedMemberCalc {
 
@@ -34,6 +34,6 @@ public class AncestorNumericCalc extends AbstractNestedMemberCalc {
 		if (distance == null) {
 			return member.getHierarchy().getNullMember();
 		}
-		return FunUtil.ancestor(evaluator, member, distance, null);
+		return MemberNavigation.ancestor(evaluator, member, distance, null);
 	}
 }

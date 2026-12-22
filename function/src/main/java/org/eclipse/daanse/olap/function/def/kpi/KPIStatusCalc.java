@@ -23,7 +23,8 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
+import org.eclipse.daanse.olap.query.NamesFromText;
 
 public class KPIStatusCalc  extends AbstractNestedMemberCalc {
 
@@ -38,11 +39,10 @@ public class KPIStatusCalc  extends AbstractNestedMemberCalc {
         Optional<? extends KPI> oKpi = kpis.stream().filter(k -> k.getName().equals(kpi)).findAny();
         if (oKpi.isPresent()) {
             String status = oKpi.get().getStatus();
-            Member member = FunUtil.parseMember(evaluator, status, null);
+            Member member = NamesFromText.parseMember(evaluator, status, null);
             return member;
         } else {
-            throw FunUtil.newEvalException(
-                    new OlapRuntimeException("Status is absent for " + kpi));
+            throw new DaanseEvaluationException(new OlapRuntimeException("Status is absent for " + kpi));
         }
     }
 

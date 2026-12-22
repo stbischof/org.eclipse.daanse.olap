@@ -36,7 +36,7 @@ import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
  *
  * <p>{@code KPICurrentTimeMemberCalc.evaluateInternal} looks up {@code
  * evaluator.getCube().getKPIs()} by name and parses the matched KPI's {@code
- * getCurrentTimeMember()} string into a {@code Member} via {@code FunUtil.parseMember}; an
+ * getCurrentTimeMember()} string into a {@code Member} via {@code NamesFromText.parseMember}; an
  * unmatched name throws a diagnosed {@code OlapRuntimeException} via {@code
  * FunUtil.newEvalException}. That lookup and throw only happen inside the compiled {@code
  * Calc} (Stage B), never during {@code resolve()} (Stage A) — this test kit module has no

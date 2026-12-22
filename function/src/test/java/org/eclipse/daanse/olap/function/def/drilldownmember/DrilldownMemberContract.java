@@ -61,7 +61,7 @@ public final class DrilldownMemberContract {
             // "ALL" is not DrilldownMember's own reserved word, but reserved-word recognition
             // is global (see DescendantsContract's matching case): Except registers it, so it
             // still parses as a SYMBOL literal here. DrilldownMemberFunDef.compileCall then
-            // calls FunUtil.getLiteralArg(call, 2, "", List.of("RECURSIVE")), which throws a
+            // calls CallChecks.getLiteralArg(call, 2, "", List.of("RECURSIVE")), which throws a
             // diagnosed DaanseEvaluationException("Allowed values are: {RECURSIVE}") for the
             // mismatch.
             .edgeCaseMdx("symbol reserved by another function",

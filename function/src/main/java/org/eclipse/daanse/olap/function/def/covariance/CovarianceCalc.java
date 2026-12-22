@@ -21,7 +21,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 
 public class CovarianceCalc extends AbstractNestedDoubleCalc{
 
@@ -38,7 +38,7 @@ public class CovarianceCalc extends AbstractNestedDoubleCalc{
         final int savepoint = evaluator.savepoint();
         try {
             evaluator.setNonEmpty(false);
-            return (Double) FunUtil.covariance(
+            return (Double) SetAggregates.covariance(
                     evaluator,
                     memberList,
                     getChildCalc(1, Calc.class),

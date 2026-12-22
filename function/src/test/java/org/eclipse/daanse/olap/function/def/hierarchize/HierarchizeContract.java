@@ -55,7 +55,7 @@ public final class HierarchizeContract {
             .edgeCaseMdx("explicit POST", "Hierarchize([Geo].Members, POST)")
             // "ALL" is not one of Hierarchize's own PRE/POST words, but it is reserved
             // globally (ExceptResolver registers it — see DescendantsContract's matching
-            // note), so it still parses as a SYMBOL literal here. FunUtil.getLiteralArg then
+            // note), so it still parses as a SYMBOL literal here. CallChecks.getLiteralArg then
             // throws a diagnosed DaanseEvaluationException("Allowed values are: {PRE, POST}")
             // for the mismatch.
             .edgeCaseMdx("symbol reserved by another function", "Hierarchize([Geo].Members, ALL)")

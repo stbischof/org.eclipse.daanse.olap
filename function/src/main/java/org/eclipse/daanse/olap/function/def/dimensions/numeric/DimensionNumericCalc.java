@@ -21,7 +21,7 @@ import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedHierarchyCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 
 public class DimensionNumericCalc extends AbstractNestedHierarchyCalc {
 
@@ -39,8 +39,7 @@ public class DimensionNumericCalc extends AbstractNestedHierarchyCalc {
 		Cube cube = evaluator.getCube();
 		List<Hierarchy> hierarchies = cube.getHierarchies();
 		if (n >= hierarchies.size() || n < 0) {
-			throw FunUtil.newEvalException(DimensionsNumericFunDef.functionalMetaData,
-					new StringBuilder("Index '").append(n).append("' out of bounds").toString());
+			throw new DaanseEvaluationException(new StringBuilder("Index '").append(n).append("' out of bounds").toString());
 		}
 		// n=0 is the Measurement Hierarchy
 		return hierarchies.get(n);

@@ -32,10 +32,10 @@ import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
  * diverge from the declared signature or throw instead of returning empty.
  *
  * <p>{@code AncestorNumericCalc.evaluateInternal} used to pass the compiled {@code Integer}
- * distance straight into {@code FunUtil.ancestor(Evaluator, Member, int, Level)} — a
+ * distance straight into {@code MemberNavigation.ancestor(Evaluator, Member, int, Level)} — a
  * primitive-{@code int} parameter — so {@code Ancestor(member, NULL)} unboxed a {@code null}
  * into a {@code NullPointerException}. Fixed to treat a {@code NULL} distance the same way
- * {@code FunUtil.ancestor} itself treats a negative one: "no valid ancestor", returning {@code
+ * {@code MemberNavigation.ancestor} itself treats a negative one: "no valid ancestor", returning {@code
  * member.getHierarchy().getNullMember()} directly.
  *
  * <p>Both {@code AncestorLevelFunDef.compileCall} and {@code AncestorNumericFunDef.compileCall}

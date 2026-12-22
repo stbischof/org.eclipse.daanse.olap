@@ -25,6 +25,7 @@ package org.eclipse.daanse.olap.fun;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.eclipse.daanse.olap.fun.sort.ValueOrder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -72,7 +73,7 @@ class SortTest {
         int expected = Integer.compare( i, j );
         assertEquals(
           expected,
-          FunUtil.compareValues( values[ i ], values[ j ] ),
+          ValueOrder.compareValues( values[ i ], values[ j ] ),
                 "values[" + i + "]=" + values[ i ] + ", values[" + j
                         + "]=" + values[ j ]);
       }

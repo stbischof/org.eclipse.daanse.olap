@@ -25,7 +25,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 public class AncestorsCalcForLevelType extends AbstractNestedTupleListCalc{
 
@@ -42,7 +42,7 @@ public class AncestorsCalcForLevelType extends AbstractNestedTupleListCalc{
         int distance = member.getDepth() - level.getDepth();
         List<Member> ancestors = new ArrayList<>();
         if (distance > 0) {
-            Member ancestor = FunUtil.ancestor(evaluator, member, distance, null);
+            Member ancestor = MemberNavigation.ancestor(evaluator, member, distance, null);
             if (ancestor != null && !ancestor.isNull()) {
                 ancestors.add(ancestor);
             }

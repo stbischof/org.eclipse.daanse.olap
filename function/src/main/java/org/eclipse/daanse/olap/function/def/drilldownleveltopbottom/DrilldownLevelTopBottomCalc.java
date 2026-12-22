@@ -36,7 +36,7 @@ import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListC
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.fun.sort.Sorter;
 
 public class DrilldownLevelTopBottomCalc extends AbstractNestedTupleListCalc {
@@ -89,8 +89,7 @@ public class DrilldownLevelTopBottomCalc extends AbstractNestedTupleListCalc {
             result.add(member);
             if (level != null && member.getLevel() != level) {
                 if (level.getDimension() != member.getDimension()) {
-                    throw FunUtil.newEvalException(functionMetaData,
-                            new StringBuilder("Level '").append(level.getUniqueName())
+                    throw new DaanseEvaluationException(new StringBuilder("Level '").append(level.getUniqueName())
                                     .append("' not compatible with member '").append(member.getUniqueName()).append("'")
                                     .toString());
                 }

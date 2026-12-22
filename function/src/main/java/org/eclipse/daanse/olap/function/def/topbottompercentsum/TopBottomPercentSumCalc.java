@@ -29,7 +29,7 @@ import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
 import org.eclipse.daanse.olap.common.Util;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 import org.eclipse.daanse.olap.fun.sort.Sorter;
 
 public class TopBottomPercentSumCalc extends AbstractNestedTupleListCalc {
@@ -72,7 +72,7 @@ public class TopBottomPercentSumCalc extends AbstractNestedTupleListCalc {
             evaluator.restore(savepoint);
         }
         if (percent) {
-            FunUtil.toPercent(list, mapMemberToValue);
+            SetAggregates.toPercent(list, mapMemberToValue);
         }
         double runningTotal = 0;
         int memberCount = list.size();

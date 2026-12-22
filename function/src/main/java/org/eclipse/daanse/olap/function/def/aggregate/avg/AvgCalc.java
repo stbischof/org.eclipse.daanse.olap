@@ -21,7 +21,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 import org.eclipse.daanse.olap.function.core.AbstractAggregateFunDef;
 
 class AvgCalc extends AbstractNestedDoubleCalc {
@@ -41,7 +41,7 @@ class AvgCalc extends AbstractNestedDoubleCalc {
 			Calc<?> calc = getChildCalc(1);
 			TupleList memberList = AbstractAggregateFunDef.evaluateCurrentList(tupleListCalc, evaluator);
 			evaluator.setNonEmpty(false);
-			return (Double) FunUtil.avg(evaluator, memberList, calc);
+			return (Double) SetAggregates.avg(evaluator, memberList, calc);
 		} finally {
 			evaluator.restore(savepoint);
 			evaluator.getTiming().markEnd(timingName);

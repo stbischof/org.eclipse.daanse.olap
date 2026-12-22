@@ -21,8 +21,8 @@ import org.eclipse.daanse.olap.api.calc.TupleCalc;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedIntegerCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
 
 public class Rank2TupleCalc extends AbstractNestedIntegerCalc {
 
@@ -41,7 +41,7 @@ public class Rank2TupleCalc extends AbstractNestedIntegerCalc {
         if ( members == null ) {
           return null;
         }
-        assert !FunUtil.tupleContainsNullMember( members );
+        assert !NullSemantics.tupleContainsNullMember( members );
 
         // Get the set of members/tuples.
         // If the list is empty, MSAS cannot figure out the type of the

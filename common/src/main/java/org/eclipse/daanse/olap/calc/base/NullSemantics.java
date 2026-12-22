@@ -15,9 +15,25 @@ package org.eclipse.daanse.olap.calc.base;
 
 import java.time.LocalDateTime;
 import java.util.Date;
+import java.util.List;
+import java.util.Locale;
 
+import org.eclipse.daanse.olap.api.catalog.CatalogReader;
+import org.eclipse.daanse.olap.api.element.Dimension;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Level;
+import org.eclipse.daanse.olap.api.element.MatchType;
+import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.element.MetaData;
+import org.eclipse.daanse.olap.api.element.OlapElement;
+import org.eclipse.daanse.olap.api.query.Segment;
+import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.result.NotLoaded;
+import org.eclipse.daanse.olap.api.type.MemberType;
+import org.eclipse.daanse.olap.api.type.TupleType;
+import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.element.PropertyBase;
 import org.eclipse.daanse.olap.fun.sort.OrderKey;
 
 /**
@@ -127,4 +143,276 @@ public final class NullSemantics {
             throw Util.newInternal("cannot compare " + value0);
         }
     }
+
+  public static final NullMember NullMember = new NullMember();
+
+//  /**
+//   * Special value which indicates that an {@code int} computation has returned the MDX null value. See {@link
+//   * org.eclipse.daanse.olap.calc.api.IntegerCalc}.
+// */
+//  public static final int INTEGER_NULL = Integer.MIN_VALUE + 1;
+
+  /**
+   * Null value in three-valued boolean logic. Actually, a placeholder until we actually implement 3VL.
+ */
+  public static final boolean BOOLEAN_NULL = false;
+
+  /**
+   * Returns whether one of the members in a tuple is null.
+ */
+  public static boolean tupleContainsNullMember( Member[] tuple ) {
+    for ( Member member : tuple ) {
+      if ( member.isNull() ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Returns whether one of the members in a tuple is null.
+ */
+  public static boolean tupleContainsNullMember( List<Member> tuple ) {
+    for ( Member member : tuple ) {
+      if ( member.isNull() ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public static Member[] makeNullTuple( final TupleType tupleType ) {
+    final Type[] elementTypes = tupleType.elementTypes;
+    Member[] members = new Member[ elementTypes.length ];
+    for ( int i = 0; i < elementTypes.length; i++ ) {
+      MemberType type = (MemberType) elementTypes[ i ];
+      members[ i ] = makeNullMember( type );
+    }
+    return members;
+  }
+
+  public static Member makeNullMember( MemberType memberType ) {
+    Hierarchy hierarchy = memberType.getHierarchy();
+    if ( hierarchy == null ) {
+      return NullMember;
+    }
+    return hierarchy.getNullMember();
+  }
+
+  /**
+   * Null member of unknown hierarchy.
+ */
+  private static class NullMember implements Member {
+    @Override
+	public Member getParentMember() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public Level getLevel() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public Hierarchy getHierarchy() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public String getParentUniqueName() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public MemberType getMemberType() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public boolean isParentChildLeaf() {
+      return false;
+    }
+
+    @Override
+	public boolean isParentChildPhysicalMember() {
+      return false;
+    }
+
+    @Override
+	public void setName( String name ) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public boolean isAll() {
+      return false;
+    }
+
+    @Override
+	public boolean isMeasure() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public boolean isNull() {
+      return true;
+    }
+
+    @Override
+	public boolean isChildOrEqualTo( Member member ) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public boolean isCalculated() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public boolean isEvaluated() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public int getSolveOrder() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public Expression getExpression() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public List<Member> getAncestorMembers() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public boolean isCalculatedInQuery() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public Object getPropertyValue( String propertyName ) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public Object getPropertyValue( String propertyName, boolean matchCase ) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public String getPropertyFormattedValue( String propertyName ) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public void setProperty( String name, Object value ) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public PropertyBase[] getProperties() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public int getOrdinal() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public Comparable getOrderKey() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public boolean isHidden() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public int getDepth() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public Member getDataMember() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public String getUniqueName() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override public boolean isOnSameHierarchyChain( Member otherMember ) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public String getName() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public String getDescription() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public OlapElement lookupChild(
+        CatalogReader schemaReader, Segment s, MatchType matchType ) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public String getQualifiedName() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public String getCaption() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public String getLocalized( LocalizedProperty prop, Locale locale ) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public boolean isVisible() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public Dimension getDimension() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public MetaData getMetaData() {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public int compareTo( Object o ) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public boolean equals( Object obj ) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+	public int hashCode() {
+      throw new UnsupportedOperationException();
+    }
+
+
+  }
 }

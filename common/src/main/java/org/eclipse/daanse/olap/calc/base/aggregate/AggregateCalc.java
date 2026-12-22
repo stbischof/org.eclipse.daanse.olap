@@ -44,7 +44,7 @@ import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.evaluator.EvaluatorImpl;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.function.core.AbstractAggregateFunDef;
 import org.eclipse.daanse.olap.api.relational.RelationalContext;
 
@@ -105,15 +105,11 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
             (Aggregator) evaluator.getProperty(
             		StandardProperty.AGGREGATION_TYPE.getName(), null);
         if (aggregator == null) {
-            throw FunUtil.newEvalException(
-                null,
-                "Could not find an aggregator in the current evaluation context");
+            throw new DaanseEvaluationException("Could not find an aggregator in the current evaluation context");
         }
         Aggregator rollup = aggregator.getRollup();
         if (rollup == null) {
-            throw FunUtil.newEvalException(
-                null,
-                new StringBuilder("Don't know how to rollup aggregator '")
+            throw new DaanseEvaluationException(new StringBuilder("Don't know how to rollup aggregator '")
                     .append(aggregator)
                     .append("'")
                     .toString());
@@ -430,9 +426,7 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
 
     private static void checkIfAggregationSizeIsTooLarge(List list, int maxConstraints) {
         if (list.size() > maxConstraints) {
-            throw FunUtil.newEvalException(
-                null,
-                new StringBuilder("Aggregation is not supported over a list").
+            throw new DaanseEvaluationException(new StringBuilder("Aggregation is not supported over a list").
                 append(" with more than ").append(maxConstraints).append(" predicates").
                 append(" (see property ").append("MaxConstraints").append(")").toString());
         }

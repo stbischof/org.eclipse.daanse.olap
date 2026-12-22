@@ -21,7 +21,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 import org.eclipse.daanse.olap.function.core.AbstractAggregateFunDef;
 
 public class MinMaxCalc extends AbstractNestedDoubleCalc {
@@ -43,7 +43,7 @@ public class MinMaxCalc extends AbstractNestedDoubleCalc {
             TupleList memberList = AbstractAggregateFunDef.evaluateCurrentList(getChildCalc(0, TupleListCalc.class),
                     evaluator);
             evaluator.setNonEmpty(false);
-            return (Double) (max ? FunUtil.max(evaluator, memberList, calc) : FunUtil.min(evaluator, memberList, calc));
+            return (Double) (max ? SetAggregates.max(evaluator, memberList, calc) : SetAggregates.min(evaluator, memberList, calc));
         } finally {
             evaluator.restore(savepoint);
             evaluator.getTiming().markEnd(TIMING_NAME);

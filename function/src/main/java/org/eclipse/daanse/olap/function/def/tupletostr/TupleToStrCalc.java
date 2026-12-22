@@ -18,7 +18,6 @@ import org.eclipse.daanse.olap.api.calc.TupleCalc;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedStringCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
 
 public class TupleToStrCalc extends AbstractNestedStringCalc {
 
@@ -33,8 +32,19 @@ public class TupleToStrCalc extends AbstractNestedStringCalc {
             return "";
         }
         StringBuilder buf = new StringBuilder();
-        FunUtil.appendTuple(buf, members);
+        appendTuple(buf, members);
         return buf.toString();
     }
 
+  public static void appendTuple( StringBuilder buf, Member[] members ) {
+    buf.append( "(" );
+    for ( int j = 0; j < members.length; j++ ) {
+      if ( j > 0 ) {
+        buf.append( ", " );
+      }
+      Member member = members[ j ];
+      buf.append( member.getUniqueName() );
+    }
+    buf.append( ")" );
+  }
 }

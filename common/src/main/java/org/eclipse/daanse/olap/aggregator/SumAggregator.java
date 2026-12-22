@@ -20,7 +20,7 @@ import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.calc.base.CompensatedSum;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 
 /** Sums the values; raw integers and numerics roll up directly. */
 public class SumAggregator extends AbstractAggregator {
@@ -33,7 +33,7 @@ public class SumAggregator extends AbstractAggregator {
 
     @Override
     public Object aggregate(Evaluator evaluator, TupleList members, Calc<?> exp) {
-        return FunUtil.sum(evaluator, members, exp);
+        return SetAggregates.sum(evaluator, members, exp);
     }
 
     @Override

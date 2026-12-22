@@ -33,7 +33,7 @@ import static org.eclipse.daanse.olap.api.calc.ResultStyle.MUTABLE_LIST;
  * <p>Year is the top level of this test kit's {@code [Time]} fixture (Year &gt; Quarter &gt;
  * Month), so — exactly like {@link MtdContract}'s Month-level argument and {@link
  * QtdContract}'s Quarter-level one — a Year-level argument is already at {@code Ytd}'s own
- * target level: {@code FunUtil.periodsToDate}'s climb/descend/range degenerates to the
+ * target level: {@code MemberNavigation.periodsToDate}'s climb/descend/range degenerates to the
  * single-element list {@code [member]}, regardless of whether {@code [Time]} even has a
  * parent above Year (an {@code All} member or none) — nothing above the target level is ever
  * consulted in this trace.

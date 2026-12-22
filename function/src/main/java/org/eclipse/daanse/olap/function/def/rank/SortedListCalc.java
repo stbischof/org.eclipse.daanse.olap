@@ -30,7 +30,7 @@ import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.AbstractNestedCalc;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
 import org.eclipse.daanse.olap.common.Util;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.sort.ValueOrder;
 
 public class SortedListCalc extends AbstractNestedCalc {
     private final TupleListCalc tupleListCalc;
@@ -67,7 +67,7 @@ public class SortedListCalc extends AbstractNestedCalc {
       final int numValues;
       // noinspection unchecked
       final Map<Object, Integer> uniqueValueCounterMap =
-          new TreeMap<>( FunUtil.DescendingValueComparator.instance );
+          new TreeMap<>( ValueOrder.DescendingValueComparator.instance );
       TupleList list;
       try {
         evaluator.setNonEmpty( false );

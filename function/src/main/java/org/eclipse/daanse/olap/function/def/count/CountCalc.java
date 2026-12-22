@@ -22,7 +22,7 @@ import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedIntegerCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 import org.eclipse.daanse.olap.function.core.AbstractAggregateFunDef;
 
 public class CountCalc extends AbstractNestedIntegerCalc {
@@ -44,12 +44,12 @@ public class CountCalc extends AbstractNestedIntegerCalc {
             Calc<?> calc = getChildCalc(0, Calc.class);
             if (calc instanceof TupleIteratorCalc tupleIteratorCalc) {
                 TupleIterable iterable = evaluateCurrentIterable(tupleIteratorCalc, evaluator);
-                count = FunUtil.count(evaluator, iterable, includeEmpty);
+                count = SetAggregates.count(evaluator, iterable, includeEmpty);
             } else {
                 // must be TupleListCalc
                 TupleListCalc tupleListCalc = (TupleListCalc) calc;
                 TupleList list = AbstractAggregateFunDef.evaluateCurrentList(tupleListCalc, evaluator);
-                count = FunUtil.count(evaluator, list, includeEmpty);
+                count = SetAggregates.count(evaluator, list, includeEmpty);
             }
             return count;
         } finally {

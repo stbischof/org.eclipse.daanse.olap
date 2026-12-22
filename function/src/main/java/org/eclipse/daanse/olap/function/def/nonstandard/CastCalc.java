@@ -20,9 +20,9 @@ import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedUnknownCalc;
 import org.eclipse.daanse.olap.common.Util;
-import org.eclipse.daanse.olap.fun.FunUtil;
 import org.eclipse.daanse.olap.util.type.TypeUtil;
 
 public class CastCalc extends AbstractNestedUnknownCalc {
@@ -127,7 +127,7 @@ public class CastCalc extends AbstractNestedUnknownCalc {
 
     private boolean toBoolean(Object o, final Type targetType) {
         if (o == null) {
-            return FunUtil.BOOLEAN_NULL;
+            return NullSemantics.BOOLEAN_NULL;
         }
         if (o instanceof Boolean bool) {
             return bool;

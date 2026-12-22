@@ -20,7 +20,7 @@ import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedLevelCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 
 public class LevelsStringPropertyCalc extends AbstractNestedLevelCalc {
 
@@ -37,7 +37,7 @@ public class LevelsStringPropertyCalc extends AbstractNestedLevelCalc {
                 return level;
             }
         }
-        throw FunUtil.newEvalException(LevelsStringPropertyDef.hierarchyLevelsFunctionMetaData, new StringBuilder("Level '")
+        throw new DaanseEvaluationException(new StringBuilder("Level '")
                 .append(name).append("' not found in hierarchy '").append(hierarchy).append("'").toString());
     }
 

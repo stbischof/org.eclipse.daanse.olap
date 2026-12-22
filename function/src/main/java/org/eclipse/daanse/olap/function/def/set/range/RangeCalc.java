@@ -21,7 +21,7 @@ import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 public class RangeCalc extends AbstractNestedTupleListCalc {
 
@@ -39,7 +39,7 @@ public class RangeCalc extends AbstractNestedTupleListCalc {
         if (member0.getLevel() != member1.getLevel()) {
             throw evaluator.newEvalException(RangeFunDef.functionMetaData, "Members must belong to the same level");
         }
-        return new UnaryTupleList(FunUtil.memberRange(evaluator, member0, member1));
+        return new UnaryTupleList(MemberNavigation.memberRange(evaluator, member0, member1));
     }
 
 }

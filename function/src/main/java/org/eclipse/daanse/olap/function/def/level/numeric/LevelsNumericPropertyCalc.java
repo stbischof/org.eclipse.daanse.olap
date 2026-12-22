@@ -22,7 +22,7 @@ import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedLevelCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 
 public class LevelsNumericPropertyCalc extends AbstractNestedLevelCalc {
 
@@ -41,8 +41,7 @@ public class LevelsNumericPropertyCalc extends AbstractNestedLevelCalc {
         List<? extends Level> levels = hierarchy.getLevels();
 
         if (n >= levels.size() || n < 0) {
-            throw FunUtil.newEvalException(LevelsNumericPropertyDef.levelsFunctionMetaData,
-                    new StringBuilder("Index '").append(n).append("' out of bounds").toString());
+            throw new DaanseEvaluationException(new StringBuilder("Index '").append(n).append("' out of bounds").toString());
         }
         return levels.get(n);
     }

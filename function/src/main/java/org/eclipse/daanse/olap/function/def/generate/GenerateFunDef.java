@@ -30,7 +30,7 @@ import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.StringType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.constant.ConstantStringCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.CallChecks;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 import org.eclipse.daanse.olap.query.component.UnresolvedFunCallImpl;
 import org.eclipse.daanse.olap.util.type.TypeUtil;
@@ -82,7 +82,7 @@ public class GenerateFunDef extends AbstractFunctionDefinition {
             } else {
                 final TupleListCalc listCalc2 =
                     compiler.compileList(call.getArg(1));
-                final String literalArg = FunUtil.getLiteralArg(call, 2, "", GenerateFunDef.ReservedWords);
+                final String literalArg = CallChecks.getLiteralArg(call, 2, "", GenerateFunDef.ReservedWords);
                 final boolean all = literalArg.equalsIgnoreCase("ALL");
                 final int arityOut = call.getType().getArity();
                 return new GenerateListCalc(

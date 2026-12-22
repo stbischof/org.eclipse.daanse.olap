@@ -30,9 +30,9 @@ import org.eclipse.daanse.olap.api.type.LevelType;
 import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
-import org.eclipse.daanse.olap.fun.FunUtil;
 import org.eclipse.daanse.olap.query.component.UnresolvedFunCallImpl;
 
 /**
@@ -122,7 +122,7 @@ public class SetListCalc  extends AbstractNestedTupleListCalc {
             return (result, evaluator) -> {
                 // Don't add null or partially null tuple to result.
                 Member[] members = tupleCalc.evaluate(evaluator);
-                if (members != null && !FunUtil.tupleContainsNullMember(members)) {
+                if (members != null && !NullSemantics.tupleContainsNullMember(members)) {
                     result.addTuple(members);
                 }
             };

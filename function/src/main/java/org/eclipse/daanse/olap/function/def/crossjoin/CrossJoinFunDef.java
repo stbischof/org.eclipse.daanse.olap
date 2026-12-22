@@ -51,7 +51,7 @@ import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.evaluator.CompoundSlicerMember;
 import org.eclipse.daanse.olap.exceptions.ResultStyleException;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.CallChecks;
 import org.eclipse.daanse.olap.fun.MemberExtractingVisitor;
 import org.eclipse.daanse.olap.fun.TupleExistence;
 import org.eclipse.daanse.olap.fun.VanishesWithFacts;
@@ -186,8 +186,8 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
         // there are 16 possible combinations - sweet.
 
         // Check returned calc ResultStyles
-        FunUtil.checkIterListResultStyles(calc1);
-        FunUtil.checkIterListResultStyles(calc2);
+        CallChecks.checkIterListResultStyles(calc1);
+        CallChecks.checkIterListResultStyles(calc2);
 
         return new CrossJoinIterCalc(call, calcs, ctag);
     }
@@ -247,8 +247,8 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
         // there are 4 possible combinations - even sweeter.
 
         // Check returned calc ResultStyles
-        FunUtil.checkListResultStyles(calc1);
-        FunUtil.checkListResultStyles(calc2);
+        CallChecks.checkListResultStyles(calc1);
+        CallChecks.checkListResultStyles(calc2);
 
         return new ImmutableListCalc(call, calcs, ctag);
     }
@@ -313,8 +313,8 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
         // there are 4 possible combinations - even sweeter.
 
         // Check returned calc ResultStyles
-        FunUtil.checkListResultStyles(calc1);
-        FunUtil.checkListResultStyles(calc2);
+        CallChecks.checkListResultStyles(calc1);
+        CallChecks.checkListResultStyles(calc2);
 
         return new MutableListCalc(call, calcs, ctag);
     }

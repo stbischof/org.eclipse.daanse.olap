@@ -19,7 +19,7 @@ import org.eclipse.daanse.olap.api.DataTypeJdbc;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 
 /** The smallest value; raw integers and numerics roll up directly. */
 public class MinAggregator extends AbstractAggregator {
@@ -32,7 +32,7 @@ public class MinAggregator extends AbstractAggregator {
 
     @Override
     public Object aggregate(Evaluator evaluator, TupleList members, Calc<?> exp) {
-        return FunUtil.min(evaluator, members, exp);
+        return SetAggregates.min(evaluator, members, exp);
     }
 
     @Override

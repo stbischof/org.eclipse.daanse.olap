@@ -42,7 +42,7 @@ import static org.eclipse.daanse.olap.api.calc.ResultStyle.MUTABLE_LIST;
  * so both are inert here regardless of the (cube-free) stub category probed, the same
  * treatment as {@code XtdFunDef.getFirstTimeLevel}'s cube walk in {@code compileCall}.
  *
- * <p>{@code XtdWithMemberCalc} evaluates via {@code FunUtil.periodsToDate(evaluator, level,
+ * <p>{@code XtdWithMemberCalc} evaluates via {@code MemberNavigation.periodsToDate(evaluator, level,
  * member)} with {@code level} fixed to the cube's Month level: it climbs {@code member} up to
  * its Month-level ancestor, descends back down to {@code member}'s own original level, then
  * ranges from the first such descendant to {@code member}. When the argument is itself a

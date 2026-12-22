@@ -24,7 +24,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 public class UnionCalc extends AbstractNestedTupleListCalc {
 
@@ -61,8 +61,8 @@ public class UnionCalc extends AbstractNestedTupleListCalc {
         } else {
             Set<List<Member>> added = new HashSet<>();
             TupleList result = TupleCollections.createList(list0.getArity());
-            FunUtil.addUnique(result, list0, added);
-            FunUtil.addUnique(result, list1, added);
+            MemberNavigation.addUnique(result, list0, added);
+            MemberNavigation.addUnique(result, list1, added);
             return result;
         }
     }

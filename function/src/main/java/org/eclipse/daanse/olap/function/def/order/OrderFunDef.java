@@ -34,7 +34,7 @@ import org.eclipse.daanse.olap.calc.base.profile.ProfilingCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.MemberArrayValueCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.MemberValueCalc;
 import org.eclipse.daanse.olap.calc.base.value.CurrentValueUnknownCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.CallChecks;
 import org.eclipse.daanse.olap.fun.sort.SortKeySpec;
 import org.eclipse.daanse.olap.fun.sort.Sorter.SorterFlag;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
@@ -116,7 +116,7 @@ public Calc<?> compileCall( ResolvedFunCall call, ExpressionCompiler compiler ) 
       if ( ( j >= argCount ) || ( call.getArg( j ).getCategory() != DataType.SYMBOL) ) {
         dir = SorterFlag.ASC;
       } else {
-        dir = FunUtil.getLiteralArg( call, j, SorterFlag.ASC, SorterFlag.class );
+        dir = CallChecks.getLiteralArg( call, j, SorterFlag.ASC, SorterFlag.class );
         j++;
       }
       keySpecList.add( new SortKeySpec( key, dir ) );

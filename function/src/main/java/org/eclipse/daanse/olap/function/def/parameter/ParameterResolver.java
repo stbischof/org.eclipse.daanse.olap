@@ -30,7 +30,7 @@ import org.eclipse.daanse.olap.api.type.NumericType;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.StringType;
 import org.eclipse.daanse.olap.api.type.Type;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 import org.eclipse.daanse.olap.function.core.resolver.AbstractMetaDataMultiResolver;
@@ -126,13 +126,12 @@ public class ParameterResolver extends AbstractMetaDataMultiResolver {
         case LEVEL:
             Dimension dimension = type.getDimension();
             if (!ParameterFunDef.isConstant(typeArg)) {
-                throw FunUtil.newEvalException(functionMetaData,
-                        new StringBuilder("Invalid parameter '").append(parameterName)
+                throw new DaanseEvaluationException(new StringBuilder("Invalid parameter '").append(parameterName)
                                 .append("'. Type must be a NUMERIC, STRING, or a dimension, ")
                                 .append("hierarchy or level").toString());
             }
             if (dimension == null) {
-                throw FunUtil.newEvalException(functionMetaData, new StringBuilder("Invalid dimension for parameter '")
+                throw new DaanseEvaluationException(new StringBuilder("Invalid dimension for parameter '")
                         .append(parameterName).append("'").toString());
             }
             type = new MemberType(type.getDimension(), type.getHierarchy(), type.getLevel(), null);
@@ -161,7 +160,7 @@ public class ParameterResolver extends AbstractMetaDataMultiResolver {
         default:
             // Error is internal because the function call has already been
             // type-checked.
-            throw FunUtil.newEvalException(functionMetaData, new StringBuilder("Invalid type for parameter '")
+            throw new DaanseEvaluationException(new StringBuilder("Invalid type for parameter '")
                     .append(parameterName).append("'; expecting NUMERIC, STRING or a hierarchy").toString());
         }
 
@@ -171,13 +170,13 @@ public class ParameterResolver extends AbstractMetaDataMultiResolver {
         //final List<Conversion> conversionList = new ArrayList<>();
         //String typeName = category.getName().toUpperCase();
         //if (!validator.canConvert(2, exp, category, conversionList)) {
-        //    throw FunUtil.newEvalException(functionMetaData, new StringBuilder("Default value of parameter '")
+        //    throw new DaanseEvaluationException(new StringBuilder("Default value of parameter '")
         //            .append(parameterName).append("' is inconsistent with its type, ").append(typeName).toString());
         //}
         // A number parameter with a text default is refused when the query is resolved, naming the parameter
         // and its type, instead of failing later on every cell.
         if (category == DataType.NUMERIC && exp.getCategory() == DataType.STRING) {
-            throw FunUtil.newEvalException(functionMetaData, new StringBuilder("Default value of parameter '")
+            throw new DaanseEvaluationException(new StringBuilder("Default value of parameter '")
                     .append(parameterName).append("' is inconsistent with its type, NUMERIC").toString());
         }
         if (exp.getCategory() == DataType.SET && category == DataType.MEMBER) {
@@ -193,8 +192,7 @@ public class ParameterResolver extends AbstractMetaDataMultiResolver {
             if (ParameterResolver.distinctFrom(type.getDimension(), expType.getDimension())
                     || ParameterResolver.distinctFrom(type.getHierarchy(), expType.getHierarchy())
                     || ParameterResolver.distinctFrom(type.getLevel(), expType.getLevel())) {
-                throw FunUtil.newEvalException(functionMetaData,
-                        new StringBuilder("Default value of parameter '").append(parameterName)
+                throw new DaanseEvaluationException(new StringBuilder("Default value of parameter '").append(parameterName)
                                 .append("' is not consistent with the parameter type '").append(type).toString());
             }
         }
@@ -204,7 +202,7 @@ public class ParameterResolver extends AbstractMetaDataMultiResolver {
             if (args[3] instanceof Literal<?> literal && args[3].getCategory() == DataType.STRING) {
                 parameterDescription = (String) literal.getValue();
             } else {
-                throw FunUtil.newEvalException(functionMetaData, new StringBuilder("Description of parameter '")
+                throw new DaanseEvaluationException(new StringBuilder("Description of parameter '")
                         .append(parameterName).append("' must be a string constant").toString());
             }
         }

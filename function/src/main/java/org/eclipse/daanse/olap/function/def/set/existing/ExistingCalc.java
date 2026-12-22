@@ -26,8 +26,8 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
-import org.eclipse.daanse.olap.fun.FunUtil;
 import org.eclipse.daanse.olap.fun.SharedRows;
+import org.eclipse.daanse.olap.fun.TupleExistence;
 
 public class ExistingCalc extends AbstractNestedTupleListCalc {
 
@@ -66,7 +66,7 @@ public class ExistingCalc extends AbstractNestedTupleListCalc {
             if (argDims == null) {
                 argDims = getHierarchies(tuple);
             }
-            if (FunUtil.existsInTuple(tuple, contextMembers, argDims, contextDims, evaluator, rows)) {
+            if (TupleExistence.existsInTuple(tuple, contextMembers, argDims, contextDims, evaluator, rows)) {
                 result.add(tuple);
             }
         }

@@ -25,7 +25,7 @@ import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedUnknownCalc;
 import org.eclipse.daanse.olap.exceptions.ResultLimitExceededException;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
@@ -88,8 +88,7 @@ public class LambdaFunctionDefinition extends AbstractFunctionDefinition {
                     throw e; // a cancel or a timeout ends the query, not the cell
                 } catch (RuntimeException e) {
                     // the body's failure is this cell's error, with the body's words
-                    throw FunUtil.newEvalException(null,
-                            def.name() + ": " + (e.getMessage() == null ? e.toString() : e.getMessage()));
+                    throw new DaanseEvaluationException(def.name() + ": " + (e.getMessage() == null ? e.toString() : e.getMessage()));
                 }
             }
         };

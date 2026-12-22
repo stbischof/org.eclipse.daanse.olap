@@ -89,7 +89,7 @@ public final class PeriodsToDateContract {
             .edgeCaseMdx("member NULL", "PeriodsToDate([Time].[Quarter], NULL)")
 
             // The member argument is itself at the Quarter level, so — same reasoning as
-            // MtdContract's Month-level case — FunUtil.periodsToDate's climb/descend/range
+            // MtdContract's Month-level case — MemberNavigation.periodsToDate's climb/descend/range
             // degenerates to the single-element list [member], not a multi-quarter range.
             .value("Count(PeriodsToDate([Time].[Quarter], [Time].[All Time].[2023].[Q2]))", "1")
 

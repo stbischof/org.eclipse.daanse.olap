@@ -24,7 +24,7 @@ import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
 import org.eclipse.daanse.olap.calc.base.value.CurrentValueUnknownCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 import org.eclipse.daanse.olap.function.core.AbstractAggregateFunDef;
 
 public class VarPFunDef extends AbstractAggregateFunDef {
@@ -49,7 +49,7 @@ public class VarPFunDef extends AbstractAggregateFunDef {
                     try {
                         evaluator.setNonEmpty(false);
                         return
-                            (Double) FunUtil.var(evaluator, memberList, calc, true);
+                            (Double) SetAggregates.var(evaluator, memberList, calc, true);
                     } finally {
                         evaluator.restore(savepoint);
                     }

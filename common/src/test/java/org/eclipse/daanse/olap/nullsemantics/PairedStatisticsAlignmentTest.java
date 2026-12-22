@@ -30,7 +30,7 @@ import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.type.NumericType;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -84,7 +84,7 @@ class PairedStatisticsAlignmentTest {
         when(exp1.evaluate(evaluator)).thenReturn(1.0, null, 3.0, 5.0);
         when(exp2.evaluate(evaluator)).thenReturn(2.0, 4.0, null, 10.0);
 
-        Object covar = FunUtil.covariance(evaluator, tuples(4), exp1, exp2, false);
+        Object covar = SetAggregates.covariance(evaluator, tuples(4), exp1, exp2, false);
 
         assertThat(covar).isInstanceOf(Double.class);
         assertThat((Double) covar).isEqualTo(16.0);
@@ -99,7 +99,7 @@ class PairedStatisticsAlignmentTest {
         when(exp1.evaluate(evaluator)).thenReturn(1.0, null, 5.0);
         when(exp2.evaluate(evaluator)).thenReturn(2.0, 7.0, 10.0);
 
-        double r = FunUtil.correlation(evaluator, tuples(3), exp1, exp2);
+        double r = SetAggregates.correlation(evaluator, tuples(3), exp1, exp2);
 
         assertThat(r).isCloseTo(1.0, within(1e-12));
     }
@@ -110,12 +110,12 @@ class PairedStatisticsAlignmentTest {
         when(exp1.evaluate(evaluator)).thenReturn(1.0, null);
         when(exp2.evaluate(evaluator)).thenReturn(null, 4.0);
 
-        Object covar = FunUtil.covariance(evaluator, tuples(2), exp1, exp2, false);
+        Object covar = SetAggregates.covariance(evaluator, tuples(2), exp1, exp2, false);
         assertThat(covar).isNull();
 
         when(exp1.evaluate(evaluator)).thenReturn(1.0, null);
         when(exp2.evaluate(evaluator)).thenReturn(null, 4.0);
-        assertThat(FunUtil.correlation(evaluator, tuples(2), exp1, exp2)).isNaN();
+        assertThat(SetAggregates.correlation(evaluator, tuples(2), exp1, exp2)).isNaN();
     }
 
     @Test
@@ -124,7 +124,7 @@ class PairedStatisticsAlignmentTest {
         when(exp1.evaluate(evaluator)).thenReturn(1.0, 5.0);
         when(exp2.evaluate(evaluator)).thenReturn(2.0, 10.0);
 
-        Object covar = FunUtil.covariance(evaluator, tuples(2), exp1, exp2, true);
+        Object covar = SetAggregates.covariance(evaluator, tuples(2), exp1, exp2, true);
 
         assertThat((Double) covar).isEqualTo(8.0);
     }

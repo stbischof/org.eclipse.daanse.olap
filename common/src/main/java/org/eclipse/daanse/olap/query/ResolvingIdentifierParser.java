@@ -47,10 +47,10 @@ import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.OlapElement;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.ArrayTupleList;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.exceptions.MdxChildObjectNotFoundException;
-import org.eclipse.daanse.olap.fun.FunUtil;
 /**
  * Utilities for parsing fully-qualified member names, tuples, member lists,
  * and tuple lists.
@@ -174,7 +174,7 @@ public class ResolvingIdentifierParser extends IdentifierParser {
         @Override
 		public void tupleComplete() {
             super.tupleComplete();
-            if (!FunUtil.tupleContainsNullMember(memberList)) {
+            if (!NullSemantics.tupleContainsNullMember(memberList)) {
                 tupleList.add(memberList);
             }
             this.memberList.clear();
