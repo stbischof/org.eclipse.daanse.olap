@@ -38,6 +38,7 @@ import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.exceptions.ResultStyleException;
+import org.eclipse.daanse.olap.fun.TupleExistence;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
@@ -110,10 +111,9 @@ public class SetFunDef extends AbstractFunctionDefinition implements SetConstruc
             // write 'Foo.Children on 1'.
             return args[0].accept(compiler);
         }
-        
-        
-                  return new SetListCalc(call.getType(), args, compiler, ResultStyle.LIST_MUTABLELIST);
-     
+        // a tuple written out of two hierarchies of one dimension exists only where a row carries both (auto-exists)
+        return TupleExistence.standingTogether(
+                new SetListCalc(call.getType(), args, compiler, ResultStyle.LIST_MUTABLELIST), call.getType());
     }
 
     static List<Calc<?>> compileSelf(Expression[] args, ExpressionCompiler compiler,

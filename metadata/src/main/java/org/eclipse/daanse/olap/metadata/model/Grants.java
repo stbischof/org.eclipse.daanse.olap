@@ -36,14 +36,31 @@ public final class Grants {
     }
 
     /**
-     * @param topLevel    the highest level the role sees; {@code null} for the top
-     * @param bottomLevel the lowest level the role sees; {@code null} for the bottom
+     * @param topLevel      the highest level the role sees; {@code null} for the top
+     * @param bottomLevel   the lowest level the role sees; {@code null} for the bottom
+     * @param defaultMember where the hierarchy stands for the role when a query names nothing of it (SSAS: the
+     *                      DefaultMember of an attribute permission); {@code null} for the hierarchy's own default, or
+     *                      the aggregate of the roots the role sees
+     * @param throughRows   another hierarchy of the dimension whose grant decides this one through the rows they share
+     *                      (SSAS: an attribute permission restricts the other attributes of its dimension): a member
+     *                      the role sees stands in a row with a member of that hierarchy the role sees, its totals
+     *                      are that hierarchy's and {@code rollup} is not read; {@code null} for a grant of its own
      */
     public record HierarchyGrant(String hierarchy, Access.Hierarchy access, String topLevel, String bottomLevel,
-            Access.Rollup rollup, List<MemberGrant> members) {
+            Access.Rollup rollup, List<MemberGrant> members, String defaultMember, String throughRows) {
 
         public HierarchyGrant {
             members = List.copyOf(members);
+        }
+
+        public HierarchyGrant(String hierarchy, Access.Hierarchy access, String topLevel, String bottomLevel,
+                Access.Rollup rollup, List<MemberGrant> members, String defaultMember) {
+            this(hierarchy, access, topLevel, bottomLevel, rollup, members, defaultMember, null);
+        }
+
+        public HierarchyGrant(String hierarchy, Access.Hierarchy access, String topLevel, String bottomLevel,
+                Access.Rollup rollup, List<MemberGrant> members) {
+            this(hierarchy, access, topLevel, bottomLevel, rollup, members, null, null);
         }
     }
 

@@ -93,6 +93,14 @@ public interface ContextConfig {
     boolean enableNativeNonEmpty();
 
     /**
+     * Whether axes and named sets are narrowed to the members that stand in rows of their dimension with the
+     * members of the slicer and the subcube on other hierarchies of the dimension, as Analysis Services does
+     * (auto-exists: the subcategories under WHERE Boats are those of Boats, not all of them). Default true.
+     * Off, every hierarchy is read whole; EXISTING and Exists narrow over the rows either way.
+     */
+    boolean autoExists();
+
+    /**
      * Whether TopCount may be evaluated in SQL.
      *
      * <p>
@@ -882,5 +890,16 @@ public interface ContextConfig {
      */
     default TableView tableView() {
         return TableView.DIMENSION_TABLES;
+    }
+
+    /**
+     * Whether setting a member overwrites the other hierarchies of its dimension, as Analysis Services overwrites
+     * related attributes ({@code attributeOverwrite}, default true; Mondrian leaves them). Related is what the
+     * hierarchies declare: a hierarchy whose level is coarser than the set member's level, or the same attribute, takes
+     * the member the set one determines on it; one finer goes to All; one unrelated stays. Only the members a formula
+     * sets overwrite; the axes, the slicer and the members of one tuple do not overwrite each other.
+     */
+    default boolean attributeOverwrite() {
+        return true;
     }
 }

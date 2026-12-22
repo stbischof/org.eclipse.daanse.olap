@@ -89,6 +89,8 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
 
     private final CatalogDef catalog;
     private final Map<HierarchyDef, Node> trees = new LinkedHashMap<>();
+    /** The rows of a dimension that declares them: each row the key path it has in the hierarchies it names. */
+    private final Map<DimensionDef, List<Map<HierarchyDef, List<Object>>>> dimensionRows = new LinkedHashMap<>();
     private final Map<String, List<Fact>> facts = new LinkedHashMap<>();
     /** The facts written since the last commit, to take back on a rollback. */
     private final Map<String, List<Fact>> written = new LinkedHashMap<>();
@@ -121,6 +123,130 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
         }
         throw new IllegalArgumentException("The catalog " + catalog.name() + " has no dimension " + dimension
                 + (hierarchy == null ? "" : " with a hierarchy " + hierarchy));
+    }
+
+    /**
+     * The rows of a dimension, as a dimension table holds them: one key path per hierarchy a row names. Declared,
+     * the rows say which members of different hierarchies of the dimension stand together, facts or no facts (a
+     * subcategory without sales still stands with its category); without them the facts are the rows.
+     *
+     * <pre>{@code
+     * store.rows("Product")
+     *      .row(r -> r.at("Category", "Boats").at("Subcategory", "Sail"))
+     *      .row(r -> r.at("Category", "Garden").at("Subcategory", "Spades"));
+     * }</pre>
+     *
+     * <p>A row may leave a hierarchy out: its members then stand with nothing in that row, as a fact row with an
+     * empty key path belongs to the All member only.
+     */
+    public DimensionTable rows(String dimension) {
+        for (DimensionDef candidate : dimensions()) {
+            if (candidate.name().equals(dimension)) {
+                return new DimensionTable(candidate, dimensionRows.computeIfAbsent(candidate, d -> new ArrayList<>()));
+            }
+        }
+        throw new IllegalArgumentException("The catalog " + catalog.name() + " has no dimension " + dimension);
+    }
+
+    /** Declares the rows of one dimension. */
+    public static final class DimensionTable {
+
+        private final DimensionDef dimension;
+        private final List<Map<HierarchyDef, List<Object>>> rows;
+
+        DimensionTable(DimensionDef dimension, List<Map<HierarchyDef, List<Object>>> rows) {
+            this.dimension = dimension;
+            this.rows = rows;
+        }
+
+        public DimensionTable row(Consumer<Row> filling) {
+            Row row = new Row();
+            filling.accept(row);
+            rows.add(Map.copyOf(row.paths));
+            return this;
+        }
+
+        /** One row: the member it carries in each hierarchy, by key path. */
+        public final class Row {
+
+            private final Map<HierarchyDef, List<Object>> paths = new LinkedHashMap<>();
+
+            public Row at(String hierarchy, Object... keyPath) {
+                for (HierarchyDef def : dimension.hierarchies()) {
+                    if (def.name().equals(hierarchy)) {
+                        Object[] keys = new Object[keyPath.length];
+                        for (int depth = 0; depth < keyPath.length; depth++) {
+                            keys[depth] = key(def, depth, keyPath[depth]);
+                        }
+                        paths.put(def, List.of(keys));
+                        return this;
+                    }
+                }
+                throw new IllegalArgumentException("The dimension " + dimension.name() + " has no hierarchy " + hierarchy);
+            }
+        }
+    }
+
+    /**
+     * The declared rows of the dimension of the levels, projected to the key paths of the levels; empty for a
+     * dimension without declared rows, so the runtime reads the facts. A row that does not reach a level (it leaves
+     * the hierarchy out, or stops above the level) is not a row of that projection.
+     */
+    @Override
+    public synchronized Optional<Set<List<List<Object>>>> rows(List<LevelRef> levels, QueryContext context) {
+        if (levels.isEmpty()) {
+            return Optional.empty();
+        }
+        List<HierarchyDef> hierarchies = new ArrayList<>(levels.size());
+        int[] depths = new int[levels.size()];
+        DimensionDef dimension = null;
+        for (int i = 0; i < levels.size(); i++) {
+            LevelRef level = levels.get(i);
+            DimensionDef of = null;
+            HierarchyDef hierarchy = null;
+            for (DimensionUsageDef usage : catalog.cube(level.hierarchy().cube()).map(CubeDef::dimensions).orElse(List.of())) {
+                if (usage.name().equals(level.hierarchy().dimension())) {
+                    for (HierarchyDef h : usage.dimension().hierarchies()) {
+                        if (h.name().equals(level.hierarchy().hierarchy())) {
+                            of = usage.dimension();
+                            hierarchy = h;
+                        }
+                    }
+                }
+            }
+            if (hierarchy == null || (dimension != null && !dimension.equals(of))) {
+                return Optional.empty();
+            }
+            dimension = of;
+            int depth = -1;
+            for (int d = 0; d < hierarchy.levels().size(); d++) {
+                if (hierarchy.levels().get(d).name().equals(level.level())) {
+                    depth = d + 1;
+                }
+            }
+            if (depth < 0) {
+                return Optional.empty();
+            }
+            hierarchies.add(hierarchy);
+            depths[i] = depth;
+        }
+        List<Map<HierarchyDef, List<Object>>> declared = dimensionRows.get(dimension);
+        if (declared == null) {
+            return Optional.empty();
+        }
+        Set<List<List<Object>>> projected = new LinkedHashSet<>();
+        rows: for (Map<HierarchyDef, List<Object>> row : declared) {
+            List<List<Object>> keyPaths = new ArrayList<>(levels.size());
+            for (int i = 0; i < levels.size(); i++) {
+                List<Object> path = row.get(hierarchies.get(i));
+                if (path == null || path.size() < depths[i]) {
+                    continue rows;
+                }
+                keyPaths.add(List.copyOf(path.subList(0, depths[i])));
+            }
+            projected.add(List.copyOf(keyPaths));
+        }
+        return Optional.of(projected);
     }
 
     private Set<DimensionDef> dimensions() {

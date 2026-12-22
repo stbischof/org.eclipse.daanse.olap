@@ -29,7 +29,9 @@
 package org.eclipse.daanse.olap.evaluator;
 
 import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.StoredMeasure;
@@ -130,6 +132,8 @@ public class EvaluatorImpl implements Evaluator {
 
   private int iterationLength;
   private boolean evalAxes;
+  /** Whether member reads narrow by the row context: set while an axis or a named set is evaluated. */
+  private boolean narrowsByRows;
 
   private final Calculation[] calculations;
   private int calculationCount;
@@ -185,8 +189,11 @@ public class EvaluatorImpl implements Evaluator {
 
     ancestorCommandCount = parent.ancestorCommandCount + parent.commandCount;
     nonEmpty = parent.nonEmpty;
+    inFormula = parent.inFormula;
+    quietDimension = parent.quietDimension;
     nativeEnabled = parent.nativeEnabled;
     evalAxes = parent.evalAxes;
+    narrowsByRows = parent.narrowsByRows;
     cellReader = parent.cellReader;
     currentMembers = parent.currentMembers.clone();
     calculations = parent.calculations.clone();
@@ -214,7 +221,7 @@ public class EvaluatorImpl implements Evaluator {
       aggregationListsInner.add( aggregationList );
       List<Member> tuple = aggregationList.get( 0 );
       for ( Member member : tuple ) {
-        setContext( member.getHierarchy().getAllMember() );
+        walkTo( member.getHierarchy().getAllMember() );
       }
     }
     this.aggregationLists =
@@ -629,6 +636,10 @@ public final Member setContext( Member member ) {
     // 'Gender.All' the same as the true 'Gender.All' because they have the
     // same unique name, and that would be wrong.
     if ( m == previous ) {
+      if ( m.isAll() && overwrites() ) {
+        // the All member named again still sends the related hierarchies to All
+        overwriteRelated( m, null );
+      }
       return previous;
     }
     // We call 'exists' before 'removeCalcMember' for efficiency.
@@ -652,6 +663,9 @@ public final Member setContext( Member member ) {
       addCalculation( m, false );
     }
     nonAllMembers = null;
+    if ( overwrites() ) {
+      overwriteRelated( m, null );
+    }
     return previous;
   }
 
@@ -666,6 +680,9 @@ public final void setContext( Member member, boolean safe ) {
     // 'Gender.All' the same as the true 'Gender.All' because they have the
     // same unique name, and that would be wrong.
     if ( m == previous ) {
+      if ( safe && m.isAll() && overwrites() ) {
+        overwriteRelated( m, null );
+      }
       return;
     }
 
@@ -690,6 +707,9 @@ public final void setContext( Member member, boolean safe ) {
       addCalculation( m, false );
     }
     nonAllMembers = null;
+    if ( safe && overwrites() ) {
+      overwriteRelated( m, null );
+    }
   }
 
   /**
@@ -750,6 +770,10 @@ public final void setContext( List<Member> memberList, boolean safe ) {
 
   @Override
 public final void setContext( Member[] members ) {
+    if ( overwrites() && members.length > 1 ) {
+      setTuple( members, true );
+      return;
+    }
     for (Member member : members) {
       if (member == null) {
           throw new IllegalArgumentException(NULL_MEMBER_IN + Arrays.toString( members ));
@@ -760,11 +784,157 @@ public final void setContext( Member[] members ) {
 
   @Override
 public final void setContext( Member[] members, boolean safe ) {
+    if ( safe && overwrites() && members.length > 1 ) {
+      setTuple( members, true );
+      return;
+    }
     for (Member member : members) {
       if (member == null) {
           throw new IllegalArgumentException("member should be not null");
       }
       setContext( member, safe );
+    }
+  }
+
+  /** Set while the related hierarchies of a set member are overwritten: those sets overwrite nothing further. */
+  private boolean overwriting;
+
+  /**
+   * Whether a formula is worked out at this evaluator -- a calculated member's, an assignment's of the cube's script --
+   * and passed on to the evaluators it pushes. Only what a formula sets overwrites related hierarchies: the
+   * coordinates of a cell, the members of its axes and of the slicer, stand as they are named, as in
+   * Analysis Services, where a contradiction among them leaves the cell empty; and a set an axis filters, which Analysis
+   * Services narrows by Auto-Exists before it is read, is not widened here by a member the filter sets.
+   */
+  private boolean inFormula;
+
+  /**
+   * The dimension of the calculated member whose formula is worked out, where that member is no measure: its
+   * formula overwrites nothing in its own dimension. Analysis Services reads such a member --
+   * {@code [Geo].[DE] AS Aggregate({Germany})} -- like a choice crossed with the other attributes: beside the
+   * Country attribute at France the cell is empty, beside Paris an Aggregate of the All member is Paris; the
+   * formula of a calculated measure overwrites.
+   */
+  private Dimension quietDimension;
+
+  /** How deep this evaluator is in tuples whose members are set one after another ({@link #beginTuple()}). */
+  private int tupleDepth;
+
+  /** Whether a member set now overwrites the related hierarchies of its dimension. */
+  private boolean overwrites() {
+    return root.attributeOverwrite && !overwriting && inFormula && tupleDepth == 0;
+  }
+
+  @Override
+  public void beginTuple() {
+    tupleDepth++;
+  }
+
+  @Override
+  public void endTuple( Member[] members ) {
+    tupleDepth--;
+    if ( !overwrites() ) {
+      return;
+    }
+    final Set<Hierarchy> own = new HashSet<>();
+    for ( final Member member : members ) {
+      if ( member == null ) {
+        return; // left unfinished: its evaluation gives null and the context is restored
+      }
+      own.add( member.getHierarchy() );
+    }
+    for ( final Member member : members ) {
+      overwriteRelated( (CalculableMember) member, own );
+    }
+  }
+
+  /**
+   * Sets a member on the engine's own walk -- the All member an aggregation list stands in for, the children an
+   * assigned cell sums, the leaves a measure adds up over, a fold by unary operators, the cell a script's condition is
+   * read at. Such a member is no coordinate a formula names, so it overwrites no related hierarchy (switch
+   * attributeOverwrite), also within a formula: the children of a cell above assigned months summed with the fiscal
+   * year overwriting the fiscal quarter counted the quarter of every year (a quota by quarter, July 2010).
+   */
+  private void walkTo( Member member ) {
+    final boolean was = overwriting;
+    overwriting = true;
+    try {
+      setContext( member );
+    } finally {
+      overwriting = was;
+    }
+  }
+
+  /** The members of a tuple, set together: each overwrites the related hierarchies outside the tuple. */
+  private void setTuple( Member[] members, boolean safe ) {
+    beginTuple();
+    try {
+      for ( final Member member : members ) {
+        if ( member == null ) {
+          throw new IllegalArgumentException( NULL_MEMBER_IN + Arrays.toString( members ) );
+        }
+        setContext( member, safe );
+      }
+    } finally {
+      endTuple( members );
+    }
+  }
+
+  /**
+   * Overwrites the other hierarchies of the set member's dimension, as Analysis Services overwrites related attributes
+   * (switch {@code attributeOverwrite}): a hierarchy on the set
+   * member's attribute or a coarser one takes the member the set one lies in (Germany set, the Country attribute at
+   * France becomes Germany); one on a finer attribute goes to All (Germany set, the City attribute at Jena goes to
+   * All); one on an attribute neither way related stays (the fiscal year set, the calendar quarter stays).
+   * Related is what the hierarchies declare ({@link
+   * EvaluatorRoot#coarserOrSame}). The All member sends a hierarchy related to its top level to All. A hierarchy at All
+   * stays: its cells hold the set member's rows either way. Hierarchies of a tuple set as one are left out; a tuple
+   * whose members are worked out one after another (MemberArrayValueCalc, each in the context of the ones before, as
+   * Mondrian) overwrites as it goes -- Analysis Services keeps every member a tuple names, open for the switch.
+   */
+  private void overwriteRelated( CalculableMember set, Set<Hierarchy> tuple ) {
+    if ( set.isCalculated() || set.isNull() || set.isMeasure() ) {
+      return;
+    }
+    final Hierarchy hierarchy = set.getHierarchy();
+    if ( hierarchy.getDimension().equals( quietDimension ) ) {
+      return;
+    }
+    final List<? extends Hierarchy> hierarchies = hierarchy.getDimension().getHierarchies();
+    if ( hierarchies.size() < 2 ) {
+      return;
+    }
+    overwriting = true;
+    try {
+      for ( final Hierarchy other : hierarchies ) {
+        if ( other.equals( hierarchy ) || tuple != null && tuple.contains( other ) ) {
+          continue;
+        }
+        final CalculableMember at = currentMembers[other.getOrdinalInCube()];
+        if ( at.isAll() || at.isCalculated() || at.isNull() ) {
+          continue;
+        }
+        if ( set.isAll() ) {
+          final List<? extends Level> levels = hierarchy.getLevels();
+          final Level top = levels.get( levels.size() > 1 ? 1 : 0 );
+          if ( !top.isAll() && root.coarserOrSame( top, at.getLevel() ) && other.hasAll() ) {
+            setContext( other.getAllMember() );
+          }
+          continue;
+        }
+        if ( root.coarserOrSame( at.getLevel(), set.getLevel() ) ) {
+          // the other hierarchy stands on the set member's attribute or a coarser one: it takes the member the set
+          // one lies in there, read off the rows
+          final Member over = root.determinedBy( this, set, at.getLevel() );
+          if ( over != null && over != at ) {
+            setContext( over );
+          }
+        } else if ( root.coarserOrSame( set.getLevel(), at.getLevel() ) && other.hasAll() ) {
+          setContext( other.getAllMember() );
+        }
+      }
+    } finally {
+      overwriting = false;
     }
   }
 
@@ -805,13 +975,33 @@ public final Object evaluateCurrent() {
         };
     }
     final int savepoint = savepoint();
-    maxSolveMember.setContextIn( this );
+    // putting the calculated member's hierarchy back to its default is the engine's step, not a member a formula sets
+    // (switch attributeOverwrite): under a calculated measure's formula it sent the sister hierarchies to All, and a
+    // calculated slicer member was worked out at the year instead of the month the rows name
+    final boolean wasOverwriting = overwriting;
+    overwriting = true;
+    try {
+      maxSolveMember.setContextIn( this );
+    } finally {
+      overwriting = wasOverwriting;
+    }
     final Calc calc = maxSolveMember.getCompiledExpression( root );
     final Object o;
+    final boolean wasInFormula = inFormula;
+    final Dimension wasQuiet = quietDimension;
+    inFormula = true;
+    quietDimension = maxSolveMember instanceof Member formula && !formula.isMeasure()
+        ? formula.getHierarchy().getDimension() : null;
     try {
+      // the formula of a cell reads whole levels, also while an axis is sorted or filtered by it (Analysis Services
+      // counts every subcategory under WHERE Boats); with the narrowing left on, the value kept for the formula would
+      // carry the axis' narrowing into the cell
+      setNarrowsByRows( false );
       o = calc.evaluate( this );
     } finally {
       restore( savepoint );
+      inFormula = wasInFormula;
+      quietDimension = wasQuiet;
     }
     return o;
   }
@@ -1352,6 +1542,30 @@ public final void setEvalAxes( boolean evalAxes ) {
     return h;
   }
 
+  @Override
+  public final Map<Dimension, Set<List<Member>>> rowContext() {
+    return root.rowContext;
+  }
+
+  @Override
+  public final boolean narrowsByRows() {
+    return narrowsByRows;
+  }
+
+  /**
+   * Its own flag beside evalAxes: that one is set during the cells as well (executeStripe) and read by And/Or for
+   * the short-circuit rule, so it cannot tell an axis from a formula.
+   */
+  @Override
+  public final void setNarrowsByRows( boolean narrowsByRows ) {
+    if ( narrowsByRows != this.narrowsByRows ) {
+      ensureCommandCapacity( commandCount + 2 );
+      commands[commandCount++] = this.narrowsByRows;
+      commands[commandCount++] = Command.SET_NARROWS_BY_ROWS;
+      this.narrowsByRows = narrowsByRows;
+    }
+  }
+
   /**
    * Checks if unrelated dimensions to the measure in the current context should be ignored.
    *
@@ -1382,6 +1596,12 @@ public final void setEvalAxes( boolean evalAxes ) {
       @Override
       void execute( EvaluatorImpl evaluator ) {
         evaluator.evalAxes = (Boolean) evaluator.commands[--evaluator.commandCount];
+      }
+    },
+    SET_NARROWS_BY_ROWS( 1 ) {
+      @Override
+      void execute( EvaluatorImpl evaluator ) {
+        evaluator.narrowsByRows = (Boolean) evaluator.commands[--evaluator.commandCount];
       }
     },
     SET_EXPANDING( 2 ) {

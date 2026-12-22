@@ -76,7 +76,7 @@ public final class RoleBuilder extends ElementBuilder<RoleBuilder> {
             HierarchyGrantBuilder builder = new HierarchyGrantBuilder();
             grants.accept(builder);
             hierarchies.add(new Grants.HierarchyGrant(hierarchy, access, builder.topLevel, builder.bottomLevel,
-                    builder.rollup, builder.members));
+                    builder.rollup, builder.members, builder.defaultMember, builder.throughRows));
             return this;
         }
     }
@@ -88,8 +88,26 @@ public final class RoleBuilder extends ElementBuilder<RoleBuilder> {
         private String bottomLevel;
         private Access.Rollup rollup = Access.Rollup.FULL;
         private final List<Grants.MemberGrant> members = new ArrayList<>();
+        private String defaultMember;
+        private String throughRows;
 
         HierarchyGrantBuilder() {
+        }
+
+        /**
+         * The role sees of this hierarchy what stands in rows with what it sees of another hierarchy of the dimension
+         * (an attribute permission of Analysis Services over the other attributes); with members of its own, what both
+         * let through.
+         */
+        public HierarchyGrantBuilder throughRows(String hierarchy) {
+            this.throughRows = hierarchy;
+            return this;
+        }
+
+        /** Where the hierarchy stands for the role when a query names nothing of it; a member the role sees. */
+        public HierarchyGrantBuilder defaultMember(String member) {
+            this.defaultMember = member;
+            return this;
         }
 
         public HierarchyGrantBuilder topLevel(String level) {

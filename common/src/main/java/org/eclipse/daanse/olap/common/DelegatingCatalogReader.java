@@ -30,6 +30,8 @@ package org.eclipse.daanse.olap.common;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 
 import org.eclipse.daanse.olap.api.Context;
@@ -38,6 +40,7 @@ import org.eclipse.daanse.olap.api.NameResolver;
 import org.eclipse.daanse.olap.api.Parameter;
 import org.eclipse.daanse.olap.api.access.AccessMember;
 import org.eclipse.daanse.olap.api.access.Role;
+import org.eclipse.daanse.olap.api.catalog.DimensionRows;
 import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
@@ -386,5 +389,12 @@ public abstract class DelegatingCatalogReader implements CatalogReader {
     @Override
     public CatalogKnowledge getKnowledge() {
         return schemaReader.getKnowledge();
+    }
+
+    @Override
+    public Optional<DimensionRows> rowsOf(
+            Cube cube, List<Level> levels,
+            Map<Level, Set<Member>> among) {
+        return schemaReader.rowsOf(cube, levels, among);
     }
 }

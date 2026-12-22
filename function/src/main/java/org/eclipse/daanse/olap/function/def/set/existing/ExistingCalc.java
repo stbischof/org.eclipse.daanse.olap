@@ -27,6 +27,7 @@ import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
 import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SharedRows;
 
 public class ExistingCalc extends AbstractNestedTupleListCalc {
 
@@ -37,9 +38,16 @@ public class ExistingCalc extends AbstractNestedTupleListCalc {
         this.myType = myType;
     }
 
+    /**
+     * The hierarchies of the set, and the other hierarchies of their dimensions: their current members restrict the
+     * set over the rows they share; without them a cached result of one category stood for the next.
+     */
     @Override
     public boolean dependsOn(Hierarchy hierarchy) {
-        return myType.usesHierarchy(hierarchy, false);
+        if (myType.usesHierarchy(hierarchy, false)) {
+            return true;
+        }
+        return hierarchy.getDimension() != null && myType.usesDimension(hierarchy.getDimension(), false);
     }
 
     @Override
@@ -51,12 +59,14 @@ public class ExistingCalc extends AbstractNestedTupleListCalc {
 
         List<Hierarchy> argDims = null;
         List<Hierarchy> contextDims = getHierarchies(contextMembers);
+        // the rows of the dimension are read once per level of the set and context member, not once per tuple
+        SharedRows rows = new SharedRows(evaluator);
 
         for (List<Member> tuple : setTuples) {
             if (argDims == null) {
                 argDims = getHierarchies(tuple);
             }
-            if (FunUtil.existsInTuple(tuple, contextMembers, argDims, contextDims, evaluator)) {
+            if (FunUtil.existsInTuple(tuple, contextMembers, argDims, contextDims, evaluator, rows)) {
                 result.add(tuple);
             }
         }

@@ -17,6 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.Parameter;
@@ -255,6 +256,30 @@ public class RuntimeCatalog implements Catalog {
     private Context<?> context;
 
     private MemberBudget memberBudget;
+
+    /**
+     * The rows of the dimensions read for the levels of several hierarchies, by cube, levels and the members they
+     * were narrowed to (RuntimeCatalogReader.rowsOf): the reads that cost -- a fetch over the facts, or a source's
+     * rows -- are made once per catalog. Forgotten whole when members or cells change; bounded by entries, as the
+     * answers are small sets of key paths.
+     */
+    private final Map<Object, Set<List<List<Object>>>> dimensionRows =
+            new ConcurrentHashMap<>();
+
+    private static final int MAX_DIMENSION_ROWS_ENTRIES = 10_000;
+
+    Set<List<List<Object>>> dimensionRows(Object key,
+            Function<Object, Set<List<List<Object>>>> read) {
+        if (dimensionRows.size() >= MAX_DIMENSION_ROWS_ENTRIES) {
+            dimensionRows.clear();
+        }
+        return dimensionRows.computeIfAbsent(key, read);
+    }
+
+    /** Forgets the rows of the dimensions: after members or cells changed, the next question reads them again. */
+    public void forgetDimensionRows() {
+        dimensionRows.clear();
+    }
 
     /** The budget the member loaders of this catalog share; {@code null} for a catalog built by hand. */
     public MemberBudget memberBudget() {

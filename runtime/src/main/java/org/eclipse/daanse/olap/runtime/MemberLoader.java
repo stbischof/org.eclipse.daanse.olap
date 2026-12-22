@@ -155,6 +155,11 @@ public class MemberLoader {
         return ref;
     }
 
+    /** The source the members are read from. */
+    MemberSource source() {
+        return source;
+    }
+
     public LevelRef ref(RuntimeLevel level) {
         // a source knows the model's levels: a depth level of a parent-child hierarchy is its one level there
         return ref.level(level.def().getName());

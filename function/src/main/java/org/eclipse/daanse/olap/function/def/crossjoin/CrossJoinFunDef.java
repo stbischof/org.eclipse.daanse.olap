@@ -53,6 +53,7 @@ import org.eclipse.daanse.olap.evaluator.CompoundSlicerMember;
 import org.eclipse.daanse.olap.exceptions.ResultStyleException;
 import org.eclipse.daanse.olap.fun.FunUtil;
 import org.eclipse.daanse.olap.fun.MemberExtractingVisitor;
+import org.eclipse.daanse.olap.fun.TupleExistence;
 import org.eclipse.daanse.olap.fun.VanishesWithFacts;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 import org.eclipse.daanse.olap.function.def.set.ExprIterCalc;
@@ -122,6 +123,11 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
 
     @Override
     public Calc compileCall(final ResolvedFunCall call, ExpressionCompiler compiler) {
+        // a pair of two hierarchies of one dimension exists only where a row carries both (auto-exists)
+        return TupleExistence.standingTogether(compileCallStyled(call, compiler), call.getType());
+    }
+
+    private Calc compileCallStyled(final ResolvedFunCall call, ExpressionCompiler compiler) {
         // What is the desired return type?
         for (ResultStyle r : compiler.getAcceptableResultStyles()) {
             switch (r) {

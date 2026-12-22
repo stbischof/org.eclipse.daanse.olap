@@ -121,6 +121,7 @@ import org.eclipse.daanse.olap.exceptions.ParameterIsNotModifiableException;
 import org.eclipse.daanse.olap.exceptions.ResultStyleException;
 import org.eclipse.daanse.olap.exceptions.UnknownParameterException;
 import org.eclipse.daanse.olap.execution.ExecutionImpl;
+import org.eclipse.daanse.olap.fun.RowNarrowing;
 import org.eclipse.daanse.olap.query.base.ParameterExpressions;
 import org.eclipse.daanse.olap.query.IdentifierParser;
 import org.eclipse.daanse.olap.util.ArrayStack;
@@ -1718,7 +1719,9 @@ public class QueryImpl extends AbstractQueryPart implements Query {
                 members = newMembers;
             }
 
-            return members;
+            // an axis or a named set reads the level narrowed by the row context (auto-exists); the members stay
+            // the reader's objects, a role's stand-in answers by the member it stands for
+            return RowNarrowing.narrow(members, context);
         }
 
         @Override
@@ -1739,7 +1742,8 @@ public class QueryImpl extends AbstractQueryPart implements Query {
 		public List<Member> getMemberChildren(Member member, Evaluator context) {
             // The member itself, not the stand-in a role put in front of it.
             Member unlimited = query.withoutRoleLimit(member);
-            return query.getSubcubeMembers(super.getMemberChildren(unlimited, context), false);
+            return RowNarrowing.narrow(
+                    query.getSubcubeMembers(super.getMemberChildren(unlimited, context), false), context);
         }
 
         @Override
@@ -1748,7 +1752,8 @@ public class QueryImpl extends AbstractQueryPart implements Query {
         {
             // The member itself, not the stand-in a role put in front of it.
             List<Member> unlimitedMembers = query.withoutRoleLimit(members);
-            return query.getSubcubeMembers(super.getMemberChildren(unlimitedMembers, context), false);
+            return RowNarrowing.narrow(
+                    query.getSubcubeMembers(super.getMemberChildren(unlimitedMembers, context), false), context);
         }
 
         @Override

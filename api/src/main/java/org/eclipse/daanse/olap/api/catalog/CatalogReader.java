@@ -31,6 +31,8 @@ package org.eclipse.daanse.olap.api.catalog;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 
 import org.eclipse.daanse.olap.api.Context;
@@ -521,17 +523,25 @@ public interface CatalogReader {
     List<? extends DatabaseSchema> getDatabaseSchemas();
 
     /**
-     * Whether two members of different hierarchies of one dimension stand in rows of that dimension together, as
-     * EXISTING and Exists ask over such hierarchies. The answer is the art's: the rows of the dimension where it
-     * has them, its facts where it has nothing else. The default restricts nothing, as an art that cannot tell
-     * answers.
+     * The rows of the dimension of the levels, projected to the key paths of the levels and read distinct: each row
+     * a list with one key path per level, in the order of the levels. {@code among} narrows the rows to those that
+     * carry one of the members given for a level; a level without an entry is left open. The levels are of one
+     * dimension and of different hierarchies. The answer is the art's: the rows of the dimension where it has them
+     * (SSAS reads the dimension), its facts where it has nothing else. Empty when the art cannot tell -- the
+     * hierarchies read different sources, a level has no plain key (parent-child, ragged) -- and nothing is
+     * restricted then; the default is that.
      *
-     * @param cube the cube the members are read in
-     * @param a    a member of one hierarchy
-     * @param b    a member of another hierarchy of the same dimension
+     * <p>From this one question follow the others: whether two members stand together is the row of both; the
+     * members of a level under a member of another hierarchy are the key paths at the level's position of the rows
+     * under that member; the existing pairs of a cross join are the rows under the left side's members.
+     *
+     * @param cube   the cube the levels are read in
+     * @param levels the levels, of one dimension, each of another hierarchy
+     * @param among  the members a level's key path is narrowed to; a level missing here is left open
      */
-    default boolean standTogether(Cube cube,
-            Member a, Member b) {
-        return true;
+    default Optional<DimensionRows> rowsOf(Cube cube,
+            List<Level> levels,
+            Map<Level, Set<Member>> among) {
+        return Optional.empty();
     }
 }

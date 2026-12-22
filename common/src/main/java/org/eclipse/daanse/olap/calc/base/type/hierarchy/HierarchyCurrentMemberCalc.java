@@ -27,6 +27,7 @@ import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
 import org.eclipse.daanse.olap.evaluator.EvaluatorImpl;
 import org.eclipse.daanse.olap.exceptions.CurrentMemberWithCompoundSlicerException;
+import org.eclipse.daanse.olap.fun.FollowedMembers;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -56,21 +57,35 @@ public class HierarchyCurrentMemberCalc extends AbstractNestedMemberCalc {
      */
     public static Member current(Hierarchy hierarchy, Evaluator evaluator) {
         Member member = evaluator.getContext(hierarchy);
-        if (hierarchy.getDimension() != null && hierarchy.getDimension().isMeasures()
-                && evaluator instanceof EvaluatorImpl impl) {
+        if (!(evaluator instanceof EvaluatorImpl impl)) {
+            return member;
+        }
+        Member[] defaults = impl.getRoot().defaultMembers;
+        int ordinal = hierarchy.getOrdinalInCube();
+        if (ordinal < 0 || ordinal >= defaults.length) {
+            return member;
+        }
+        if (hierarchy.getDimension() != null && hierarchy.getDimension().isMeasures()) {
             Member expanding = impl.getExpanding();
             if (expanding != null && expanding.isMeasure() && expanding.isCalculated()
                     && expanding.getHierarchy().equals(hierarchy)
-                    && member.equals(impl.getRoot().defaultMembers[hierarchy.getOrdinalInCube()])) {
+                    && member.equals(defaults[ordinal])) {
                 return expanding;
             }
+            return member;
         }
-        return member;
+        // a hierarchy left at its default follows a sister hierarchy that is set, as far as the rows determine it
+        // (auto-exists): under [Subcategory].[Sail Boats] the category is Boats
+        return impl.getRoot().followedMembers.follow(hierarchy, member, defaults[ordinal], evaluator,
+                other -> other.getOrdinalInCube() < 0 || other.getOrdinalInCube() >= defaults.length ? null
+                        : defaults[other.getOrdinalInCube()]);
     }
 
     @Override
     public boolean dependsOn(Hierarchy hierarchy) {
-        return hierarchyCalc.getType().usesHierarchy(hierarchy, false);
+        Hierarchy own = hierarchyCalc.getType().getHierarchy();
+        return hierarchyCalc.getType().usesHierarchy(hierarchy, false)
+                || (own != null && FollowedMembers.mayFollow(own, hierarchy));
     }
 
     public static void validateSlicerMembers(Hierarchy hierarchy, Evaluator evaluator) {

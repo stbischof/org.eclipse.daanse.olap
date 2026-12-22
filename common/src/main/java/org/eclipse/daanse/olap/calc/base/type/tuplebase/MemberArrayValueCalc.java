@@ -78,16 +78,22 @@ public class MemberArrayValueCalc extends AbstractNestedUnknownCalc {
     public Object evaluateInternal(Evaluator evaluator) {
         final int savepoint = evaluator.savepoint();
         try {
-            for (int i = 0; i < memberCalcs.length; i++) {
-                final MemberCalc memberCalc = memberCalcs[i];
-                final Member member = memberCalc.evaluate(evaluator);
-                if (member == null
-                        || member.isNull())
-                {
-                    return null;
+            // the members stand together: none overwrites a related hierarchy of another (attributeOverwrite)
+            evaluator.beginTuple();
+            try {
+                for (int i = 0; i < memberCalcs.length; i++) {
+                    final MemberCalc memberCalc = memberCalcs[i];
+                    final Member member = memberCalc.evaluate(evaluator);
+                    if (member == null
+                            || member.isNull())
+                    {
+                        return null;
+                    }
+                    evaluator.setContext(member);
+                    members[i] = member;
                 }
-                evaluator.setContext(member);
-                members[i] = member;
+            } finally {
+                evaluator.endTuple(members);
             }
             if (nullCheck
                     && evaluator.needToReturnNullForUnrelatedDimension(members))

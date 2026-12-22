@@ -114,9 +114,12 @@ class EvaluatorContextTest {
     @ParameterizedTest
     @CsvSource(delimiter = ';', value = {
             "SELECT {[Measures].[Here]} ON 0, {[Geo].[Geo].[South]} ON 1 FROM [Sales]                      ; South/DE",
-            "SELECT {[Measures].[Here]} ON 0 FROM [Sales] WHERE [Geo].[Geo].[West]                         ; West/DE",
+            "SELECT {[Measures].[Here]} ON 0 FROM [Sales] WHERE [Geo].[Geo].[West]                         ; West/FR",
             "SELECT {[Measures].[Here]} ON 0 FROM [Sales]                                                    ; All Geo/DE",
             "SELECT {[Measures].[Here]} ON 0 FROM [Sales] WHERE [Geo].[Country].[FR]                        ; All Geo/FR" })
+    // Country has no All member and stays at its default DE unless Geo is set: every region lies in one country, so
+    // under West it follows to FR; a country does not determine a region (DE has two), so under FR Geo stays All
+    // (auto-exists, 7a, q78b)
     void currentMemberComesFromTheAxisTheSlicerOrTheDefault(String mdx, String expected, World world) {
         var result = world.run(mdx);
         assertThatMdx(result).cell(on("Measures", "Here")).hasValue(expected);
