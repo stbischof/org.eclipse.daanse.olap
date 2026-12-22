@@ -19,10 +19,10 @@
     <artifactId>org.eclipse.daanse.olap.provider</artifactId>
     <version>${revision}</version>
   </parent>
-  <artifactId>org.eclipse.daanse.olap.provider.memory</artifactId>
+  <artifactId>org.eclipse.daanse.olap.provider.store</artifactId>
   <packaging>jar</packaging>
-  <name>Eclipse Daanse OLAP Provider :: Memory</name>
-  <description>The fact store of the programmatic provider: cell values held in memory.</description>
+  <name>Eclipse Daanse OLAP Provider :: Store</name>
+  <description>The store way: a store that holds the members and facts of a catalog itself, kept in memory.</description>
   <dependencies>
     <dependency>
       <groupId>org.eclipse.daanse</groupId>

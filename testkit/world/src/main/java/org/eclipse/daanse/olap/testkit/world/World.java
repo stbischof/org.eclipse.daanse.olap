@@ -45,7 +45,7 @@ import org.eclipse.daanse.olap.provider.api.spi.ProviderCapabilities;
 import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
 import org.eclipse.daanse.olap.provider.core.OlapProvider;
 import org.eclipse.daanse.olap.provider.core.ProviderContext;
-import org.eclipse.daanse.olap.provider.memory.MemoryStore;
+import org.eclipse.daanse.olap.provider.store.MemoryStore;
 import org.eclipse.daanse.olap.testkit.result.CellView;
 import org.eclipse.daanse.olap.testkit.result.MdxRun;
 import org.eclipse.daanse.olap.testkit.result.QueryOutcome;

@@ -48,7 +48,7 @@ import org.eclipse.daanse.olap.provider.api.spi.MeasureRef;
 import org.eclipse.daanse.olap.provider.api.spi.MemberRef;
 import org.eclipse.daanse.olap.provider.api.spi.QueryContext;
 import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
-import org.eclipse.daanse.olap.provider.memory.MemoryStore;
+import org.eclipse.daanse.olap.provider.store.MemoryStore;
 import org.eclipse.daanse.olap.testkit.result.MdxRun;
 import org.eclipse.daanse.olap.testkit.result.QueryOutcome;
 import org.junit.jupiter.api.Test;

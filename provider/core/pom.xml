@@ -58,7 +58,7 @@
     <!-- The store behind the probes of the testkit; it depends on provider.api only, so no cycle. -->
     <dependency>
       <groupId>org.eclipse.daanse</groupId>
-      <artifactId>org.eclipse.daanse.olap.provider.memory</artifactId>
+      <artifactId>org.eclipse.daanse.olap.provider.store</artifactId>
       <version>${revision}</version>
       <scope>test</scope>
     </dependency>

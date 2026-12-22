@@ -20,7 +20,7 @@ import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.testkit.result.MdxRun;
 import org.eclipse.daanse.olap.testkit.result.QueryOutcome;
 import org.eclipse.daanse.olap.provider.core.ProviderContext;
-import org.eclipse.daanse.olap.provider.memory.MemoryStore;
+import org.eclipse.daanse.olap.provider.store.MemoryStore;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;

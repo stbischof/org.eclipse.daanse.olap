@@ -22,7 +22,7 @@ import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.result.Result;
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
-import org.eclipse.daanse.olap.provider.memory.MemoryStore;
+import org.eclipse.daanse.olap.provider.store.MemoryStore;
 import org.eclipse.daanse.olap.testkit.world.OlapExtension;
 import org.eclipse.daanse.olap.testkit.world.World;
 import org.junit.jupiter.api.Assertions;

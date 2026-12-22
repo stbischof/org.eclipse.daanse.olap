@@ -37,7 +37,7 @@ import org.eclipse.daanse.olap.provider.core.OlapProvider;
 import org.eclipse.daanse.olap.runtime.RuntimeCellCache;
 import org.eclipse.daanse.olap.provider.core.ProviderContext;
 import org.eclipse.daanse.olap.runtime.RuntimeCube;
-import org.eclipse.daanse.olap.provider.memory.MemoryStore;
+import org.eclipse.daanse.olap.provider.store.MemoryStore;
 
 /**
  * A started context over a described catalog and a store of facts, with both its sources writing down
