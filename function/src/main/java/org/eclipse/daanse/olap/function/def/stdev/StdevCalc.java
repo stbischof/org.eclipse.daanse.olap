@@ -21,7 +21,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 import org.eclipse.daanse.olap.function.core.AbstractAggregateFunDef;
 
 public class StdevCalc extends AbstractNestedDoubleCalc {
@@ -36,7 +36,7 @@ public class StdevCalc extends AbstractNestedDoubleCalc {
         final int savepoint = evaluator.savepoint();
         try {
             evaluator.setNonEmpty(false);
-            final Double stdev = (Double) FunUtil.stdev(evaluator, memberList, getChildCalc(1, Calc.class), false);
+            final Double stdev = (Double) SetAggregates.stdev(evaluator, memberList, getChildCalc(1, Calc.class), false);
             return stdev;
         } finally {
             evaluator.restore(savepoint);

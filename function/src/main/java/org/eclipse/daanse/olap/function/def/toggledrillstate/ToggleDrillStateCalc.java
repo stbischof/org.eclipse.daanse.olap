@@ -23,7 +23,7 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 public class ToggleDrillStateCalc extends AbstractNestedTupleListCalc{
 
@@ -75,7 +75,7 @@ public class ToggleDrillStateCalc extends AbstractNestedTupleListCalc{
                     List<Member> next = v0.get(i);
                     Member nextMember = next.get(k);
                     boolean strict = true;
-                    if (FunUtil.isAncestorOf(m, nextMember, strict)) {
+                    if (MemberNavigation.isAncestorOf(m, nextMember, strict)) {
                         isDrilledDown = true;
                     }
                 }
@@ -85,7 +85,7 @@ public class ToggleDrillStateCalc extends AbstractNestedTupleListCalc{
                         List<Member> next = v0.get(i);
                         Member nextMember = next.get(k);
                         boolean strict = true;
-                        if (FunUtil.isAncestorOf(m, nextMember, strict)) {
+                        if (MemberNavigation.isAncestorOf(m, nextMember, strict)) {
                             i++;
                         } else {
                             break;

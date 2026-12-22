@@ -21,7 +21,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 import org.eclipse.daanse.olap.function.core.AbstractAggregateFunDef;
 
 public class CorrelationCalc extends AbstractNestedDoubleCalc{
@@ -37,7 +37,7 @@ public class CorrelationCalc extends AbstractNestedDoubleCalc{
             evaluator.setNonEmpty(false);
             TupleList list = AbstractAggregateFunDef.evaluateCurrentList(getChildCalc(0, TupleListCalc.class), evaluator);
 
-            return FunUtil.correlation(
+            return SetAggregates.correlation(
                     evaluator, list, getChildCalc(1, Calc.class), getChildCalc(2, Calc.class));
         } finally {
             evaluator.restore(savepoint);

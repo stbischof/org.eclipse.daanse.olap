@@ -100,7 +100,7 @@ public final class DescendantsContract {
             // recognition is global (FunctionServiceImpl.isReservedWord is one flat set across
             // every registered resolver, per IdImpl.accept): DrilldownMember registers it, so
             // the bare word still parses as a SYMBOL literal here, not a failed member lookup.
-            // It then reaches FunUtil.getLiteralArg(call, 2, Flag.SELF, Flag.class), which
+            // It then reaches CallChecks.getLiteralArg(call, 2, Flag.SELF, Flag.class), which
             // throws a diagnosed DaanseEvaluationException("Allowed values are: {SELF, AFTER,
             // ...}") — a proper OlapRuntimeException — for the unmatched symbol.
             .edgeCaseMdx("symbol reserved by another function",

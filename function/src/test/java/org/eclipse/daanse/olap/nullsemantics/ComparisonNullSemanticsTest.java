@@ -23,7 +23,7 @@ import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.BooleanType;
 import org.eclipse.daanse.olap.api.type.Type;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.function.def.operators.equal.EqualCalc;
 import org.eclipse.daanse.olap.function.def.operators.greater.GreaterCalc;
 import org.eclipse.daanse.olap.function.def.operators.greater.GreaterOrEqualCalc;
@@ -41,7 +41,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /**
  * MDX NULL semantics of the numeric comparison operator calcs (MDX NULL is
  * Java {@code null} in the calc layer): a Java-null (or NaN) operand makes
- * every comparison return {@code FunUtil.BOOLEAN_NULL}, which is the
+ * every comparison return {@code NullSemantics.BOOLEAN_NULL}, which is the
  * primitive {@code false} — no three-valued logic, so a NULL comparison is
  * indistinguishable from a genuine FALSE; notably even {@code NULL <> x}
  * yields false.
@@ -141,10 +141,10 @@ class ComparisonNullSemanticsTest {
     @ValueSource(strings = { "=", "<>", ">", ">=", "<", "<=" })
     @DisplayName("A Java-null operand makes every comparison return BOOLEAN_NULL, which is false")
     void javaNullOperandReturnsBooleanNull(String operator) {
-        // FunUtil.BOOLEAN_NULL is the primitive false — no three-valued logic: NULL comparisons are indistinguishable from FALSE. Even
+        // NullSemantics.BOOLEAN_NULL is the primitive false — no three-valued logic: NULL comparisons are indistinguishable from FALSE. Even
         // NULL <> x is false.
-        assertThat(compare(operator, null, 2.0)).isEqualTo(FunUtil.BOOLEAN_NULL).isFalse();
-        assertThat(compare(operator, 2.0, null)).isEqualTo(FunUtil.BOOLEAN_NULL).isFalse();
+        assertThat(compare(operator, null, 2.0)).isEqualTo(NullSemantics.BOOLEAN_NULL).isFalse();
+        assertThat(compare(operator, 2.0, null)).isEqualTo(NullSemantics.BOOLEAN_NULL).isFalse();
     }
 
     @ParameterizedTest(name = "NaN {0} 2.0 = false")

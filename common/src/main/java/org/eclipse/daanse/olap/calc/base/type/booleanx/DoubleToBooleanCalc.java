@@ -18,7 +18,6 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedBooleanCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
 
 public class DoubleToBooleanCalc extends AbstractNestedBooleanCalc {
 
@@ -33,7 +32,7 @@ public class DoubleToBooleanCalc extends AbstractNestedBooleanCalc {
 		// Null check must come first: MDX NULL is Java null and
 		// Double.isNaN would throw on unboxing.
 		if (NullSemantics.isNull(v0) || Double.isNaN(v0)) {
-			return FunUtil.BOOLEAN_NULL;
+			return NullSemantics.BOOLEAN_NULL;
 		}
 
 		return v0 != 0;

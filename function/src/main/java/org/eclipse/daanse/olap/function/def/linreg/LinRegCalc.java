@@ -23,8 +23,8 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
 import org.eclipse.daanse.olap.common.Util;
-import org.eclipse.daanse.olap.fun.FunUtil;
-import org.eclipse.daanse.olap.fun.FunUtil.SetWrapper;
+import org.eclipse.daanse.olap.fun.SetAggregates.SetValues;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 
 public class LinRegCalc extends AbstractNestedDoubleCalc {
 
@@ -82,16 +82,16 @@ public class LinRegCalc extends AbstractNestedDoubleCalc {
             } finally {
                 evaluator.restore(savepoint);
             }
-            SetWrapper[] sws;
+            SetValues[] sws;
             try {
                 sws =
-                    FunUtil.evaluateSet(
+                    SetAggregates.evaluateSet(
                         evaluator, members, new DoubleCalc[] {yCalc, xCalc});
             } finally {
                 evaluator.restore(savepoint);
             }
-            SetWrapper swY = sws[0];
-            SetWrapper swX = sws[1];
+            SetValues swY = sws[0];
+            SetValues swX = sws[1];
 
             if (swY.errorCount > 0) {
                 debug("LinReg.process", "ERROR error(s) count ="  + swY.errorCount);

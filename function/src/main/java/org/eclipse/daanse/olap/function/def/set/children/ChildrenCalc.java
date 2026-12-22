@@ -21,7 +21,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 public class ChildrenCalc extends AbstractNestedTupleListCalc {
 
@@ -34,7 +34,7 @@ public class ChildrenCalc extends AbstractNestedTupleListCalc {
         // Return the list of children. The list is immutable,
         // hence 'false' above.
         Member member = getChildCalc(0, MemberCalc.class).evaluate(evaluator);
-        return new UnaryTupleList(FunUtil.getNonEmptyMemberChildren(evaluator, member));
+        return new UnaryTupleList(MemberNavigation.getNonEmptyMemberChildren(evaluator, member));
     }
 
 }

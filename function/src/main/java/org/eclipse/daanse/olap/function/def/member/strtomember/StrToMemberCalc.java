@@ -19,7 +19,8 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
 import org.eclipse.daanse.olap.exceptions.EmptyExpressionWasSpecifiedException;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
+import org.eclipse.daanse.olap.query.NamesFromText;
 
 public class StrToMemberCalc extends AbstractNestedMemberCalc{
 
@@ -32,10 +33,9 @@ public class StrToMemberCalc extends AbstractNestedMemberCalc{
         String memberName =
             getChildCalc(0, StringCalc.class).evaluate(evaluator);
         if (memberName == null) {
-            throw FunUtil.newEvalException(
-                new EmptyExpressionWasSpecifiedException());
+            throw new DaanseEvaluationException(new EmptyExpressionWasSpecifiedException());
         }
-        return FunUtil.parseMember(evaluator, memberName, null);
+        return NamesFromText.parseMember(evaluator, memberName, null);
     }
 
 }

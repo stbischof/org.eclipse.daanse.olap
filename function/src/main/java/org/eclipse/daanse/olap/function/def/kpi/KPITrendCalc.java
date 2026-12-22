@@ -23,7 +23,8 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
+import org.eclipse.daanse.olap.query.NamesFromText;
 
 public class KPITrendCalc  extends AbstractNestedMemberCalc {
 
@@ -38,11 +39,10 @@ public class KPITrendCalc  extends AbstractNestedMemberCalc {
         Optional<? extends KPI> oKpi = kpis.stream().filter(k -> k.getName().equals(kpi)).findAny();
         if (oKpi.isPresent()) {
             String trend = oKpi.get().getTrend();
-            Member member = FunUtil.parseMember(evaluator, trend, null);
+            Member member = NamesFromText.parseMember(evaluator, trend, null);
             return member;
         } else {
-            throw FunUtil.newEvalException(
-                    new OlapRuntimeException("Trend is absent for " + kpi));
+            throw new DaanseEvaluationException(new OlapRuntimeException("Trend is absent for " + kpi));
         }
     }
 

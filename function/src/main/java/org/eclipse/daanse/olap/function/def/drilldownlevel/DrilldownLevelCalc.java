@@ -28,7 +28,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 public class DrilldownLevelCalc extends AbstractNestedTupleListCalc{
     private final boolean includeCalcMembers;
@@ -95,7 +95,7 @@ public class DrilldownLevelCalc extends AbstractNestedTupleListCalc{
             // at least one descendant
             //
             if (member.getLevel().getDepth() == searchDepth
-                && !FunUtil.isAncestorOf(member, nextMember, true))
+                && !MemberNavigation.isAncestorOf(member, nextMember, true))
             {
                 parentMembers.add(member);
             }

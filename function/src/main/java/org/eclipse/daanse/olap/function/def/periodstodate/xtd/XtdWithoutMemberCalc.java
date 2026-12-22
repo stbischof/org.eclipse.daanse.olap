@@ -22,7 +22,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 /*
 * Copyright (c) 2024 Contributors to the Eclipse Foundation.
@@ -51,7 +51,7 @@ public class XtdWithoutMemberCalc extends AbstractNestedTupleListCalc {
 	public TupleList evaluateInternal(Evaluator evaluator) {
 		evaluator.getTiming().markStart(XtdWithoutMemberCalc.TIMING_NAME);
 		try {
-			return new UnaryTupleList(FunUtil.periodsToDate(evaluator, level, null));
+			return new UnaryTupleList(MemberNavigation.periodsToDate(evaluator, level, null));
 		} finally {
 			evaluator.getTiming().markEnd(XtdWithoutMemberCalc.TIMING_NAME);
 		}

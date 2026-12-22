@@ -22,7 +22,7 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
 import org.eclipse.daanse.olap.exceptions.FunctionMbrAndLevelHierarchyMismatchException;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 public class ParallelPeriodCalc extends AbstractNestedMemberCalc{
 
@@ -85,11 +85,11 @@ public class ParallelPeriodCalc extends AbstractNestedMemberCalc{
             int distance =
                 member.getLevel().getDepth()
                 - ancestorLevel.getDepth();
-            Member ancestor = FunUtil.ancestor(
+            Member ancestor = MemberNavigation.ancestor(
                 evaluator, member, distance, ancestorLevel);
             Member inLaw = evaluator.getCatalogReader()
                 .getLeadMember(ancestor, -lagValue);
-            return FunUtil.cousin(
+            return MemberNavigation.cousin(
                 evaluator.getCatalogReader(), member, inLaw);
         }
 

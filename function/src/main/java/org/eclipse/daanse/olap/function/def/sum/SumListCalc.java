@@ -21,7 +21,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 import org.eclipse.daanse.olap.function.core.AbstractAggregateFunDef;
 
 public class SumListCalc extends AbstractNestedDoubleCalc {
@@ -38,7 +38,7 @@ public class SumListCalc extends AbstractNestedDoubleCalc {
             TupleList memberList = AbstractAggregateFunDef.evaluateCurrentList(getChildCalc(0, TupleListCalc.class),
                     evaluator);
             evaluator.setNonEmpty(false);
-            return FunUtil.sumDouble(evaluator, memberList, getChildCalc(1, Calc.class));
+            return SetAggregates.sumDouble(evaluator, memberList, getChildCalc(1, Calc.class));
         } finally {
             evaluator.restore(savepoint);
             evaluator.getTiming().markEnd(SumFunDef.TIMING_NAME);

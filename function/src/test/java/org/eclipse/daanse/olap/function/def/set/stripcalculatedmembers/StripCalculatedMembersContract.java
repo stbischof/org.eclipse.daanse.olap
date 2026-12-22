@@ -31,7 +31,7 @@ import org.eclipse.daanse.olap.api.calc.ResultStyle;
  * throw instead of returning empty.
  *
  * <p>{@code StripCalculatedMembersCalc} delegates straight to {@code
- * FunUtil.removeCalculatedMembers} — this test kit's {@code [Geo]} fixture has no
+ * MemberNavigation.removeCalculatedMembers} — this test kit's {@code [Geo]} fixture has no
  * calculated members to strip, so the only value assertion grounded here is the identity
  * case: a set of ordinary members passes through unchanged.
  */

@@ -33,7 +33,7 @@ import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.compiler.CalcAdapters;
 import org.eclipse.daanse.olap.calc.base.constant.ConstantIntegerCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.CallChecks;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 import org.eclipse.daanse.olap.query.component.HierarchyExpressionImpl;
 import org.eclipse.daanse.olap.query.component.ResolvedFunCallImpl;
@@ -85,7 +85,7 @@ public class DescendantsByLevelFunDef extends AbstractFunctionDefinition {
         final boolean depthSpecified = call.getArgCount() >= 2 && call.getArg(1).getType() instanceof NumericType;
         final boolean depthEmpty = call.getArgCount() >= 2 && call.getArg(1).getType() instanceof EmptyType;
         if (call.getArgCount() >= 3) {
-            flag = FunUtil.getLiteralArg(call, 2, Flag.SELF, Flag.class);
+            flag = CallChecks.getLiteralArg(call, 2, Flag.SELF, Flag.class);
         }
 
         if ((depthSpecified || depthEmpty) && flag.leaves) {

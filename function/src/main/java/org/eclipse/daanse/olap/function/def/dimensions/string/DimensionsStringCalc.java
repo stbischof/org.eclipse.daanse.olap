@@ -21,7 +21,7 @@ import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedHierarchyCalc;
 import org.eclipse.daanse.olap.common.Util;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 
 public class DimensionsStringCalc extends AbstractNestedHierarchyCalc {
 
@@ -51,11 +51,9 @@ public class DimensionsStringCalc extends AbstractNestedHierarchyCalc {
         if (o instanceof Hierarchy hierarchy) {
             return hierarchy;
         } else if (o == null) {
-            throw FunUtil.newEvalException(DimensionsStringFunDef.functionMetaData,
-                    new StringBuilder("Hierarchy '").append(name).append("' not found").toString());
+            throw new DaanseEvaluationException(new StringBuilder("Hierarchy '").append(name).append("' not found").toString());
         } else {
-            throw FunUtil.newEvalException(DimensionsStringFunDef.functionMetaData,
-                    new StringBuilder("Hierarchy(").append(name).append(") found ").append(o).toString());
+            throw new DaanseEvaluationException(new StringBuilder("Hierarchy(").append(name).append(") found ").append(o).toString());
         }
     }
 

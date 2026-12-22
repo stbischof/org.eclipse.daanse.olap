@@ -21,7 +21,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 import org.eclipse.daanse.olap.function.core.AbstractAggregateFunDef;
 
 public class MedianCalc extends AbstractNestedDoubleCalc {
@@ -37,7 +37,7 @@ public class MedianCalc extends AbstractNestedDoubleCalc {
             evaluator.setNonEmpty(false);
             TupleList list = AbstractAggregateFunDef.evaluateCurrentList(getChildCalc(0, TupleListCalc.class), evaluator);
             final Double percentile =
-                FunUtil.percentile(
+                SetAggregates.percentile(
                     evaluator, list, getChildCalc(1, Calc.class), 0.5);
             return percentile;
         } finally {

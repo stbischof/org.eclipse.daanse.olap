@@ -21,7 +21,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 import org.eclipse.daanse.olap.function.core.AbstractAggregateFunDef;
 
 public class NthQuartileCalc extends AbstractNestedDoubleCalc{
@@ -43,7 +43,7 @@ public class NthQuartileCalc extends AbstractNestedDoubleCalc{
             TupleList members =
                     AbstractAggregateFunDef.evaluateCurrentList(tupleListCalc, evaluator);
             return
-                FunUtil.quartile(
+                SetAggregates.quartile(
                     evaluator, members, getChildCalc(1, DoubleCalc.class), range);
         } finally {
             evaluator.restore(savepoint);

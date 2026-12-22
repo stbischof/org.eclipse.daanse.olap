@@ -27,7 +27,7 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
  * {@code FunctionMetaDataMatcher.match}, so there is no hand-written resolver code that could
  * diverge from the declared signature or throw instead of returning empty.
  *
- * <p>{@code FunUtil.cousin} is already null-safe and well-behaved: a {@code NULL} (or any
+ * <p>{@code MemberNavigation.cousin} is already null-safe and well-behaved: a {@code NULL} (or any
  * null-sentinel) ancestor is returned as-is; a member shallower than the ancestor returns the
  * hierarchy's null member; a genuine hierarchy mismatch between the two arguments throws a
  * diagnosed {@code CousinHierarchyMismatchException} — but only from {@code

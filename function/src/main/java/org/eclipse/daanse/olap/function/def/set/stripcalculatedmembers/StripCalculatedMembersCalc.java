@@ -18,7 +18,7 @@ import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 public class StripCalculatedMembersCalc extends AbstractNestedTupleListCalc {
 
@@ -29,7 +29,7 @@ public class StripCalculatedMembersCalc extends AbstractNestedTupleListCalc {
     @Override
     public TupleList evaluateInternal(Evaluator evaluator) {
         TupleList list = getChildCalc(0, TupleListCalc.class).evaluate(evaluator);
-        return FunUtil.removeCalculatedMembers(list);
+        return MemberNavigation.removeCalculatedMembers(list);
     }
 
 }

@@ -22,7 +22,7 @@ import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedLevelCalc;
 import org.eclipse.daanse.olap.common.Util;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 
 public class LevelsStringCalc extends AbstractNestedLevelCalc {
 
@@ -47,11 +47,9 @@ public class LevelsStringCalc extends AbstractNestedLevelCalc {
         if (o instanceof Level level) {
             return level;
         } else if (o == null) {
-            throw FunUtil.newEvalException(LevelsStringFunDef.levelsFunctionMetaData,
-                    new StringBuilder("Level '").append(s).append("' not found").toString());
+            throw new DaanseEvaluationException(new StringBuilder("Level '").append(s).append("' not found").toString());
         } else {
-            throw FunUtil.newEvalException(LevelsStringFunDef.levelsFunctionMetaData,
-                    new StringBuilder("Levels('").append(s).append("') found ").append(o).toString());
+            throw new DaanseEvaluationException(new StringBuilder("Levels('").append(s).append("') found ").append(o).toString());
         }
     }
 

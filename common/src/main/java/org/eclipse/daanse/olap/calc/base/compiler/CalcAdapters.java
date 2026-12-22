@@ -41,6 +41,7 @@ import org.eclipse.daanse.olap.api.type.NumericType;
 import org.eclipse.daanse.olap.api.type.StringType;
 import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.constant.ConstantBooleanCalc;
 import org.eclipse.daanse.olap.calc.base.constant.ConstantDoubleCalc;
 import org.eclipse.daanse.olap.calc.base.constant.ConstantHierarchyCalc;
@@ -72,7 +73,6 @@ import org.eclipse.daanse.olap.calc.base.type.tuplebase.IterableListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.MemberValueCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleValueCalc;
 import org.eclipse.daanse.olap.calc.base.util.DimensionUtil;
-import org.eclipse.daanse.olap.fun.FunUtil;
 import org.eclipse.daanse.olap.util.type.TypeUtil;
 
 /**
@@ -201,7 +201,7 @@ public final class CalcAdapters {
             // Deliberately NOT null: booleans stay two-valued (no 3VL), so a
             // NULL constant folds to BOOLEAN_NULL == false - null-to-false is
             // behavior, not sentinel encoding.
-            case null -> FunUtil.BOOLEAN_NULL;
+            case null -> NullSemantics.BOOLEAN_NULL;
             case Boolean b -> b;
             // Every number other than zero is true, as DoubleToBooleanCalc below has it: cutting
             // the fraction away would make 0.5 false, and asking for more than zero would make -1 false.

@@ -31,7 +31,7 @@ import static org.eclipse.daanse.olap.api.calc.ResultStyle.MUTABLE_LIST;
  * {@code Wtd}/{@code Ytd} family.
  *
  * <p>Unlike {@code Mtd} (whose Month argument is always this test kit's finest Time level, so
- * {@code FunUtil.periodsToDate} always degenerates to a single-element list), {@code Qtd}'s
+ * {@code MemberNavigation.periodsToDate} always degenerates to a single-element list), {@code Qtd}'s
  * Quarter level has a finer level (Month) beneath it in this fixture — passing a Month-level
  * member would exercise the real multi-element "quarter to date" range, but {@code
  * CatalogReader.getMemberRange}'s exact traversal has no implementation in this repository to

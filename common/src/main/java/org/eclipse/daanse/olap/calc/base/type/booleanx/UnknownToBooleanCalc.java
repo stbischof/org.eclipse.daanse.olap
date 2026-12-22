@@ -17,8 +17,8 @@ import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedBooleanCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
 
 public class UnknownToBooleanCalc extends AbstractNestedBooleanCalc {
 
@@ -30,7 +30,7 @@ public class UnknownToBooleanCalc extends AbstractNestedBooleanCalc {
 	public Boolean evaluateInternal(Evaluator evaluator) {
 		Object v0 = getFirstChildCalc().evaluate(evaluator);
 		if (v0 == null) {
-			return FunUtil.BOOLEAN_NULL;
+			return NullSemantics.BOOLEAN_NULL;
 		}
 		if (v0 == NotLoaded.INSTANCE) {
 			// dirty pass, results discarded; dummy matches the old Double(0) marker

@@ -23,10 +23,10 @@ import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.BooleanType;
 import org.eclipse.daanse.olap.api.type.NumericType;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.type.booleanx.DoubleToBooleanCalc;
 import org.eclipse.daanse.olap.calc.base.type.doublex.IntegerToDoubleCalc;
 import org.eclipse.daanse.olap.calc.base.type.doublex.UnknownToDoubleCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -69,9 +69,9 @@ class CoercionNullSemanticsTest {
         @DisplayName("Java null maps to BOOLEAN_NULL, which is false")
         void javaNullMapsToBooleanNull() {
             when(doubleCalc.evaluate(evaluator)).thenReturn(null);
-            // FunUtil.BOOLEAN_NULL is the primitive false — no 3VL: a NULL
+            // NullSemantics.BOOLEAN_NULL is the primitive false — no 3VL: a NULL
             // boolean is indistinguishable from a genuine FALSE.
-            assertThat(calc.evaluate(evaluator)).isEqualTo(FunUtil.BOOLEAN_NULL).isFalse();
+            assertThat(calc.evaluate(evaluator)).isEqualTo(NullSemantics.BOOLEAN_NULL).isFalse();
         }
 
         @Test

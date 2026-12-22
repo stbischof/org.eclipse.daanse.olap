@@ -82,7 +82,7 @@ public final class DrilldownLevelContract {
             // registers it, so it still parses as a SYMBOL literal here. Unlike Descendants/
             // DrilldownMember, this neither crashes nor is validated: DrilldownLevelFunDef
             // checks "INCLUDE_CALC_MEMBERS.equals(literal.getValue())" directly (no
-            // FunUtil.getLiteralArg call), so any other symbol just silently means
+            // CallChecks.getLiteralArg call), so any other symbol just silently means
             // includeCalcMembers = false — a wrong flag is misread, not rejected.
             .edgeCaseMdx("symbol reserved by another function",
                          "DrilldownLevel([Geo].Members, , 0, RECURSIVE)")

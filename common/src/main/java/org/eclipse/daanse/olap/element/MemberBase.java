@@ -48,7 +48,7 @@ import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.common.ExecutionConfig;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.common.Util;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 /**
  * MemberBase is a partial implementation of {@link Member}.
@@ -591,7 +591,7 @@ public boolean isOnSameHierarchyChain( Member otherMember ) {
   }
 
   public boolean isOnSameHierarchyChainInternal( MemberBase otherMember ) {
-    return FunUtil.isAncestorOf( otherMember, this, false ) || FunUtil.isAncestorOf( this, otherMember, false );
+    return MemberNavigation.isAncestorOf( otherMember, this, false ) || MemberNavigation.isAncestorOf( this, otherMember, false );
   }
 
   public abstract Object getCaptionValue();

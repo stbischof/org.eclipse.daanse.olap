@@ -19,7 +19,7 @@ import org.eclipse.daanse.olap.api.DataTypeJdbc;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 
 /** The largest value; raw integers and numerics roll up directly. */
 public class MaxAggregator extends AbstractAggregator {
@@ -32,7 +32,7 @@ public class MaxAggregator extends AbstractAggregator {
 
     @Override
     public Object aggregate(Evaluator evaluator, TupleList members, Calc<?> exp) {
-        return FunUtil.max(evaluator, members, exp);
+        return SetAggregates.max(evaluator, members, exp);
     }
 
     @Override

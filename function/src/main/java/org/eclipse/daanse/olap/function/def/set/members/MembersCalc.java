@@ -19,7 +19,7 @@ import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 public class MembersCalc extends AbstractNestedTupleListCalc {
 
@@ -30,7 +30,7 @@ public class MembersCalc extends AbstractNestedTupleListCalc {
     @Override
     public TupleList evaluateInternal(Evaluator evaluator) {
         Hierarchy hierarchy = getChildCalc(0, HierarchyCalc.class).evaluate(evaluator);
-        return FunUtil.hierarchyMembers(hierarchy, evaluator, false);
+        return MemberNavigation.hierarchyMembers(hierarchy, evaluator, false);
     }
 
 }

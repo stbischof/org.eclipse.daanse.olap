@@ -17,7 +17,7 @@ import org.eclipse.daanse.olap.api.aggregator.Aggregator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 
 /** Counts the values; counts roll up as a sum. */
 public class CountAggregator extends AbstractAggregator {
@@ -35,6 +35,6 @@ public class CountAggregator extends AbstractAggregator {
 
     @Override
     public Object aggregate(Evaluator evaluator, TupleList members, Calc<?> exp) {
-        return FunUtil.count(evaluator, members, false);
+        return SetAggregates.count(evaluator, members, false);
     }
 }

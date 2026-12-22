@@ -21,7 +21,8 @@ import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
 import org.eclipse.daanse.olap.exceptions.EmptyExpressionWasSpecifiedException;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
+import org.eclipse.daanse.olap.query.NamesFromText;
 
 public class StrToSetHierarchyCalc extends AbstractNestedTupleListCalc {
 
@@ -36,9 +37,9 @@ public class StrToSetHierarchyCalc extends AbstractNestedTupleListCalc {
     public TupleList evaluateInternal(Evaluator evaluator) {
         String string = getChildCalc(0, StringCalc.class).evaluate(evaluator);
         if (string == null) {
-            throw FunUtil.newEvalException(new EmptyExpressionWasSpecifiedException());
+            throw new DaanseEvaluationException(new EmptyExpressionWasSpecifiedException());
         }
-        return new UnaryTupleList(FunUtil.parseMemberList(evaluator, string, hierarchy));
+        return new UnaryTupleList(NamesFromText.parseMemberList(evaluator, string, hierarchy));
     }
 
 }

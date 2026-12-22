@@ -42,7 +42,7 @@ import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.query.component.visit.QueryComponentVisitor;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.common.Util;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.CallChecks;
 import org.eclipse.daanse.olap.query.base.Expressions;
 import org.eclipse.daanse.olap.query.component.expression.AbstractExpression;
 
@@ -174,7 +174,7 @@ public final class ResolvedFunCallImpl extends AbstractExpression implements  Re
         // to walk through the arguments to determine which measures are
         // referenced
         Expression[] newArgs = new Expression[args.length];
-        FunUtil.resolveFunArgs(
+        CallChecks.resolveFunArgs(
             validator, funDef, args, newArgs, getOperationAtom());
 
         return this;

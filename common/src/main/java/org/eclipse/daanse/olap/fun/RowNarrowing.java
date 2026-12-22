@@ -130,7 +130,7 @@ public final class RowNarrowing {
     }
 
     private static boolean onOneChain(Member a, Member b) {
-        return a.equals(b) || FunUtil.isAncestorOf(a, b, true) || FunUtil.isAncestorOf(b, a, true);
+        return a.equals(b) || MemberNavigation.isAncestorOf(a, b, true) || MemberNavigation.isAncestorOf(b, a, true);
     }
 
     /**
@@ -439,7 +439,7 @@ public final class RowNarrowing {
         for (Member member : stored) {
             boolean hasDescendant = false;
             for (Member other : stored) {
-                if (other != member && FunUtil.isAncestorOf(member, other, true)) {
+                if (other != member && MemberNavigation.isAncestorOf(member, other, true)) {
                     hasDescendant = true;
                     break;
                 }

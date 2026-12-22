@@ -31,12 +31,12 @@ import org.eclipse.daanse.olap.api.calc.ResultStyle;
  * diverge from the declared signature or throw instead of returning empty.
  *
  * <p>{@code UnionFunDef.compileCall} reads the {@code ALL}/{@code DISTINCT} flag via {@code
- * FunUtil.getLiteralArg} and cross-checks the two sets' hierarchy compatibility via {@code
- * FunUtil.checkCompatible} — both Stage B only (compile time), never {@code resolve()} (Stage
+ * CallChecks.getLiteralArg} and cross-checks the two sets' hierarchy compatibility via {@code
+ * CallChecks.checkCompatible} — both Stage B only (compile time), never {@code resolve()} (Stage
  * A), so inert in this test kit regardless of the (cube-free) stub category probed.
  *
  * <p>{@code UnionCalc} defaults to {@code DISTINCT} (deduplicating via {@code
- * FunUtil.addUnique}); {@code ALL} is a literal concatenation that keeps duplicates and short-
+ * MemberNavigation.addUnique}); {@code ALL} is a literal concatenation that keeps duplicates and short-
  * circuits to whichever operand is non-empty when the other is empty.
  */
 public final class UnionContract {
@@ -69,7 +69,7 @@ public final class UnionContract {
             .edgeCaseMdx("explicit ALL",        "Union([Geo].Members, [Geo].Members, ALL)")
             // "PRE" is not ALL/DISTINCT, but it is reserved globally (HierarchizeResolver
             // registers it — see DescendantsContract's matching note), so it still parses as
-            // a SYMBOL literal here. FunUtil.getLiteralArg then throws a diagnosed exception
+            // a SYMBOL literal here. CallChecks.getLiteralArg then throws a diagnosed exception
             // for the mismatch — but only inside compileCall (Stage B), never resolve().
             .edgeCaseMdx("symbol reserved by another function", "Union([Geo].Members, [Geo].Members, PRE)")
 

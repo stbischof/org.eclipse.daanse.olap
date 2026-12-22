@@ -38,4 +38,9 @@ public class DaanseEvaluationException extends OlapRuntimeException {
     public DaanseEvaluationException(String s) {
         super(s);
     }
+
+    /** An error of evaluation that names a failure by its class and its message. */
+    public DaanseEvaluationException(Throwable failure) {
+        super(failure.getClass().getName() + ": " + failure.getMessage());
+    }
 }

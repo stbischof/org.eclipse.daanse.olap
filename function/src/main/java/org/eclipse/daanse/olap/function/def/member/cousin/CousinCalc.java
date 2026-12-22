@@ -18,7 +18,7 @@ import org.eclipse.daanse.olap.api.calc.MemberCalc;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 public class CousinCalc extends AbstractNestedMemberCalc {
 
@@ -30,7 +30,7 @@ public class CousinCalc extends AbstractNestedMemberCalc {
     public Member evaluateInternal(Evaluator evaluator) {
         Member member = getChildCalc(0, MemberCalc.class).evaluate(evaluator);
         Member ancestorMember = getChildCalc(1, MemberCalc.class).evaluate(evaluator);
-        return FunUtil.cousin(evaluator.getCatalogReader(), member, ancestorMember);
+        return MemberNavigation.cousin(evaluator.getCatalogReader(), member, ancestorMember);
     }
 
 }

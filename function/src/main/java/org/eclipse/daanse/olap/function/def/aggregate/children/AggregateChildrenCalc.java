@@ -27,7 +27,7 @@ import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedUnknownCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
 import org.eclipse.daanse.olap.calc.base.value.CurrentValueUnknownCalc;
 import org.eclipse.daanse.olap.common.StandardProperty;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 
 public class AggregateChildrenCalc extends AbstractNestedUnknownCalc {
 
@@ -57,12 +57,12 @@ public class AggregateChildrenCalc extends AbstractNestedUnknownCalc {
         }
         Aggregator aggregator = (Aggregator) evaluator.getProperty(StandardProperty.AGGREGATION_TYPE.getName(), null);
         if (aggregator == null) {
-            throw FunUtil.newEvalException(null, new StringBuilder("Could not find an aggregator in the current ")
+            throw new DaanseEvaluationException(new StringBuilder("Could not find an aggregator in the current ")
                     .append("evaluation context").toString());
         }
         Aggregator rollup = aggregator.getRollup();
         if (rollup == null) {
-            throw FunUtil.newEvalException(null, new StringBuilder("Don't know how to rollup aggregator '")
+            throw new DaanseEvaluationException(new StringBuilder("Don't know how to rollup aggregator '")
                     .append(aggregator).append("'").toString());
         }
         final int savepoint = evaluator.savepoint();

@@ -21,7 +21,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 
 class XtdWithMemberCalc extends AbstractNestedTupleListCalc {
 
@@ -38,7 +38,7 @@ class XtdWithMemberCalc extends AbstractNestedTupleListCalc {
 		evaluator.getTiming().markStart(XtdWithMemberCalc.TIMING_NAME);
 		try {
 			MemberCalc memberCalc = getChildCalc(0, MemberCalc.class);
-			return new UnaryTupleList(FunUtil.periodsToDate(evaluator, level, memberCalc.evaluate(evaluator)));
+			return new UnaryTupleList(MemberNavigation.periodsToDate(evaluator, level, memberCalc.evaluate(evaluator)));
 		} finally {
 			evaluator.getTiming().markEnd(XtdWithMemberCalc.TIMING_NAME);
 		}

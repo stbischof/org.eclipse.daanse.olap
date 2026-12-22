@@ -58,7 +58,6 @@ import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.NamedSet;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.execution.QueryTiming;
-import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.result.CellValue;
@@ -69,7 +68,7 @@ import org.eclipse.daanse.olap.api.result.ObjectValue;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.DelegatingTupleList;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.common.Util;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.util.format.Format;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -1070,10 +1069,9 @@ public final Object evaluateCurrent() {
           case SET_EXPANDING:
             Member expanding = (CalculableMember) eval.commands[c - 2];
             if ( Arrays.equals( members, eval.currentMembers ) && expanding == eval.expandingMember ) {
-              throw FunUtil.newEvalException( null,
-                  new StringBuilder("Infinite loop while evaluating calculated member '")
+              throw new DaanseEvaluationException(new StringBuilder("Infinite loop while evaluating calculated member '")
                       .append(eval.expandingMember).append("'; context stack is ")
-                      .append(eval.getContextString()).toString() );
+                      .append(eval.getContextString()).toString());
             }
             break;
           default:
@@ -1319,7 +1317,7 @@ public final void setNonEmpty( boolean nonEmpty ) {
 
   @Override
 public final RuntimeException newEvalException( Object context, String s ) {
-    return FunUtil.newEvalException( (FunctionMetaData) context, s );
+    return new DaanseEvaluationException(s);
   }
 
   @Override

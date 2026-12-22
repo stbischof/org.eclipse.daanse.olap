@@ -83,7 +83,7 @@ public final class OrderContract {
             // "ALL" is not one of Order's own ASC/DESC/BASC/BDESC words, but it is reserved
             // globally (ExceptResolver registers it — see DescendantsContract's matching
             // note), so it still parses as a SYMBOL literal here, consumed by the resolver as
-            // a sort flag. FunUtil.getLiteralArg then throws a diagnosed exception for the
+            // a sort flag. CallChecks.getLiteralArg then throws a diagnosed exception for the
             // mismatch — but only inside compileCall (Stage B), never during resolve().
             .edgeCaseMdx("symbol reserved by another function",
                     "Order([Geo].Members, [Geo].CurrentMember.Name, ALL)")

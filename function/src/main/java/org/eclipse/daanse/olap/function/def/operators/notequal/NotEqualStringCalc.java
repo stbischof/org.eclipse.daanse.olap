@@ -19,8 +19,8 @@ import java.util.Objects;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedBooleanCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
 
 public class NotEqualStringCalc extends AbstractNestedBooleanCalc {
 
@@ -33,7 +33,7 @@ public class NotEqualStringCalc extends AbstractNestedBooleanCalc {
         final String b0 = getChildCalc(0, StringCalc.class).evaluate(evaluator);
         final String b1 = getChildCalc(1, StringCalc.class).evaluate(evaluator);
         if (b0 == null || b1 == null) {
-            return FunUtil.BOOLEAN_NULL;
+            return NullSemantics.BOOLEAN_NULL;
         }
         return !Objects.equals(b0, b1);
     }

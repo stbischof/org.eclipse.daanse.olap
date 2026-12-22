@@ -47,7 +47,7 @@ import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.DelegatingTupleList;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
 import org.eclipse.daanse.olap.exceptions.ResourceLimitExceededException;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.CallChecks;
 import org.eclipse.daanse.olap.query.component.UnresolvedFunCallImpl;
 
 /**
@@ -75,7 +75,7 @@ public abstract class AbstractAggregateFunDef extends AbstractFunctionDefinition
         // comes from the query's connection.
         if (i == 0 && validator.getQuery().getConnection().getContext().getConfig().enableExpCache()) {
             Expression arg = args[0];
-            if (FunUtil.worthCaching(arg)) {
+            if (CallChecks.worthCaching(arg)) {
                 final Expression cacheCall =
                     new UnresolvedFunCallImpl(
 								new FunctionOperationAtom("Cache"), new Expression[] { arg });

@@ -20,7 +20,7 @@ import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.CallChecks;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 
 public class HierarchizeFunDef extends AbstractFunctionDefinition {
@@ -33,7 +33,7 @@ public class HierarchizeFunDef extends AbstractFunctionDefinition {
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
         final TupleListCalc tupleListCalc = compiler.compileMutableList(call.getArg(0));
-        String order = FunUtil.getLiteralArg(call, 1, "PRE", HierarchizeFunDef.prePost);
+        String order = CallChecks.getLiteralArg(call, 1, "PRE", HierarchizeFunDef.prePost);
         final boolean post = order.equals("POST");
         return new HierarchizeCalc(call.getType(), tupleListCalc, post) {
         };

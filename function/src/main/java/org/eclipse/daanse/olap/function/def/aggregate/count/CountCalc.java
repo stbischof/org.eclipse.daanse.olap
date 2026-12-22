@@ -18,7 +18,7 @@ import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedIntegerCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 
 public class CountCalc extends AbstractNestedIntegerCalc {
 
@@ -29,7 +29,7 @@ public class CountCalc extends AbstractNestedIntegerCalc {
     @Override
     public Integer evaluateInternal(Evaluator evaluator) {
         TupleList list = getChildCalc(0, TupleListCalc.class).evaluate(evaluator);
-        return FunUtil.count(evaluator, list, true);
+        return SetAggregates.count(evaluator, list, true);
     }
 
 }

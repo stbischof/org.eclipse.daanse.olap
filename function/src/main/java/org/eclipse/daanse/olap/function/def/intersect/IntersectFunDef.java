@@ -20,7 +20,7 @@ import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.CallChecks;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 
 public class IntersectFunDef extends AbstractFunctionDefinition
@@ -34,7 +34,7 @@ public class IntersectFunDef extends AbstractFunctionDefinition
 
     @Override
     public Calc<?> compileCall( ResolvedFunCall call, ExpressionCompiler compiler) {
-        final String literalArg = FunUtil.getLiteralArg(call, 2, "", IntersectFunDef.ReservedWords);
+        final String literalArg = CallChecks.getLiteralArg(call, 2, "", IntersectFunDef.ReservedWords);
         final boolean all = literalArg.equalsIgnoreCase("ALL");
         final int arity = call.getType().getArity();
 

@@ -23,7 +23,8 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
+import org.eclipse.daanse.olap.query.NamesFromText;
 
 public class KPIWeightCalc  extends AbstractNestedMemberCalc {
 
@@ -38,11 +39,10 @@ public class KPIWeightCalc  extends AbstractNestedMemberCalc {
         Optional<? extends KPI> oKpi = kpis.stream().filter(k -> k.getName().equals(kpi)).findAny();
         if (oKpi.isPresent()) {
             String weight = oKpi.get().getWeight();
-            Member member = FunUtil.parseMember(evaluator, weight, null);
+            Member member = NamesFromText.parseMember(evaluator, weight, null);
             return member;
         } else {
-            throw FunUtil.newEvalException(
-                    new OlapRuntimeException("Weight is absent for " + kpi));
+            throw new DaanseEvaluationException(new OlapRuntimeException("Weight is absent for " + kpi));
         }
     }
 

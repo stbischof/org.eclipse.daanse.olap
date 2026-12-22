@@ -20,7 +20,8 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
 import org.eclipse.daanse.olap.exceptions.EmptyExpressionWasSpecifiedException;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
+import org.eclipse.daanse.olap.query.NamesFromText;
 
 public class StrToTupleMemberTypeCalc extends AbstractNestedMemberCalc{
 
@@ -35,10 +36,9 @@ public class StrToTupleMemberTypeCalc extends AbstractNestedMemberCalc{
     public Member evaluateInternal(Evaluator evaluator) {
         String string = getChildCalc(0, StringCalc.class).evaluate(evaluator);
         if (string == null) {
-            throw FunUtil.newEvalException(
-                new EmptyExpressionWasSpecifiedException());
+            throw new DaanseEvaluationException(new EmptyExpressionWasSpecifiedException());
         }
-        return FunUtil.parseMember(evaluator, string, hierarchy);
+        return NamesFromText.parseMember(evaluator, string, hierarchy);
     }
 
 }

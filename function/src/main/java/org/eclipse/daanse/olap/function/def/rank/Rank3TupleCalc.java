@@ -24,7 +24,6 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedIntegerCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
 
 public class Rank3TupleCalc extends AbstractNestedIntegerCalc {
     private final ExpCacheDescriptor cacheDescriptor;
@@ -43,7 +42,7 @@ public class Rank3TupleCalc extends AbstractNestedIntegerCalc {
         if ( members == null ) {
           return null;
         }
-        assert !FunUtil.tupleContainsNullMember( members );
+        assert !NullSemantics.tupleContainsNullMember( members );
 
         // Evaluate the list (or retrieve from cache).
         // If there is an exception while calculating the

@@ -12,6 +12,9 @@
  */
 package org.eclipse.daanse.olap.fun;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIterable;
@@ -20,6 +23,7 @@ import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.TupleType;
@@ -129,4 +133,77 @@ public final class TupleExistence {
             return RowNarrowing.standingTogether(iterator.evaluate(evaluator), evaluator);
         }
     }
+
+  /**
+   * Returns true if leftTuple Exists w/in rightTuple
+   *
+   * @param leftTuple        tuple from arg one of EXISTS()
+   * @param rightTuple       tuple from arg two of EXISTS()
+   * @param leftHierarchies  list of hierarchies from leftTuple, in the same order
+   * @param rightHierarchies list of the hiearchies from rightTuple, in the same order
+   * @return true if each member from leftTuple is somewhere in the hierarchy chain of the corresponding member from
+   * rightTuple, false otherwise. If there is no explicit corresponding member from either right or left, then the
+   * default member is used. Members of different hierarchies of one dimension have to stand in rows of the
+   * dimension together as well ({@code rows}).
+ */
+  public static boolean existsInTuple(
+    final List<Member> leftTuple, final List<Member> rightTuple,
+    final List<Hierarchy> leftHierarchies,
+    final List<Hierarchy> rightHierarchies,
+    final Evaluator eval, final SharedRows rows ) {
+    List<Member> checkedMembers = new ArrayList<>();
+
+    for ( Member leftMember : leftTuple ) {
+      Member rightMember = getCorrespondingMember(
+        leftMember, rightTuple, rightHierarchies, eval );
+      checkedMembers.add( rightMember );
+      if ( !leftMember.isOnSameHierarchyChain( rightMember ) ) {
+        return false;
+      }
+    }
+    // this loop handles members in the right tuple not present in left
+    // Such a member could only impact the resulting tuple list if the
+    // default member of the hierarchy is not the all member.
+    for ( Member rightMember : rightTuple ) {
+      if ( checkedMembers.contains( rightMember ) ) {
+        // already checked in the previous loop
+        continue;
+      }
+      Member leftMember = getCorrespondingMember(
+        rightMember, leftTuple, leftHierarchies, eval );
+      if ( !leftMember.isOnSameHierarchyChain( rightMember ) ) {
+        return false;
+      }
+    }
+    return rows.standTogether( leftTuple, rightTuple );
+  }
+
+  private static boolean isOnSameHierarchyChain( Member mA, Member mB ) {
+    return ( MemberNavigation.isAncestorOf( mA, mB, false ) )
+      || ( MemberNavigation.isAncestorOf( mB, mA, false ) );
+  }
+
+  /**
+   * Returns the corresponding member from tuple, or the default member for the hierarchy if member is not explicitly
+   * contained in the tuple.
+   *
+   * @param member           source member
+   * @param tuple            tuple containing the target member
+   * @param tupleHierarchies list of the hierarchies explicitly contained in the tuple, in the same order.
+   * @return target member
+ */
+  private static Member getCorrespondingMember(
+    final Member member, final List<Member> tuple,
+    final List<Hierarchy> tupleHierarchies,
+    final Evaluator eval ) {
+    assert tuple.size() == tupleHierarchies.size();
+    int dimPos = tupleHierarchies.indexOf( member.getHierarchy() );
+    if ( dimPos >= 0 ) {
+      return tuple.get( dimPos );
+    } else if ( eval != null ) {
+      return eval.getContext( member.getHierarchy() );
+    } else {
+      return member.getHierarchy().getDefaultMember();
+    }
+  }
 }

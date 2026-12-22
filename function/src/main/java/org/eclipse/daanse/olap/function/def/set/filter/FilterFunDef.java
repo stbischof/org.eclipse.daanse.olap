@@ -29,7 +29,7 @@ import org.eclipse.daanse.olap.api.function.FunctionInterface;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.exceptions.ResultStyleException;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.CallChecks;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
@@ -88,7 +88,7 @@ public class FilterFunDef extends AbstractFunctionDefinition {
         Calc<?>[] calcs = new Calc[] { imlcalc, bcalc };
 
         // check returned calc ResultStyles
-        FunUtil.checkIterListResultStyles(imlcalc);
+        CallChecks.checkIterListResultStyles(imlcalc);
 
         if (imlcalc.getResultStyle() == ResultStyle.ITERABLE) {
             return new IterIterFilterCalc(call, calcs);

@@ -23,7 +23,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.calc.base.util.HierarchyDependsChecker;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.SetAggregates;
 import org.eclipse.daanse.olap.function.core.AbstractAggregateFunDef;
 
 public class PercentileFunDef extends AbstractAggregateFunDef {
@@ -50,7 +50,7 @@ public class PercentileFunDef extends AbstractAggregateFunDef {
                 final int savepoint = evaluator.savepoint();
                 try {
                     evaluator.setNonEmpty(false);
-                    final Double percentile = FunUtil.percentile(evaluator, list, calc, percent);
+                    final Double percentile = SetAggregates.percentile(evaluator, list, calc, percent);
                     return percentile;
                 } finally {
                     evaluator.restore(savepoint);

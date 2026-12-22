@@ -19,8 +19,8 @@ import org.eclipse.daanse.olap.api.calc.TupleCalc;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
 
 public class TupleItemCalc extends AbstractNestedMemberCalc{
 
@@ -29,7 +29,7 @@ public class TupleItemCalc extends AbstractNestedMemberCalc{
     public TupleItemCalc(Type type, TupleCalc tupleCalc, IntegerCalc indexCalc) {
         super(type, tupleCalc, indexCalc);
         this.nullTupleMembers =
-                FunUtil.makeNullTuple((TupleType) tupleCalc.getType());
+                NullSemantics.makeNullTuple((TupleType) tupleCalc.getType());
 
     }
 

@@ -22,7 +22,7 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedStringCalc;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.function.def.tupletostr.TupleToStrCalc;
 
 public class SetToStrCalc extends AbstractNestedStringCalc {
 
@@ -65,7 +65,7 @@ public class SetToStrCalc extends AbstractNestedStringCalc {
                 buf.append(", ");
             }
             cursor.currentToArray(members, 0);
-            FunUtil.appendTuple(buf, members);
+            TupleToStrCalc.appendTuple(buf, members);
         }
         buf.append("}");
         return buf.toString();

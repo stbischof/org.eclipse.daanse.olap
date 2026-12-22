@@ -132,7 +132,7 @@ import org.eclipse.daanse.olap.exceptions.ResourceLimitExceededException;
 import org.eclipse.daanse.olap.execution.ExecutionCatalogReaderWrapper;
 import org.eclipse.daanse.olap.execution.ExecutionImpl;
 import org.eclipse.daanse.olap.execution.StatementImpl;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 import org.eclipse.daanse.olap.fun.sort.Sorter;
 import org.eclipse.daanse.olap.api.function.ValidMeasureFunction;
 import org.eclipse.daanse.olap.query.IdentifierNode;
@@ -1063,7 +1063,7 @@ public class Util {
                 rc = caseSensitive() ? rootMember.getName().compareTo(memberName.getName())
                     : rootMember.getName().compareToIgnoreCase(memberName.getName());
             } else {
-                rc = FunUtil.compareSiblingMembers(
+                rc = MemberNavigation.compareSiblingMembers(
                     rootMember,
                     searchMember);
             }
@@ -1074,7 +1074,7 @@ public class Util {
                 if (matchType == MatchType.BEFORE) {
                     if (rc < 0
                         && (bestMatch == -1
-                            || FunUtil.compareSiblingMembers(
+                            || MemberNavigation.compareSiblingMembers(
                                 rootMember,
                                 rootMembers.get(bestMatch)) > 0))
                     {
@@ -1083,7 +1083,7 @@ public class Util {
                 } else if (matchType == MatchType.AFTER &&
                      (rc > 0
                          && (bestMatch == -1
-                            || FunUtil.compareSiblingMembers(
+                            || MemberNavigation.compareSiblingMembers(
                                 rootMember,
                                 rootMembers.get(bestMatch)) < 0))) {
                         bestMatch = k;

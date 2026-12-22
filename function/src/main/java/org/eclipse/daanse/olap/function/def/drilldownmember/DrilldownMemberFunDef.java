@@ -20,7 +20,7 @@ import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
-import org.eclipse.daanse.olap.fun.FunUtil;
+import org.eclipse.daanse.olap.fun.CallChecks;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 
 public class DrilldownMemberFunDef extends AbstractFunctionDefinition {
@@ -34,7 +34,7 @@ public class DrilldownMemberFunDef extends AbstractFunctionDefinition {
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
         final TupleListCalc listCalc1 = compiler.compileList(call.getArg(0));
         final TupleListCalc listCalc2 = compiler.compileList(call.getArg(1));
-        final String literalArg = FunUtil.getLiteralArg(call, 2, "", DrilldownMemberFunDef.reservedWords);
+        final String literalArg = CallChecks.getLiteralArg(call, 2, "", DrilldownMemberFunDef.reservedWords);
         final boolean recursive = literalArg.equals("RECURSIVE");
 
         return new DrilldownMemberCalc(call.getType(), listCalc1, listCalc2, recursive);

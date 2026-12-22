@@ -15,8 +15,8 @@ package org.eclipse.daanse.olap.nullsemantics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import org.eclipse.daanse.olap.fun.FunUtil;
 import org.eclipse.daanse.olap.fun.sort.Sorter;
+import org.eclipse.daanse.olap.fun.sort.ValueOrder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -65,12 +65,12 @@ class NullOrderingTest {
             "null", "-Inf", "-1", "0", "1", "NaN", "+Inf" };
 
     @Test
-    @DisplayName("FunUtil.compareValues(double,double): full pairwise order -Inf < -1 < 0 < 1 < NaN < +Inf")
+    @DisplayName("ValueOrder.compareValues(double,double): full pairwise order -Inf < -1 < 0 < 1 < NaN < +Inf")
     void funUtilDoubleOverloadPairwiseOrder() {
         for (int i = 0; i < DOUBLE_ORDER.length; i++) {
             for (int j = 0; j < DOUBLE_ORDER.length; j++) {
-                assertThat(FunUtil.compareValues(DOUBLE_ORDER[i], DOUBLE_ORDER[j]))
-                        .as("FunUtil.compareValues(%s, %s)", DOUBLE_ORDER_NAMES[i], DOUBLE_ORDER_NAMES[j])
+                assertThat(ValueOrder.compareValues(DOUBLE_ORDER[i], DOUBLE_ORDER[j]))
+                        .as("ValueOrder.compareValues(%s, %s)", DOUBLE_ORDER_NAMES[i], DOUBLE_ORDER_NAMES[j])
                         .isEqualTo(Integer.compare(i, j));
             }
         }
@@ -89,14 +89,14 @@ class NullOrderingTest {
     }
 
     @Test
-    @DisplayName("FunUtil.compareValues(Object,Object): full pairwise order null < -Inf < -1 < 0 < 1 < NaN < +Inf")
+    @DisplayName("ValueOrder.compareValues(Object,Object): full pairwise order null < -Inf < -1 < 0 < 1 < NaN < +Inf")
     void funUtilObjectOverloadPairwiseOrder() {
         // NULL ordering exists ONLY at this object level: Java null (MDX
         // NULL) sorts below everything, including -Infinity.
         for (int i = 0; i < OBJECT_ORDER.length; i++) {
             for (int j = 0; j < OBJECT_ORDER.length; j++) {
-                assertThat(FunUtil.compareValues(OBJECT_ORDER[i], OBJECT_ORDER[j]))
-                        .as("FunUtil.compareValues(%s, %s)", OBJECT_ORDER_NAMES[i], OBJECT_ORDER_NAMES[j])
+                assertThat(ValueOrder.compareValues(OBJECT_ORDER[i], OBJECT_ORDER[j]))
+                        .as("ValueOrder.compareValues(%s, %s)", OBJECT_ORDER_NAMES[i], OBJECT_ORDER_NAMES[j])
                         .isEqualTo(Integer.compare(i, j));
             }
         }
