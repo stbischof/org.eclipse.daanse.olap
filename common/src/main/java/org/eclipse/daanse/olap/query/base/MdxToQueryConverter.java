@@ -227,7 +227,9 @@ public class MdxToQueryConverter {
                 if (swc instanceof CreateSetBodyClause createSetBodyClause) {
                     IdImpl id = getId(createSetBodyClause.compoundId());
                     Expression exp = getExpression(createSetBodyClause.expression());
-                    formulaList.add(new FormulaImpl(id, exp));
+                    List<MemberProperty> properties = convertMemberPropertyList(
+                            createSetBodyClause.memberPropertyDefinitions());
+                    formulaList.add(FormulaImpl.set(id, exp, properties.toArray(new MemberProperty[0])));
                 }
             }
         }

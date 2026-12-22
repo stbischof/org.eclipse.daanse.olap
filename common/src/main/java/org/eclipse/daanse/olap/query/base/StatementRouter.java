@@ -28,8 +28,21 @@ public final class StatementRouter {
     private static final Pattern SQL_CTE = Pattern.compile(
             "WITH\\s+(RECURSIVE\\s+)?(?!MEMBER\\b|SET\\b|CELL\\b|CALCULATED\\b)[A-Z_][A-Z0-9_]*\\s*(\\([^)]*\\)\\s*)?AS\\s*\\(");
 
+    private static final Pattern GLOBAL_CUBE = Pattern.compile(
+            "CREATE\\s+GLOBAL\\s+CUBE\\b");
+
     private StatementRouter() {
         // static access only
+    }
+
+    /**
+     * Whether the statement asks for a local cube ({@code CREATE GLOBAL CUBE … STORAGE '<file>' FROM [Cube] (…)}), which
+     * Excel sends to save an offline cube. SSAS answers it with the fault {@code 0xc10a00c7} carrying an ASSL batch the
+     * client's provider builds the file from; this server writes no such
+     * batch, so it refuses the statement instead of failing in the MDX parser, which does not know it.
+     */
+    public static boolean asksForALocalCube(String statement) {
+        return GLOBAL_CUBE.matcher(withoutLeadingComments(statement).toUpperCase(Locale.ROOT)).lookingAt();
     }
 
     public static Kind classify(String statement) {

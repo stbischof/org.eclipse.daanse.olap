@@ -29,10 +29,12 @@ import org.eclipse.daanse.mdx.parser.api.MdxParserException;
 import org.eclipse.daanse.mdx.parser.ccc.CCCMdxParserProvider;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.OlapElement;
+import org.eclipse.daanse.olap.api.exception.NoCubeSpecifiedException;
 import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.query.NameSegment;
 import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.query.component.CellProperty;
+import org.eclipse.daanse.olap.api.query.component.CreateFormula;
 import org.eclipse.daanse.olap.api.query.component.DrillThrough;
 import org.eclipse.daanse.olap.api.query.component.Formula;
 import org.eclipse.daanse.olap.api.query.component.Query;
@@ -51,9 +53,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 class UnsupportedStatementConversionTest {
 
     private static final String SUBSELECT = "SELECT {[Port].[Port].[Kiel]} ON 0 FROM [Coast]";
-
-    private static final String MEMBER_AND_SET_STATEMENTS =
-            "CREATE MEMBER, CREATE SET, DROP MEMBER and DROP SET statements are not supported";
 
     private static final String SUBCUBE_STATEMENTS = "CREATE SUBCUBE and DROP SUBCUBE statements are not supported";
 
@@ -103,15 +102,22 @@ class UnsupportedStatementConversionTest {
         assertThat(((Refresh) component).getCubeName()).isEqualTo("Coast");
     }
 
+    /** A positional CREATE names no cube; outside a cube's script it is refused, as Analysis Services refuses it. */
     @Test
-    void positionalCreateIsRefusedAsCreateMemberIs() throws MdxParserException {
-        assertRefused("CREATE [Measures].[Twice] = [Measures].[Tonnes] * 2", MEMBER_AND_SET_STATEMENTS);
+    void positionalCreateWithoutACubeIsRefused() throws MdxParserException {
+        MdxStatement statement = parse("CREATE [Measures].[Twice] = [Measures].[Tonnes] * 2");
+
+        assertThatThrownBy(() -> provider.createQuery(null, statement, false))
+                .isInstanceOf(NoCubeSpecifiedException.class);
     }
 
+    /** CREATE MEMBER becomes a formula the session keeps, in the cube it names. */
     @Test
-    void createMemberIsRefusedAsBefore() throws MdxParserException {
-        assertRefused("CREATE MEMBER [Coast].[Measures].[Twice] AS [Measures].[Tonnes] * 2",
-                MEMBER_AND_SET_STATEMENTS);
+    void createMemberBecomesAFormulaOfTheSession() throws MdxParserException {
+        QueryComponent created = provider.createQuery(null,
+                parse("CREATE MEMBER [Coast].[Measures].[Twice] AS [Measures].[Tonnes] * 2"), false);
+
+        assertThat(created).isInstanceOf(CreateFormula.class);
     }
 
     @Test

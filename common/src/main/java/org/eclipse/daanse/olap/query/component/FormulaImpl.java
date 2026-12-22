@@ -56,6 +56,7 @@ import org.eclipse.daanse.olap.api.query.component.Literal;
 import org.eclipse.daanse.olap.api.query.component.MemberExpression;
 import org.eclipse.daanse.olap.api.query.component.MemberProperty;
 import org.eclipse.daanse.olap.api.query.component.Query;
+import org.eclipse.daanse.olap.api.query.component.StringLiteral;
 import org.eclipse.daanse.olap.api.query.component.visit.QueryComponentVisitor;
 import org.eclipse.daanse.olap.api.type.DecimalType;
 import org.eclipse.daanse.olap.api.type.MemberType;
@@ -105,6 +106,16 @@ public class FormulaImpl extends AbstractQueryPart implements Formula {
     public FormulaImpl(Id id, Expression exp) {
         this(false, id, exp, new MemberProperty[0], null, null);
         createElement(null);
+    }
+
+    /**
+     * A formula specifying a set, with the properties a {@code WITH SET} or {@code CREATE SET} gives it: a
+     * {@code CAPTION} and a {@code DISPLAY_FOLDER} with a text are the set's caption and display folder.
+     */
+    public static FormulaImpl set(Id id, Expression exp, MemberProperty[] properties) {
+        FormulaImpl formula = new FormulaImpl(false, id, exp, properties, null, null);
+        formula.createElement(null);
+        return formula;
     }
 
     /**
@@ -337,7 +348,7 @@ public class FormulaImpl extends AbstractQueryPart implements Formula {
             // Caption and description are initialized to null, and annotations
             // to the empty map. If named set is defined in the schema, we will
             // give these their true values later.
-            mdxSet =
+            SetBase set =
                 new SetBase(
                     ((NameSegment) segment0).getName(),
                     null,
@@ -345,6 +356,19 @@ public class FormulaImpl extends AbstractQueryPart implements Formula {
                     exp,
                     false,
                     OlapMetaDataBase.empty());
+            // the properties a set takes, as Analysis Services lists them in MDSCHEMA_SETS (SET_CAPTION,
+            // SET_DISPLAY_FOLDER); [MS-SSAS] MdpropMdxNamedSets names them as MDPROPVAL_MNS_CAPTION and _DISPLAYFOLDER
+            for (MemberProperty property : memberProperties) {
+                if (!(property.getExp() instanceof StringLiteral text)) {
+                    continue;
+                }
+                if ("CAPTION".equalsIgnoreCase(property.getName())) {
+                    set.setCaption(text.getValue());
+                } else if ("DISPLAY_FOLDER".equalsIgnoreCase(property.getName())) {
+                    set.setDisplayFolder(text.getValue());
+                }
+            }
+            mdxSet = set;
         }
     }
 
