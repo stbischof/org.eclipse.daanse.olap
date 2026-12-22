@@ -119,4 +119,40 @@ class StatementRouterTest {
         assertThat(StatementRouter.classify("/* never closed SELECT a FROM b")).isEqualTo(MDX);
         assertThat(StatementRouter.classify("-- no line end")).isEqualTo(MDX);
     }
+
+    @Test
+    void theSystemTableNeedsAFromOrAnOpeningParenthesisRightBeforeIt() {
+        assertThat(StatementRouter.classify("FROM $SYSTEM.DISCOVER_SESSIONS")).isEqualTo(DMV);
+        assertThat(StatementRouter.classify("SELECT * FROM\n\t$SYSTEM.MDSCHEMA_CUBES")).isEqualTo(DMV);
+        assertThat(StatementRouter.classify("SELECT * FROM SYSTEMRESTRICTSCHEMA($SYSTEM.X, A = 'b')")).isEqualTo(DMV);
+        // FROM as the end of a longer word is no FROM, and a $SYSTEM after anything else is no table
+        assertThat(StatementRouter.classify("SELECT * XFROM $SYSTEM.X")).isEqualTo(SQL);
+        assertThat(StatementRouter.classify("SELECT $SYSTEM.X FROM t")).isEqualTo(SQL);
+        assertThat(StatementRouter.classify("$SYSTEM.X")).isEqualTo(MDX);
+        // a name in brackets and a literal hide it, also after a closed bracket and an escaped one
+        assertThat(StatementRouter.classify("SELECT [a]]b] FROM [c] WHERE x = '$SYSTEM.' ON 0")).isEqualTo(MDX);
+        assertThat(StatementRouter.classify("SELECT [a] FROM $SYSTEM.X")).isEqualTo(DMV);
+    }
+
+    @Test
+    void commentsOfEveryKindInARowAreAllSkipped() {
+        assertThat(StatementRouter.classify("/* a */ -- b\n// c\n  SELECT a FROM b")).isEqualTo(SQL);
+        assertThat(StatementRouter.classify("/**/SELECT a FROM b")).isEqualTo(SQL);
+        // one dash or one slash opens no comment: the statement starts there and reads as nothing known
+        assertThat(StatementRouter.classify("-x\nSELECT a FROM b")).isEqualTo(MDX);
+        assertThat(StatementRouter.classify("/x\nSELECT a FROM b")).isEqualTo(MDX);
+        assertThat(StatementRouter.classify("-")).isEqualTo(MDX);
+        assertThat(StatementRouter.classify("/")).isEqualTo(MDX);
+    }
+
+    /** Excel's offline cube: refused before the MDX parser, which does not know the statement. */
+    @Test
+    void aLocalCubeIsAskedForByCreateGlobalCube() {
+        assertThat(StatementRouter.asksForALocalCube("CREATE GLOBAL CUBE [Sales] STORAGE 'C:\\x\\Sales.cub' FROM [Sales]"
+                + " ( MEASURE [Sales].[Unit Sales], DIMENSION [Sales].[Gender].[Gender] ( LEVEL [(All)], LEVEL [Gender] ) )"))
+                .isTrue();
+        assertThat(StatementRouter.asksForALocalCube("/* offline */\n create   global\tcube [x] STORAGE 'x' FROM [y]")).isTrue();
+        assertThat(StatementRouter.asksForALocalCube("CREATE SESSION MEMBER [Sales].[Measures].[x] AS 1")).isFalse();
+        assertThat(StatementRouter.asksForALocalCube("CREATE GLOBAL SET [x] AS {}")).isFalse();
+    }
 }

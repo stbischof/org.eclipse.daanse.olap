@@ -13,7 +13,11 @@
  */
 package org.eclipse.daanse.olap.api.query;
 
+import org.eclipse.daanse.mdx.model.api.CreateMemberStatement;
+import org.eclipse.daanse.mdx.model.api.CreateSetStatement;
 import org.eclipse.daanse.mdx.model.api.DrillthroughStatement;
+import org.eclipse.daanse.mdx.model.api.DropMemberStatement;
+import org.eclipse.daanse.mdx.model.api.DropSetStatement;
 import org.eclipse.daanse.mdx.model.api.ExplainStatement;
 import org.eclipse.daanse.mdx.model.api.MdxStatement;
 import org.eclipse.daanse.mdx.model.api.RefreshStatement;
@@ -22,7 +26,9 @@ import org.eclipse.daanse.mdx.model.api.TransactionStatement;
 import org.eclipse.daanse.mdx.model.api.UpdateStatement;
 import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.query.component.CellProperty;
+import org.eclipse.daanse.olap.api.query.component.CreateFormula;
 import org.eclipse.daanse.olap.api.query.component.DrillThrough;
+import org.eclipse.daanse.olap.api.query.component.DropFormula;
 import org.eclipse.daanse.olap.api.query.component.Explain;
 import org.eclipse.daanse.olap.api.query.component.Formula;
 import org.eclipse.daanse.olap.api.query.component.Query;
@@ -49,6 +55,14 @@ public interface QueryProvider {
     Update createUpdate(UpdateStatement updateStatement);
 
     TransactionCommand createTransaction(TransactionStatement transactionStatement);
+
+    CreateFormula createCreateMember(CreateMemberStatement createMemberStatement);
+
+    CreateFormula createCreateSet(CreateSetStatement createSetStatement);
+
+    DropFormula createDropMember(DropMemberStatement dropMemberStatement);
+
+    DropFormula createDropSet(DropSetStatement dropSetStatement);
 
     Query createQuery(Statement statement, Formula[] formula, QueryAxis[] axes, Subcube subcube, QueryAxis slicerAxis,
             CellProperty[] cellProps, boolean strictValidation);

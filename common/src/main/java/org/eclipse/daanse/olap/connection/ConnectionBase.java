@@ -35,6 +35,7 @@ import org.eclipse.daanse.mdx.model.api.MdxStatement;
 import org.eclipse.daanse.mdx.parser.api.MdxParser;
 import org.eclipse.daanse.olap.api.ContextConfig;
 import org.eclipse.daanse.olap.api.connection.Connection;
+import org.eclipse.daanse.olap.api.connection.SessionFormulas;
 import org.eclipse.daanse.olap.api.element.db.DatabaseSchema;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.execution.Statement;
@@ -71,6 +72,28 @@ import org.eclipse.daanse.olap.api.relational.RelationalContext;
 public abstract class ConnectionBase implements Connection {
 
     QueryProvider queryProvider = new QueryProviderImpl();
+
+    /** The session formulas this connection reads; its own until a server hands it its session's. */
+    private volatile SessionFormulas sessionFormulas;
+
+    @Override
+    public SessionFormulas getSessionFormulas() {
+        SessionFormulas formulas = sessionFormulas;
+        if (formulas == null) {
+            synchronized (this) {
+                if (sessionFormulas == null) {
+                    sessionFormulas = new SessionFormulaStore();
+                }
+                formulas = sessionFormulas;
+            }
+        }
+        return formulas;
+    }
+
+    @Override
+    public void setSessionFormulas(SessionFormulas formulas) {
+        this.sessionFormulas = formulas;
+    }
 
     ExpressionProvider expressionProvider = new ExpressionProviderImpl();
 
@@ -120,6 +143,10 @@ public abstract class ConnectionBase implements Connection {
         // The kind is decided before any parser runs, not by which parser happens to fail:
         // decision-by-exception answered a broken DMV with the SQL guard's complaint and the
         // real parse error was gone.
+        if (StatementRouter.asksForALocalCube(queryToParse)) {
+            throw new OlapRuntimeException("CREATE GLOBAL CUBE is not supported: this server builds no local (offline)"
+                    + " cube for a client to save.");
+        }
         StatementRouter.Kind kind = StatementRouter.classify(queryToParse);
         if (kind == StatementRouter.Kind.SQL) {
             return parseSql(statement, queryToParse, funTable, strictValidation);

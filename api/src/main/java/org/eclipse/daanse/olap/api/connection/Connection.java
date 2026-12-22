@@ -140,6 +140,16 @@ public interface Connection {
     void setScenario(Scenario scenario);
 
     /**
+     * The calculated members and named sets this connection's session created with CREATE MEMBER and CREATE SET.
+     * A connection that stands for a session of its own keeps them itself; a server that opens a connection per
+     * request hands each the store of its session ({@link #setSessionFormulas}).
+     */
+    SessionFormulas getSessionFormulas();
+
+    /** Lets this connection read and keep the session formulas of that store. */
+    void setSessionFormulas(SessionFormulas formulas);
+
+    /**
      * Returns the identifier of this connection. Unique within the lifetime of this
      * JVM.
      *

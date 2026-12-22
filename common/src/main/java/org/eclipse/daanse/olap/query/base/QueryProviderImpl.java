@@ -20,6 +20,7 @@ import static org.eclipse.daanse.olap.query.base.MdxToQueryConverter.convertPara
 import static org.eclipse.daanse.olap.query.base.MdxToQueryConverter.convertQueryAxis;
 import static org.eclipse.daanse.olap.query.base.MdxToQueryConverter.convertQueryAxisList;
 import static org.eclipse.daanse.olap.query.base.MdxToQueryConverter.getExpressionByCompoundId;
+import static org.eclipse.daanse.olap.query.base.MdxToQueryConverter.getId;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,24 +29,31 @@ import org.eclipse.daanse.mdx.model.api.CallStatement;
 import org.eclipse.daanse.mdx.model.api.CreateMemberStatement;
 import org.eclipse.daanse.mdx.model.api.CreateSetStatement;
 import org.eclipse.daanse.mdx.model.api.CreateSubcubeStatement;
+import org.eclipse.daanse.mdx.model.api.CubeReference;
 import org.eclipse.daanse.mdx.model.api.DrillthroughStatement;
 import org.eclipse.daanse.mdx.model.api.DropMemberStatement;
 import org.eclipse.daanse.mdx.model.api.DropSetStatement;
 import org.eclipse.daanse.mdx.model.api.DropSubcubeStatement;
 import org.eclipse.daanse.mdx.model.api.ExplainStatement;
 import org.eclipse.daanse.mdx.model.api.MdxStatement;
+import org.eclipse.daanse.mdx.model.api.QualifiedName;
 import org.eclipse.daanse.mdx.model.api.RefreshStatement;
 import org.eclipse.daanse.mdx.model.api.ReturnItem;
 import org.eclipse.daanse.mdx.model.api.SelectStatement;
+import org.eclipse.daanse.mdx.model.api.SetEvaluation;
 import org.eclipse.daanse.mdx.model.api.TransactionKind;
 import org.eclipse.daanse.mdx.model.api.TransactionStatement;
 import org.eclipse.daanse.mdx.model.api.UpdateStatement;
 import org.eclipse.daanse.mdx.model.api.select.Allocation;
 import org.eclipse.daanse.olap.api.Command;
+import org.eclipse.daanse.olap.api.connection.SessionFormulas;
+import org.eclipse.daanse.olap.api.exception.NoCubeSpecifiedException;
 import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.query.QueryProvider;
 import org.eclipse.daanse.olap.api.query.component.CellProperty;
+import org.eclipse.daanse.olap.api.query.component.CreateFormula;
 import org.eclipse.daanse.olap.api.query.component.DrillThrough;
+import org.eclipse.daanse.olap.api.query.component.DropFormula;
 import org.eclipse.daanse.olap.api.query.component.Explain;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.Formula;
@@ -58,6 +66,8 @@ import org.eclipse.daanse.olap.api.query.component.TransactionCommand;
 import org.eclipse.daanse.olap.api.query.component.Update;
 import org.eclipse.daanse.olap.api.query.component.UpdateClause;
 import org.eclipse.daanse.olap.query.component.DrillThroughImpl;
+import org.eclipse.daanse.olap.query.component.CreateFormulaImpl;
+import org.eclipse.daanse.olap.query.component.DropFormulaImpl;
 import org.eclipse.daanse.olap.query.component.ExplainImpl;
 import org.eclipse.daanse.olap.query.component.QueryImpl;
 import org.eclipse.daanse.olap.query.component.RefreshImpl;
@@ -76,16 +86,56 @@ public class QueryProviderImpl implements QueryProvider {
         case RefreshStatement refresh -> createRefresh(refresh);
         case UpdateStatement update -> createUpdate(update);
         case TransactionStatement transaction -> createTransaction(transaction);
-        // session calculated members and sets are not kept yet
-        case CreateMemberStatement _, CreateSetStatement _, DropMemberStatement _, DropSetStatement _ ->
-            throw new UnsupportedOperationException(
-                "CREATE MEMBER, CREATE SET, DROP MEMBER and DROP SET statements are not supported");
+        case CreateMemberStatement createMember -> createCreateMember(createMember);
+        case CreateSetStatement createSet -> createCreateSet(createSet);
+        case DropMemberStatement dropMember -> createDropMember(dropMember);
+        case DropSetStatement dropSet -> createDropSet(dropSet);
         // a session subcube is not kept yet
         case CreateSubcubeStatement _, DropSubcubeStatement _ ->
             throw new UnsupportedOperationException("CREATE SUBCUBE and DROP SUBCUBE statements are not supported");
         // there are no stored procedures to call
         case CallStatement _ -> throw new UnsupportedOperationException("CALL statements are not supported");
         };
+    }
+
+    @Override
+    public CreateFormula createCreateMember(CreateMemberStatement createMemberStatement) {
+        // a member is hidden by its VISIBLE property, which the command reads
+        return new CreateFormulaImpl(cubeName(createMemberStatement.cube()), createMemberStatement.body(), false,
+                false);
+    }
+
+    @Override
+    public CreateFormula createCreateSet(CreateSetStatement createSetStatement) {
+        // a set is static unless DYNAMIC is written, as Analysis Services evaluates it
+        return new CreateFormulaImpl(cubeName(createSetStatement.cube()), createSetStatement.body(),
+                createSetStatement.hidden(),
+                createSetStatement.evaluation().filter(SetEvaluation.DYNAMIC::equals).isPresent());
+    }
+
+    @Override
+    public DropFormula createDropMember(DropMemberStatement dropMemberStatement) {
+        return new DropFormulaImpl(SessionFormulas.Kind.MEMBER, namesOf(dropMemberStatement.names()));
+    }
+
+    @Override
+    public DropFormula createDropSet(DropSetStatement dropSetStatement) {
+        return new DropFormulaImpl(SessionFormulas.Kind.SET, namesOf(dropSetStatement.names()));
+    }
+
+    /** The name of a cube a statement names, or {@code null} for CURRENTCUBE. */
+    private static String cubeName(CubeReference cube) {
+        return switch (cube) {
+        case CubeReference.Named named -> named.name().name();
+        case CubeReference.Current current -> null;
+        case CubeReference.Omitted omitted -> throw new NoCubeSpecifiedException();
+        };
+    }
+
+    private static List<DropFormula.Name> namesOf(List<? extends QualifiedName> names) {
+        return names.stream()
+                .map(name -> new DropFormula.Name(cubeName(name.cube()), getId(name.compoundId()).toString()))
+                .toList();
     }
 
     @Override
@@ -158,7 +208,9 @@ public class QueryProviderImpl implements QueryProvider {
     @Override
     public Query createQuery(Statement statement, SelectStatement selectStatement, boolean strictValidation) {
         Subcube subcube = convertCubeClause(selectStatement.selectCubeClause());
-        List<Formula> formulaList = convertFormulaList(selectStatement.selectWithClauses());
+        // the session's members and sets come with the query's own WITH clauses (CREATE MEMBER, CREATE SET)
+        List<Formula> formulaList = convertFormulaList(
+                SessionFormulaCommands.withSessionFormulas(statement, subcube, selectStatement.selectWithClauses()));
         List<QueryAxis> axesList = convertQueryAxisList(selectStatement.selectQueryClause());
         QueryAxis slicerAxis = convertQueryAxis(selectStatement.selectSlicerAxisClause());
         List<CellProperty> cellProps = convertParameterList(selectStatement.selectCellPropertyListClause());
