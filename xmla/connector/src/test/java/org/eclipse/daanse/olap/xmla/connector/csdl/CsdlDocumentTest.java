@@ -60,6 +60,16 @@ class CsdlDocumentTest {
         assertThat(document).contains(EdmPackage.eNS_URI).contains(BiPackage.eNS_URI);
     }
 
+    /** DAX Studio compares the names of the entity types and keys with their prefix. */
+    @Test
+    void theElementsOfEdmCarryNoPrefixAndThoseOfBiKeepTheirs() {
+        String document = CsdlDocuments.asString(schema());
+
+        assertThat(document).contains("<Schema ").contains("xmlns=\"" + EdmPackage.eNS_URI + "\"")
+                .contains("<EntityType Name=\"Store\"").contains("<bi:EntityContainer Caption=\"Sales\"")
+                .doesNotContain("edm:");
+    }
+
     @Test
     void aLetterOutsidePlainTextSurvivesTheWriting() {
         assertThat(CsdlDocuments.asString(schema())).contains(CATALOG);

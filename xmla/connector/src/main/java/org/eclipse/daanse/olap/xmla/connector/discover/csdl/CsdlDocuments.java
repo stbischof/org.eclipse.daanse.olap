@@ -23,11 +23,12 @@ import java.util.Map;
 import org.eclipse.daanse.xmla.model.csdl.v2.bi.BiPackage;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.EdmPackage;
 import org.eclipse.daanse.xmla.model.csdl.v2.edm.TSchema;
-import org.eclipse.daanse.xmla.model.csdl.v2.edm.util.EdmResourceFactoryImpl;
+import org.eclipse.daanse.xmla.model.csdl.v2.edm.util.EdmResourceImpl;
 import org.eclipse.emf.common.util.URI;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.emf.ecore.resource.Resource;
 import org.eclipse.emf.ecore.resource.impl.ResourceSetImpl;
+import org.eclipse.emf.ecore.xmi.XMLHelper;
 import org.eclipse.emf.ecore.xmi.XMLResource;
 
 /**
@@ -56,15 +57,18 @@ public final class CsdlDocuments {
 
     private static String serializeToXml(EObject eObject) throws IOException {
         ResourceSetImpl resourceSet = new ResourceSetImpl();
-        resourceSet.getResourceFactoryRegistry().getExtensionToFactoryMap().put("xml", new EdmResourceFactoryImpl());
         resourceSet.getPackageRegistry().put(EdmPackage.eNS_URI, EdmPackage.eINSTANCE);
         resourceSet.getPackageRegistry().put(BiPackage.eNS_URI, BiPackage.eINSTANCE);
 
-        Resource resource = resourceSet.createResource(URI.createURI("temp.xml"));
+        Resource resource = new UnprefixedEdmResource(URI.createURI("temp.xml"));
+        resourceSet.getResources().add(resource);
         resource.getContents().add(eObject);
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         Map<String, Object> options = new HashMap<>();
+        // The names of the elements and attributes, as the schema of the document gives them.
+        options.put(XMLResource.OPTION_EXTENDED_META_DATA, Boolean.TRUE);
+        options.put(XMLResource.OPTION_USE_ENCODED_ATTRIBUTE_STYLE, Boolean.TRUE);
         options.put(XMLResource.OPTION_ENCODING, "UTF-8");
         options.put(XMLResource.OPTION_FORMATTED, Boolean.TRUE);
         options.put(XMLResource.OPTION_SCHEMA_LOCATION, Boolean.TRUE);
@@ -81,5 +85,24 @@ public final class CsdlDocuments {
         resourceSet.getResources().remove(resource);
 
         return baos.toString(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Writes EDM as the default namespace, {@code <EntityType>} and not {@code <edm:EntityType>}, as [MS-CSDLBI] shows
+     * the document and Analysis Services sends it. DAX Studio finds the entity types and their keys by the name with
+     * its prefix, and shows no table of a document that prefixes them.
+     */
+    private static final class UnprefixedEdmResource extends EdmResourceImpl {
+
+        private UnprefixedEdmResource(URI uri) {
+            super(uri);
+        }
+
+        @Override
+        protected XMLHelper createXMLHelper() {
+            XMLHelper helper = super.createXMLHelper();
+            helper.getPrefixToNamespaceMap().put("", EdmPackage.eNS_URI);
+            return helper;
+        }
     }
 }
