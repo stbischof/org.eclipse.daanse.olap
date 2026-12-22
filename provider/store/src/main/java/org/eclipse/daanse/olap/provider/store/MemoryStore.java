@@ -9,7 +9,7 @@
  * Contributors:
  *   Stefan Bischof (bipolis.org) - initial
  */
-package org.eclipse.daanse.olap.provider.memory;
+package org.eclipse.daanse.olap.provider.store;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;

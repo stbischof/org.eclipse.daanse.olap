@@ -13,7 +13,7 @@ package org.eclipse.daanse.olap.provider.core.testkit;
 
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
-import org.eclipse.daanse.olap.provider.memory.MemoryStore;
+import org.eclipse.daanse.olap.provider.store.MemoryStore;
 
 /**
  * The catalog the tests of this testkit share: two cubes over one shared geography, as in

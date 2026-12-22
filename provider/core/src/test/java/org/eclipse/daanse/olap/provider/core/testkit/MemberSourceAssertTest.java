@@ -20,7 +20,7 @@ import org.eclipse.daanse.olap.provider.api.spi.ContextHint;
 import org.eclipse.daanse.olap.provider.api.spi.HierarchyRef;
 import org.eclipse.daanse.olap.provider.api.spi.QueryContext;
 import org.eclipse.daanse.olap.provider.core.testkit.RecordingMemberSource.Ask;
-import org.eclipse.daanse.olap.provider.memory.MemoryStore;
+import org.eclipse.daanse.olap.provider.store.MemoryStore;
 import org.junit.jupiter.api.Test;
 
 /** The assert on the member calls goes red, and its message names the expectation and every call. */

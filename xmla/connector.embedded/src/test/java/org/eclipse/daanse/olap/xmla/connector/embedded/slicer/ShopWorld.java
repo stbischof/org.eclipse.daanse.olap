@@ -28,7 +28,7 @@ import org.eclipse.daanse.olap.metadata.model.CatalogDef;
 import org.eclipse.daanse.olap.provider.api.spi.MemberSource;
 import org.eclipse.daanse.olap.provider.core.OlapProvider;
 import org.eclipse.daanse.olap.provider.core.ProviderContext;
-import org.eclipse.daanse.olap.provider.memory.MemoryStore;
+import org.eclipse.daanse.olap.provider.store.MemoryStore;
 import org.eclipse.daanse.olap.xmla.connector.OlapXmlaConnector;
 import org.eclipse.daanse.olap.xmla.connector.embedded.EmbeddedXmla;
 import org.eclipse.daanse.xmla.api.XmlaRequest;

@@ -20,7 +20,7 @@ import org.eclipse.daanse.olap.provider.api.spi.HierarchyRef;
 import org.eclipse.daanse.olap.provider.api.spi.MemberRef;
 import org.eclipse.daanse.olap.provider.api.spi.QueryContext;
 import org.eclipse.daanse.olap.provider.core.testkit.RecordingMemberSource.Ask;
-import org.eclipse.daanse.olap.provider.memory.MemoryStore;
+import org.eclipse.daanse.olap.provider.store.MemoryStore;
 import org.junit.jupiter.api.Test;
 
 /** What the recording member source writes down, and what it leaves to the runtime. */

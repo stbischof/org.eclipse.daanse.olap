@@ -11,8 +11,9 @@
  *   SmartCity Jena - initial
  */
 /**
- * Members and facts held in memory for a catalog described in code, read from CSV text where wanted.
+ * The store way: a store that holds the members and facts of a catalog itself, kept in memory and read from CSV text
+ * where wanted.
  */
 @org.osgi.annotation.bundle.Export
 @org.osgi.annotation.versioning.Version("0.0.1")
-package org.eclipse.daanse.olap.provider.memory;
+package org.eclipse.daanse.olap.provider.store;

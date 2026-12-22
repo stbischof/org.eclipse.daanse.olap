@@ -25,7 +25,7 @@ import org.eclipse.daanse.olap.core.LoggingEventBus;
 import org.eclipse.daanse.olap.provider.core.OlapProvider;
 import org.eclipse.daanse.olap.provider.core.ProviderContext;
 import org.eclipse.daanse.olap.provider.core.testkit.Shop;
-import org.eclipse.daanse.olap.provider.memory.MemoryStore;
+import org.eclipse.daanse.olap.provider.store.MemoryStore;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 

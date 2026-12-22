@@ -27,6 +27,6 @@
   <modules>
     <module>api</module>
     <module>core</module>
-    <module>memory</module>
+    <module>store</module>
   </modules>
 </project>
