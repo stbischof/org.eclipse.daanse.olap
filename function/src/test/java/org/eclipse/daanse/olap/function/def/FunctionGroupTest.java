@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.function.FunctionResolver;
+import org.eclipse.daanse.olap.function.def.aggregate.count.CountResolver;
 import org.eclipse.daanse.olap.function.def.crossjoin.StarCrossJoinResolver;
 import org.eclipse.daanse.olap.function.def.member.members.NonFunctionMembersResolver;
 import org.eclipse.daanse.olap.function.def.operators.multiply.MultiplyResolver;
@@ -33,6 +34,7 @@ import org.eclipse.daanse.olap.function.def.set.level.LevelMembersResolver;
 import org.eclipse.daanse.olap.function.def.set.members.MembersCalc;
 import org.eclipse.daanse.olap.function.def.set.members.MembersFunDef;
 import org.eclipse.daanse.olap.function.def.set.members.MembersResolver;
+import org.eclipse.daanse.olap.function.def.tuplecount.TupleCountResolver;
 import org.eclipse.daanse.olap.function.def.vba.round.RoundFunDef;
 import org.junit.jupiter.api.Test;
 
@@ -68,6 +70,27 @@ class FunctionGroupTest {
         assertThat(FunctionGroup.of(RoundFunDef.class)).contains(FunctionGroup.VBA);
         assertThat(FunctionGroup.of(String.class)).isEmpty();
         assertThat(FunctionGroup.NAVIGATION.spoken()).isEqualTo("navigation");
+    }
+
+    /**
+     * Two resolvers answer {@code .Count}: the one of a set lies in the package {@code aggregate}, the one of a tuple
+     * in {@code tuplecount}. Each form takes the group of the resolver that offers it, whatever the order the resolvers
+     * come in: the reference of the functions gave both forms the group of whichever came first, {@code set} in one
+     * run and {@code aggregate} in the next.
+     */
+    @Test
+    void aFunctionTakesTheGroupOfTheResolverThatOffersItWhateverTheOrder() {
+        FunctionResolver ofASet = new CountResolver();
+        FunctionResolver ofATuple = new TupleCountResolver();
+        FunctionMetaData setCount = ofASet.getRepresentativeFunctionMetaDatas().get(0);
+        FunctionMetaData tupleCount = ofATuple.getRepresentativeFunctionMetaDatas().get(0);
+        for (List<FunctionResolver> order : List.of(List.of(ofASet, ofATuple), List.of(ofATuple, ofASet))) {
+            List<String> named = order.stream().map(r -> r.getClass().getSimpleName()).toList();
+            assertThat(FunctionGroup.of(setCount, order)).as("<Set>.Count, the resolvers in the order %s", named)
+                    .contains(FunctionGroup.AGGREGATE);
+            assertThat(FunctionGroup.of(tupleCount, order)).as("<Tuple>.Count, the resolvers in the order %s", named)
+                    .contains(FunctionGroup.SET);
+        }
     }
 
     /**

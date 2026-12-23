@@ -44,6 +44,9 @@ public interface TupleIterable extends Iterable<List<Member>> {
     /**
      * Creates an iterator over the contents of this iterable.
      *
+     * An iterable may be walked more than once and hands out the same tuples every time; a source
+     * that is spent by one walk is no TupleIterable.
+     *
      * Always has the same effect as calling #iterator().
      *
      * @see #tupleCursor()

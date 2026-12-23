@@ -44,6 +44,7 @@ import org.eclipse.daanse.olap.api.execution.Execution;
 import org.eclipse.daanse.olap.api.execution.ExecutionContext;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.util.CancellationChecker;
+import org.eclipse.daanse.olap.exceptions.ResourceLimitExceededException;
 
 /**
  * Utility methods for tuple collections and iterators.
@@ -187,7 +188,7 @@ public final class TupleCollections {
                 case STATE_HASNEXT:
                     return true;
                 default:
-                    throw new RuntimeException("unpexected state " + state);
+                    throw new RuntimeException("unexpected state " + state);
                 }
             }
 
@@ -206,7 +207,7 @@ public final class TupleCollections {
                     state = STATE_UNKNOWN;
                     return cursor.current();
                 default:
-                    throw new RuntimeException("unpexected state " + state);
+                    throw new RuntimeException("unexpected state " + state);
                 }
             }
 
@@ -219,7 +220,7 @@ public final class TupleCollections {
                     yield true;
                 }
                 case STATE_EOD -> false;
-                default -> throw new RuntimeException("unpexected state " + state);
+                default -> throw new RuntimeException("unexpected state " + state);
                 };
             }
 
@@ -642,7 +643,13 @@ public final class TupleCollections {
             return emptyList(arity);
         }
         Util.checkCJResultLimit(size);
-        List<Member> result = new ArrayList<>((int) size * arity);
+        // The tuples fit an index, but their members may not: without this the number of places
+        // overflows and the join fails over an illegal capacity instead of over the limit.
+        final long places = size * arity;
+        if (places > Integer.MAX_VALUE) {
+            throw new ResourceLimitExceededException(places, Integer.MAX_VALUE);
+        }
+        List<Member> result = new ArrayList<>((int) places);
         final Member[] partialArray = new Member[arity];
         final List<Member> partial = Arrays.asList(partialArray);
         cartesianProductRecurse(0, lists, partial, partialArray, 0, result);

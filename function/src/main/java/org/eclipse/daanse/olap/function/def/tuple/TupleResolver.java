@@ -26,7 +26,7 @@ import org.eclipse.daanse.olap.api.function.FunctionResolutionResult;
 import org.eclipse.daanse.olap.api.function.FunctionResolver;
 import org.eclipse.daanse.olap.api.query.Validator;
 import org.eclipse.daanse.olap.api.query.component.Expression;
-import org.eclipse.daanse.olap.api.type.MemberType;
+import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 import org.eclipse.daanse.olap.function.core.resolver.FunctionResolutionResultR;
@@ -55,8 +55,10 @@ public class TupleResolver extends NoExpressionRequiredFunctionResolver {
         //   (1 + 2) is a numeric,
         // but
         //   ([Gender].[M], [Marital Status].[S]) is a tuple.
-        if (args.length == 1 && !(args[0].getType() instanceof MemberType)) {
-            return Optional.of(FunctionResolutionResultR.of(new ParenthesesFunDef(args[0].getCategory()), conversions));
+        // one member in parentheses is that member, not a 1-tuple: SSAS writes TupleToStr(([Boats])) without
+        // parentheses
+        if (args.length == 1) {
+            return Optional.of(FunctionResolutionResultR.of(new ParenthesesFunDef(args[0].getCategory()), conversions).boundTo(args));
         } else {
             final FunctionParameterR[] argTypes = new FunctionParameterR[args.length];
             boolean hasSet = false;
@@ -69,6 +71,10 @@ public class TupleResolver extends NoExpressionRequiredFunctionResolver {
                 if (validator.canConvert(
                         i, args[i], DataType.MEMBER, conversions)) {
                     argTypes[i] = FunctionParameterR.param(DataType.MEMBER);
+                } else if (args[i].getType() instanceof TupleType) {
+                    // a tuple among the members is spread into them, as SSAS reads (Root([Product]),
+                    // [Measures].[Sales Amount]); read as a set it crossed into a set of one tuple
+                    argTypes[i] = FunctionParameterR.param(DataType.TUPLE);
                 } else if(validator.canConvert(
                         i, args[i], DataType.SET, conversions)){
                     hasSet = true;
@@ -84,7 +90,7 @@ public class TupleResolver extends NoExpressionRequiredFunctionResolver {
                           DataType.SET, Expressions.functionParameterOf(args)).withTextKey("Parenthesis.With.Set");
 
 
-                return Optional.of(FunctionResolutionResultR.of(new CrossJoinFunDef(functionMetaData), conversions));
+                return Optional.of(FunctionResolutionResultR.of(new CrossJoinFunDef(functionMetaData), conversions).boundTo(args));
             }
             else {
 
@@ -92,7 +98,7 @@ public class TupleResolver extends NoExpressionRequiredFunctionResolver {
                 FunctionMetaData functionMetaData = new FunctionMetaDataR(TupleFunDef.functionAtom,"Parenthesis operator constructs a tuple.  If there is only one member, the expression is equivalent to the member expression.",
                           DataType.TUPLE, argTypes).withTextKey("Parenthesis.Without.Set");
 
-                return Optional.of(FunctionResolutionResultR.of(new TupleFunDef(functionMetaData), conversions));
+                return Optional.of(FunctionResolutionResultR.of(new TupleFunDef(functionMetaData), conversions).boundTo(args));
             }
         }
     }

@@ -30,7 +30,7 @@ public enum FunctionGroup {
 
     /** Building and changing sets: joins, differences, orders, filters, loops. */
     SET("set", "crossjoin", "except", "intersect", "union", "generate", "hierarchize", "subset", "headtail", "order",
-            "sort", "unorder", "nonempty", "nonemptycrossjoin", "exists", "tupleitem", "nativizeset"),
+            "sort", "unorder", "nonempty", "nonemptycrossjoin", "exists", "tupleitem", "nativizeset", "tuplecount"),
     /** Moving through a hierarchy: members, ancestors, descendants, neighbours. */
     NAVIGATION(List.of("set.members.", "set.level.LevelMembers"), "member", "ancestor", "descendants", "leadlag",
             "level", "levels", "hierarchy", "dimension", "dimensions"),

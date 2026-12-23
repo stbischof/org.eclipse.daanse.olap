@@ -67,6 +67,11 @@ abstract class AbstractEndToEndTupleList extends AbstractTupleList {
                             }
 
                             @Override
+                            public Member set(int index, Member element) {
+                                return backingList.set(n + destIndices[index], element);
+                            }
+
+                            @Override
                             public int size() {
                                 return destIndices.length;
                             }
@@ -86,10 +91,11 @@ abstract class AbstractEndToEndTupleList extends AbstractTupleList {
     public List<Member> set(int index, List<Member> element) {
         assert mutable;
         final List<Member> list = backingList();
+        final List<Member> stood = get(index);
         for (int i = 0, startIndex = index * arity; i < arity; i++) {
             list.set(startIndex + i, element.get(i));
         }
-        return null; // not compliant with List contract
+        return stood; // the tuple that stood there, as the list contract says
     }
 
     @Override
@@ -119,50 +125,39 @@ abstract class AbstractEndToEndTupleList extends AbstractTupleList {
     public TupleList withPositionCallback(
             final PositionCallback positionCallback)
     {
-        return new ListTupleList(
-                arity, new PositionSensingList(positionCallback));
-    }
+        // A position is the index of a tuple, so the watch sits on the tuples and not on the places
+        // their members lie in: only there do reading, writing, inserting and removing name the same thing.
+        return new DelegatingTupleList(
+                arity,
+                new AbstractList<List<Member>>() {
+                    @Override
+                    public List<Member> get(int index) {
+                        positionCallback.onPosition(index);
+                        return AbstractEndToEndTupleList.this.get(index);
+                    }
 
-    private class PositionSensingList extends AbstractList<Member> {
-        private final PositionCallback positionCallback;
-        private final List<Member> backingList = backingList();
+                    @Override
+                    public int size() {
+                        return AbstractEndToEndTupleList.this.size();
+                    }
 
-        public PositionSensingList(
-                PositionCallback positionCallback)
-        {
-            this.positionCallback = positionCallback;
-        }
+                    @Override
+                    public List<Member> set(int index, List<Member> element) {
+                        positionCallback.onPosition(index);
+                        return AbstractEndToEndTupleList.this.set(index, element);
+                    }
 
-        @Override
-        public Member get(int index) {
-            positionCallback.onPosition(index / arity);
-            return backingList.get(index);
-        }
+                    @Override
+                    public void add(int index, List<Member> element) {
+                        positionCallback.onPosition(index);
+                        AbstractEndToEndTupleList.this.add(index, element);
+                    }
 
-        @Override
-        public int size() {
-            return backingList.size();
-        }
-
-        @Override
-        public Member set(int index, Member element) {
-            assert mutable;
-            positionCallback.onPosition(index / arity);
-            return backingList.set(index, element);
-        }
-
-        @Override
-        public void add(int index, Member element) {
-            assert mutable;
-            positionCallback.onPosition(index);
-            backingList.add(index, element);
-        }
-
-        @Override
-        public Member remove(int index) {
-            assert mutable;
-            positionCallback.onPosition(index);
-            return backingList.remove(index);
-        }
+                    @Override
+                    public List<Member> remove(int index) {
+                        positionCallback.onPosition(index);
+                        return AbstractEndToEndTupleList.this.remove(index);
+                    }
+                });
     }
 }

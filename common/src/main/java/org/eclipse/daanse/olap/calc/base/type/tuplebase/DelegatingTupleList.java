@@ -81,6 +81,9 @@ public class DelegatingTupleList extends AbstractTupleList
 
     @Override
     public List<Member> slice(final int column) {
+        if (column < 0 || column >= arity) {
+            throw new IllegalArgumentException("Invalid slice: " + column);
+        }
         return new AbstractList<>() {
             @Override
             public Member get(int index) {
@@ -164,7 +167,7 @@ public class DelegatingTupleList extends AbstractTupleList
 
                             @Override
                             public Member set(int column, Member element) {
-                                return list.get(index).set(index, element);
+                                return list.get(index).set(destIndices[column], element);
                             }
                         };
                     }

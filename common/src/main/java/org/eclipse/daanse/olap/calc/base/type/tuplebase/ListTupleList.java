@@ -27,6 +27,7 @@ package org.eclipse.daanse.olap.calc.base.type.tuplebase;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIterator;
@@ -96,7 +97,8 @@ public class ListTupleList extends AbstractEndToEndTupleList
             }
         };
         if (mutable) {
-            return List.copyOf(list1);
+            // a copy that cannot be written, but that takes a tuple holding no member in a place
+            return Collections.unmodifiableList(new ArrayList<>(list1));
         }
         return list1;
     }
@@ -122,10 +124,11 @@ public class ListTupleList extends AbstractEndToEndTupleList
     @Override
     public List<Member> remove(int index) {
         assert mutable;
+        final List<Member> stood = get(index);
         for (int i = 0, n = index * arity; i < arity; i++) {
             list.remove(n);
         }
-        return null; // breach of List contract
+        return stood; // the tuple that stood there, as the list contract says
     }
 
     @Override
@@ -148,6 +151,12 @@ public class ListTupleList extends AbstractEndToEndTupleList
             @Override
             public Member get(int index) {
                 return ListTupleList.this.get(column, index);
+            }
+
+            @Override
+            public Member set(int index, Member element) {
+                assert mutable;
+                return list.set(index * arity + column, element);
             }
 
             @Override

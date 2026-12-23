@@ -132,6 +132,9 @@ implements TupleList
 
     @Override
     public List<Member> slice(int column) {
+        if (column != 0) {
+            throw new IllegalArgumentException("Invalid slice: " + column);
+        }
         return list;
     }
 

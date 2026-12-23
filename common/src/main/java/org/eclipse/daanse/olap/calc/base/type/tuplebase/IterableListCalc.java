@@ -53,7 +53,9 @@ public class IterableListCalc extends AbstractNestedTupleListCalc {
 
     @Override
     public TupleList evaluateInternal(Evaluator evaluator) {
-        // A TupleIterCalc is allowed to return a list. If so, save the copy.
+        // A TupleIterCalc is allowed to return a list, and it is handed through as it is although this calc promises MU
+        // LE_LIST: a named set's CurrentOrdinal follows the list Filter walks by its identity, and a copy breaks
+        // Filter([Set], [Set].CurrentOrdinal < n).
         final TupleIterable iterable = tupleIteratorCalc.evaluate(evaluator);
         if (iterable instanceof TupleList tupleList) {
             return tupleList;

@@ -40,14 +40,13 @@ public class TupleItemCalc extends AbstractNestedMemberCalc{
         assert members == null
             || members.length == nullTupleMembers.length;
         final Integer index = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
-        if (index == null || index < 0) {
-            return null;
+        // A place outside the tuple, negative or NULL is the null member -- of the first hierarchy, since the
+        // tuple names no other -- not Java null.
+        if (index == null || index < 0 || index >= nullTupleMembers.length) {
+            return nullTupleMembers[0];
         }
         if (members == null) {
-            return index < nullTupleMembers.length ? nullTupleMembers[index] : null;
-        }
-        if (index >= members.length) {
-            return null;
+            return nullTupleMembers[index];
         }
         return members[index];
     }

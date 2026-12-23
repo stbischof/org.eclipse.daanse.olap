@@ -49,7 +49,6 @@ import org.eclipse.daanse.olap.calc.base.value.CurrentValueUnknownCalc;
  */
 public class MemberArrayValueCalc extends AbstractNestedUnknownCalc {
     private final MemberCalc[] memberCalcs;
-    private final Member[] members;
     private final boolean nullCheck;
 
     /**
@@ -68,14 +67,18 @@ public class MemberArrayValueCalc extends AbstractNestedUnknownCalc {
     MemberArrayValueCalc(Type type, MemberCalc[] memberCalcs, boolean nullCheck) {
         super(type);
         this.nullCheck = nullCheck;
-
-        assert type instanceof ScalarType ;
+        // refused with a message also without -ea, as MemberValueCalc refuses
+        if (!(type instanceof ScalarType)) {
+            throw new IllegalArgumentException("Invalid type in MemberArrayValueCalc: " + type);
+        }
         this.memberCalcs = memberCalcs;
-        members = new Member[memberCalcs.length];
     }
 
     @Override
     public Object evaluateInternal(Evaluator evaluator) {
+        // the members of this evaluation, not a field: an evaluation inside a member calc or in another thread
+        // overwrote the members a first one was still checking
+        final Member[] members = new Member[memberCalcs.length];
         final int savepoint = evaluator.savepoint();
         try {
             // the members stand together: none overwrites a related hierarchy of another (attributeOverwrite)
