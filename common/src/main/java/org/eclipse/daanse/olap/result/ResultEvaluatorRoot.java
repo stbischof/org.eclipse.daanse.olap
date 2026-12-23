@@ -32,6 +32,7 @@ import java.util.Map;
 import org.eclipse.daanse.olap.api.Parameter;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.compiler.ParameterSlot;
+import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.element.NamedSet;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
@@ -71,6 +72,11 @@ public class ResultEvaluatorRoot extends EvaluatorRoot {
     public ResultEvaluatorRoot( ResultImpl result ) {
     super( result.execution );
     this.result = result;
+  }
+
+  @Override
+  public TupleList axis( int n, Evaluator evaluator ) {
+    return result.axisTuples( n, evaluator );
   }
 
   @Override

@@ -26,33 +26,13 @@ import org.eclipse.daanse.olap.function.def.hierarchy.member.MemberHierarchyFunD
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
- * The contract of the MDX property {@code Hierarchy}: {@code <Level|Member>.Hierarchy}. Two
- * independent {@code ParametersCheckingFunctionDefinitionResolver}s (one per category) share
- * one {@code PlainPropertyOperationAtom("Hierarchy")}; both {@code resolve()}s delegate to the
- * generic {@code FunctionMetaDataMatcher.match}, so neither can throw or diverge from its own
- * declared signature. Unlike {@link CaptionContract}/{@link DimensionContract} there is no
- * {@code <Dimension>.Hierarchy} overload at all — {@code TypeUtil.convertFromDimension} still
- * lets a Dimension argument reach {@code HIERARCHY} implicitly (through the {@code Member}
- * overload, see below), it is just never registered as its own explicit FunDef.
+ * The contract of the MDX property {@code Hierarchy}: {@code <Level>.Hierarchy} and
+ * {@code <Member>.Hierarchy} return the hierarchy the level or member belongs to.
  *
- * <p>No ambiguity between the two registered overloads:
- * <ul>
- *   <li>{@code LEVEL}: exact (0) — Level does not convert to Member at all
- *       ({@code convertFromLevel} has no {@code MEMBER} case), so only this overload matches.
- *   <li>{@code MEMBER}: exact (0) beats Level (cost 1, since Member converts to Level).
- *   <li>{@code HIERARCHY}: converts to Member only (cost 1) — Hierarchy does not convert to
- *       Level at all ({@code convertFromHierarchy} has no {@code LEVEL} case) — so this
- *       resolves unambiguously to {@code MemberHierarchyFunDef}.
- *   <li>{@code DIMENSION}: converts to Member (cost 2) more cheaply than to Level (cost 3), so
- *       this too resolves to {@code MemberHierarchyFunDef}.
- * </ul>
- * {@code SET}/{@code TUPLE} never reach either param category ({@code convertFromSet} is
- * always false; {@code convertFromTuple} only reaches NUMERIC/SET/STRING/VALUE), nor do
- * {@code NUMERIC}/{@code STRING}.
- *
- * <p>Unlike {@link CaptionContract}/{@link DataMemberContract}, RESULT is not waived: {@code
- * Level.getHierarchy()}/{@code Member.getHierarchy()} are plain structural navigation, the same
- * kind of trivial accessor already exercised (and asserted) for {@link DimensionContract}.
+ * <p>The overloads take a Level or a Member. A Hierarchy argument reaches the Member overload (cost 1;
+ * Hierarchy does not convert to Level). A Dimension argument converts to Member (cost 2) more cheaply
+ * than to Level (cost 3). A Member argument resolves exactly, although the Level overload would accept
+ * it at cost 1.
  */
 public final class HierarchyContract {
 
@@ -69,8 +49,8 @@ public final class HierarchyContract {
 
             .resolvesTo(LevelHierarchyFunDef.class, LEVEL)
             .resolvesTo(MemberHierarchyFunDef.class, MEMBER)
-            .resolvesWithCost(1, MemberHierarchyFunDef.class, HIERARCHY)   // Hierarchy -> Member (no Level path)
-            .resolvesWithCost(2, MemberHierarchyFunDef.class, DIMENSION)   // Dimension -> Member, cheaper than -> Level (3)
+            .resolvesWithCost(1, MemberHierarchyFunDef.class, HIERARCHY)   // Hierarchy -> Member
+            .resolvesWithCost(2, MemberHierarchyFunDef.class, DIMENSION)   // Dimension -> Member
             .rejects(SET)           // Set does not convert to anything
             .rejects(TUPLE)          // Tuple converts to Set/Numeric/String/Value only
             .rejects(NUMERIC)

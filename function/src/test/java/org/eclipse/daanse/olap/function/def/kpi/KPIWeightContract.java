@@ -19,23 +19,17 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import static org.eclipse.daanse.olap.api.DataType.VALUE;
 
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
- * The contract of the MDX function {@code KPIWeight(<String>)} — a member of the KPI accessor
- * family; see {@link KPICurrentTimeMemberContract} for the shared resolver/Calc shape and the
- * reasoning behind this contract's RESULT/DEPENDENCIES/RESULT_SHAPE waivers. {@code
- * KPIWeightCalc.evaluateInternal} parses the matched KPI's {@code getWeight()} string.
+ * The contract of the MDX function {@code KPIWeight}: {@code KPIWeight(<String>)} returns the weight
+ * member of the KPI with the given name.
+ *
+ * <p>Evaluation looks the name up in the cube's KPIs and parses the KPI's weight string into a Member;
+ * an unknown name raises an evaluation error. Result, dependencies and result shape are waived
+ * because the fixture cube defines no KPI. The other KPI accessors have the same shape, see
+ * {@link KPICurrentTimeMemberContract}.
  */
 public final class KPIWeightContract {
-
-    private static final String NO_KPI_FIXTURE =
-            "evaluator.getCube().getKPIs() needs a real cube whose schema defines a named <Kpi>; "
-                    + "this test kit has no such fixture (the shared [Geo]/FoodMart-derived cube "
-                    + "declares none), and KPIWeightCalcTest only mocks a KPI instance, so there is no "
-                    + "real name/field pair to ground a genuine .value(...)/.dependsOn(...) MDX "
-                    + "assertion on. Moot in practice anyway: this module never reaches Stage B (no "
-                    + "test overrides connection()), so these promises would be skipped either way.";
 
     private KPIWeightContract() {
     }
@@ -50,7 +44,7 @@ public final class KPIWeightContract {
             .resolvesWithCost(4, KPIWeightFunDef.class, MEMBER)   // Member -> String
             .resolvesWithCost(4, KPIWeightFunDef.class, TUPLE)    // Tuple -> String
             .rejects(NUMERIC)          // Numeric converts to Value/Logical/Integer, never String
-            .rejects(SET)               // Set converts to nothing (convertFromSet always false)
+            .rejects(SET)               // Set does not convert to anything
             .rejects()                  // arity 0
             .rejects(STRING, STRING)    // arity 2
 
@@ -59,13 +53,16 @@ public final class KPIWeightContract {
             .edgeCaseMdx("whitespace only",      "KPIWeight(\"   \")")
             .edgeCaseMdx("special characters",   "KPIWeight(\"[a]b&c\")")
             .edgeCaseMdx("Kpi NULL",             "KPIWeight(NULL)")
-            // Documented, currently-inert: throws a diagnosed OlapRuntimeException from
-            // KPIWeightCalc.evaluateInternal (Stage B), never reached here.
-            .edgeCaseMdx("unknown Kpi name (documented gap)", "KPIWeight(\"NonExistentKpi\")")
+            // an unknown name fails at evaluation, not at resolution
+            .edgeCaseMdx("unknown Kpi name raises an evaluation error", "KPIWeight(\"NonExistentKpi\")")
 
-            .waive(Promise.RESULT, NO_KPI_FIXTURE)
-            .waive(Promise.DEPENDENCIES, NO_KPI_FIXTURE)
-            .waive(Promise.RESULT_SHAPE, NO_KPI_FIXTURE)
+            // the Coverage KPI of TestCatalogs names [Measures].[Gaps] here
+            .value("(KPIWeight(\"Coverage\") IS [Measures].[Gaps])", "true")
+            .value("(KPIWeight(\"Coverage\") IS [Measures].[Amount])", "false")
+
+            .dependsOn("KPIWeight(\"Coverage\")")
+
+            .scalarResultStyle("(KPIWeight(\"Coverage\") IS [Measures].[Gaps])")
 
             .build();
 }

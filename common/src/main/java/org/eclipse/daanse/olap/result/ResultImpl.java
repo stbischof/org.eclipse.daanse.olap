@@ -1117,6 +1117,30 @@ public Cell getCell( int[] pos ) {
     return createCell( pos.clone(), ci );
   }
 
+  /** The axes whose expression is being evaluated now; an Axis(n) of one of them is a cycle. */
+  private final Set<Integer> axesInEvaluation = new HashSet<>();
+
+  /**
+   * The tuples of axis n for {@code Axis(n)}: the finished axis, or the axis evaluated now where it is not
+   * finished yet, so an axis that uses another one sees its tuples whichever stands first in the text. An
+   * axis whose own expression asks for itself is a cyclic dependency, refused with a message instead of
+   * evaluated without end.
+   */
+  public TupleList axisTuples( int n, Evaluator evaluator ) {
+    final QueryAxis[] queryAxes = query.getAxes();
+    if ( n < 0 || n >= queryAxes.length ) {
+      throw new OlapRuntimeException( "Axis(" + n + ") names no axis of the query; it has " + queryAxes.length );
+    }
+    if ( axes[n] != null ) {
+      return axes[n].getTupleList();
+    }
+    if ( axesInEvaluation.contains( n ) ) {
+      throw new OlapRuntimeException( "Axis(" + n + ") is used to evaluate that axis itself: a cyclic dependency" );
+    }
+    return TupleCollections.materialize(
+        executeAxis( evaluator.push(), queryAxes[n], query.getAxisCalcs()[n], true, null ), false );
+  }
+
   private TupleIterable executeAxis( Evaluator evaluator, QueryAxis queryAxis, Calc axisCalc, boolean construct,
       AxisMemberList axisMembers ) {
     if ( queryAxis == null ) {
@@ -1124,6 +1148,8 @@ public Cell getCell( int[] pos ) {
       // the same as an empty axis).
       return new DelegatingTupleList( 0, Collections.singletonList( Collections.<Member> emptyList() ) );
     }
+    final int axisAt = Arrays.asList( query.getAxes() ).indexOf( queryAxis );
+    final boolean marked = axisAt >= 0 && axesInEvaluation.add( axisAt );
     final int savepoint = evaluator.savepoint();
     try {
       evaluator.setNonEmpty( queryAxis.isNonEmpty() );
@@ -1153,6 +1179,9 @@ public Cell getCell( int[] pos ) {
       return iterable;
     } finally {
       evaluator.restore( savepoint );
+      if ( marked ) {
+        axesInEvaluation.remove( axisAt );
+      }
     }
   }
 

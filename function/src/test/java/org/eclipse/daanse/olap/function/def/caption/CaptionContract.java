@@ -22,36 +22,17 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
- * The contract of the MDX property {@code Caption} — {@code <Dimension|Hierarchy|Level|
- * Member>.Caption}. Four independent {@code ParametersCheckingFunctionDefinitionResolver}s
- * (one per category, each in its own {@code caption.<category>} package, each wrapping a
- * same-simple-named-but-distinct {@code CaptionFunDef}) share one {@code
- * PlainPropertyOperationAtom("Caption")}. Each resolver's {@code resolve()} delegates to the
- * generic {@code FunctionMetaDataMatcher.match}, so none can throw or diverge from its own
- * declared signature; the interesting question is whether the four overlap ambiguously once
- * {@code TypeUtil.canConvert} is factored in. They do not: for every argument category, the
- * exact-match overload is strictly cheaper than every other overload it could also reach via
- * conversion —
- * <ul>
- *   <li>{@code MEMBER}: exact (cost 0) beats Hierarchy/Dimension/Level (all cost 1, since
- *       Member converts to each of those).
- *   <li>{@code HIERARCHY}: exact (0) beats Member/Dimension (both cost 1); Hierarchy does not
- *       convert to Level at all.
- *   <li>{@code DIMENSION}: exact (0) beats Hierarchy/Member (cost 2) and Level (cost 3).
- *   <li>{@code LEVEL}: exact (0) beats Hierarchy (cost 1) and Dimension (cost 2); Level does
- *       not convert to Member at all.
- * </ul>
- * so {@code declaredSignatureMatchesAcceptedCalls} has a single, unambiguous winner for every
- * probed category — no overload competition to reconcile.
+ * {@code <Dimension|Hierarchy|Level|Member>.Caption} returns the caption of an element.
  *
- * <p>RESULT is waived: {@code OlapElement.getCaption()} is a bare interface method with no
- * default implementation in this repository (it lives in the Rolap engine), so neither the
- * exact caption string nor its fallback-to-name behavior (if any) can be verified here —
- * unlike, say, {@link CurrentMemberContract}'s default-member fact, there is no code path in
- * this repository to trace a caption value from.
+ * <p>Four resolvers, one per category and each with its own {@code CaptionFunDef}, share the
+ * atom {@code Caption}. For every category the exact overload (cost 0) is strictly cheaper than
+ * any overload reachable by conversion, so resolution is unambiguous.
+ *
+ * <p>TestCatalogs sets no caption, so
+ * every caption falls back to the element's name ({@code OlapElementBase.getCaption},
+ * {@code MemberBase.getCaption}).
  */
 public final class CaptionContract {
 
@@ -84,16 +65,14 @@ public final class CaptionContract {
             .edgeCaseMdx("member reference",               "[Geo].[All Geo].[North].Caption")
             .edgeCaseMdx("level reference",                "[Geo].[All Geo].[North].Level.Caption")
 
-            .waive(Promise.RESULT,
-                    "OlapElement.getCaption() is a bare interface method with no default "
-                            + "implementation in this repository (see the class Javadoc) — neither the "
-                            + "exact caption string nor a fallback-to-name convention can be verified here.")
+            // TestCatalogs sets no caption, so each caption is the element name
+            .value("[Geo].Caption", "Geo")
+            .value("[Geo].[All Geo].[North].Caption", "North")
+            .value("[Geo].[All Geo].[North].Level.Caption", "Region")
 
             .scalarDependsOn("[Geo].[All Geo].[North].Caption")
             .scalarDependsOn("[Geo].[All Geo].[North].Level.Caption")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("[Geo].[All Geo].[North].Caption")
 
             .build();

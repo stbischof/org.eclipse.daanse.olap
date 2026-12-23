@@ -84,7 +84,7 @@ public class PropertiesResolver  implements FunctionResolver {
 
 
             return Optional.of(FunctionResolutionResultR.of(new PropertiesFunDef(
-                returnType), conversions));
+                returnType), conversions).boundTo(args));
         }
 
         /**
@@ -105,6 +105,10 @@ public class PropertiesResolver  implements FunctionResolver {
             }
             String propertyName =
                 (String) ((Literal<?>) propertyNameExp).getValue();
+            if (propertyName == null) {
+                // no name to look up; the call is diagnosed when it runs
+                return DataType.VALUE;
+            }
             Hierarchy hierarchy = memberExp.getType().getHierarchy();
             if (hierarchy == null) {
                 return DataType.VALUE;

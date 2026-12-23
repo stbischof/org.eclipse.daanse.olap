@@ -15,11 +15,9 @@ package org.eclipse.daanse.olap.function.def.member.parentcalc;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
 import org.eclipse.daanse.olap.api.DataType;
-import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.MemberCalc;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
-import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.function.FunctionInterface;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
@@ -42,21 +40,7 @@ public class ParentFunDef extends AbstractFunctionDefinition {
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
         final MemberCalc memberCalc = compiler.compileMember(call.getArg(0));
-        return new ParentCalc(call.getType(), memberCalc) {
-            @Override
-            public Member evaluateInternal(Evaluator evaluator) {
-                Member member = memberCalc.evaluate(evaluator);
-                return memberParent(evaluator, member);
-            }
-        };
-    }
-
-    Member memberParent(Evaluator evaluator, Member member) {
-        Member parent = evaluator.getCatalogReader().getMemberParent(member);
-        if (parent == null) {
-            parent = member.getHierarchy().getNullMember();
-        }
-        return parent;
+        return new ParentCalc(call.getType(), memberCalc);
     }
 
 }

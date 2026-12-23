@@ -25,19 +25,14 @@ import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperat
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
- * The contract of the MDX property {@code CurrentOrdinal}: {@code <NamedSet>.CurrentOrdinal},
- * the zero-based ordinal of the current iteration through a named set. The same shape as
- * {@link CurrentContract} — see that contract's Javadoc for the full reasoning — except there
- * is no disabled sibling resolver here; {@code NamedSetCurrentOrdinalFunDef} is the only
- * implementation, resolved by a plain {@code ParametersCheckingFunctionDefinitionResolver}
- * over a single {@code SET} parameter, so {@code resolve()} is a pure predicate.
+ * {@code <NamedSet>.CurrentOrdinal} returns the zero-based ordinal of the current iteration
+ * through a named set.
  *
- * <p>{@code NamedSetCurrentOrdinalFunDef.createCall} requires {@code args[0] instanceof
- * NamedSetExpression} — a real AST node type only the parser produces for a genuine {@code
- * WITH SET x AS ...} reference, throwing {@code NotANamedSetException} otherwise. That check
- * lives in {@code createCall}, never {@code resolve()}, so RESOLUTION/SIGNATURE/EDGE need no
- * waiver; only RESULT/DEPENDENCIES/RESULT_SHAPE do, since verifying them would need a real
- * named set this module cannot construct.
+ * <p>Resolution accepts any {@code SET}. {@code createCall} then requires the argument to be a
+ * {@code NamedSetExpression}, which only a reference to a {@code WITH SET} definition produces,
+ * and throws {@code NotANamedSetException} otherwise. RESULT, DEPENDENCIES and RESULT_SHAPE are
+ * waived because the test kit evaluates a single expression and cannot declare a
+ * {@code WITH SET} beside it.
  */
 public final class CurrentOrdinalContract {
 
@@ -45,11 +40,9 @@ public final class CurrentOrdinalContract {
     }
 
     private static final String NEEDS_A_REAL_NAMED_SET =
-            "NamedSetCurrentOrdinalFunDef.createCall requires args[0] to be a real "
-                    + "NamedSetExpression (a WITH SET x AS ... reference) — a precondition only the "
-                    + "parser can satisfy, and 'CurrentOrdinal' is only meaningful during the iteration "
-                    + "a real named set provides. This test kit has no such fixture, and this module "
-                    + "never reaches Stage B regardless (no test overrides connection()).";
+            "NamedSetCurrentOrdinalFunDef.createCall requires a NamedSetExpression, that is a reference"
+                    + " to a WITH SET definition. The test kit evaluates one expression as the formula of"
+                    + " a calculated member and cannot declare a named set beside it.";
 
     public static final FunctionContract CONTRACT = FunctionContract.of("CurrentOrdinal")
             .atom(PlainPropertyOperationAtom.class)
@@ -61,17 +54,18 @@ public final class CurrentOrdinalContract {
             .resolvesWithCost(2, NamedSetCurrentOrdinalFunDef.class, MEMBER)   // Member -> Set
             .resolvesWithCost(2, NamedSetCurrentOrdinalFunDef.class, TUPLE)    // Tuple -> Set
             .resolvesWithCost(1, NamedSetCurrentOrdinalFunDef.class, LEVEL)    // Level -> Set
-            .rejects(DIMENSION)   // Dimension converts to Member/Hierarchy/Level, never Set
+            .rejects(DIMENSION)   // Dimension converts to Member/Tuple/Hierarchy/Level, never Set
             .rejects(HIERARCHY)   // Hierarchy converts to Member/Dimension/Tuple, never Set
             .rejects(NUMERIC)
             .rejects()             // arity 0
             .rejects(SET, SET)     // arity 2
 
             .autoEdgeCases()
-            // Documented, currently-inert (see the class Javadoc): NotANamedSetException is
-            // thrown from createCall, never resolve(), so this never actually runs here.
-            .edgeCaseMdx("named set reference (documented gap)",
-                    "WITH SET Genders AS [Geo].Members SELECT Genders.CurrentOrdinal ON 0 FROM [Sales]")
+            // a statement cannot be the formula of the calculated member the test kit builds, so this
+            // never reaches CurrentOrdinal
+            .edgeCaseMdx(
+                    "whole statement, not an expression: taken as a string literal, function not reached",
+                    "WITH SET Regions AS [Geo].Members SELECT Regions.CurrentOrdinal ON 0 FROM [Test]")
 
             .waive(Promise.RESULT, NEEDS_A_REAL_NAMED_SET)
             .waive(Promise.DEPENDENCIES, NEEDS_A_REAL_NAMED_SET)

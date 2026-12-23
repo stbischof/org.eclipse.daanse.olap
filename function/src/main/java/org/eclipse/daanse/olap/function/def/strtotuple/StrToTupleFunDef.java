@@ -23,17 +23,20 @@ import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.Validator;
 import org.eclipse.daanse.olap.api.query.component.DimensionExpression;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
+import org.eclipse.daanse.olap.api.query.component.StringLiteral;
 import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.exceptions.ArgumentFunctionNotHierarchyException;
-import org.eclipse.daanse.olap.exceptions.MdxFuncArgumentsNumException;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
+import org.eclipse.daanse.olap.function.def.strtoset.StrToSetExpressionCalc;
+import org.eclipse.daanse.olap.function.def.strtoset.StrToSetFunDef;
 import org.eclipse.daanse.olap.query.component.HierarchyExpressionImpl;
 import org.eclipse.daanse.olap.util.type.TypeUtil;
 
@@ -64,8 +67,9 @@ public class StrToTupleFunDef  extends AbstractFunctionDefinition {
     @Override
     public Expression createCall(Validator validator, Expression[] args) {
         final int argCount = args.length;
-        if (argCount <= 1) {
-            throw new MdxFuncArgumentsNumException( getFunctionMetaData().operationAtom().name() );
+        if (argCount <= 1 || StrToSetFunDef.isConstrained(args)) {
+            // SSAS: StrToTuple(Tuple_Specification [, CONSTRAINED]) -- the text names the tuple
+            return super.createCall(validator, args);
         }
         for (int i = 1; i < argCount; i++) {
             final Expression arg = args[i];
@@ -82,13 +86,37 @@ public class StrToTupleFunDef  extends AbstractFunctionDefinition {
         return super.createCall(validator, args);
     }
 
+    /**
+     * The type of SSAS's form, read from a literal text while the query is validated: a member text is a member, a
+     * tuple text a tuple; the calcs then read the text with those hierarchies. Under CONSTRAINED the text may name
+     * members only. A computed text gives no type before it runs and needs the hierarchies (Mondrian's form).
+     */
+    private Type typeOfTheText(Validator validator, Expression text, boolean constrained) {
+        if (!(text instanceof StringLiteral literal)) {
+            throw new OlapRuntimeException(
+                    "StrToTuple over a computed string needs the hierarchies of its result: StrToTuple(text, [Hierarchy], ...)");
+        }
+        Expression parsed = validator.getQuery().getConnection().parseExpression(literal.getValue());
+        if (constrained
+                && !StrToSetExpressionCalc.namesMembersOnly(parsed)) {
+            throw new OlapRuntimeException(
+                    "The restrictions imposed by the CONSTRAINED flag in the STRTOTUPLE function were violated.");
+        }
+        Type type = validator.validate(parsed, false).getType();
+        if (type instanceof MemberType || type instanceof TupleType) {
+            return type;
+        }
+        throw new OlapRuntimeException(
+                "StrToTuple: the string is no member or tuple: " + literal.getValue());
+    }
+
     @Override
     public Type getResultType(Validator validator, Expression[] args) {
+        if (args.length == 1 || StrToSetFunDef.isConstrained(args)) {
+            return typeOfTheText(validator, args[0],
+                    StrToSetFunDef.isConstrained(args));
+        }
         switch (args.length) {
-        case 1:
-            // This is a call to the standard version of StrToTuple,
-            // which doesn't give us any hints about type.
-            return new TupleType(null);
 
         case 2:
             final Type argType = args[1].getType();

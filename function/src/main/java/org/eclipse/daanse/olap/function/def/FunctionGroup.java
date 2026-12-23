@@ -33,7 +33,7 @@ public enum FunctionGroup {
             "sort", "unorder", "nonempty", "nonemptycrossjoin", "exists", "tupleitem", "nativizeset", "tuplecount"),
     /** Moving through a hierarchy: members, ancestors, descendants, neighbours. */
     NAVIGATION(List.of("set.members.", "set.level.LevelMembers"), "member", "ancestor", "descendants", "leadlag",
-            "level", "levels", "hierarchy", "dimension", "dimensions"),
+            "level", "levels", "hierarchy", "dimension", "dimensions", "root"),
     /** Windows of time: periods to date, parallel periods, last periods, opening and closing periods. */
     TIME("lastperiods", "openingclosingperiod", "parallelperiod", "periodstodate"),
     /** Adding up over a set. */
@@ -50,7 +50,7 @@ public enum FunctionGroup {
     /** Conditions, operators and the guards against empty and erroneous values. */
     LOGIC("iif", "cast", "logical", "operators", "coalesceempty", "empty"),
     /** Values of cells, tuples, properties, parameters and key performance indicators. */
-    VALUE("value", "tuple", "numeric", "properties", "parameter", "kpi", "cache", "as", "parentheses"),
+    VALUE("value", "tuple", "numeric", "properties", "parameter", "kpi", "cache", "as", "parentheses", "axis"),
     /** The functions of Visual Basic for Applications. */
     VBA("vba"),
     /** The functions of Excel. */

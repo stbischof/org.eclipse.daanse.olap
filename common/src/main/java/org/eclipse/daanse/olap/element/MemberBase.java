@@ -27,7 +27,12 @@
 package org.eclipse.daanse.olap.element;
 
 import java.text.MessageFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.Temporal;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Objects;
 import org.eclipse.daanse.olap.api.query.NameSegment;
@@ -443,6 +448,8 @@ public Object getPropertyValue( String propertyName, boolean matchCase ) {
       return isVisible();
     } else if ( property == StandardProperty.KEY || property == StandardProperty.MEMBER_KEY ) {
       return keyValue();
+    } else if ( property == StandardProperty.MEMBER_VALUE ) {
+      return memberValue();
     } else if ( property == StandardProperty.CHILDREN_CARDINALITY ) {
       return childCount();
     } else if ( property == StandardProperty.DESCRIPTION_PROPERTY ) {
@@ -460,6 +467,31 @@ public Object getPropertyValue( String propertyName, boolean matchCase ) {
       return 0;
     }
     return this instanceof KeyMember keyed ? keyed.getKey() : null;
+  }
+
+  /**
+   * The value of this member, as Analysis Services answers MEMBER_VALUE: a member of a level keyed by dates
+   * has its date, every other member its name. A date key written as text is read as the date it names.
+   */
+  private Object memberValue() {
+    if ( !isAll() && !isCalculated() && this instanceof KeyMember keyed ) {
+      Property.Datatype keyType = getLevel().getKeyType();
+      if ( keyType == Property.Datatype.TYPE_DATE || keyType == Property.Datatype.TYPE_TIMESTAMP ) {
+        Object key = keyed.getKey();
+        if ( key instanceof Date || key instanceof Temporal ) {
+          return key;
+        }
+        if ( key instanceof String text ) {
+          try {
+            return text.length() <= 10 ? LocalDate.parse( text )
+                : LocalDateTime.parse( text.replace( ' ', 'T' ) );
+          } catch ( DateTimeParseException notADate ) {
+            return getName();
+          }
+        }
+      }
+    }
+    return getName();
   }
 
   /**

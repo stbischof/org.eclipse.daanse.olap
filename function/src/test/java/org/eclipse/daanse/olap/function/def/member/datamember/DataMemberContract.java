@@ -23,24 +23,13 @@ import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperat
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
- * The contract of the MDX property {@code DataMember}: {@code <Member>.DataMember} — the
- * system-generated member holding the raw fact data associated with a non-leaf member. {@code
- * DataMemberFunDef} is resolved by a plain {@code ParametersCheckingFunctionDefinitionResolver}
- * over a single {@code MEMBER} parameter — {@code resolve()} delegates entirely to the generic
- * {@code FunctionMetaDataMatcher.match}, so there is no hand-written resolver code that could
- * diverge from the declared signature or throw instead of returning empty.
+ * {@code <Member>.DataMember} returns the system-generated member that holds the fact data of a
+ * non-leaf member.
  *
- * <p>{@code DataMemberFunDef.compileCall} builds its own anonymous {@code
- * AbstractNestedMemberCalc} inline, duplicating {@code member.getDataMember()} — the
- * sibling {@code DataMemberCalc} class in the same package does exactly the same thing but is
- * never actually instantiated anywhere. Harmless (both do the identical, correct thing) and
- * out of scope for this contract to clean up, but noted here since it is the same shape of
- * redundancy {@link AncestorsContract} found and did remove (there, removal was already
- * needed to fix a real bug in the duplicated code; here there is no bug to justify touching it).
- *
- * <p>RESULT is waived: {@code Member.getDataMember()} is a bare interface method with no
- * default implementation in this repository (it lives in the Rolap engine) — the same
- * reasoning {@link CaptionContract} gives for {@code OlapElement.getCaption()}.
+ * <p>The calc delegates to {@code Member.getDataMember()}. The members of the test catalog
+ * inherit {@code MemberBase.getDataMember()}, which returns {@code null}: the catalog has no
+ * parent-child hierarchy and therefore no data member. There is no member to compare against,
+ * so the RESULT promise is waived.
  */
 public final class DataMemberContract {
 
@@ -67,14 +56,12 @@ public final class DataMemberContract {
             .edgeCaseMdx("hierarchy/dimension reference",  "[Geo].DataMember")
 
             .waive(Promise.RESULT,
-                    "Member.getDataMember() is a bare interface method with no default "
-                            + "implementation in this repository (see the class Javadoc) — its value for "
-                            + "a member with no configured data member cannot be verified here.")
+                    "the members of the test catalog inherit MemberBase.getDataMember(), which returns"
+                            + " null; the catalog has no parent-child hierarchy, so there is no data"
+                            + " member to assert")
 
             .dependsOn("[Geo].[All Geo].[North].DataMember")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("[Geo].[All Geo].[North].DataMember.Name")
             .build();
 }

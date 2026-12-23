@@ -13,13 +13,25 @@
  */
 package org.eclipse.daanse.olap.function.def.member.strtomember;
 
+import java.util.List;
+
 import org.eclipse.daanse.olap.api.function.FunctionResolver;
 import org.eclipse.daanse.olap.function.core.resolver.ParametersCheckingFunctionDefinitionResolver;
 import org.osgi.service.component.annotations.Component;
 
+/**
+ * StrToMember(Member_Name [, CONSTRAINED]) as SSAS knows it (.4, like StrToSet/StrToTuple under): the optional
+ * symbol admits CONSTRAINED only; the text keeps its conversions (a value, a member, a tuple read as their string).
+ */
 @Component(service = FunctionResolver.class)
 public class StrToMemberResolver extends ParametersCheckingFunctionDefinitionResolver {
+
     public StrToMemberResolver() {
         super(new StrToMemberFunDef());
+    }
+
+    @Override
+    public List<String> getReservedWords() {
+        return StrToMemberFunDef.RESERVED_WORDS;
     }
 }

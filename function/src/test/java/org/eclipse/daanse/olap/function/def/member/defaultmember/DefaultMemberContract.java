@@ -23,28 +23,13 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
 
 /**
- * The contract of the MDX property {@code DefaultMember}: {@code <Hierarchy>.DefaultMember}.
- * Two resolvers share the {@code PlainPropertyOperationAtom("DefaultMember")} atom:
- * <ul>
- *   <li>{@code DefaultMemberResolver} — the real resolver, wrapping {@code
- *       DefaultMemberFunDef} over a single {@code HIERARCHY} parameter. {@code resolve()}
- *       delegates to the generic {@code FunctionMetaDataMatcher.match}, so it is a pure
- *       predicate; a {@code Dimension}, {@code Member} or {@code Level} calling object also
- *       resolves here, via the ordinary {@code TypeUtil.canConvert}-to-{@code Hierarchy} path
- *       (same as {@link CurrentMemberContract}'s cost table for {@code HierarchyCurrentMemberFunDef}).
- *   <li>{@code NonFunctionDefaultMemberResolver} — a {@code NonFunctionResolver} whose {@code
- *       resolve()} always returns {@code Optional.empty()} (matching {@code Builder.neverResolves()}'s
- *       exact reasoning). It contributes only a second declared overload, {@code
- *       "<Dimension>.DefaultMember"}, to {@code getRepresentativeFunctionMetaDatas()} — for
- *       MDSCHEMA_FUNCTIONS/documentation purposes — while the real dispatch for a Dimension
- *       calling object still goes through {@code DefaultMemberResolver} above (Dimension
- *       converts to Hierarchy at cost 2). No {@code .neverResolves()} waiver is needed here:
- *       every type the fictitious {@code "<Dimension>.DefaultMember"} overload's matcher
- *       accepts (anything convertible to {@code DIMENSION} — Member, Hierarchy, Level all are)
- *       is also accepted by the real {@code "<Hierarchy>.DefaultMember"} overload's matcher
- *       (the same types all convert to {@code HIERARCHY} too), so
- *       {@code declaredSignatureMatchesAcceptedCalls} has nothing to reconcile.
- * </ul>
+ * {@code <Hierarchy>.DefaultMember} returns the default member of a hierarchy.
+ *
+ * <p>Two resolvers share the atom. {@code DefaultMemberResolver} does all the dispatch: it
+ * takes a {@code HIERARCHY}, and a Member, Level or Dimension converts to it.
+ * {@code NonFunctionDefaultMemberResolver} never resolves; it only declares the second
+ * signature {@code <Dimension>.DefaultMember} for the function metadata. Every type that
+ * signature accepts also converts to {@code HIERARCHY}, so the two agree.
  */
 public final class DefaultMemberContract {
 
@@ -61,7 +46,7 @@ public final class DefaultMemberContract {
             .resolvesWithCost(1, DefaultMemberFunDef.class, MEMBER)     // Member -> Hierarchy
             .resolvesWithCost(1, DefaultMemberFunDef.class, LEVEL)      // Level -> Hierarchy
             .resolvesWithCost(2, DefaultMemberFunDef.class, DIMENSION)  // Dimension -> Hierarchy
-            .rejects(SET)      // Set never converts to Hierarchy
+            .rejects(SET)      // Set does not convert to Hierarchy
             .rejects(NUMERIC)
             .rejects(STRING)
             .rejects()                       // arity 0
@@ -72,16 +57,12 @@ public final class DefaultMemberContract {
             .edgeCaseMdx("member reference",     "[Geo].[All Geo].[North].DefaultMember")
             .edgeCaseMdx("level reference",      "[Geo].[All Geo].[North].Level.DefaultMember")
 
-            // hasAll=true and no explicit defaultMember configured: the default member of
-            // [Geo] is its All member — the same member CurrentMemberContract establishes
-            // via [Geo].[All Geo].[North].Parent.
+            // [Geo] has an All member and no configured default, so its default member is All
             .value("([Geo].DefaultMember IS [Geo].[All Geo].[North].Parent)", "true")
 
             .dependsOn("[Geo].DefaultMember")
             .dependsOn("[Geo].[All Geo].[North].Level.DefaultMember")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("([Geo].DefaultMember IS [Geo].[All Geo].[North].Parent)")
             .build();
 }

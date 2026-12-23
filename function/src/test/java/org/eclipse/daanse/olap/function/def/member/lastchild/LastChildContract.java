@@ -24,14 +24,9 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
 
 /**
- * The contract of the MDX property {@code LastChild}: {@code <Member>.LastChild}. Same shape as
- * {@link FirstChildContract} (same atom family, same MEMBER/HIERARCHY/DIMENSION cost ladder):
- * a single {@code ParametersCheckingFunctionDefinitionResolver} over one {@code MEMBER}
- * parameter, {@code resolve()} delegating entirely to the generic
- * {@code FunctionMetaDataMatcher.match}, no hand-written resolver code to diverge or throw.
- * {@code LastChildCalc.lastChild} falls back to {@code member.getHierarchy().getNullMember()}
- * when the member has no children, otherwise returns {@code children.get(children.size() - 1)}
- * — the same null-fallback {@code FirstChildCalc} uses, just indexing the other end.
+ * {@code <Member>.LastChild} returns the last child of a member.
+ *
+ * <p>A member without children gives the null member of its hierarchy.
  */
 public final class LastChildContract {
 
@@ -47,7 +42,7 @@ public final class LastChildContract {
             .resolvesTo(LastChildFunDef.class, MEMBER)
             .resolvesWithCost(1, LastChildFunDef.class, HIERARCHY)   // Hierarchy -> Member
             .resolvesWithCost(2, LastChildFunDef.class, DIMENSION)   // Dimension -> Member
-            .rejects(LEVEL)     // Level converts to Hierarchy/Set/Dimension, never Member
+            .rejects(LEVEL)     // Level does not convert to Member
             .rejects(SET)
             .rejects(TUPLE)
             .rejects(NUMERIC)
@@ -56,21 +51,22 @@ public final class LastChildContract {
             .rejects(MEMBER, MEMBER)       // arity 2
 
             .autoEdgeCases()
-            .edgeCaseMdx("leaf member",         "[Geo].[All Geo].[North].LastChild")
-            .edgeCaseMdx("member with children", "[Geo].[All Geo].[North].Parent.LastChild")
-            .edgeCaseMdx("null member",          "[Geo].[All Geo].[North].Parent.Parent.LastChild")
+            .edgeCaseMdx("member with children (North)", "[Geo].[All Geo].[North].LastChild")
+            .edgeCaseMdx("All member",                   "[Geo].[All Geo].[North].Parent.LastChild")
+            .edgeCaseMdx("null member",                  "[Geo].[All Geo].[North].Parent.Parent.LastChild")
 
-            // [Geo] is a one-level hierarchy under an All member: a leaf has no children
-            // (falls back to the null-member sentinel), and the All member's last child is the
-            // established [Geo].[All Geo].[South] (index 1 — same ordering FirstChildContract relies on).
+            // North is not a leaf: its children are A and B, so North.LastChild is B.
+            // North.Parent.Parent is the null member of [Geo] (All has no parent), so the comparison
+            // is false. The last child of All is South.
             .value("([Geo].[All Geo].[North].LastChild IS [Geo].[All Geo].[North].Parent.Parent)", "false")
             .value("([Geo].[All Geo].[North].Parent.LastChild IS [Geo].[All Geo].[South])", "true")
+            // A is a leaf: no child, so the result is the null member of [Geo]
+            .value("([Geo].[All Geo].[North].[A].LastChild IS [Geo].[All Geo].Parent)", "true")
+
 
             .dependsOn("[Geo].[All Geo].[North].LastChild")
             .dependsOn("[Geo].[All Geo].[North].Parent.LastChild")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("([Geo].[All Geo].[North].LastChild IS [Geo].[All Geo].[North].Parent.Parent)")
 
             .build();

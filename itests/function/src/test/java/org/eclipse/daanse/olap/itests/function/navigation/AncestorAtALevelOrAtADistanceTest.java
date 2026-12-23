@@ -73,7 +73,7 @@ class AncestorAtALevelOrAtADistanceTest {
         @Test
         void aLevelBelowTheMemberGivesTheNullMember(World world) {
             assertThatMdx(world.run(nameOf("Ancestor(" + DE + ", " + CITY + ")")))
-                    .cell(on("Measures", "Who")).hasText("#null");
+                    .cell(on("Measures", "Who")).isEmpty();
         }
     }
 
@@ -98,19 +98,19 @@ class AncestorAtALevelOrAtADistanceTest {
         @Test
         void aNegativeDistanceGivesTheNullMember(World world) {
             assertThatMdx(world.run(nameOf("Ancestor(" + JENA + ", -1)")))
-                    .cell(on("Measures", "Who")).hasText("#null");
+                    .cell(on("Measures", "Who")).isEmpty();
         }
 
         @Test
         void aDistanceBeyondTheTopGivesTheNullMember(World world) {
             assertThatMdx(world.run(nameOf("Ancestor(" + JENA + ", 7)")))
-                    .cell(on("Measures", "Who")).hasText("#null");
+                    .cell(on("Measures", "Who")).isEmpty();
         }
 
         @Test
         void anEmptyDistanceGivesTheNullMember(World world) {
             assertThatMdx(world.run(nameOf("Ancestor(" + JENA + ", NULL)"))).succeeded()
-                    .cell(on("Measures", "Who")).hasText("#null");
+                    .cell(on("Measures", "Who")).isEmpty();
         }
     }
 

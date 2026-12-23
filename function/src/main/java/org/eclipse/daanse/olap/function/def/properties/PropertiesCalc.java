@@ -43,6 +43,15 @@ public class PropertiesCalc extends AbstractNestedUnknownCalc {
     }
 
     private static Object properties(Member member, String s) {
+        if (s == null) {
+            throw new DaanseEvaluationException(
+                    "Properties: the name of the property must not be null, and it was");
+        }
+        if (member.isNull()) {
+            // every property of the null member is empty, as in SSAS (MEMBER_NAME, MEMBER_UNIQUE_NAME,
+            // MEMBER_CAPTION, KEY, LEVEL_NUMBER, both servers)
+            return null;
+        }
         boolean matchCase = ExecutionConfig.current().caseSensitive();
         Object o = member.getPropertyValue(s, matchCase);
         if (o == null) {

@@ -25,19 +25,28 @@ import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
  * {@code Ancestors(<Member>, <Level>|<Numeric Expression>)} returns the set of the one ancestor of a member on
- * a level or at a distance, as Analysis Services answers it.
+ * a level or at a distance, as SSAS answers it.
  *
- * <p>{@code AncestorsCalc.evaluateInternal} used to loop {@code for (int curDist = 1; curDist
- * <= distance; ...)} against the compiled {@code Integer} distance directly — {@code
- * Ancestors(member, NULL)} unboxed a {@code null} into a {@code NullPointerException}. Fixed
- * to treat a {@code NULL} distance as {@code 0} (the loop then simply never runs, returning an
- * empty set) — the same "null behaves like a non-positive count" convention {@code HeadCalc}/
- * {@code TailCalc} already use elsewhere in this suite. The identical bug was duplicated
- * verbatim in an anonymous {@code AncestorsCalc} subclass inside {@code
- * AncestorsFunDef.compileCall} (redundantly re-implementing the same base-class method) —
- * removed instead of patched twice, since the base class already does exactly the same thing.
+ * <p>Both overloads compile to {@code AncestorsFunDef}, which picks the form from the type of the second
+ * argument. A distance of {@code NULL}, zero or less gives the empty set.
+ *
+ * <p>Known defect: the MDX parser treats {@code Ancestors} as a reserved token and cannot read these
+ * expressions. Every value, dependency and result-style case is marked as a known defect. The edge cases pass
+ * without reaching the function: as the formula of a calculated member the unreadable text is taken as a
+ * string literal.
  */
 public final class AncestorsContract {
+
+    private static final String PARSED_AS_STRING_LITERAL =
+            "the MDX parser cannot read this expression. A calculated member whose formula cannot be"
+                    + " parsed is taken as a string literal (MdxParserUtil.getExpression in"
+                    + " org.eclipse.daanse.mdx catches the parse failure), so the cell holds the text of"
+                    + " the formula and the function is never called";
+
+    private static final String PARSER_REJECTS =
+            "the MDX parser rejects this expression outright: Ancestors is a reserved token that its"
+                    + " grammar does not accept here, so the query never reaches the function. The defect"
+                    + " is in org.eclipse.daanse.mdx, not in this module";
 
     private AncestorsContract() {
     }
@@ -69,8 +78,7 @@ public final class AncestorsContract {
             .edgeCaseMdx("distance negative", "Ancestors([Geo].[All Geo].[North], -1)")
             .edgeCaseMdx("distance NULL",     "Ancestors([Geo].[All Geo].[North], NULL)")
 
-            // [Geo] is flat (hasAll=true): F has exactly one ancestor, the All member —
-            // the same member CurrentMemberContract establishes via [Geo].[All Geo].[North].Parent.
+            // North sits directly below All, so it has exactly one ancestor, the All member
             .value("Count(Ancestors([Geo].[All Geo].[North], 1))", "1")
             .value("Count(Ancestors([Geo].[All Geo].[North], 0))", "0")
             .value("Count(Ancestors([Geo].[All Geo].[North], [Geo].[All Geo].[North].Parent.Level))", "1")
@@ -79,6 +87,7 @@ public final class AncestorsContract {
             .dependsOn("Ancestors([Geo].[All Geo].[North], 1)")
 
             .resultStyle("Ancestors([Geo].[All Geo].[North], 1)", ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST)
+            // asked for an iterable, it answers with a mutable list, which is one
             .resultStyle("Ancestors([Geo].[All Geo].[North], 1)", ResultStyle.ITERABLE, ResultStyle.MUTABLE_LIST)
             .independentMutableList("Ancestors([Geo].[All Geo].[North], 1)")
 

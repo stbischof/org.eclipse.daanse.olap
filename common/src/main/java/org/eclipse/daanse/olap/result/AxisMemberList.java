@@ -63,8 +63,9 @@ final class AxisMemberList implements Iterable<Member> {
   private final Map<Hierarchy, Set<Member>> membersByHierarchy;
   private final int limit;
   private boolean isSlicer;
-  private int totalCellCount;
-  private int axisCount;
+  // in long: the product of the axes overflowed an int and stayed below the limit
+  private long totalCellCount;
+  private long axisCount;
   private boolean countOnly;
   private final static String totalMembersLimitExceeded = "Total number of Members in result ({0,number}) exceeded limit ({1,number})";
 
@@ -101,7 +102,9 @@ final class AxisMemberList implements Iterable<Member> {
 
   void checkLimit() {
     if ( this.limit > 0 ) {
-      this.totalCellCount *= this.axisCount;
+      // saturated: beyond Long.MAX_VALUE the product is still over the limit
+      this.totalCellCount = Math.multiplyHigh( this.totalCellCount, this.axisCount ) == 0
+        ? this.totalCellCount * this.axisCount : Long.MAX_VALUE;
       if ( this.totalCellCount > this.limit ) {
         throw new ResourceLimitExceededException(MessageFormat.format(totalMembersLimitExceeded, this.totalCellCount, this.limit ));
       }
@@ -130,7 +133,9 @@ final class AxisMemberList implements Iterable<Member> {
 
   void mergeTupleIter( TupleCursor cursor ) {
     int currentIteration = 0;
-    Execution execution = ExecutionContext.current().getExecution();
+    // outside an execution (a count in a unit test, tooling) there is nothing to cancel
+    ExecutionContext executionContext = ExecutionContext.currentOrNull();
+    Execution execution = executionContext == null ? null : executionContext.getExecution();
     while ( cursor.forward() ) {
       CancellationChecker.checkCancelOrTimeout( currentIteration++, execution );
       mergeTuple( cursor );

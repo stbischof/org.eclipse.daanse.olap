@@ -19,23 +19,17 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import static org.eclipse.daanse.olap.api.DataType.VALUE;
 
-import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
- * The contract of the MDX function {@code KPITrend(<String>)} — a member of the KPI accessor
- * family; see {@link KPICurrentTimeMemberContract} for the shared resolver/Calc shape and the
- * reasoning behind this contract's RESULT/DEPENDENCIES/RESULT_SHAPE waivers. {@code
- * KPITrendCalc.evaluateInternal} parses the matched KPI's {@code getTrend()} string.
+ * The contract of the MDX function {@code KPITrend}: {@code KPITrend(<String>)} returns the trend
+ * member of the KPI with the given name.
+ *
+ * <p>Evaluation looks the name up in the cube's KPIs and parses the KPI's trend string into a Member;
+ * an unknown name raises an evaluation error. Result, dependencies and result shape are waived
+ * because the fixture cube defines no KPI. The other KPI accessors have the same shape, see
+ * {@link KPICurrentTimeMemberContract}.
  */
 public final class KPITrendContract {
-
-    private static final String NO_KPI_FIXTURE =
-            "evaluator.getCube().getKPIs() needs a real cube whose schema defines a named <Kpi>; "
-                    + "this test kit has no such fixture (the shared [Geo]/FoodMart-derived cube "
-                    + "declares none), and KPITrendCalcTest only mocks a KPI instance, so there is no "
-                    + "real name/field pair to ground a genuine .value(...)/.dependsOn(...) MDX "
-                    + "assertion on. Moot in practice anyway: this module never reaches Stage B (no "
-                    + "test overrides connection()), so these promises would be skipped either way.";
 
     private KPITrendContract() {
     }
@@ -50,7 +44,7 @@ public final class KPITrendContract {
             .resolvesWithCost(4, KPITrendFunDef.class, MEMBER)   // Member -> String
             .resolvesWithCost(4, KPITrendFunDef.class, TUPLE)    // Tuple -> String
             .rejects(NUMERIC)          // Numeric converts to Value/Logical/Integer, never String
-            .rejects(SET)               // Set converts to nothing (convertFromSet always false)
+            .rejects(SET)               // Set does not convert to anything
             .rejects()                  // arity 0
             .rejects(STRING, STRING)    // arity 2
 
@@ -59,13 +53,16 @@ public final class KPITrendContract {
             .edgeCaseMdx("whitespace only",      "KPITrend(\"   \")")
             .edgeCaseMdx("special characters",   "KPITrend(\"[a]b&c\")")
             .edgeCaseMdx("Kpi NULL",             "KPITrend(NULL)")
-            // Documented, currently-inert: throws a diagnosed OlapRuntimeException from
-            // KPITrendCalc.evaluateInternal (Stage B), never reached here.
-            .edgeCaseMdx("unknown Kpi name (documented gap)", "KPITrend(\"NonExistentKpi\")")
+            // an unknown name fails at evaluation, not at resolution
+            .edgeCaseMdx("unknown Kpi name raises an evaluation error", "KPITrend(\"NonExistentKpi\")")
 
-            .waive(Promise.RESULT, NO_KPI_FIXTURE)
-            .waive(Promise.DEPENDENCIES, NO_KPI_FIXTURE)
-            .waive(Promise.RESULT_SHAPE, NO_KPI_FIXTURE)
+            // the Coverage KPI of TestCatalogs names [Measures].[Amount] here
+            .value("(KPITrend(\"Coverage\") IS [Measures].[Amount])", "true")
+            .value("(KPITrend(\"Coverage\") IS [Measures].[Gaps])", "false")
+
+            .dependsOn("KPITrend(\"Coverage\")")
+
+            .scalarResultStyle("(KPITrend(\"Coverage\") IS [Measures].[Amount])")
 
             .build();
 }

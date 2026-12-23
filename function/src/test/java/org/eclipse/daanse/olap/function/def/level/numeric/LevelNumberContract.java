@@ -25,19 +25,11 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
 
 /**
- * The contract of the MDX property {@code Level_Number}: {@code <Member>.Level_Number} —
- * returns the zero-based depth of a member's level. A wholly separate atom from {@link
- * LevelContract}'s {@code "Level"} (easy to confuse by name, but a distinct
- * {@code PlainPropertyOperationAtom}, own package, own resolver). A single {@code
- * ParametersCheckingFunctionDefinitionResolver} over one {@code MEMBER} parameter — {@code
- * resolve()} delegates entirely to the generic {@code FunctionMetaDataMatcher.match}, so there
- * is no hand-written resolver code to diverge from the declared signature or throw instead of
- * returning empty. {@code LevelNumberCalc.evaluateInternal} is a plain
- * {@code member.getLevel().getDepth()} pass-through — the same kind of trivial structural
- * navigation already exercised (and asserted) for {@link LevelContract}/{@link
- * DimensionContract}/{@link HierarchyContract} — so RESULT is not waived. Same
- * {@code MEMBER}/{@code HIERARCHY}/{@code DIMENSION} cost ladder as {@link LevelContract} (only
- * the return category differs: {@code INTEGER} here, {@code LEVEL} there).
+ * The contract of the MDX property {@code Level_Number}: {@code <Member>.Level_Number} returns the
+ * zero-based depth of the member's level.
+ *
+ * <p>It is a separate property from {@code Level} and accepts the same arguments: Hierarchy and
+ * Dimension convert to Member, Level does not.
  */
 public final class LevelNumberContract {
 
@@ -62,21 +54,18 @@ public final class LevelNumberContract {
             .rejects(MEMBER, MEMBER)       // arity 2
 
             .autoEdgeCases()
-            .edgeCaseMdx("leaf member",                 "[Geo].[All Geo].[North].Level_Number")
+            .edgeCaseMdx("region member",               "[Geo].[All Geo].[North].Level_Number")
             .edgeCaseMdx("root member (All)",             "[Geo].[All Geo].[North].Parent.Level_Number")
             .edgeCaseMdx("null member",                   "[Geo].[All Geo].[North].Parent.Parent.Level_Number")
             .edgeCaseMdx("hierarchy/dimension reference", "[Geo].Level_Number")
 
-            // [Geo] is a one-level hierarchy under an All member: the All member sits at
-            // depth 0, and its (only) real level of children — F, M — sits at depth 1.
+            // the All member is at depth 0, its children at depth 1
             .value("[Geo].[All Geo].[North].Level_Number", "1")
             .value("[Geo].[All Geo].[South].Level_Number", "1")
             .value("[Geo].[All Geo].[North].Parent.Level_Number", "0")
 
             .scalarDependsOn("[Geo].[All Geo].[North].Level_Number")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("[Geo].[All Geo].[North].Level_Number")
 
             .build();

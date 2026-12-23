@@ -31,6 +31,7 @@ import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 import org.eclipse.daanse.olap.function.core.resolver.FunctionResolutionResultR;
 import org.eclipse.daanse.olap.function.core.resolver.NoExpressionRequiredFunctionResolver;
+import org.eclipse.daanse.olap.function.def.strtoset.StrToSetFunDef;
 import org.eclipse.daanse.olap.query.component.HierarchyExpressionImpl;
 import org.osgi.service.component.annotations.Component;
 
@@ -52,20 +53,23 @@ public class StrToTupleResolver extends NoExpressionRequiredFunctionResolver {
         {
             return Optional.empty();
         }
-        for (int i = 1; i < args.length; i++) {
-            Expression exp = args[i];
-            if (!(exp instanceof DimensionExpression
-                || exp instanceof HierarchyExpressionImpl))
-            {
-                return Optional.empty();
-            }
-        }
         FunctionParameterR[] argTypes = new FunctionParameterR[args.length];
         argTypes[0] = FunctionParameterR.param(DataType.STRING);
-        for (int i = 1; i < argTypes.length; i++) {
-            argTypes[i] = FunctionParameterR.param(DataType.HIERARCHY);
+        if (StrToSetFunDef.isConstrained(args)) {
+            // SSAS: StrToTuple(Tuple_Specification, CONSTRAINED)
+            argTypes[1] = FunctionParameterR.param(DataType.SYMBOL);
+        } else {
+            for (int i = 1; i < args.length; i++) {
+                Expression exp = args[i];
+                if (!(exp instanceof DimensionExpression
+                    || exp instanceof HierarchyExpressionImpl))
+                {
+                    return Optional.empty();
+                }
+                argTypes[i] = FunctionParameterR.param(DataType.HIERARCHY);
+            }
         }
-        return Optional.of(FunctionResolutionResultR.of(new StrToTupleFunDef(functionMetaDataFor(argTypes)), List.<Conversion>of()));
+        return Optional.of(FunctionResolutionResultR.of(new StrToTupleFunDef(functionMetaDataFor(argTypes)), List.<Conversion>of()).boundTo(args));
     }
 
 

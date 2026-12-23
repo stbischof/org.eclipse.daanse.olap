@@ -25,6 +25,8 @@ import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.function.FunctionResolver;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.Literal;
+import org.eclipse.daanse.olap.api.type.BooleanType;
+import org.eclipse.daanse.olap.api.type.DateTimeType;
 import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.NumericType;
 import org.eclipse.daanse.olap.api.type.SetType;
@@ -42,7 +44,7 @@ import org.osgi.service.component.annotations.Component;
 @Component(service = FunctionResolver.class)
 public class ParameterResolver extends AbstractMetaDataMultiResolver {
     private static FunctionOperationAtom atom = new FunctionOperationAtom("Parameter");
-    private static final List<String> RESERVED_WORDS = List.of("NUMERIC", "STRING");
+    private static final List<String> RESERVED_WORDS = List.of("NUMERIC", "STRING", "BOOLEAN", "DATETIME");
     private static String DESCRIPTION = "Returns default value of parameter.";
 
     private static FunctionParameterR[] SySS = { FunctionParameterR.param(DataType.STRING, "Name").describedAs("Name"),
@@ -127,7 +129,7 @@ public class ParameterResolver extends AbstractMetaDataMultiResolver {
             Dimension dimension = type.getDimension();
             if (!ParameterFunDef.isConstant(typeArg)) {
                 throw new DaanseEvaluationException(new StringBuilder("Invalid parameter '").append(parameterName)
-                                .append("'. Type must be a NUMERIC, STRING, or a dimension, ")
+                                .append("'. Type must be a NUMERIC, STRING, BOOLEAN, DATETIME, or a dimension, ")
                                 .append("hierarchy or level").toString());
             }
             if (dimension == null) {
@@ -155,13 +157,22 @@ public class ParameterResolver extends AbstractMetaDataMultiResolver {
                 category = DataType.STRING;
                 type = StringType.INSTANCE;
                 break;
+            } else if (s.equalsIgnoreCase("BOOLEAN")) {
+                category = DataType.LOGICAL;
+                type = BooleanType.INSTANCE;
+                break;
+            } else if (s.equalsIgnoreCase("DATETIME")) {
+                category = DataType.DATE_TIME;
+                type = DateTimeType.INSTANCE;
+                break;
             }
             // fall through and throw error
         default:
             // Error is internal because the function call has already been
             // type-checked.
             throw new DaanseEvaluationException(new StringBuilder("Invalid type for parameter '")
-                    .append(parameterName).append("'; expecting NUMERIC, STRING or a hierarchy").toString());
+                    .append(parameterName).append("'; expecting NUMERIC, STRING, BOOLEAN, DATETIME or a hierarchy")
+                    .toString());
         }
 
         // Default value
