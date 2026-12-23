@@ -99,9 +99,9 @@ import java.util.List;
 
 
 /**
- * The enumeration of all contracts. Hand-maintained, exactly like
- * {@code StandardFunctions.standard()} — and for the same reason: subclasses cannot be
- * enumerated without classpath scanning, and there is no scanner in the build.
+ * The list of all contracts, maintained by hand because the build has no classpath scanner.
+ * Add every new contract here. {@code FunctionContractCoverageTest} compares the list with
+ * the registry; that test is disabled at present, so a missing entry is not reported.
  */
 public final class FunctionContracts {
 
@@ -194,7 +194,6 @@ public final class FunctionContracts {
                 UnorderContract.CONTRACT,
                 WtdContract.CONTRACT,
                 YtdContract.CONTRACT
-                // ... one line per function
         );
     }
 }

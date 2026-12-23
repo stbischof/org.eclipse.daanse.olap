@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
 import org.eclipse.daanse.olap.api.function.FunctionService;
 
-/** Support for {@link FunctionAssertions#assertThatFunction(FunctionService, String)}. */
+/** Error messages of {@link FunctionAssertions#assertThatFunction(FunctionService, String)}. */
 public class AssertionMessagesSupport {
 
 	private static final String NL = System.lineSeparator();
@@ -26,11 +26,9 @@ public class AssertionMessagesSupport {
 	}
 
 	/**
-	 * A name that resolves to more than one kind of {@link OperationAtom} — for example
-	 * {@code Members} exists both as a plain property ({@code <Level>.Members}) and as a
-	 * method ({@code <Set>.Members(...)}), and they are distinct registrations.
-	 * {@code assertThatFunction(functionService, name)} cannot pick one on its own; the
-	 * caller must disambiguate by atom kind.
+	 * The error for a name that is registered under more than one kind of {@link OperationAtom},
+	 * for example {@code Members} as plain property and as method. The message names the atoms
+	 * and the overloads of {@code assertThatFunction} that select one.
 	 */
 	public static RuntimeException ambiguousName(FunctionService functionService, String name,
 			List<OperationAtom> atoms) {

@@ -36,7 +36,8 @@ public class IsFunDef extends AbstractFunctionDefinition {
             final TupleCalc tupleCalc1 = compiler.compileTuple(call.getArg(1));
             return new IsCalcForTuple(call.getType(), tupleCalc0, tupleCalc1);
         default:
-            assert category == call.getArg(1).getCategory();
+            // the resolver lets two elements of different kinds meet (a hierarchy IS a dimension): they are
+            // compared like any two objects and are not the same; an assert here ended the query instead
             final Calc<?> calc0 = compiler.compile(call.getArg(0));
             final Calc<?> calc1 = compiler.compile(call.getArg(1));
             return new IsCalc(call.getType(), calc0, calc1);

@@ -23,7 +23,7 @@ import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
 import org.eclipse.daanse.olap.api.function.FunctionResolver;
 import org.eclipse.daanse.olap.api.function.FunctionService;
 
-/** Looks a name up against everything a {@link FunctionService} has registered. */
+/** Looks up names among the atoms a {@link FunctionService} has registered. */
 public class FunctionRegistryIndex {
 
 	private static final String NL = System.lineSeparator();
@@ -37,12 +37,9 @@ public class FunctionRegistryIndex {
 	}
 
 	/**
-	 * Why {@code atom} could not be found, for use in an assertion failure message.
-	 *
-	 * <p>Checks, in order: the name registered under a different kind of atom (a common
-	 * confusion between {@code Members} the property and {@code Members} the method), a
-	 * case-insensitive match (MDX function names are case-sensitive in this registry), and
-	 * otherwise the closest registered names by edit distance.
+	 * Why {@code atom} is not registered, as text for a failure message. Reports, in this
+	 * order: the same name under a different kind of atom, a match that differs only in case,
+	 * or the five closest registered names.
 	 */
 	public static String notFoundDiagnosis(FunctionService functionService, OperationAtom atom) {
 		String name = atom.name();
@@ -82,8 +79,8 @@ public class FunctionRegistryIndex {
 	}
 
 	/**
-	 * Builds an atom of {@code atomClass} named {@code name} for a lookup, when the
-	 * registry itself has nothing under that name to borrow the atom instance from.
+	 * Builds an atom of {@code atomClass} named {@code name} for a lookup, using the
+	 * {@code String} constructor or else the no-argument constructor of the class.
 	 */
 	public static OperationAtom syntheticAtom(String name, Class<? extends OperationAtom> atomClass) {
 		try {

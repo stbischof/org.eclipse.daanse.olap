@@ -18,19 +18,16 @@ import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
 import org.eclipse.daanse.olap.api.function.FunctionResolver;
 import org.eclipse.daanse.olap.api.function.FunctionService;
 
-/** Entry points for function contract assertions. */
+/** Entry points of the function assertions; use them with a static import. */
 public final class FunctionAssertions {
 
     private FunctionAssertions() {
     }
 
     /**
-     * Starts an assertion for the function registered under {@code name}.
-     *
-     * <p>Fails fast when the name is registered under more than one kind of
-     * {@link OperationAtom} — {@code Members} exists both as a plain property
-     * ({@code <Level>.Members}) and as a method ({@code <Set>.Members(...)}), and they are
-     * distinct registrations.
+     * Starts an assertion for the function registered under {@code name}. Throws when the
+     * name is registered under more than one kind of {@link OperationAtom}, for example
+     * {@code Members} as plain property and as method.
      */
     public static FunctionAssert assertThatFunction(FunctionService functionService, String name) {
         List<OperationAtom> atoms = FunctionRegistryIndex.atomsNamed(functionService, name);
@@ -41,12 +38,12 @@ public final class FunctionAssertions {
                 atoms.isEmpty() ? new FunctionOperationAtom(name) : atoms.get(0));
     }
 
-    /** Starts an assertion for a specific atom — use when the name alone is ambiguous. */
+    /** Starts an assertion for a specific atom; use it when the name alone is ambiguous. */
     public static FunctionAssert assertThatFunction(FunctionService functionService, OperationAtom atom) {
         return new FunctionAssert(functionService, atom);
     }
 
-    /** Starts an assertion for {@code name} under a specific atom kind. */
+    /** Starts an assertion for {@code name} under the given kind of atom. */
     public static FunctionAssert assertThatFunction(FunctionService functionService, String name,
             Class<? extends OperationAtom> atomClass) {
         OperationAtom atom = FunctionRegistryIndex.atomsNamed(functionService, name).stream()
@@ -56,7 +53,6 @@ public final class FunctionAssertions {
         return new FunctionAssert(functionService, atom);
     }
 
-    /** Starts a registry-wide assertion. */
     public static FunctionRegistryAssert assertThatFunctions(FunctionService functionService) {
         return new FunctionRegistryAssert(functionService);
     }

@@ -37,42 +37,38 @@ import org.junit.jupiter.api.TestFactory;
 import org.opentest4j.AssertionFailedError;
 
 /**
- * Runs one {@link FunctionContract}. Subclass it once per function; the eight promises
- * come for free.
+ * Runs one {@link FunctionContract}. Subclass it once per function and return the contract
+ * from {@link #contract()}; every promise becomes a test, and a waived
+ * promise is reported as aborted with its reason.
  *
- * <p>Both stages run in the olap repo. {@link #functionService()} and {@link #connection()}
- * are supplied by the subclass in the function module: the standard registry and a
- * mini-backed connection. This kit knows neither, because it must not depend on the
- * function module — that would close a reactor cycle with the tests that use it.
+ * <p>The subclass supplies {@link #functionService()} and {@link #connection()}, because
+ * this kit does not depend on the function module. Stage B tests are aborted when no
+ * connection is supplied.
  */
 public abstract class AbstractFunctionContractTest {
 
-    /** The contract of the function under test. */
     protected abstract FunctionContract contract();
 
-    /**
-     * The registry stage A runs against. Abstract on purpose: the standard registry lives
-     * in the function module, which this kit must not depend on.
-     */
+    /** The registry stage A runs against. */
     protected abstract FunctionService functionService();
 
-    /** A second registry for the cross check; empty skips that test. */
+    /**
+     * A second registry, for example the OSGi one, in which the function must be registered
+     * too; empty skips that test.
+     */
     protected Optional<FunctionService> osgiFunctionService() {
         return Optional.empty();
     }
 
-    /**
-     * The connection stage B runs against, normally backed by the in-memory
-     * {@code mini} provider. Abstract on purpose, for the same reason as
-     * {@link #functionService()}.
-     */
+    /** The connection stage B runs against; empty aborts the stage B tests. */
     protected abstract Optional<Connection> connection();
 
+    /** The cube the stage B queries select from. */
     protected String cubeName() {
         return "Sales";
     }
 
-    // ================= promise 1 ===========================================
+    // ---- REGISTRATION ------------------------------------------------------
 
     @Test
     void isRegistered() {
@@ -89,7 +85,7 @@ public abstract class AbstractFunctionContractTest {
                 .isAlsoRegisteredIn(functionService());
     }
 
-    // ================= promise 2 ===========================================
+    // ---- SIGNATURE ---------------------------------------------------------
 
     @Test
     void hasDeclaredSignature() {
@@ -118,7 +114,7 @@ public abstract class AbstractFunctionContractTest {
                 .isConsistent();
     }
 
-    // ================= promises 3 and 4 ====================================
+    // ---- RESOLUTION --------------------------------------------------------
 
     @TestFactory
     Stream<DynamicTest> resolvesDeclaredCalls() {
@@ -130,7 +126,7 @@ public abstract class AbstractFunctionContractTest {
                 () -> runCall(callCase)));
     }
 
-    // ================= promise 6 ===========================================
+    // ---- EDGE --------------------------------------------------------------
 
     @TestFactory
     Stream<DynamicTest> survivesEdgeCases() {
@@ -150,6 +146,13 @@ public abstract class AbstractFunctionContractTest {
 
         Connection connection = connection().orElse(null);
         for (FunctionContract.EdgeCase edgeCase : contract().edgeCases()) {
+            if (edgeCase.mdx().isEmpty() && !edgeCase.argumentCategories().isEmpty()) {
+                tests.add(DynamicTest.dynamicTest(
+                        contract().name() + " » edge » " + edgeCase.label(),
+                        () -> assertThatFunction(functionService(), contract().name(), contract().atomClass())
+                                .calledWith(edgeCase.argumentCategories().toArray(DataType[]::new))
+                                .resolutionDoesNotThrow()));
+            }
             edgeCase.mdx().ifPresent(mdx -> tests.add(DynamicTest.dynamicTest(
                     contract().name() + " » edge » " + edgeCase.label(),
                     () -> {
@@ -165,7 +168,7 @@ public abstract class AbstractFunctionContractTest {
         return tests.stream();
     }
 
-    // ================= promise 5 ===========================================
+    // ---- RESULT ------------------------------------------------------------
 
     @TestFactory
     Stream<DynamicTest> returnsExpectedValues() {
@@ -186,7 +189,7 @@ public abstract class AbstractFunctionContractTest {
                 }));
     }
 
-    // ================= promise 7 ===========================================
+    // ---- DEPENDENCIES ------------------------------------------------------
 
     @TestFactory
     Stream<DynamicTest> dependsOnExpectedHierarchies() {
@@ -207,7 +210,7 @@ public abstract class AbstractFunctionContractTest {
                 }));
     }
 
-    // ================= promise 8 ===========================================
+    // ---- RESULT_SHAPE ------------------------------------------------------
 
     @TestFactory
     Stream<DynamicTest> honoursResultStyle() {
@@ -228,7 +231,7 @@ public abstract class AbstractFunctionContractTest {
                 }));
     }
 
-    // ================= meta ================================================
+    // ---- meta --------------------------------------------------------------
 
     @Test
     void waiversAreJustified() {
@@ -270,10 +273,8 @@ public abstract class AbstractFunctionContractTest {
         String actual = valueCase.formatString().isPresent()
                 ? MdxValues.formattedValueOf(connection, cubeName(), valueCase.mdx(), valueCase.formatString().get())
                 : MdxValues.formattedValueOf(connection, cubeName(), valueCase.mdx());
-        // A formula the parser cannot read is taken as a string literal instead of being
-        // refused, and the cell then holds the text of the expression. Without this the
-        // failure reads as an ordinary wrong number and sends the reader looking at the
-        // function, which was never even called.
+        // A formula the parser cannot read is taken as a string literal, and the cell holds
+        // the expression text. Report that instead of a plain value mismatch.
         if (actual.equals(valueCase.mdx())
                 && !valueCase.expectedFormattedValue().equals(actual)) {
             throw AssertionMessages.failed(
@@ -295,13 +296,7 @@ public abstract class AbstractFunctionContractTest {
         }
     }
 
-    /**
-     * Runs a case that is recorded as failing, and insists that it still does.
-     *
-     * <p>Without this the record would rot: an entry whose defect was fixed long ago would
-     * sit in the contract forever, and a reader would believe a promise is broken when it
-     * is kept.
-     */
+    /** Runs a case that is recorded as failing; fails when the case passes. */
     private void runKnownDefect(String mdx, String reason, Runnable body) {
         try {
             body.run();
@@ -336,9 +331,7 @@ public abstract class AbstractFunctionContractTest {
 
     private void runResultStyle(Connection connection, ResultStyleCase styleCase) {
         if (styleCase.scalar()) {
-            // VALUE or VALUE_NOT_NULL: the claim is that a scalar call answers with a value
-            // rather than a collection. Promising that the value is never null is a stronger
-            // statement of the same kind, not a different shape.
+            // VALUE_NOT_NULL is a stronger form of VALUE, so both count as a scalar answer.
             CalcAssertions.assertThatScalarExpr(connection, cubeName(), styleCase.mdx())
                     .isNotACompiledConstant()
                     .hasResultStyleIn(ResultStyle.VALUE, ResultStyle.VALUE_NOT_NULL);
@@ -346,8 +339,7 @@ public abstract class AbstractFunctionContractTest {
         }
         var assertion = CalcAssertions.assertThatSetExpr(connection, cubeName(), styleCase.mdx(),
                 styleCase.requested());
-        // The rule first, then the record: a weaker style than requested is a defect
-        // whatever the contract says, and only then is the contract's own value checked.
+        // The general rule first, then the exact style the contract names.
         assertion.satisfiesRequestedStyle();
         assertion.hasResultStyle(styleCase.expected());
         if (styleCase.requireIndependentMutableList()) {
@@ -355,13 +347,7 @@ public abstract class AbstractFunctionContractTest {
         }
     }
 
-    /**
-     * A recorded defect is still there.
-     *
-     * <p>The inverse of {@link #assertNoUndiagnosedCrash}. It fails when the call stops
-     * crashing, which is the only way a register of known defects stays honest: an entry
-     * that no longer applies is reported rather than carried along forever.
-     */
+    /** Inverse of {@link #assertNoUndiagnosedCrash}: fails when the recorded crash is gone. */
     private void assertStillCrashes(Connection connection, String mdx, String label,
             String reason) {
         CrashPolicy policy = CrashPolicy.standard();
@@ -384,6 +370,7 @@ public abstract class AbstractFunctionContractTest {
         }
     }
 
+    /** The MDX yields a value or an exception that {@link CrashPolicy} counts as diagnosed. */
     private void assertNoUndiagnosedCrash(Connection connection, String mdx, String label) {
         CrashPolicy policy = CrashPolicy.standard();
         Optional<Throwable> thrown = MdxValues.errorOf(connection, cubeName(), mdx);
@@ -397,8 +384,9 @@ public abstract class AbstractFunctionContractTest {
                             as values) or fail with a diagnosed exception. It failed with an
                             undiagnosed one.
 
-                            allowed:   OlapRuntimeException with a non-blank message, or a
-                                       cancellation/limit exception
+                            allowed:   OlapRuntimeException with a non-blank message (this includes
+                                       the cancellation and limit exceptions of
+                                       org.eclipse.daanse.olap.exceptions)
                             forbidden: JDK runtime exceptions that escaped by accident
 
                             """ + policy.explain(thrown.get()),

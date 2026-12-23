@@ -26,7 +26,10 @@ import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.testkit.assertions.AssertionMessages;
 import org.eclipse.daanse.olap.testkit.function.stub.ResolutionOnlyValidator;
 
-/** Assertions about how one concrete call resolves. */
+/**
+ * Assertions about how one call of a function resolves. Obtain it from
+ * {@link FunctionAssert#calledWith(DataType...)}; nothing is compiled or evaluated.
+ */
 public final class CallAssert {
 
     private static final String NL = System.lineSeparator();
@@ -45,17 +48,20 @@ public final class CallAssert {
 
     // ---- context -----------------------------------------------------------
 
-    /** A bare {@code *} may resolve to CrossJoin. The default. */
+    /** Resolves in set context, where a bare {@code *} may resolve to CrossJoin. The default. */
     public CallAssert inSetContext() {
         return new CallAssert(functionService, atom, args, false);
     }
 
-    /** A bare {@code *} must resolve to multiplication. */
+    /** Resolves in scalar context, where a bare {@code *} resolves to multiplication. */
     public CallAssert inScalarContext() {
         return new CallAssert(functionService, atom, args, true);
     }
 
 
+    // ---- resolution --------------------------------------------------------
+
+    /** Exactly one overload matches the call at the lowest conversion cost. */
     public CallAssert resolvesUniquely() {
         ResolutionExplanation explanation = explanation();
         int matches = explanation.bestMatches().size();
@@ -77,6 +83,7 @@ public final class CallAssert {
                 """);
     }
 
+    /** The call resolves uniquely to an instance of {@code expected}. */
     public CallAssert resolvesTo(Class<? extends FunctionDefinition> expected) {
         resolvesUniquely();
         FunctionDefinition actual = winner().definition();
@@ -88,6 +95,7 @@ public final class CallAssert {
         return this;
     }
 
+    /** The matched overload has this signature, in the text form of {@link SignatureText}. */
     public CallAssert resolvesToOverload(String declaredSignature) {
         resolvesUniquely();
         String actual = SignatureText.ofDeclaration(winner().matchedMetaData());
@@ -99,6 +107,7 @@ public final class CallAssert {
         return this;
     }
 
+    /** A resolver of type {@code expected} is among the resolvers that match the call. */
     public CallAssert resolvesVia(Class<? extends FunctionResolver> expected) {
         resolvesUniquely();
         boolean found = explanation().candidates().stream()
@@ -116,6 +125,7 @@ public final class CallAssert {
         return this;
     }
 
+    /** No overload matches the call. */
     public CallAssert isRejected() {
         ResolutionExplanation explanation = explanation();
         if (!explanation.bestMatches().isEmpty()) {
@@ -128,12 +138,7 @@ public final class CallAssert {
         return this;
     }
 
-    /**
-     * The call must be rejected <em>and</em> the validator's message must contain
-     * {@code messageSubstring}. This is the only assertion that calls {@code getDef};
-     * it is safe because {@code getDef} throws before applying any conversion when
-     * {@code bestMatches} is empty.
-     */
+    /** The call is rejected and the message of the validator contains {@code messageSubstring}. */
     public CallAssert isRejectedBecause(String messageSubstring) {
         isRejected();
         try {
@@ -153,6 +158,7 @@ public final class CallAssert {
                 messageSubstring, "<no exception>");
     }
 
+    /** Two or more overloads match at the same lowest cost. */
     public CallAssert isAmbiguous() {
         int matches = explanation().bestMatches().size();
         if (matches < 2) {
@@ -163,12 +169,15 @@ public final class CallAssert {
         return this;
     }
 
-    /** For {@code NonFunctionResolver} entries that exist only for the catalogue. */
+    /** Same as {@link #isRejected()}; for {@code NonFunctionResolver} entries, which are listed only. */
     public CallAssert neverResolves() {
         return isRejected();
     }
 
 
+    // ---- type, bindings and cost -------------------------------------------
+
+    /** The matched overload declares this return category. */
     public CallAssert resolvesToReturnCategory(DataType expected) {
         resolvesUniquely();
         DataType actual = winner().matchedMetaData().returnCategory();
@@ -178,12 +187,15 @@ public final class CallAssert {
                     """
                     This is the category declared on the matched overload. The type the call
                     actually produces comes from FunctionDefinition.createCall and needs a cube;
-                    assert it with CalcAssert.hasType(...) in the evaluating stage.
+                    assert it with CalcAssert.hasType(...) in stage B.
                     """);
         }
         return this;
     }
 
+    /**
+     * Argument i binds to parameter i, which has category {@code parameterCategories[i]}.
+     */
     public CallAssert bindsArgumentsTo(DataType... parameterCategories) {
         resolvesUniquely();
         List<ArgumentBinding> bindings = winner().bindings();
@@ -194,19 +206,26 @@ public final class CallAssert {
                             FunctionResolutionResult.bindings() is empty. Hand-written resolvers that
                             build their result with FunctionResolutionResultR.of(definition, conversions)
                             instead of going through FunctionMetaDataMatcher carry no binding trace.
-                            Assert resolvesToOverload(...) instead, or waive Promise.TYPE.
+                            Assert resolvesToOverload(...) instead.
                             """,
                     "one binding per argument", "0 bindings");
         }
-        String expected = renderExpectedBindings(parameterCategories);
-        String actual = ResolutionExplanationPrinter.renderBindings(winner());
-        if (!expected.equals(actual)) {
+        boolean matches = bindings.size() == parameterCategories.length;
+        for (int i = 0; matches && i < parameterCategories.length; i++) {
+            ArgumentBinding binding = bindings.get(i);
+            matches = binding.argumentIndex() == i && binding.parameterIndex() == i
+                    && binding.parameterCategory() == parameterCategories[i];
+        }
+        if (!matches) {
+            String expected = renderExpectedBindings(parameterCategories);
+            String actual = ResolutionExplanationPrinter.renderBindings(winner());
             throw AssertionMessages.mismatch("argument bindings", "Call", callSignature(),
                     expected, actual, null);
         }
         return this;
     }
 
+    /** The argument at {@code argumentIndex} binds to the parameter at {@code parameterIndex}. */
     public CallAssert bindsArgumentToParameter(int argumentIndex, int parameterIndex) {
         resolvesUniquely();
         boolean ok = winner().bindings().stream()
@@ -223,6 +242,7 @@ public final class CallAssert {
         return resolvesWithConversionCost(0);
     }
 
+    /** The call resolves uniquely with this total conversion cost. */
     public CallAssert resolvesWithConversionCost(int expected) {
         resolvesUniquely();
         int actual = winner().cost();
@@ -235,9 +255,8 @@ public final class CallAssert {
     }
 
     /**
-     * {@code FunctionResolver.resolve} is a pure predicate: for every input it must return
-     * a match or {@code Optional.empty()}. There is no permitted exception — throwing
-     * aborts validation with a stack trace instead of a diagnosed message.
+     * No resolver of the atom throws for this call. {@code FunctionResolver.resolve} returns
+     * a match or {@code Optional.empty()}, never an exception.
      */
     public CallAssert resolutionDoesNotThrow() {
         for (FunctionResolver resolver : functionService.getResolvers(atom)) {
@@ -261,17 +280,19 @@ public final class CallAssert {
         return this;
     }
 
-    // ================= diagnostics =========================================
+    // ---- diagnostics -------------------------------------------------------
 
-    /** The rendered candidate report — for custom assertions and for reading in a debugger. */
+    /** The rendered candidate report, for custom assertions and debugging. */
     public String explain() {
         return ResolutionExplanationPrinter.render(explanation());
     }
 
+    /** All candidates and best matches of the call. */
     public ResolutionExplanation explanation() {
         return validator().explainDef(args, atom);
     }
 
+    /** The unique best match; fails when there is none or more than one. */
     public FunctionResolutionResult winner() {
         return explanation().winner().orElseThrow(
                 () -> AssertionMessages.failed("call does not resolve uniquely" + NL + explain(),
@@ -315,8 +336,8 @@ public final class CallAssert {
             }
         }
         buf.append("""
-                Total cost %d. The conversion table lives in TypeUtil.canConvert; see
-                docs/refactoring/funktionen-und-calc/04-typsystem-und-konvertierungskosten.md §2.
+                Total cost %d. The conversion table is TypeUtil.canConvert
+                (common/src/main/java/org/eclipse/daanse/olap/util/type/TypeUtil.java).
                 """.formatted(result.cost()));
         return buf.toString();
     }

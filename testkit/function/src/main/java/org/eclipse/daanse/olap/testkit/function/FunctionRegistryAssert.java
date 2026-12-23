@@ -18,7 +18,10 @@ import org.eclipse.daanse.olap.api.function.FunctionResolver;
 import org.eclipse.daanse.olap.api.function.FunctionService;
 import org.eclipse.daanse.olap.testkit.assertions.AssertionMessages;
 
-/** Registry-wide assertions, including the contract coverage meta test. */
+/**
+ * Assertions about a whole function registry, including the contract coverage check. Obtain
+ * it from {@link FunctionAssertions#assertThatFunctions(FunctionService)}.
+ */
 public final class FunctionRegistryAssert {
 
     private final FunctionService functionService;
@@ -37,7 +40,7 @@ public final class FunctionRegistryAssert {
         return this;
     }
 
-    /** No resolver class registered twice — the {@code F-20} guard. */
+    /** No resolver class is registered twice; a duplicate makes every call of that function ambiguous. */
     public FunctionRegistryAssert hasNoDuplicateResolverClasses() {
         List<String> names = functionService.getResolvers().stream()
                 .map(r -> r.getClass().getName()).sorted().toList();
@@ -61,7 +64,7 @@ public final class FunctionRegistryAssert {
         return this;
     }
 
-    /** No two resolvers declare the same signature — the {@code F-30} guard. */
+    /** No two resolvers declare the same signature. */
     public FunctionRegistryAssert hasNoCollidingSignatures() {
         Map<String, List<String>> bySignature = new LinkedHashMap<>();
         for (FunctionResolver resolver : functionService.getResolvers()) {
@@ -83,6 +86,7 @@ public final class FunctionRegistryAssert {
         return this;
     }
 
+    /** Every declared overload has a description. */
     public FunctionRegistryAssert hasNoBlankDescriptions() {
         List<String> blanks = functionService.getFunctionMetaDatas().stream()
                 .filter(m -> m.description() == null || m.description().isBlank())
@@ -96,7 +100,7 @@ public final class FunctionRegistryAssert {
         return this;
     }
 
-    /** The OSGi registry against {@code StandardFunctions.standard()} — the {@code F-01} guard. */
+    /** Both registries hold the same atoms, compared by name and atom class. */
     public FunctionRegistryAssert matches(FunctionService other) {
         String expected = SignatureText.lines(List.copyOf(atomKeys(functionService)));
         String actual = SignatureText.lines(List.copyOf(atomKeys(other)));
@@ -108,8 +112,8 @@ public final class FunctionRegistryAssert {
             throw AssertionMessages.mismatch("function registries", "Registry", describeBoth(other),
                     expected, actual,
                     """
-                    left  = this registry, right = the other one, keyed by FunctionAtomCompareKey
-                            (name upper-cased plus the atom class).
+                    left  = this registry, right = the other one, keyed by atom name (case-sensitive)
+                            plus the simple name of the atom class.
 
                     Missing on the right (%d): %s
                     Missing on the left  (%d): %s
@@ -124,8 +128,8 @@ public final class FunctionRegistryAssert {
     }
 
     /**
-     * Every registered function has a contract, and the allow list contains no stale
-     * entries. Failing in both directions is what makes the list shrink monotonically.
+     * Every registered atom has a contract or is listed in {@code knownGaps}, and no entry of
+     * {@code knownGaps} has a contract. Keys have the form of {@link FunctionContract#key()}.
      */
     public FunctionRegistryAssert coversAllContracts(Collection<FunctionContract> contracts,
             Set<String> knownGaps) {
@@ -157,7 +161,7 @@ public final class FunctionRegistryAssert {
                 %s
                 Either add a contract, or add the key to KnownGaps.ALLOWED with a reason.
 
-                Stale allow-list entries (%d) — these now have a contract and must be removed:
+                Stale allow-list entries (%d), which now have a contract and must be removed:
                 %s
                 """.formatted(registered.size(), knownGaps.size(), covered.size(),
                         uncovered.size(), indent(uncovered), stale.size(), indent(stale)));

@@ -18,28 +18,18 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 
-import org.eclipse.daanse.olap.check.model.check.AttributeCheckResult;
-import org.eclipse.daanse.olap.check.model.check.CatalogCheckResult;
-import org.eclipse.daanse.olap.check.model.check.CellCheckResult;
 import org.eclipse.daanse.olap.check.model.check.CheckExecutionResult;
 import org.eclipse.daanse.olap.check.model.check.CheckFailure;
 import org.eclipse.daanse.olap.check.model.check.CheckResult;
 import org.eclipse.daanse.olap.check.model.check.CheckSkipped;
 import org.eclipse.daanse.olap.check.model.check.CheckStatus;
-import org.eclipse.daanse.olap.check.model.check.CubeCheckResult;
-import org.eclipse.daanse.olap.check.model.check.DimensionCheckResult;
-import org.eclipse.daanse.olap.check.model.check.DrillThroughActionCheckResult;
-import org.eclipse.daanse.olap.check.model.check.HierarchyCheckResult;
-import org.eclipse.daanse.olap.check.model.check.KPICheckResult;
-import org.eclipse.daanse.olap.check.model.check.LevelCheckResult;
-import org.eclipse.daanse.olap.check.model.check.MeasureCheckResult;
-import org.eclipse.daanse.olap.check.model.check.MemberCheckResult;
-import org.eclipse.daanse.olap.check.model.check.NamedSetCheckResult;
-import org.eclipse.daanse.olap.check.model.check.PropertyCheckResult;
-import org.eclipse.daanse.olap.check.model.check.QueryCheckResult;
 import org.eclipse.daanse.olap.check.reporter.api.CheckResultReporter;
+import org.eclipse.emf.ecore.EAttribute;
+import org.eclipse.emf.ecore.EObject;
+import org.eclipse.emf.ecore.EStructuralFeature;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
 import org.osgi.service.metatype.annotations.Designate;
@@ -64,6 +54,13 @@ public class FileCheckResultReporter implements CheckResultReporter {
 
     @Override
     public void report(List<CheckExecutionResult> results, String suiteName) {
+        // before activate there is no directory to write to: say so instead of failing the caller
+        //
+        if (outputDir == null) {
+            logger.error("the file reporter was asked to report suite {} before it was activated; nothing is written",
+                    suiteName);
+            return;
+        }
         StringBuilder sb = new StringBuilder();
 
         sb.append("# Check Results: ").append(suiteName).append("\n\n");
@@ -72,7 +69,8 @@ public class FileCheckResultReporter implements CheckResultReporter {
             appendExecutionResult(sb, result);
         }
 
-        String fileName = suiteName.replace("/", "_").replace("\\", "_") + ".md";
+        // a suite name never leaves the directory: slashes, colons and.. become _
+        String fileName = suiteName.replace("..", "_").replace("/", "_").replace("\\", "_").replace(":", "_") + ".md";
         Path filePath = outputDir.resolve(fileName);
         try {
             Files.writeString(filePath, sb.toString());
@@ -105,17 +103,19 @@ public class FileCheckResultReporter implements CheckResultReporter {
 
         if (result.getFailureCount() > 0) {
             sb.append("### Failures\n\n");
-            sb.append("| Check | Message | Expected | Actual |\n");
-            sb.append("|-------|---------|----------|--------|\n");
+            sb.append("| Check | Message | Expected | Actual | Exception |\n");
+            sb.append("|-------|---------|----------|--------|-----------|\n");
             collectFailures(sb, result.getCheckResults());
             sb.append("\n");
         }
 
-        if (result.getSkippedCount() > 0) {
+        StringBuilder skipped = new StringBuilder();
+        collectSkipped(skipped, result.getCheckResults());
+        if (!skipped.isEmpty()) {
             sb.append("### Skipped\n\n");
             sb.append("| Check | Reason |\n");
             sb.append("|-------|--------|\n");
-            collectSkipped(sb, result.getCheckResults());
+            sb.append(skipped);
             sb.append("\n");
         }
 
@@ -126,28 +126,82 @@ public class FileCheckResultReporter implements CheckResultReporter {
         sb.append("\n");
     }
 
+    /**
+     * Every failed node, at any depth and of any kind: its name, its message (a node without one names its
+     * kind and element), expected, actual and the exception text.
+     */
     private void collectFailures(StringBuilder sb, List<CheckResult> results) {
         for (CheckResult result : results) {
-            if (result instanceof CheckFailure failure) {
-                sb.append("| ").append(esc(failure.getCheckName()));
-                sb.append(" | ").append(esc(failure.getMessage()));
-                sb.append(" | ").append(esc(failure.getExpectedValue()));
-                sb.append(" | ").append(esc(failure.getActualValue()));
+            if (result.getStatus() == CheckStatus.FAILURE || result instanceof CheckFailure) {
+                String message = text(result, "message");
+                if (message.isEmpty()) {
+                    message = describe(result);
+                }
+                sb.append("| ").append(esc(result.getCheckName()));
+                sb.append(" | ").append(esc(message));
+                sb.append(" | ").append(esc(text(result, "expectedValue")));
+                sb.append(" | ").append(esc(text(result, "actualValue")));
+                sb.append(" | ").append(esc(text(result, "exception")));
                 sb.append(" |\n");
             }
-            collectFailuresFromChildren(sb, result);
+            collectFailures(sb, children(result));
         }
     }
 
+    /** The results a node holds, of every kind, in the order of the model. */
+    private static List<CheckResult> children(CheckResult result) {
+        List<CheckResult> children = new ArrayList<>();
+        for (EObject child : result.eContents()) {
+            if (child instanceof CheckResult childResult) {
+                children.add(childResult);
+            }
+        }
+        return children;
+    }
+
+    /** The value of a feature the node's kind may or may not have, as text; empty when it has none. */
+    private static String text(CheckResult result, String feature) {
+        EStructuralFeature f = result.eClass().getEStructuralFeature(feature);
+        Object value = f == null ? null : result.eGet(f);
+        return value == null ? "" : String.valueOf(value);
+    }
+
+    /** "Cube : Sales": the kind of a node and the first element name it carries. */
+    private static String describe(CheckResult result) {
+        String kind = result.eClass().getName().replace("CheckResult", "");
+        for (EAttribute attribute : result.eClass().getEAllAttributes()) {
+            String name = attribute.getName();
+            if (name.endsWith("Name") && !name.equals("checkName") && result.eGet(attribute) != null) {
+                return kind + " : " + result.eGet(attribute);
+            }
+        }
+        return kind;
+    }
+
+    /**
+     * Every node that did not run, at any depth: a disabled check and an attribute without a value skipped by
+     * skipIfMissing as well as an explicit skip.
+     */
     private void collectSkipped(StringBuilder sb, List<CheckResult> results) {
         for (CheckResult result : results) {
-            if (result instanceof CheckSkipped skipped) {
-                sb.append("| ").append(esc(skipped.getCheckName()));
-                sb.append(" | ").append(skipped.getReason());
+            if (result.getStatus() == CheckStatus.SKIPPED || result instanceof CheckSkipped) {
+                sb.append("| ").append(esc(result.getCheckName()));
+                sb.append(" | ").append(esc(skipReason(result)));
                 sb.append(" |\n");
             }
-            collectSkippedFromChildren(sb, result);
+            collectSkipped(sb, children(result));
         }
+    }
+
+    private static String skipReason(CheckResult result) {
+        if (result instanceof CheckSkipped skipped) {
+            return String.valueOf(skipped.getReason());
+        }
+        EStructuralFeature actual = result.eClass().getEStructuralFeature("actualValue");
+        if (actual != null) {
+            return result.eGet(actual) == null ? "no value" : "skipped";
+        }
+        return "disabled";
     }
 
     private void appendCheckResult(StringBuilder sb, CheckResult result, int depth) {
@@ -158,210 +212,19 @@ public class FileCheckResultReporter implements CheckResultReporter {
         case SKIPPED -> "[-]";
         };
 
-        sb.append(prefix).append("- ").append(icon).append(" ").append(result.getCheckName());
+        sb.append(prefix).append("- ").append(icon).append(" ").append(esc(result.getCheckName()));
 
         if (result instanceof CheckFailure failure && failure.getMessage() != null) {
-            sb.append(" - ").append(failure.getMessage());
+            sb.append(" - ").append(esc(failure.getMessage()));
         }
         sb.append("\n");
 
         appendChildResults(sb, result, depth + 1);
     }
 
+    /** Every node of every kind stands in the tree, one indent deeper than its parent. */
     private void appendChildResults(StringBuilder sb, CheckResult result, int depth) {
-        switch (result) {
-        case CatalogCheckResult r -> {
-            r.getCubeResults().forEach(c -> appendCheckResult(sb, c, depth));
-            r.getQueryResults().forEach(c -> appendCheckResult(sb, c, depth));
-        }
-        case CubeCheckResult r -> {
-            r.getDimensionResults().forEach(c -> appendCheckResult(sb, c, depth));
-            r.getMeasureResults().forEach(c -> appendCheckResult(sb, c, depth));
-        }
-        case DimensionCheckResult r -> r.getHierarchyResults().forEach(c -> appendCheckResult(sb, c, depth));
-        case HierarchyCheckResult r -> r.getLevelResults().forEach(c -> appendCheckResult(sb, c, depth));
-        case LevelCheckResult r -> r.getMemberResults().forEach(c -> appendCheckResult(sb, c, depth));
-        default -> {
-        }
-        }
-    }
-
-    private void collectFailuresFromChildren(StringBuilder sb, CheckResult result) {
-        switch (result) {
-        case CatalogCheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append("Catalog : ").append(esc(r.getCatalogName()));
-                sb.append(" | ").append("");
-                sb.append(" | ").append("");
-                sb.append(" |\n");
-                collectFailures(sb, list(r.getAttributeResults()));
-                collectFailures(sb, list(r.getCubeResults()));
-                collectFailures(sb, list(r.getQueryResults()));
-        	}
-        }
-        case CubeCheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append("Cube : ").append(esc(r.getCubeName()));
-                sb.append(" | ").append("");
-                sb.append(" | ").append("");
-                sb.append(" |\n");
-                collectFailures(sb, list(r.getAttributeResults()));
-                collectFailures(sb, list(r.getDimensionResults()));
-                collectFailures(sb, list(r.getMeasureResults()));
-                collectFailures(sb, list(r.getDrillThroughActionResults()));
-                collectFailures(sb, list(r.getNamedSetResults()));
-                collectFailures(sb, list(r.getKpiResults()));
-            }
-        }
-        case QueryCheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append(esc(r.getQueryLanguage().getName())).append(": ").append(esc(r.getQuery()));
-                sb.append(" | ").append("");
-                sb.append(" | ").append("");
-                sb.append(" |\n");
-                collectFailures(sb, list(r.getCellResults()));
-            }
-        }
-        case DimensionCheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append("Dimension : ").append(esc(r.getDimensionName()));
-                sb.append(" | ").append("");
-                sb.append(" | ").append("");
-                sb.append(" |\n");
-                collectFailures(sb, list(r.getAttributeResults()));
-                collectFailures(sb, list(r.getHierarchyResults()));
-            }
-        }
-        case MeasureCheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append("Measure : ").append(esc(r.getMeasureName()));
-                sb.append(" | ").append("");
-                sb.append(" | ").append("");
-                sb.append(" |\n");
-                collectFailures(sb, list(r.getAttributeResults()));
-            }
-        }
-        case DrillThroughActionCheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append("Action : ").append(esc(r.getActionName()));
-                sb.append(" | ").append("");
-                sb.append(" | ").append("");
-                sb.append(" |\n");
-                collectFailures(sb, list(r.getAttributeResults()));
-            }
-        }
-        case NamedSetCheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append("Named Set : ").append(esc(r.getNamedSetName()));
-                sb.append(" | ").append("");
-                sb.append(" | ").append("");
-                sb.append(" |\n");
-                collectFailures(sb, list(r.getAttributeResults()));
-            }
-        }
-        case KPICheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append("KPI : ").append(esc(r.getKpiName()));
-                sb.append(" | ").append("");
-                sb.append(" | ").append("");
-                sb.append(" |\n");
-                collectFailures(sb, list(r.getAttributeResults()));
-            }
-        }
-        case HierarchyCheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append("Hierarchy : ").append(esc(r.getHierarchyName()));
-                sb.append(" | ").append("");
-                sb.append(" | ").append("");
-                sb.append(" |\n");
-                collectFailures(sb, list(r.getAttributeResults()));
-                collectFailures(sb, list(r.getLevelResults()));
-            }
-        }
-        case LevelCheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append("Level : ").append(esc(r.getLevelName()));
-                sb.append(" | ").append("");
-                sb.append(" | ").append("");
-                sb.append(" |\n");
-                collectFailures(sb, list(r.getAttributeResults()));
-                collectFailures(sb, list(r.getMemberResults()));
-            }
-        }
-        case MemberCheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append("Member : ").append(esc(r.getMemberName()));
-                sb.append(" | ").append("");
-                sb.append(" | ").append("");
-                sb.append(" |\n");
-                collectFailures(sb, list(r.getAttributeResults()));
-                collectFailures(sb, list(r.getPropertyResults()));
-            }
-        }
-        case PropertyCheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append("Property : ").append(esc(r.getPropertyName()));
-                sb.append(" | ").append(r.getExpectedValue());
-                sb.append(" | ").append(r.getActualValue());
-                sb.append(" |\n");
-            }
-        }
-        case AttributeCheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append("Attribute : ").append(esc(r.getAttributeName()));
-                sb.append(" | ").append(r.getExpectedValue());
-                sb.append(" | ").append(r.getActualValue());
-                sb.append(" |\n");
-            }
-        }
-        case CellCheckResult r -> {
-            if (CheckStatus.FAILURE.equals(r.getStatus())) {
-                sb.append("| ").append(esc(r.getCheckName()));
-                sb.append(" | ").append("");
-                sb.append(" | ").append(r.getExpectedValue());
-                sb.append(" | ").append(r.getActualValue());
-                sb.append(" |\n");
-            }
-        }
-        default -> {
-        }
-        }
-    }
-
-    private void collectSkippedFromChildren(StringBuilder sb, CheckResult result) {
-        switch (result) {
-        case CatalogCheckResult r -> {
-            collectSkipped(sb, list(r.getCubeResults()));
-            collectSkipped(sb, list(r.getQueryResults()));
-        }
-        case CubeCheckResult r -> {
-            collectSkipped(sb, list(r.getDimensionResults()));
-            collectSkipped(sb, list(r.getMeasureResults()));
-        }
-        case DimensionCheckResult r -> collectSkipped(sb, list(r.getHierarchyResults()));
-        case HierarchyCheckResult r -> collectSkipped(sb, list(r.getLevelResults()));
-        case LevelCheckResult r -> collectSkipped(sb, list(r.getMemberResults()));
-        default -> {
-        }
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T extends CheckResult> List<CheckResult> list(List<T> items) {
-        return (List<CheckResult>) (List<?>) items;
+        children(result).forEach(child -> appendCheckResult(sb, child, depth));
     }
 
     private static String esc(String value) {

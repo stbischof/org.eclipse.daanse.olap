@@ -17,7 +17,11 @@ import java.util.List;
 
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 
-/** Decides whether an exception thrown by an edge case is diagnosed or accidental. */
+/**
+ * Decides whether an exception thrown by an edge case is diagnosed or accidental. JDK runtime
+ * exceptions such as {@code NullPointerException} or {@code ClassCastException} are always
+ * accidental.
+ */
 public final class CrashPolicy {
 
     private static final List<Class<? extends Throwable>> ALWAYS_FORBIDDEN = List.of(
@@ -37,16 +41,19 @@ public final class CrashPolicy {
     private CrashPolicy() {
     }
 
+    /** The policy the contract tests use. */
     public static CrashPolicy standard() {
         return new CrashPolicy();
     }
 
+    /** Counts these exception types as diagnosed. */
     @SafeVarargs
     public final CrashPolicy allowingAdditionally(Class<? extends Throwable>... additional) {
         allowed.addAll(List.of(additional));
         return this;
     }
 
+    /** Counts these exception types as accidental. */
     @SafeVarargs
     public final CrashPolicy forbiddingAdditionally(Class<? extends Throwable>... additional) {
         forbidden.addAll(List.of(additional));
@@ -54,9 +61,8 @@ public final class CrashPolicy {
     }
 
     /**
-     * Diagnosed = an {@link OlapRuntimeException} with a non-blank message, or a
-     * cancellation/limit exception, or an explicitly allowed type. A blank message is not
-     * diagnosed: it tells the user nothing.
+     * True for an explicitly allowed type, and for an {@link OlapRuntimeException} with a
+     * non-blank message that is not a forbidden type. Everything else is accidental.
      */
     public boolean isDiagnosed(Throwable thrown) {
         if (allowed.stream().anyMatch(c -> c.isInstance(thrown))) {
@@ -71,7 +77,7 @@ public final class CrashPolicy {
         return false;
     }
 
-    /** Why it is not diagnosed — goes straight into the failure message. */
+    /** Why {@code thrown} is not diagnosed, as text for the failure message. */
     public String explain(Throwable thrown) {
         if (forbidden.stream().anyMatch(c -> c.isInstance(thrown))) {
             return """
@@ -87,7 +93,7 @@ public final class CrashPolicy {
                     """.formatted(thrown.getClass().getName());
         }
         return """
-                %s is neither an OlapRuntimeException nor a cancellation/limit exception.
+                %s is not an OlapRuntimeException.
                 Only deliberate, diagnosed failures are permitted here.
                 """.formatted(thrown.getClass().getName());
     }

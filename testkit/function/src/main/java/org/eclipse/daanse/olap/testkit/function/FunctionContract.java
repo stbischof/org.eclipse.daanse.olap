@@ -23,12 +23,36 @@ import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.function.FunctionDefinition;
 
 /**
- * What one MDX function promises. A contract is data; {@code AbstractFunctionContractTest}
- * runs it, and {@code FunctionContracts.all()} enumerates it for the coverage meta test.
+ * What one MDX function promises. A contract is data: build it with {@link #of(String)},
+ * run it with {@link AbstractFunctionContractTest}. {@code FunctionContracts.all()} lists
+ * all contracts for the coverage meta test.
  *
- * <p>Every promise must either have cases or a waiver with a reason — a promise with
- * neither would pass silently and give false confidence. {@link Builder#build()} enforces
- * that at construction time, not as a test failure.
+ * <p>The cases run in two stages. <b>Stage A</b> resolves a call with stub arguments against
+ * the function registry; it needs no cube and covers {@code REGISTRATION}, {@code SIGNATURE},
+ * {@code RESOLUTION} and the generated probes of {@code EDGE}. <b>Stage B</b> evaluates MDX
+ * against a connection; it covers {@code RESULT}, {@code DEPENDENCIES}, {@code RESULT_SHAPE}
+ * and the MDX cases of {@code EDGE}. Stage B tests are aborted when the test supplies no
+ * connection.
+ *
+ * <p>{@code SIGNATURE}, {@code RESOLUTION}, {@code EDGE}, {@code RESULT}, {@code DEPENDENCIES}
+ * and {@code RESULT_SHAPE} each need cases or a waiver with a reason; {@link Builder#build()}
+ * rejects a contract that has neither.
+ *
+ * <p>How to write a contract: a class {@code XyzContract} holds a constant {@code CONTRACT},
+ * built as {@code FunctionContract.of("Xyz").signatures(...).returns(...).arity(...)
+ * .resolvesTo(...).rejects(...).autoEdgeCases().value(...).dependsOn(...).resultStyle(...)
+ * .build()}. A test class {@code XyzContractTest} returns it from {@code contract()}, and
+ * {@code FunctionContracts.all()} lists it.
+ * <ul>
+ * <li>{@code signatures(...)} lists all overloads of all resolvers of the atom.</li>
+ * <li>{@code arity(min, max)} takes {@code Integer.MAX_VALUE} as {@code max} for a repeatable
+ * parameter.</li>
+ * <li>{@code value(...)} evaluates the expression as the formula of a calculated member
+ * {@code [Measures].[Foo]}, the only cell of the query, so every other hierarchy is on its
+ * default member.</li>
+ * <li>A {@code ...KnownDefect} case states the correct expectation, not the value observed
+ * today. Any failure, a parse error included, keeps it green, so check the MDX by hand.</li>
+ * </ul>
  */
 public record FunctionContract(
         String name,
@@ -45,12 +69,32 @@ public record FunctionContract(
         List<ResultStyleCase> resultStyles,
         Map<Promise, String> waivers) {
 
-    /** The eight promises of §3. */
+    /**
+     * The promises a contract makes.
+     * <ul>
+     * <li>{@code REGISTRATION}: the function is registered under its name and atom.</li>
+     * <li>{@code SIGNATURE}: declared signatures, return category, arity, reserved words and
+     * a description match the registry, and the declared signatures match the calls the
+     * resolver accepts. That comparison covers calls with zero to two arguments of the 14
+     * probe categories, in set context.</li>
+     * <li>{@code RESOLUTION}: a call with given argument categories resolves to exactly one
+     * definition, or is rejected.</li>
+     * <li>{@code RESULT}: an MDX expression evaluates to the expected formatted value.</li>
+     * <li>{@code EDGE}: an edge case yields a value or a diagnosed exception.</li>
+     * <li>{@code DEPENDENCIES}: the compiled expression depends on the expected
+     * hierarchies.</li>
+     * <li>{@code RESULT_SHAPE}: the compiled expression answers in the expected
+     * {@code ResultStyle}.</li>
+     * </ul>
+     */
     public enum Promise {
-        REGISTRATION, SIGNATURE, RESOLUTION, TYPE, RESULT, EDGE, DEPENDENCIES, RESULT_SHAPE
+        REGISTRATION, SIGNATURE, RESOLUTION, RESULT, EDGE, DEPENDENCIES, RESULT_SHAPE
     }
 
-    /** A call with stub arguments — stage A. */
+    /**
+     * A call with stub arguments of the given categories (stage A). Present expectations
+     * are checked; {@code expectRejection} expects that no overload accepts the call.
+     */
     public record CallCase(
             List<DataType> argumentCategories,
             boolean scalarContext,
@@ -62,14 +106,12 @@ public record FunctionContract(
             Optional<String> expectedRejectionMessage) {
     }
 
-    /** An edge case — stage A when only categories are given, stage B when MDX is given. */
     /**
-     * One edge case.
+     * An edge case. Only a case with MDX runs (stage B); the stage A edge probes are generated
+     * by {@code EdgeCaseBattery}.
      *
-     * @param knownCrash when present, this case is known to crash undiagnosed today, and
-     *                   the text says why it is open. The case still runs: the crash is
-     *                   expected, and the test fails if it stops happening, so an entry
-     *                   here cannot outlive the defect it records.
+     * @param knownCrash when present, the reason why this case crashes undiagnosed. The
+     *                   case still runs and the test fails once the crash is gone.
      */
     public record EdgeCase(String label, List<DataType> argumentCategories, Optional<String> mdx,
             Optional<String> knownCrash) {
@@ -81,9 +123,12 @@ public record FunctionContract(
     }
 
     /**
-     * An MDX expression and its expected formatted value — stage B. {@code formatString},
-     * when present, is set as {@code FORMAT_STRING} on the probing calculated member — needed
-     * to see fractional digits, since the harness's default cell format has none.
+     * An MDX expression and its expected formatted value (stage B).
+     *
+     * @param formatString when present, the {@code FORMAT_STRING} of the probing calculated
+     *                     member; whether it changes the text depends on the
+     *                     provider.
+     * @param knownDefect  see {@link DependencyCase#knownDefect()}
      */
     public record ValueCase(String mdx, String expectedFormattedValue, Optional<String> formatString,
             Optional<String> knownDefect) {
@@ -94,10 +139,13 @@ public record FunctionContract(
     }
 
     /**
-     * An MDX expression and exactly the hierarchies it may depend on — stage B.
+     * An MDX expression and the hierarchies it depends on (stage B). A non-empty
+     * {@code hierarchyUniqueNames}, or an empty forbidden list, asserts the exact dependency
+     * set; {@code forbiddenHierarchyUniqueNames} asserts independence from those hierarchies.
      *
-     * @param knownDefect when present, this case is known to fail today and the text says
-     *                    why. It still runs, and the test fails if it starts passing.
+     * @param scalar      compile as scalar expression instead of set expression
+     * @param knownDefect when present, the reason why this case fails. The case still runs
+     *                    and the test fails once it passes.
      */
     public record DependencyCase(String mdx, boolean scalar, List<String> hierarchyUniqueNames,
             List<String> forbiddenHierarchyUniqueNames, Optional<String> knownDefect) {
@@ -110,9 +158,13 @@ public record FunctionContract(
     }
 
     /**
-     * An MDX set expression and its result shape — stage B.
+     * An MDX expression and its result style (stage B).
      *
-     * @param knownDefect see {@link DependencyCase#knownDefect()}
+     * @param requireIndependentMutableList each evaluation returns a new list that the
+     *                                      caller may modify
+     * @param knownDefect                   see {@link DependencyCase#knownDefect()}
+     * @param scalar                        a scalar expression that answers {@code VALUE}
+     *                                      or {@code VALUE_NOT_NULL}
      */
     public record ResultStyleCase(String mdx, ResultStyle requested, ResultStyle expected,
             boolean requireIndependentMutableList, Optional<String> knownDefect, boolean scalar) {
@@ -140,7 +192,7 @@ public record FunctionContract(
         return waivers.get(promise);
     }
 
-    /** {@code "Head (FunctionOperationAtom)"} — the key of the coverage meta test. */
+    /** The key of the coverage meta test, for example {@code "Head (FunctionOperationAtom)"}. */
     public String key() {
         return name + " (" + atomClass.getSimpleName() + ")";
     }

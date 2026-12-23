@@ -19,13 +19,11 @@ import org.eclipse.daanse.olap.function.services.standard.StandardFunctions;
 import org.eclipse.daanse.olap.testkit.function.AbstractFunctionContractTest;
 
 /**
- * The base class every function contract test in this module extends.
+ * Base class of every function contract test in this module. It supplies what the test kit
+ * cannot know: the standard function registry, and the connection and cube of
+ * {@link TestCatalogs} for stage B.
  *
- * <p>It supplies the two things the test kit deliberately does not know, because it must
- * not depend on this module: the registry the functions are actually in, and the
- * connection stage B evaluates against.
- *
- * <p>A concrete test is three lines:
+ * <p>A concrete test:
  *
  * <pre>
  * class HeadContractTest extends AbstractFunctionTest {

@@ -29,16 +29,20 @@ import org.eclipse.daanse.olap.testkit.function.stub.ResolutionOnlyValidator;
 import org.eclipse.daanse.olap.testkit.function.stub.TypedExpressionStub;
 
 /**
- * Compares what a function <em>declares</em> against what it <em>accepts</em>.
+ * Compares the signatures a function declares with the calls its resolvers accept.
  *
- * <p>For every argument tuple in a probe space, the resolver must accept the call exactly
- * when {@link FunctionMetaDataMatcher} accepts it against the declared overloads. A call
- * accepted only by the matcher means MDSCHEMA_FUNCTIONS advertises a signature that does
- * not work; a call accepted only by the resolver means clients cannot discover it.
+ * <p>For every tuple of argument categories in the probe space, the resolvers must accept the
+ * call exactly when {@link FunctionMetaDataMatcher} accepts it for a declared overload. A call
+ * only the matcher accepts is an advertised signature that does not work; a call only the
+ * resolvers accept cannot be discovered by clients. The default probe space is 14 categories
+ * at arities 0 to 3.
  */
 public final class SignatureProbeAssert {
 
-    /** The 14 categories a {@link TypedExpressionStub} can represent. */
+    /**
+     * The probe categories: every category a {@link TypedExpressionStub} can represent, except
+     * {@code EMPTY}.
+     */
     private static final DataType[] DEFAULT_PROBES = {
             DataType.SET, DataType.TUPLE, DataType.MEMBER, DataType.LEVEL, DataType.HIERARCHY,
             DataType.DIMENSION, DataType.NUMERIC, DataType.INTEGER, DataType.STRING,
@@ -55,22 +59,29 @@ public final class SignatureProbeAssert {
         this.atom = atom;
     }
 
+    /** Restricts the probe space to these argument categories. */
     public SignatureProbeAssert overCategories(DataType... probeCategories) {
         this.probes = probeCategories;
         return this;
     }
 
+    /** Sets the argument counts to probe; the tuple count grows exponentially with the arity. */
     public SignatureProbeAssert overArities(int minInclusive, int maxInclusive) {
         this.minArity = minInclusive;
         this.maxArity = maxInclusive;
         return this;
     }
 
+    /** Declared and accepted calls are the same over the whole probe space. */
     public SignatureProbeAssert isConsistent() {
         return isConsistentExceptFor();
     }
 
-    /** {@code exemptCallSignatures} are calls the resolver may accept beyond its declaration. */
+    /**
+     * Like {@link #isConsistent()}, ignoring the given calls.
+     *
+     * @param exemptCallSignatures call signatures in the form of {@code SignatureText.ofCall}
+     */
     public SignatureProbeAssert isConsistentExceptFor(String... exemptCallSignatures) {
         Set<String> exempt = Set.of(exemptCallSignatures);
         Set<String> declaredAccepts = new LinkedHashSet<>();
@@ -111,7 +122,7 @@ public final class SignatureProbeAssert {
         return this;
     }
 
-    /** No {@code resolve} call over the probe space may throw. Promise 6, wholesale. */
+    /** No {@code resolve} call over the probe space throws. */
     public SignatureProbeAssert neverThrows() {
         forEachProbe(args -> new CallAssert(functionService, atom, args, false).resolutionDoesNotThrow());
         return this;
