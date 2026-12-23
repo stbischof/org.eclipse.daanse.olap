@@ -29,6 +29,9 @@ public class DimensionOfHierarchyCalc extends AbstractNestedDimensionCalc {
 	@Override
 	public Dimension evaluateInternal(Evaluator evaluator) {
 		Hierarchy hierarchy = getChildCalc(0, HierarchyCalc.class).evaluate(evaluator);
+		if (hierarchy == null) {
+			throw evaluator.newEvalException(null, "no hierarchy to name the dimension of");
+		}
 		return hierarchy.getDimension();
 	}
 }

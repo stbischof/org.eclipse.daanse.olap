@@ -25,6 +25,7 @@ import org.eclipse.daanse.olap.api.query.component.visit.QueryComponentVisitor;
 import org.eclipse.daanse.olap.api.type.NumericType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.constant.ConstantDoubleCalc;
+import org.eclipse.daanse.olap.calc.base.constant.ConstantIntegralCalc;
 
 public class NumericLiteralImpl extends AbstractLiteralImpl<BigDecimal> implements NumericLiteral {
 	private static final NumericLiteralImpl negativeOne = new NumericLiteralImpl(BigDecimal.ONE.negate());
@@ -76,6 +77,13 @@ public class NumericLiteralImpl extends AbstractLiteralImpl<BigDecimal> implemen
 
 	@Override
 	public Calc<?> accept(ExpressionCompiler compiler) {
+		// an integer literal is a Short, an Integer or a Long by its size, as Analysis Services types it on both
+		// public servers; a decimal point or an exponent keeps
+		// it a Double. Arithmetic stays Double: Analysis Services keeps 2 * 3 a Short, laid before the owner
+		final Number integral = ConstantIntegralCalc.integral(getValue());
+		if (integral != null) {
+			return new ConstantIntegralCalc(integral);
+		}
 		return new ConstantDoubleCalc(NumericType.INSTANCE, getValue().doubleValue());
 	}
 

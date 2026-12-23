@@ -78,16 +78,16 @@ public class ParameterSlotImpl implements ParameterSlot {
 
     @Override
     public void setParameterValue(Object value, boolean assigned) {
-        this.value = value;
-        this.assigned = assigned;
-
-        // Validate that List values are TupleList instances
+        // the checks come first: a refused value leaves the slot as it was, never holding a value the caller was told
+        // was refused
         if (value instanceof List && !(value instanceof TupleList)) {
             throw new IllegalArgumentException("List values must be TupleList instances");
         }
         if (value instanceof Literal || value instanceof MemberExpression) {
             throw new IllegalArgumentException("value should not be Literal or MemberExpr");
         }
+        this.value = value;
+        this.assigned = assigned;
     }
 
     @Override

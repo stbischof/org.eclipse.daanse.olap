@@ -13,6 +13,7 @@
 package org.eclipse.daanse.olap.fun;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
 import org.eclipse.daanse.olap.api.DataType;
@@ -30,6 +31,7 @@ import org.eclipse.daanse.olap.api.query.component.Literal;
 import org.eclipse.daanse.olap.api.query.component.MemberExpression;
 import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
+import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.exceptions.ResultStyleException;
 import org.eclipse.daanse.olap.query.component.HierarchyExpressionImpl;
@@ -151,8 +153,18 @@ public final class CallChecks {
     final Type leftType = TypeUtil.stripSetType( left.getType() );
     final Type rightType = TypeUtil.stripSetType( right.getType() );
     if ( !TypeUtil.isUnionCompatible( leftType, rightType ) ) {
-      throw new DaanseEvaluationException("Expressions must have the same hierarchy");
+      // the definition may be absent (Union passes none); the message names both hierarchies, and the
+      // query fails at translation with it instead of a NullPointerException
+      throw new DaanseEvaluationException("Expressions must have the same hierarchy: " + hierarchyNames( leftType ) + " beside " + hierarchyNames( rightType ));
     }
+  }
+
+  private static String hierarchyNames( Type type ) {
+    if ( type instanceof TupleType tuple ) {
+      return tuple.getHierarchies().stream().map( h -> h == null ? "?" : h.getUniqueName() )
+          .collect( Collectors.joining( ", ", "(", ")" ) );
+    }
+    return type.getHierarchy() == null ? String.valueOf( type ) : type.getHierarchy().getUniqueName();
   }
 
   /**

@@ -32,6 +32,11 @@ public class UnknownToTupleCalc extends AbstractNestedTupleCalc {
 		if (o instanceof Member[] tuple) {
 			return tuple;
 		}
+		if (o == null) {
+			// a tuple with the null member in it -- PrevMember of the first member -- is no tuple and reads as the empty cell,
+			// as in Analysis Services (MemberCalcToTupleCalc passes a null member on the same way)
+			return null;
+		}
 		throw evaluator.newEvalException(null, "expected Member[], was: " + o);
 	}
 }

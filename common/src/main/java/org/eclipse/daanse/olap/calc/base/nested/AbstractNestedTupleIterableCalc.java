@@ -27,6 +27,8 @@ public abstract class AbstractNestedTupleIterableCalc extends AbstractNestedCalc
 
 	protected AbstractNestedTupleIterableCalc(Type type, Calc<?>... calcs) {
 		super(type, calcs);
+		// refused when built, like the list form, not first by a ClassCastException in getType
+		requiresType(SetType.class);
 	}
 
 	@Override

@@ -18,32 +18,52 @@ import org.eclipse.daanse.olap.api.result.Cell;
 import org.eclipse.daanse.olap.api.result.Position;
 import org.eclipse.daanse.olap.api.result.Result;
 import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.exceptions.MdxMemberExpIsSetException;
 import org.eclipse.daanse.olap.execution.ExecutionImpl;
 
-/** Values from MDX, without assertions. Assertions live in MdxAssert (rolap test kit). */
+/**
+ * Evaluates MDX against a connection and returns values, without assertions. A scalar
+ * expression is evaluated as calculated member {@code [Measures].[Foo]} of the cube.
+ */
 public final class MdxValues {
 
     private MdxValues() {
     }
 
+    /** The formatted cell value of a scalar expression. */
     public static String formattedValueOf(Connection connection, String cubeName, String expression) {
         return cellOf(connection, cubeName, expression, Optional.empty()).getFormattedValue();
     }
 
     /**
      * Like {@link #formattedValueOf(Connection, String, String)}, with an explicit
-     * {@code FORMAT_STRING} on the calculated member.
+     * {@code FORMAT_STRING} on the calculated member; its effect depends on the provider.
      */
     public static String formattedValueOf(Connection connection, String cubeName, String expression,
             String formatString) {
         return cellOf(connection, cubeName, expression, Optional.of(formatString)).getFormattedValue();
     }
 
+    /** The raw cell value of a scalar expression. */
     public static Object valueOf(Connection connection, String cubeName, String expression) {
         return cellOf(connection, cubeName, expression, Optional.empty()).getValue();
     }
 
+    /**
+     * The exception thrown by the query or held by the error cell; empty when there is none. A
+     * set cannot be the formula of a calculated member, so a set expression is evaluated as
+     * {@code Count(<expression>)}, which iterates the whole set.
+     */
     public static Optional<Throwable> errorOf(Connection connection, String cubeName, String expression) {
+        Optional<Throwable> thrown = errorOfScalar(connection, cubeName, expression);
+        if (thrown.isPresent() && thrown.get() instanceof MdxMemberExpIsSetException) {
+            return errorOfScalar(connection, cubeName, "Count(" + expression + ")");
+        }
+        return thrown;
+    }
+
+    private static Optional<Throwable> errorOfScalar(Connection connection, String cubeName,
+            String expression) {
         try {
             Cell cell = cellOf(connection, cubeName, expression, Optional.empty());
             return cell.isError() ? Optional.of((Throwable) cell.getValue()) : Optional.empty();
@@ -52,7 +72,7 @@ public final class MdxValues {
         }
     }
 
-    /** One tuple per line, braced when compound — the same layout as MdxAssert's axis rendering. */
+    /** The unique names of a set expression: one tuple per line, a compound tuple in braces. */
     public static String positionsOf(Connection connection, String cubeName, String setExpression) {
         Result result = execute(connection,
                 "SELECT {" + setExpression + "} ON COLUMNS FROM " + quotedCube(cubeName));

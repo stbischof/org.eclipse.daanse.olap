@@ -115,14 +115,14 @@ public class CachedExistsCalc extends AbstractNestedTupleListCalc {
         if (t instanceof MemberType) {
             hiers.add(getHierarchy(t));
         } else if (t instanceof TupleType tupleType) {
-            for (Type elementType : tupleType.elementTypes) {
+            for (Type elementType : tupleType.elementTypes()) {
                 hiers.add(getHierarchy(elementType));
             }
         } else if (t instanceof SetType setType) {
             if (setType.getElementType() instanceof MemberType) {
                 hiers.add(getHierarchy(setType.getElementType()));
             } else if (setType.getElementType() instanceof TupleType tupleTypes) {
-                for (Type elementType : tupleTypes.elementTypes) {
+                for (Type elementType : tupleTypes.elementTypes()) {
                     hiers.add(getHierarchy(elementType));
                 }
             }

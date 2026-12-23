@@ -120,6 +120,13 @@ public class HierarchyType implements Type {
 
     @Override
     public Type computeCommonType(Type type, int[] conversionCount) {
+        // a hierarchy and its dimension meet in the dimension's type, whichever comes first (DimensionType
+        // answers the same for the other order)
+        if (conversionCount != null && type instanceof DimensionType dimensionType
+                && Objects.equals(dimensionType.getDimension(), getDimension())) {
+            ++conversionCount[0];
+            return dimensionType;
+        }
         if (!(type instanceof HierarchyType that)) {
             return null;
         }

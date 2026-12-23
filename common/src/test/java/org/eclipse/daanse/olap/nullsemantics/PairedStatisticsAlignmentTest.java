@@ -105,7 +105,7 @@ class PairedStatisticsAlignmentTest {
     }
 
     @Test
-    @DisplayName("No aligned pairs at all: Covariance is NULL, Correlation NaN")
+    @DisplayName("No aligned pairs at all: Covariance and Correlation are NULL")
     void allPairsIncomplete() {
         when(exp1.evaluate(evaluator)).thenReturn(1.0, null);
         when(exp2.evaluate(evaluator)).thenReturn(null, 4.0);
@@ -115,7 +115,8 @@ class PairedStatisticsAlignmentTest {
 
         when(exp1.evaluate(evaluator)).thenReturn(1.0, null);
         when(exp2.evaluate(evaluator)).thenReturn(null, 4.0);
-        assertThat(SetAggregates.correlation(evaluator, tuples(2), exp1, exp2)).isNaN();
+        // no pair at all is an empty cell, as for Covariance; NaN is for a constant series
+        assertThat(SetAggregates.correlation(evaluator, tuples(2), exp1, exp2)).isNull();
     }
 
     @Test

@@ -50,7 +50,11 @@ public class TypeConversionException extends OlapRuntimeException {
      * @return a new TypeConversionException with a descriptive message
      */
     public static TypeConversionException cannotConvert(Object value, String targetType) {
-        String valueType = value == null ? "null" : value.getClass().getName();
-        return new TypeConversionException("Cannot convert %s to %s".formatted(valueType, targetType));
+        // the class of the value, the value itself and the target: a reader sees what arrived and where it
+        // was wanted; a missing value is named as null
+        if (value == null) {
+            return new TypeConversionException("Cannot convert null to %s".formatted(targetType));
+        }
+        return new TypeConversionException("Cannot convert %s '%s' to %s".formatted(value.getClass().getName(), value, targetType));
     }
 }

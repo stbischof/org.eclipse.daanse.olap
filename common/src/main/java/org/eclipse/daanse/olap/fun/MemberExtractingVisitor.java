@@ -77,7 +77,10 @@ public class MemberExtractingVisitor extends MdxVisitorImpl {
         "Ytd", "Mtd", "Qtd", "Wtd", "BottomCount", "TopCount", "ClosingPeriod",
         "Cousin", "FirstChild", "FirstSibling", "LastChild", "LastPeriods",
         "LastSibling", "ParallelPeriod", "PeriodsToDate", "Parent",
-        "PrevMember", "NextMember", "Ancestor", "Ancestors");
+        "PrevMember", "NextMember", "Ancestor", "Ancestors",
+        // missing from the list in Mondrian as well: each gives other members than the one it names -- an Aggregate
+        // over the Ascendants of a week read only that week and lost the rest of its year
+        "Ascendants", "Lag", "Lead", "OpeningPeriod", "Siblings");
 
     /** The hierarchies without an All member that a navigating function reaches, when the caller asks for them. */
     private final Set<Hierarchy> navigatedWithoutAll;
@@ -167,6 +170,39 @@ public class MemberExtractingVisitor extends MdxVisitorImpl {
                 arg.accept(new MemberExtractingVisitor(memberSet, call, true, navigatedWithoutAll));
             }
             turnOffVisitChildren();
+        }
+        return null;
+    }
+
+    /**
+     * The hierarchy a set lists whole -- the {@code Members} or {@code AllMembers} of one of its levels, of itself or of
+     * its dimension -- else null. Such a set as the set of an aggregate ({@code Aggregate([Store Type].[(All)].Members,
+     * [Units Ordered])}) reads its members whatever the row's member is, as a member the formula names does; their All
+     * member stands for them. Asked of the part of a formula that decides whether a cell is empty, not of everything
+     * inside a formula: a set that a Count or a Rank walks ({@code Count(NonEmpty([Geo].Members, ...))}) is read in the
+     * row's context.
+     */
+    public static Hierarchy hierarchyListedWhole(Expression expression) {
+        if (!(expression instanceof ResolvedFunCall funCall)) {
+            return null;
+        }
+        String name = funCall.getOperationAtom().name();
+        if (funCall.getArgs().length == 1 && "Cache".equalsIgnoreCase(name)) {
+            // the resolver wraps a constant set in Cache(...)
+            return hierarchyListedWhole(funCall.getArgs()[0]);
+        }
+        if (funCall.getArgs().length != 1 || !("Members".equalsIgnoreCase(name) || "AllMembers".equalsIgnoreCase(name))) {
+            return null;
+        }
+        Expression arg = funCall.getArgs()[0];
+        if (arg instanceof LevelExpression levelExpr) {
+            return levelExpr.getLevel().getHierarchy();
+        }
+        if (arg instanceof HierarchyExpression hierarchyExpr) {
+            return hierarchyExpr.getHierarchy();
+        }
+        if (arg instanceof DimensionExpression dimensionExpr) {
+            return dimensionExpr.getDimension().getHierarchy();
         }
         return null;
     }

@@ -15,10 +15,8 @@ package org.eclipse.daanse.olap.fun;
 import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
-import org.eclipse.daanse.olap.api.access.AccessMember;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
@@ -259,6 +257,11 @@ public final class MemberNavigation {
       return null;
     }
     int ordinal = Util.getMemberOrdinalInParent( schemaReader, member1 );
+    if ( ordinal < 0 ) {
+      // a hidden member of a ragged hierarchy on the way down has no place among the visible siblings: no cousin
+      // (ParallelPeriod over [Store].[USA].[Washington] of Sales Ragged failed with an internal error)
+      return null;
+    }
     List<Member> cousins = schemaReader.getMemberChildren( uncle );
     if ( cousins.size() <= ordinal ) {
       return null;
@@ -361,32 +364,9 @@ public final class MemberNavigation {
    * @param m2 Second member
    * @return -1 if m1 collates less than m2, 1 if m1 collates after m2, 0 if m1 == m2.
  */
+  /** The one sibling comparison, in Sorter: this copy compared order keys whatever the switch said. */
   public static int compareSiblingMembers( Member m1, Member m2 ) {
-    // calculated members collate after non-calculated
-    final boolean calculated1 = m1.isCalculatedInQuery();
-    final boolean calculated2 = m2.isCalculatedInQuery();
-    if ( calculated1 ) {
-      if ( !calculated2 ) {
-        return 1;
-      }
-    } else {
-      if ( calculated2 ) {
-        return -1;
-      }
-    }
-    final Comparable k1 = m1.getOrderKey();
-    final Comparable k2 = m2.getOrderKey();
-    if ( ( k1 != null ) && ( k2 != null ) ) {
-      return k1.compareTo( k2 );
-    } else {
-      final int ordinal1 = m1.getOrdinal();
-      final int ordinal2 = m2.getOrdinal();
-      if ( ordinal1 == ordinal2 ) {
-        return m1.compareTo(m2);
-      } else {
-        return (ordinal1 < ordinal2) ? -1 : 1;
-      }
-    }
+    return Sorter.compareSiblingMembers( m1, m2 );
   }
 
   public static List<Member> getNonEmptyMemberChildren(
@@ -399,18 +379,6 @@ public final class MemberNavigation {
       // without NON EMPTY the children are read whole and narrowed by the row context here (auto-exists): the
       // read with the evaluator would narrow them by the facts in the SQL family, and the rows are not the facts
       return RowNarrowing.narrow( sr.getMemberChildren( member ), evaluator );
-    }
-  }
-
-  public static Map<Member, AccessMember> getNonEmptyMemberChildrenWithDetails(
-    Evaluator evaluator, Member member ) {
-    CatalogReader sr = evaluator.getCatalogReader();
-    if ( evaluator.isNonEmpty() ) {
-      return (Map<Member, AccessMember>)
-        sr.getMemberChildrenWithDetails( member, evaluator );
-    } else {
-      return (Map<Member, AccessMember>)
-        sr.getMemberChildrenWithDetails( member, null );
     }
   }
 
@@ -437,12 +405,25 @@ public final class MemberNavigation {
     return RowNarrowing.narrow( sr.getLevelMembers( level, includeCalcMembers ), evaluator );
   }
 
+  /**
+   * The members a list function shows: a hidden measure, stored or calculated, is in no member list (Members,
+   * AllMembers, AddCalculatedMembers, DrilldownLevel's INCLUDE_CALC_MEMBERS), as Analysis Services lists them; named,
+   * it still answers. Mondrian listed them. The readers keep them: the name lookup, MDSCHEMA_MEASURES and the CSDL
+   * read hidden measures through the same lists.
+   */
+  public static List<Member> visibleInLists( List<Member> members ) {
+    if ( members.stream().noneMatch( member -> member.isMeasure() && !member.isVisible() ) ) {
+      return members;
+    }
+    return members.stream().filter( member -> !member.isMeasure() || member.isVisible() ).toList();
+  }
+
   public static TupleList levelMembers(
     final Level level,
     final Evaluator evaluator,
     final boolean includeCalcMembers ) {
-    List<Member> memberList =
-      getNonEmptyLevelMembers( evaluator, level, includeCalcMembers );
+    List<Member> memberList = visibleInLists(
+      getNonEmptyLevelMembers( evaluator, level, includeCalcMembers ) );
     TupleList tupleList;
     if ( !includeCalcMembers ) {
       memberList = removeCalculatedMembers( memberList );
@@ -462,16 +443,16 @@ public final class MemberNavigation {
       // Allow the SQL generator to generate optimized SQL since we know
       // we're only interested in non-empty members of this level.
       for ( Level level : hierarchy.getLevels() ) {
-        List<Member> members =
+        List<Member> members = visibleInLists(
           getNonEmptyLevelMembers(
-            evaluator, level, includeCalcMembers );
+            evaluator, level, includeCalcMembers ) );
         memberList.addAll( members );
       }
     } else {
-      final List<Member> memberList1 = RowNarrowing.narrow( addMembers(
+      final List<Member> memberList1 = visibleInLists( RowNarrowing.narrow( addMembers(
         evaluator.getCatalogReader(),
         new ConcatenableList<>(),
-        hierarchy), evaluator );
+        hierarchy), evaluator ) );
       if ( includeCalcMembers ) {
         memberList.addAll( memberList1 );
       } else {

@@ -24,7 +24,7 @@ import java.util.stream.Stream;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.StringType;
-import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,18 +58,19 @@ class StrCalcTest {
 
     static Stream<Arguments> strConversionArguments() {
         return Stream.of(
-                // Positive numbers get leading space
-                Arguments.of("positive integer", 123, " 123"), Arguments.of("positive double", 123.45, " 123.45"),
-                Arguments.of("positive zero", 0, " 0"), Arguments.of("positive float", 3.14f, " 3.14"),
-                Arguments.of("positive long", 1000000L, " 1000000"),
+                // no blank before a positive number: Analysis Services writes none, VBA does one
+                //
+                Arguments.of("positive integer", 123, "123"), Arguments.of("positive double", 123.45, "123.45"),
+                Arguments.of("positive zero", 0, "0"), Arguments.of("positive float", 3.14f, "3.14"),
+                Arguments.of("positive long", 1000000L, "1000000"),
 
-                // Negative numbers don't get leading space
+                // a negative number has its minus
                 Arguments.of("negative integer", -123, "-123"), Arguments.of("negative double", -123.45, "-123.45"),
                 Arguments.of("negative float", -3.14f, "-3.14"), Arguments.of("negative long", -1000000L, "-1000000"),
 
                 // Edge cases
-                Arguments.of("positive one", 1, " 1"), Arguments.of("negative one", -1, "-1"),
-                Arguments.of("small positive decimal", 0.01, " 0.01"),
+                Arguments.of("positive one", 1, "1"), Arguments.of("negative one", -1, "-1"),
+                Arguments.of("small positive decimal", 0.01, "0.01"),
                 Arguments.of("small negative decimal", -0.01, "-0.01"));
     }
 
@@ -85,11 +86,11 @@ class StrCalcTest {
     }
 
     static Stream<Arguments> numberTypeArguments() {
-        return Stream.of(Arguments.of("Integer", Integer.valueOf(42), " 42"),
-                Arguments.of("Long", Long.valueOf(42), " 42"), Arguments.of("Double", Double.valueOf(42.0), " 42.0"),
-                Arguments.of("Float", Float.valueOf(42.0f), " 42.0"),
-                Arguments.of("Short", Short.valueOf((short) 42), " 42"),
-                Arguments.of("Byte", Byte.valueOf((byte) 42), " 42"));
+        return Stream.of(Arguments.of("Integer", Integer.valueOf(42), "42"),
+                Arguments.of("Long", Long.valueOf(42), "42"), Arguments.of("Double", Double.valueOf(42.0), "42"),
+                Arguments.of("Float", Float.valueOf(42.0f), "42"),
+                Arguments.of("Short", Short.valueOf((short) 42), "42"),
+                Arguments.of("Byte", Byte.valueOf((byte) 42), "42"));
     }
 
     @Test
@@ -99,7 +100,7 @@ class StrCalcTest {
 
         String result = strCalc.evaluate(evaluator);
 
-        assertThat(result).isEqualTo(" 0.0");
+        assertThat(result).isEqualTo("0");   // VBA: a whole number has no .0
     }
 
     @Test
@@ -110,7 +111,7 @@ class StrCalcTest {
         String result = strCalc.evaluate(evaluator);
 
         // -0.0 is still >= 0 in double comparison
-        assertThat(result).isEqualTo(" -0.0");
+        assertThat(result).isEqualTo("0");   // VBA: minus nought is nought
     }
 
     @Test
@@ -120,7 +121,7 @@ class StrCalcTest {
 
         String result = strCalc.evaluate(evaluator);
 
-        assertThat(result).startsWith(" ");
+        assertThat(result).doesNotStartWith(" ");
         assertThat(result).contains(String.valueOf(Double.MAX_VALUE));
     }
 
@@ -142,7 +143,7 @@ class StrCalcTest {
 
         String result = strCalc.evaluate(evaluator);
 
-        assertThat(result).isEqualTo(" Infinity");
+        assertThat(result).isEqualTo("Infinity");
     }
 
     @Test
@@ -162,7 +163,7 @@ class StrCalcTest {
 
         String result = strCalc.evaluate(evaluator);
 
-        // NaN is not >= 0, so no leading space
+        // NaN as it is
         assertThat(result).isEqualTo("NaN");
     }
 
@@ -171,7 +172,7 @@ class StrCalcTest {
     void shouldThrowExceptionForNonNumericInput() {
         when(calc.evaluate(evaluator)).thenReturn("not a number");
 
-        assertThatThrownBy(() -> strCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
+        assertThatThrownBy(() -> strCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class)
                 .hasMessageContaining("Invalid parameter").hasMessageContaining("number parameter not a number")
                 .hasMessageContaining("Str function must be of type number");
     }
@@ -181,9 +182,8 @@ class StrCalcTest {
     void shouldThrowExceptionForNullInput() {
         when(calc.evaluate(evaluator)).thenReturn(null);
 
-        assertThatThrownBy(() -> strCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
-                .hasMessageContaining("Invalid parameter").hasMessageContaining("number parameter null")
-                .hasMessageContaining("Str function must be of type number");
+        // NULL in, NULL out
+        assertThat(strCalc.evaluate(evaluator)).isNull();
     }
 
     @Test
@@ -191,7 +191,7 @@ class StrCalcTest {
     void shouldThrowExceptionForBooleanInput() {
         when(calc.evaluate(evaluator)).thenReturn(true);
 
-        assertThatThrownBy(() -> strCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
+        assertThatThrownBy(() -> strCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class)
                 .hasMessageContaining("Invalid parameter").hasMessageContaining("Str function must be of type number");
     }
 
@@ -200,7 +200,7 @@ class StrCalcTest {
     void shouldThrowExceptionForDateInput() {
         when(calc.evaluate(evaluator)).thenReturn(new Date());
 
-        assertThatThrownBy(() -> strCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
+        assertThatThrownBy(() -> strCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class)
                 .hasMessageContaining("Invalid parameter").hasMessageContaining("Str function must be of type number");
     }
 
@@ -219,7 +219,7 @@ class StrCalcTest {
         String second = strCalc.evaluate(evaluator);
 
         assertThat(first).isEqualTo(second);
-        assertThat(first).isEqualTo(" 123.45");
+        assertThat(first).isEqualTo("123.45");
     }
 
     @Test
@@ -229,8 +229,8 @@ class StrCalcTest {
 
         String result = strCalc.evaluate(evaluator);
 
-        assertThat(result).startsWith(" ");
-        assertThat(result).contains("1.23E10");
+        assertThat(result).doesNotStartWith(" ");
+        assertThat(result).isEqualTo("12300000000");   // VBA: a whole number is written out
     }
 
     @Test
@@ -240,7 +240,7 @@ class StrCalcTest {
 
         String result = strCalc.evaluate(evaluator);
 
-        assertThat(result).startsWith(" ");
+        assertThat(result).doesNotStartWith(" ");
         assertThat(result.trim()).isEqualTo("1.0E-10");
     }
 
@@ -258,13 +258,13 @@ class StrCalcTest {
     @Test
     @DisplayName("Should demonstrate difference from Format function behavior")
     void shouldDemonstrateFormatFunctionBehaviorDifference() {
-        // This test documents the VBA behavior mentioned in comments:
-        // Str includes leading space for positive numbers, Format doesn't
+        // VBA writes a blank before a positive number, Analysis Services and Daanse do not
+        //
         when(calc.evaluate(evaluator)).thenReturn(123);
 
         String result = strCalc.evaluate(evaluator);
 
-        assertThat(result).startsWith(" ");
-        assertThat(result).isEqualTo(" 123");
+        assertThat(result).doesNotStartWith(" ");
+        assertThat(result).isEqualTo("123");
     }
 }

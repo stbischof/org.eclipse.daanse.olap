@@ -45,7 +45,12 @@ import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 public class TupleType implements Type {
 
     private final static String dupHierarchiesInTuple = "Tuple contains more than one member of hierarchy ''{0}''.";
-    public final Type[] elementTypes;
+    private final Type[] elementTypes;
+
+    /** The field types, as a copy: a caller cannot change the type. */
+    public Type[] elementTypes() {
+        return elementTypes.clone();
+    }
     private final String digest;
 
     /**
@@ -54,7 +59,9 @@ public class TupleType implements Type {
      * @param elementTypes Array of types of the members in this tuple
      */
     public TupleType(Type[] elementTypes) {
-        assert elementTypes != null;
+        if (!(elementTypes != null)) {
+            throw new IllegalArgumentException("TupleType: elementTypes != null does not hold");
+        }
         this.elementTypes = elementTypes.clone();
 
         final StringBuilder buf = new StringBuilder();

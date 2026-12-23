@@ -12,6 +12,7 @@
 package org.eclipse.daanse.olap.runtime;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -78,7 +79,38 @@ public class LayeredFunctionService implements FunctionService {
                 found.add(resolver);
             }
         }
-        found.addAll(base.getResolvers(operationAtom));
+        for (FunctionResolver shared : base.getResolvers(operationAtom)) {
+            if (!shadowed(shared, found)) {
+                found.add(shared);
+            }
+        }
         return new ArrayList<>(found);
+    }
+
+    /**
+     * Whether the catalog's own resolvers offer every signature a shared one of the same name offers: the catalog's
+     * function then stands in for it, as a catalog's Abs of one number does for the built-in Abs, where
+     * both matched alike and the call was ambiguous. A built-in with signatures of its own keeps them.
+     */
+    private static boolean shadowed(FunctionResolver shared, Set<FunctionResolver> own) {
+        List<FunctionMetaData> offered = shared.getRepresentativeFunctionMetaDatas();
+        if (offered == null || offered.isEmpty() || own.isEmpty()) {
+            return false;
+        }
+        for (FunctionMetaData signature : offered) {
+            boolean covered = false;
+            for (FunctionResolver mine : own) {
+                List<FunctionMetaData> its = mine.getRepresentativeFunctionMetaDatas();
+                if (its != null && its.stream().anyMatch(
+                        other -> Arrays.equals(other.parameterDataTypes(), signature.parameterDataTypes()))) {
+                    covered = true;
+                    break;
+                }
+            }
+            if (!covered) {
+                return false;
+            }
+        }
+        return true;
     }
 }

@@ -33,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.BracesOperationAtom;
+import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
@@ -140,9 +141,9 @@ public class TypeUtil {
 		}
 		if (type1 instanceof TupleType tupleType1) {
 			if (type2 instanceof TupleType tupleType2
-					&& tupleType1.elementTypes.length == tupleType2.elementTypes.length) {
-				for (int i = 0; i < tupleType1.elementTypes.length; i++) {
-					if (!isUnionCompatible(tupleType1.elementTypes[i], tupleType2.elementTypes[i])) {
+					&& tupleType1.elementTypes().length == tupleType2.elementTypes().length) {
+				for (int i = 0; i < tupleType1.elementTypes().length; i++) {
+					if (!isUnionCompatible(tupleType1.elementTypes()[i], tupleType2.elementTypes()[i])) {
 						return false;
 					}
 				}
@@ -299,7 +300,7 @@ public class TypeUtil {
 			case NUMERIC -> convertFromNumeric(ordinal, to, conversions, from);
 			case INTEGER -> convertFromInteger(to);
 			case SET -> convertFromSet();
-			case STRING -> convertFromString(to);
+			case STRING -> convertFromString(ordinal, to, conversions, from);
 			case DATE_TIME -> convertFromDateTime(to);
 			case TUPLE -> convertFromTuple(ordinal, to, conversions, from);
 			case VALUE -> convertFromValue(ordinal, to, conversions, from);
@@ -386,6 +387,9 @@ public class TypeUtil {
 			return null;
 		case EMPTY:
 			return EmptyType.INSTANCE;
+		// the NULL literal, also as the only branch of a CASE
+		case NULL:
+			return NullType.INSTANCE;
 		default:
 			throw new RuntimeException("Unexpected Category: " + category);
 		}
@@ -442,8 +446,19 @@ public class TypeUtil {
 		return to == DataType.VALUE;
 	}
 
-	private static boolean convertFromString(DataType to) {
-		return to == DataType.VALUE;
+	private static boolean convertFromString(int ordinal, DataType to, List<FunctionResolver.Conversion> conversions,
+			final DataType from) {
+		switch (to) {
+		case VALUE:
+			return true;
+		case DATE_TIME:
+			// a text is accepted where a date is wanted (Day("2024-03-15")); the reading happens in
+			// UnknownToDateTimeCalc, and the cost keeps a date overload behind a text one
+			conversions.add(new ConversionImpl(from, to, ordinal, 2, null));
+			return true;
+		default:
+			return false;
+		}
 	}
 
 	private static boolean convertFromInteger(DataType to) {
@@ -475,14 +490,23 @@ public class TypeUtil {
 		case SET:
 			conversions.add(new ConversionImpl(from, to, ordinal, 2, null));
 			return true;
-		case NUMERIC:
+		case NUMERIC, INTEGER:
+			// INTEGER as NUMERIC: a measure's value where a whole number is wanted (Round(x, [Measures].[n]),
+			// DateSerial([Measures].[y], 1, 1)); it was missing, so such calls found no signature
 			conversions.add(new ConversionImpl(from, to, ordinal, 3, null));
 			return true;
-		case VALUE, STRING:
-			// We assume that measures are numeric, so a cast to a string or
-			// general value expression is more expensive (cost=4) than a
-			// conversion to a numeric expression (cost=3).
+		case VALUE, STRING, DATE_TIME:
+			// We assume that measures are numeric, so a cast to a string, a date or
+			// general value expression is more expensive (cost=4) than a conversion to a
+			// numeric expression (cost=3). A date measure reaches the date functions
+			// this way (Year([Measures].[Shipped])).
 			conversions.add(new ConversionImpl(from, to, ordinal, 4, null));
+			return true;
+		case LOGICAL:
+			// a measure as a truth value, as IIf([Measures].[Flag], ..) reads it: nought is false, every other
+			// number true, a text is refused at runtime by type; the cost is that of the way over a
+			// number (3 + 2), so a logical overload never beats a numeric one
+			conversions.add(new ConversionImpl(from, to, ordinal, 5, null));
 			return true;
 		default:
 			return false;
@@ -578,7 +602,7 @@ public class TypeUtil {
 		}
 		if (type instanceof TupleType tupleType) {
 			List<Hierarchy> hierarchyList = new ArrayList<>();
-			for (Type elementType : tupleType.elementTypes) {
+			for (Type elementType : tupleType.elementTypes()) {
 				hierarchyList.add(elementType.getHierarchy());
 			}
 			return hierarchyList;
@@ -644,6 +668,11 @@ public class TypeUtil {
 			if ((from == DataType.MEMBER || from == DataType.TUPLE) && to == DataType.SET) {
 				final Expression newArg = validator.validate(
 						new UnresolvedFunCallImpl(new BracesOperationAtom(), new Expression[] { arg }), false);
+				args.set(ordinal, newArg);
+			} else if (from == DataType.LEVEL && to == DataType.SET) {
+				// <Level> --> <Level>.Members
+				final Expression newArg = validator.validate(new UnresolvedFunCallImpl(
+						new PlainPropertyOperationAtom("Members"), new Expression[] { arg }), false);
 				args.set(ordinal, newArg);
 			}
 		}

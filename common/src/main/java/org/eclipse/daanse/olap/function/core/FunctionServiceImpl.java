@@ -70,15 +70,15 @@ public class FunctionServiceImpl implements FunctionService {
 		addResolvers(List.of(resolver));
 	}
 
-	public void addResolvers(List<FunctionResolver> resolvers) {
-
+	// serialized: two concurrent changes each rebuilt the maps from their own snapshot of the list, and the
+	// last writer published a stale one, so a registration changed meanwhile was lost
+	public synchronized void addResolvers(List<FunctionResolver> resolvers) {
 		this.resolvers.addAll(resolvers);
 		reInitialize();
 	}
 
 	@Override
-	public void removeResolver(FunctionResolver resolver) {
-
+	public synchronized void removeResolver(FunctionResolver resolver) {
 		this.resolvers.remove(resolver);
 		reInitialize();
 	}

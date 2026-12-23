@@ -13,11 +13,12 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.str;
 
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedStringCalc;
-import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 
 public class StrCalc extends AbstractNestedStringCalc {
 
@@ -28,32 +29,16 @@ public class StrCalc extends AbstractNestedStringCalc {
     @Override
     public String evaluateInternal(Evaluator evaluator) {
         Object number = getChildCalc(0, Calc.class).evaluate(evaluator);
-        // When numbers are converted to strings, a leading space is always
-        // reserved for the sign of number. If number is positive, the returned
-        // string contains a leading space and the plus sign is implied.
-        //
-        // Use the Format function to convert numeric values you want formatted
-        // as dates, times, or currency or in other user-defined formats.
-        // Unlike Str, the Format function doesn't include a leading space for
-        // the sign of number.
-        //
-        // Note The Str function recognizes only the period (.) as a valid
-        // decimal separator. When different decimal separators may be used
-        // (for example, in international applications), use CStr to convert a
-        // number to a string.
-        if (number instanceof Number num) {
-            if (num.doubleValue() >= 0) {
-                return " " + number.toString();
-            } else {
-                return number.toString();
-            }
-        } else {
-            throw new InvalidArgumentException(
-                new StringBuilder("Invalid parameter. ")
-                    .append("number parameter ").append(number)
-                    .append(" of Str function must be ")
-                    .append("of type number").toString());
+        if (NullSemantics.isNull(number)) {
+            return null;   // NULL in, NULL out
         }
+        if (!(number instanceof Number num)) {
+            throw new DaanseEvaluationException("Invalid parameter. number parameter " + number + " of Str function must be of type number");
+        }
+        // a whole number is written without .0. VBA puts a blank where the minus would stand; Analysis Services does
+        // not: Len(Str(12)) is 2 and Len(Str(-12)) 3 on both public servers
+        double d = num.doubleValue();
+        boolean whole = d == Math.rint(d) && Math.abs(d) < 1e15;   // a long holds it exactly
+        return whole ? String.valueOf((long) d) : num.toString();
     }
-
 }

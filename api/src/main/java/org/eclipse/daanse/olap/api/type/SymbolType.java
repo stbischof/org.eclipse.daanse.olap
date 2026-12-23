@@ -32,4 +32,18 @@ public class SymbolType extends ScalarType {
     private SymbolType() {
         super("SYMBOL");
     }
+
+    /**
+     * A symbol type equals a symbol type and nothing else: the inherited equality of ScalarType answered
+     * true only for a plain ScalarType, so SYMBOL was not equal to itself.
+     */
+    @Override
+    public boolean equals(Object obj) {
+        return obj instanceof SymbolType;
+    }
+
+    @Override
+    public int hashCode() {
+        return SymbolType.class.hashCode();
+    }
 }

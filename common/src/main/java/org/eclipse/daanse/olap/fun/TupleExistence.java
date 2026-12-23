@@ -84,7 +84,7 @@ public final class TupleExistence {
         if (!(element instanceof TupleType tuple)) {
             return false;
         }
-        Type[] types = tuple.elementTypes;
+        Type[] types = tuple.elementTypes();
         for (int i = 0; i < types.length; i++) {
             Dimension dimension = types[i].getDimension();
             if (dimension == null) {

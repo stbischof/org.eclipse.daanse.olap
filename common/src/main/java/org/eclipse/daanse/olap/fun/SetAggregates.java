@@ -141,33 +141,18 @@ public final class SetAggregates {
    * @param range     Quartile (1, 2 or 3)
    *  range more or equals 1 and range less or equals 3
  */
+  /**
+   * The first, second or third quartile by the inclusive rank formula (n - 1) * p + 1 that Percentile and
+   * Median use: FirstQ({1, 2, 3, 4}) = 1.75, ThirdQ = 3.25. The former formula 0.25 * n * range answered 2.5
+   * and 4 there, and differed from Percentile(set, expr, 25) over the same values.
+   */
   public static Double quartile(
     Evaluator evaluator,
     TupleList members,
     Calc exp,
     int range ) {
     assert range >= 1 && range <= 3;
-
-    SetValues sw = evaluateSet( evaluator, members, exp );
-    if ( sw.errorCount > 0 ) {
-      return Double.NaN;
-    } else if ( sw.v.isEmpty() ) {
-      // Quartile({}) is NULL — Java null.
-      return null;
-    }
-
-    double[] asArray = new double[ sw.v.size() ];
-    for ( int i = 0; i < asArray.length; i++ ) {
-      asArray[ i ] = ( (Double) sw.v.get( i ) ).doubleValue();
-    }
-
-    Arrays.sort( asArray );
-    // get a quartile, median is a second q
-    double dm = 0.25 * asArray.length * range;
-    int median = (int) Math.floor( dm );
-    return dm == median && median < asArray.length - 1
-      ? ( asArray[ median ] + asArray[ median + 1 ] ) / 2
-      : asArray[ median ];
+    return percentile( evaluator, members, exp, 0.25 * range );
   }
 
   public static Object min(
@@ -247,14 +232,21 @@ public final class SetAggregates {
     }
   }
 
-  public static double correlation(
+  /**
+   * Pearson's coefficient over the complete pairs. No pair at all is an empty cell, as Covariance answers;
+   * a constant series is NaN, since its variance is nought and nought over nought has no value.
+   */
+  public static Double correlation(
     Evaluator evaluator,
     TupleList memberList,
     Calc exp1,
     Calc exp2 ) {
     PairedValues pairs = evaluatePairs( evaluator, memberList, exp1, exp2 );
-    if ( pairs.errorCount > 0 || pairs.size() == 0 ) {
+    if ( pairs.errorCount > 0 ) {
       return Double.NaN;
+    }
+    if ( pairs.size() == 0 ) {
+      return null;
     }
     // Pearson r over pairwise-complete observations: covariance and both
     // variances are computed from the SAME aligned pairs.
@@ -295,7 +287,7 @@ public final class SetAggregates {
     PairedValues pairs = new PairedValues();
     final TupleCursor cursor = members.tupleCursor();
     int currentIteration = 0;
-    Execution execution = evaluator.getQuery().getStatement().getCurrentExecution();
+    Execution execution = CancellationChecker.executionOf( evaluator );
     final int savepoint = evaluator.savepoint();
     try {
       while ( cursor.forward() ) {
@@ -510,8 +502,7 @@ public final class SetAggregates {
     SetValues retval = new SetValues();
     final TupleCursor cursor = members.tupleCursor();
     int currentIteration = 0;
-    Execution execution =
-      evaluator.getQuery().getStatement().getCurrentExecution();
+    Execution execution = CancellationChecker.executionOf( evaluator );
     while ( cursor.forward() ) {
       CancellationChecker.checkCancelOrTimeout(
         currentIteration++, execution );
@@ -555,8 +546,7 @@ public final class SetAggregates {
     }
     final TupleCursor cursor = list.tupleCursor();
     int currentIteration = 0;
-    Execution execution =
-      evaluator.getQuery().getStatement().getCurrentExecution();
+    Execution execution = CancellationChecker.executionOf( evaluator );
     while ( cursor.forward() ) {
       CancellationChecker.checkCancelOrTimeout(
         currentIteration++, execution );

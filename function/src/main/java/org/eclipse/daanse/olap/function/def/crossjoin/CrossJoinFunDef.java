@@ -111,7 +111,7 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
         if (type instanceof SetType setType) {
             CrossJoinFunDef.addTypes(setType.getElementType(), list);
         } else if (type instanceof TupleType tupleType) {
-            for (Type elementType : tupleType.elementTypes) {
+            for (Type elementType : tupleType.elementTypes()) {
                 CrossJoinFunDef.addTypes(elementType, list);
             }
         } else if (type instanceof MemberType memberType) {

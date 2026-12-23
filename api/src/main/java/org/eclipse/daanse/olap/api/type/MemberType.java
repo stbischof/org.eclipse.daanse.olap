@@ -60,16 +60,28 @@ public class MemberType implements Type {
         this.level = level;
         this.member = member;
         if (member != null) {
-            assert level != null;
-            assert member.getLevel() == level;
+            if (!(level != null)) {
+                throw new IllegalArgumentException("MemberType: level != null does not hold");
+            }
+            if (!(member.getLevel() == level)) {
+                throw new IllegalArgumentException("MemberType: member.getLevel() == level does not hold");
+            }
         }
         if (level != null) {
-            assert hierarchy != null;
-            assert level.getHierarchy() == hierarchy;
+            if (!(hierarchy != null)) {
+                throw new IllegalArgumentException("MemberType: hierarchy != null does not hold");
+            }
+            if (!(level.getHierarchy() == hierarchy)) {
+                throw new IllegalArgumentException("MemberType: level.getHierarchy() == hierarchy does not hold");
+            }
         }
         if (hierarchy != null) {
-            assert dimension != null;
-            assert hierarchy.getDimension() == dimension;
+            if (!(dimension != null)) {
+                throw new IllegalArgumentException("MemberType: dimension != null does not hold");
+            }
+            if (!(hierarchy.getDimension() == dimension)) {
+                throw new IllegalArgumentException("MemberType: hierarchy.getDimension() == dimension does not hold");
+            }
         }
         StringBuilder buf = new StringBuilder("MemberType<");
         if (member != null) {

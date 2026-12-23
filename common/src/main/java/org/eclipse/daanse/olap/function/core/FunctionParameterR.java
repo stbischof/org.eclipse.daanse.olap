@@ -55,29 +55,30 @@ public record FunctionParameterR(DataType dataType, Optional<String> name, Optio
 
     public FunctionParameterR asOptional() {
         return new FunctionParameterR(dataType, name, description, reservedWords, true, repeatable, repeatGroup,
-                skippable, Optional.empty());
+                skippable, textKeyOverride);
     }
 
     public FunctionParameterR asSkippable() {
         return new FunctionParameterR(dataType, name, description, reservedWords, optional, repeatable, repeatGroup,
-                true, Optional.empty());
+                true, textKeyOverride);
     }
 
     public FunctionParameterR repeatable(int group) {
-        return new FunctionParameterR(dataType, name, description, reservedWords, optional, true, group, skippable, Optional.empty());
+        return new FunctionParameterR(dataType, name, description, reservedWords, optional, true, group, skippable, textKeyOverride);
     }
 
     public FunctionParameterR describedAs(String parameterDescription) {
         return new FunctionParameterR(dataType, name, Optional.ofNullable(parameterDescription), reservedWords,
-                optional, repeatable, repeatGroup, skippable, Optional.empty());
+                optional, repeatable, repeatGroup, skippable, textKeyOverride);
     }
 
     public FunctionParameterR reserved(String... words) {
         return new FunctionParameterR(dataType, name, description, Optional.of(List.of(words)), optional, repeatable,
-                repeatGroup, skippable, Optional.empty());
+                repeatGroup, skippable, textKeyOverride);
     }
 
     /** Assigns the semantic localisation key of this parameter. */
+    // every wither keeps the text key, asOptional and the others after key(...) as well
     public FunctionParameterR key(String key) {
         return new FunctionParameterR(dataType, name, description, reservedWords,
                 optional, repeatable, repeatGroup, skippable, Optional.of(key));

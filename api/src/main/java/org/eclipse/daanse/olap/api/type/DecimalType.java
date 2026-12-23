@@ -57,7 +57,9 @@ public class DecimalType extends NumericType {
     public DecimalType(int precision, int scale) {
         super(precision == Integer.MAX_VALUE ? "DecimalType(" + scale + ")"
                 : "DecimalType(" + precision + ", " + scale + ")");
-        assert precision > 0;
+        if (!(precision > 0)) {
+            throw new IllegalArgumentException("DecimalType: precision > 0 does not hold");
+        }
         this.precision = precision;
         this.scale = scale;
     }

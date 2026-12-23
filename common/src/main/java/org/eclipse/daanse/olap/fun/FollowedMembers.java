@@ -125,7 +125,7 @@ public final class FollowedMembers {
         if (type instanceof SetType setType) {
             type = setType.getElementType();
         }
-        Type[] types = type instanceof TupleType tuple ? tuple.elementTypes : new Type[] { type };
+        Type[] types = type instanceof TupleType tuple ? tuple.elementTypes() : new Type[] { type };
         for (Type element : types) {
             if (element.getHierarchy() != null) {
                 hierarchies.add(element.getHierarchy());

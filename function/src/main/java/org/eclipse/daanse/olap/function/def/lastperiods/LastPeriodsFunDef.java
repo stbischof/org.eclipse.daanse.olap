@@ -58,7 +58,7 @@ public class LastPeriodsFunDef extends AbstractFunctionDefinition {
         if (args.length == 1) {
             final Hierarchy timeHierarchy = compiler.getEvaluator().getCube()
                     .getTimeHierarchy(getFunctionMetaData().operationAtom().name());
-            memberCalc = new HierarchyCurrentMemberFixedCalc(call.getType(), timeHierarchy);
+            memberCalc = new HierarchyCurrentMemberFixedCalc(MemberType.forHierarchy(timeHierarchy), timeHierarchy);
         } else {
             memberCalc = compiler.compileMember(args[1]);
         }

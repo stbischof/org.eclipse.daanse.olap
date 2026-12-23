@@ -30,10 +30,15 @@ package org.eclipse.daanse.olap.query.component;
 
 import java.io.PrintWriter;
 import java.text.MessageFormat;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -116,7 +121,6 @@ import org.eclipse.daanse.olap.common.ValidatorImpl;
 import org.eclipse.daanse.olap.common.Walker;
 import org.eclipse.daanse.olap.element.OlapMetaDataBase;
 import org.eclipse.daanse.olap.evaluator.DependencyCheckHook;
-import org.eclipse.daanse.olap.exceptions.MdxAxisShowSubtotalsNotSupportedException;
 import org.eclipse.daanse.olap.exceptions.ParameterIsNotModifiableException;
 import org.eclipse.daanse.olap.exceptions.ResultStyleException;
 import org.eclipse.daanse.olap.exceptions.UnknownParameterException;
@@ -952,7 +956,7 @@ public class QueryImpl extends AbstractQueryPart implements Query {
             exprType = setType.getElementType();
         }
         if (exprType instanceof TupleType tupleType) {
-            final Type[] types = tupleType.elementTypes;
+            final Type[] types = tupleType.elementTypes();
             ArrayList<Hierarchy> hierarchyList = new ArrayList<>();
             for (Type type : types) {
                 hierarchyList.add(getTypeHierarchy(type));
@@ -1052,6 +1056,24 @@ public class QueryImpl extends AbstractQueryPart implements Query {
                 return null;
             }
             return value.toString();
+        case LOGICAL:
+            if (value == null || value instanceof Boolean) {
+                return value;
+            }
+            if (value instanceof Number number) {
+                // a number stands for a truth value the way MDX reads one: zero is false
+                return number.doubleValue() != 0d;
+            }
+            return Boolean.valueOf(value.toString());
+        case DATE_TIME:
+            if (value == null || value instanceof Temporal || value instanceof Date) {
+                return value;
+            }
+            try {
+                return LocalDate.parse(value.toString()).atStartOfDay();
+            } catch (DateTimeParseException e) {
+                return LocalDateTime.parse(value.toString());
+            }
         case SET:
             if (value instanceof String str) {
                 value = IdentifierParser.parseIdentifierList(str);
@@ -1434,8 +1456,9 @@ public class QueryImpl extends AbstractQueryPart implements Query {
      */
     public void setAxisShowEmptyCells(int axis, boolean showEmpty) {
         if (axis >= axes.length) {
-            throw new MdxAxisShowSubtotalsNotSupportedException(
-                axis);
+            // the axis is missing, which is what the message says; it spoke of subtotals
+            throw new OlapRuntimeException("Axis " + axis + " does not exist in this query, which has "
+                + axes.length + " axes");
         }
         axes[axis].setNonEmpty(!showEmpty);
     }
@@ -1447,8 +1470,8 @@ public class QueryImpl extends AbstractQueryPart implements Query {
     @Override
     public Hierarchy[] getMdxHierarchiesOnAxis(AxisOrdinal axis) {
         if (axis.logicalOrdinal() >= axes.length) {
-            throw new MdxAxisShowSubtotalsNotSupportedException(
-                axis.logicalOrdinal());
+            throw new OlapRuntimeException("Axis " + axis.logicalOrdinal() + " does not exist in this query, which has "
+                + axes.length + " axes");
         }
         QueryAxis queryAxis =
             axis.isFilter()

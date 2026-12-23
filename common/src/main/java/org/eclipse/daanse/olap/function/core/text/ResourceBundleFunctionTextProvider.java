@@ -75,6 +75,10 @@ public class ResourceBundleFunctionTextProvider implements FunctionTextProvider 
                 continue;
             }
             String parameterName = rest.substring(0, dot);
+            String field = rest.substring(dot + 1);
+            if (!field.equals("displayName") && !field.equals("description")) {
+                continue;   // an unknown field is no parameter text
+            }
             parameters.computeIfAbsent(parameterName,
                     p -> new FunctionTexts.ParameterTexts(read(bundle, prefix + p + ".displayName"),
                             read(bundle, prefix + p + ".description")));
