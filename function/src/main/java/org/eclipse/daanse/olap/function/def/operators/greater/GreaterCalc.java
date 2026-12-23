@@ -30,11 +30,15 @@ public class GreaterCalc extends AbstractNestedBooleanCalc {
     public Boolean evaluateInternal(Evaluator evaluator) {
         final Double v0 = getChildCalc(0, DoubleCalc.class).evaluate(evaluator);
         final Double v1 = getChildCalc(1, DoubleCalc.class).evaluate(evaluator);
-        // Null check first: MDX NULL is Java null and Double.isNaN
-        // would throw on unboxing. NULL comparisons yield BOOLEAN_NULL (false).
-        if (NullSemantics.isNull(v0) || NullSemantics.isNull(v1) || Double.isNaN(v0) || Double.isNaN(v1)) {
-            return NullSemantics.BOOLEAN_NULL;
+        // Null check first: MDX NULL is Java null and Double.isNaN would throw on unboxing. NULL
+        // comparisons yield BOOLEAN_NULL (false). an empty cell counts as nought, two empty cells as two
+        // noughts (SSAS); NaN compares false; the primitives compare, so 0.0 and -0.0 are equal
+        // (Objects.equals told them apart)
+        double a = NullSemantics.isNull(v0) ? 0.0 : v0;
+        double b = NullSemantics.isNull(v1) ? 0.0 : v1;
+        if (Double.isNaN(a) || Double.isNaN(b)) {
+            return false;
         }
-        return v0 > v1;
+        return a > b;
     }
 }

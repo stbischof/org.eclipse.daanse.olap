@@ -14,29 +14,22 @@
 
 package org.eclipse.daanse.olap.function.def.operators.multiply;
 
+import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
-import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
-import org.eclipse.daanse.olap.calc.base.NullSemantics;
-import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
+import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedUnknownCalc;
+import org.eclipse.daanse.olap.function.def.operators.WholeNumbers;
 
-public class MultiplyCalc extends AbstractNestedDoubleCalc {
+/** {@code a * b}: two whole numbers give a whole number ({@link WholeNumbers}); NULL if either is NULL. */
+public class MultiplyCalc extends AbstractNestedUnknownCalc {
 
-    protected MultiplyCalc(Type type, final DoubleCalc calc0, final DoubleCalc calc1) {
+    protected MultiplyCalc(Type type, Calc<?> calc0, Calc<?> calc1) {
         super(type, calc0, calc1);
     }
 
     @Override
-    public Double evaluateInternal(Evaluator evaluator) {
-        final Double v0 = getChildCalc(0, DoubleCalc.class).evaluate(evaluator);
-        final Double v1 = getChildCalc(1, DoubleCalc.class).evaluate(evaluator);
-        // Multiply and divide return null if EITHER arg is
-        // null.
-        if (NullSemantics.isNull(v0) || NullSemantics.isNull(v1)) {
-            return null;
-        } else {
-            return v0 * v1;
-        }
+    public Object evaluateInternal(Evaluator evaluator) {
+        return WholeNumbers.multiply(evaluator, getChildCalc(0).evaluate(evaluator), getChildCalc(1).evaluate(evaluator));
     }
 
 }

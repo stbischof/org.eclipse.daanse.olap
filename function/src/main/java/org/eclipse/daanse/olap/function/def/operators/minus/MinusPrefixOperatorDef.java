@@ -16,7 +16,6 @@ package org.eclipse.daanse.olap.function.def.operators.minus;
 import org.eclipse.daanse.mdx.model.api.expression.operation.PrefixOperationAtom;
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.calc.Calc;
-import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
@@ -38,7 +37,7 @@ public class MinusPrefixOperatorDef extends AbstractFunctionDefinition {
 
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
-        final DoubleCalc calc = compiler.compileDouble(call.getArg(0));
+        final Calc<?> calc = compiler.compileScalar(call.getArg(0));
         return new MinusPrefixCalc(call.getType(), calc);
     }
 

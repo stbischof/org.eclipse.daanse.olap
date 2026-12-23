@@ -16,6 +16,7 @@ package org.eclipse.daanse.olap.function.def.logical;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedBooleanCalc;
 
 public class IsEmptyCalc extends AbstractNestedBooleanCalc{
@@ -27,7 +28,8 @@ public class IsEmptyCalc extends AbstractNestedBooleanCalc{
     @Override
     public Boolean evaluateInternal(Evaluator evaluator) {
         Object o = getChildCalc(0, Calc.class).evaluate(evaluator);
-        return o == null;
+        // the NULL literal and an empty cell may arrive as the NULL sentinel, not as null
+        return NullSemantics.isNull(o);
     }
 
 }

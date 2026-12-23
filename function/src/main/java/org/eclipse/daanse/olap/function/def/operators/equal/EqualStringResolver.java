@@ -14,12 +14,19 @@
 package org.eclipse.daanse.olap.function.def.operators.equal;
 
 import org.eclipse.daanse.olap.api.function.FunctionResolver;
+import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.function.core.resolver.ParametersCheckingFunctionDefinitionResolver;
+import org.eclipse.daanse.olap.function.def.operators.mixed.MixedComparisonResolver;
 import org.osgi.service.component.annotations.Component;
 
 @Component(service = FunctionResolver.class)
 public class EqualStringResolver extends ParametersCheckingFunctionDefinitionResolver {
     public EqualStringResolver() {
         super(new EqualStringOperatorDef());
+    }
+
+    @Override
+    protected boolean checkExpressions(Expression[] expressions) {
+        return !MixedComparisonResolver.mixed(expressions);
     }
 }

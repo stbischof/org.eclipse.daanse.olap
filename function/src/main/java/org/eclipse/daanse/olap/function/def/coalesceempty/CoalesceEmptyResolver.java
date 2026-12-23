@@ -60,7 +60,7 @@ public class CoalesceEmptyResolver implements FunctionResolver {
                 FunctionMetaData functionMetaData=new FunctionMetaDataR( CoalesceEmptyFunDef.functionAtom,
                     "Coalesces an empty cell value to a different value. All of the expressions must be of the same type (number or string).",
                     type, argTypes);
-                return Optional.of(FunctionResolutionResultR.of(new CoalesceEmptyFunDef(functionMetaData), conversions));
+                return Optional.of(FunctionResolutionResultR.of(new CoalesceEmptyFunDef(functionMetaData), conversions).boundTo(args));
             }
         }
         return Optional.empty();

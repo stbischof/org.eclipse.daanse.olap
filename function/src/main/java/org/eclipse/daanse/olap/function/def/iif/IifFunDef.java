@@ -13,6 +13,8 @@
  */
 package org.eclipse.daanse.olap.function.def.iif;
 
+import org.eclipse.daanse.olap.api.calc.DimensionCalc;
+import org.eclipse.daanse.olap.api.calc.HierarchyCalc;
 import org.eclipse.daanse.olap.api.calc.compiler.CompileRequest;
 import org.eclipse.daanse.olap.api.calc.BooleanCalc;
 import org.eclipse.daanse.olap.api.calc.Calc;
@@ -20,15 +22,29 @@ import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIteratorCalc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
+import org.eclipse.daanse.olap.api.element.Dimension;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Level;
+import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.Validator;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.type.BooleanType;
+import org.eclipse.daanse.olap.api.type.DimensionType;
+import org.eclipse.daanse.olap.api.type.HierarchyType;
+import org.eclipse.daanse.olap.api.type.LevelType;
+import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.NumericType;
+import org.eclipse.daanse.olap.api.type.ScalarType;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.StringType;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDimensionCalc;
+import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedHierarchyCalc;
+import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedLevelCalc;
+import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedMemberCalc;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 import org.eclipse.daanse.olap.util.type.TypeUtil;
 
@@ -64,9 +80,20 @@ public class IifFunDef extends AbstractFunctionDefinition {
             return StringType.INSTANCE;
         case LOGICAL:
             return BooleanType.INSTANCE;
+        case VALUE:
+            // a text beside a number: the value of the chosen branch as it is
+            return ScalarType.INSTANCE;
         default:
-            return TypeUtil.computeCommonType(
-                true, args[1].getType(), args[2].getType());
+            Type common = TypeUtil.computeCommonType(true, args[1].getType(), args[2].getType());
+            // branches without a common type -- a hierarchy beside another dimension -- give an element of the
+            // category not known before the condition is (no type at all failed the call)
+            return common != null ? common : switch (getFunctionMetaData().returnCategory()) {
+            case DIMENSION -> DimensionType.Unknown;
+            case HIERARCHY -> HierarchyType.Unknown;
+            case LEVEL -> LevelType.Unknown;
+            case MEMBER -> MemberType.Unknown;
+            default -> null;
+            };
         }
     }
 
@@ -90,10 +117,70 @@ public class IifFunDef extends AbstractFunctionDefinition {
                     "Iif: unexpected type for first argument: " + calc1);
             }
         } else {
-            return new IifCalc(call.getType(), booleanCalc, calc1, calc2) {
-            };
+            return typed(call, booleanCalc, calc1, calc2, compiler);
         }
     }
 
+    /**
+     * The calc of an IIf over elements answers as the typed calc its callers cast to (.Name, .Members,
+     * .CurrentMember cast to a MemberCalc, HierarchyCalc, ...), not as an untyped calc those casts fail on. A
+     * hierarchy beside a dimension makes the result a dimension.
+     */
+    private Calc<?> typed(ResolvedFunCall call, BooleanCalc condition, Calc<?> calc1, Calc<?> calc2, ExpressionCompiler compiler) {
+        Type type = call.getType();
+        Type t1 = call.getArg(1).getType();
+        Type t2 = call.getArg(2).getType();
+        if (type instanceof DimensionType || t1 instanceof DimensionType
+                || t2 instanceof DimensionType) {
+            final DimensionCalc d1 = dimensionOf(call.getArg(1), compiler);
+            final DimensionCalc d2 = dimensionOf(call.getArg(2), compiler);
+            Type dimensionType = type instanceof DimensionType ? type : DimensionType.Unknown;
+            return new AbstractNestedDimensionCalc(dimensionType, condition, d1, d2) {
+                @Override
+                public Dimension evaluateInternal(Evaluator evaluator) {
+                    return (condition.evaluate(evaluator) ? d1 : d2).evaluate(evaluator);
+                }
+            };
+        }
+        if (type instanceof HierarchyType) {
+            return new AbstractNestedHierarchyCalc(type, condition, calc1, calc2) {
+                @Override
+                public Hierarchy evaluateInternal(Evaluator evaluator) {
+                    return (Hierarchy) (condition.evaluate(evaluator) ? calc1 : calc2).evaluate(evaluator);
+                }
+            };
+        }
+        if (type instanceof LevelType) {
+            return new AbstractNestedLevelCalc(type, condition, calc1, calc2) {
+                @Override
+                public Level evaluateInternal(Evaluator evaluator) {
+                    return (Level) (condition.evaluate(evaluator) ? calc1 : calc2).evaluate(evaluator);
+                }
+            };
+        }
+        if (type instanceof MemberType) {
+            return new AbstractNestedMemberCalc(type, condition, calc1, calc2) {
+                @Override
+                public Member evaluateInternal(Evaluator evaluator) {
+                    return (Member) (condition.evaluate(evaluator) ? calc1 : calc2).evaluate(evaluator);
+                }
+            };
+        }
+        return new IifCalc(type, condition, calc1, calc2) {
+        };
+    }
 
+    /** The dimension a branch names: a dimension as itself, a hierarchy as its dimension. */
+    private static DimensionCalc dimensionOf(Expression arg, ExpressionCompiler compiler) {
+        if (arg.getType() instanceof DimensionType) {
+            return compiler.compileDimension(arg);
+        }
+        final HierarchyCalc hierarchy = compiler.compileHierarchy(arg);
+        return new AbstractNestedDimensionCalc(DimensionType.forType(arg.getType()), hierarchy) {
+            @Override
+            public Dimension evaluateInternal(Evaluator evaluator) {
+                return hierarchy.evaluate(evaluator).getDimension();
+            }
+        };
+    }
 }

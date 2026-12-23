@@ -23,7 +23,6 @@ import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.BooleanType;
 import org.eclipse.daanse.olap.api.type.Type;
-import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.function.def.operators.equal.EqualCalc;
 import org.eclipse.daanse.olap.function.def.operators.greater.GreaterCalc;
 import org.eclipse.daanse.olap.function.def.operators.greater.GreaterOrEqualCalc;
@@ -35,6 +34,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -137,31 +137,34 @@ class ComparisonNullSemanticsTest {
                 Arguments.of("<=", 3.0, 2.0, false));
     }
 
-    @ParameterizedTest(name = "null {0} 2.0 and 2.0 {0} null = false")
-    @ValueSource(strings = { "=", "<>", ">", ">=", "<", "<=" })
-    @DisplayName("A Java-null operand makes every comparison return BOOLEAN_NULL, which is false")
-    void javaNullOperandReturnsBooleanNull(String operator) {
-        // NullSemantics.BOOLEAN_NULL is the primitive false — no three-valued logic: NULL comparisons are indistinguishable from FALSE. Even
-        // NULL <> x is false.
-        assertThat(compare(operator, null, 2.0)).isEqualTo(NullSemantics.BOOLEAN_NULL).isFalse();
-        assertThat(compare(operator, 2.0, null)).isEqualTo(NullSemantics.BOOLEAN_NULL).isFalse();
+    @ParameterizedTest(name = "null {0} 2.0 -> {1}, 2.0 {0} null -> {2}")
+    @CsvSource({ "=, false, false", "<>, true, true", ">, false, true", ">=, false, true", "<, true, false", "<=, true, false" })
+    @DisplayName("An empty operand counts as nought: null compares as 0 against 2.0")
+    void anEmptyOperandCountsAsNought(String operator, boolean nullLeft, boolean nullRight) {
+        assertThat(compare(operator, null, 2.0)).isEqualTo(nullLeft);
+        assertThat(compare(operator, 2.0, null)).isEqualTo(nullRight);
     }
 
     @ParameterizedTest(name = "NaN {0} 2.0 = false")
     @ValueSource(strings = { "=", "<>", ">", ">=", "<", "<=" })
-    @DisplayName("A NaN operand makes every comparison return BOOLEAN_NULL, which is false")
-    void nanOperandReturnsBooleanNull(String operator) {
+    @DisplayName("A NaN operand makes every comparison false")
+    void nanOperandIsFalse(String operator) {
         assertThat(compare(operator, Double.NaN, 2.0)).isFalse();
         assertThat(compare(operator, 2.0, Double.NaN)).isFalse();
     }
 
+    @ParameterizedTest(name = "null {0} null -> {1}")
+    @CsvSource({ "=, true", "<>, false", ">, false", ">=, true", "<, false", "<=, true" })
+    @DisplayName("Two empty operands are two noughts")
+    void twoEmptyOperandsAreTwoNoughts(String operator, boolean expected) {
+        assertThat(compare(operator, null, null)).isEqualTo(expected);
+    }
+
     @Test
-    @DisplayName("Both operands Java null: every comparison returns false")
-    void bothJavaNullOperandsReturnFalse() {
-        for (String operator : ALL_OPERATORS) {
-            assertThat(compare(operator, null, null))
-                    .as("operator %s with both operands null", operator)
-                    .isFalse();
-        }
+    @DisplayName("0.0 and -0.0 are equal: the primitives compare, not the boxes")
+    void noughtAndMinusNoughtAreEqual() {
+        assertThat(compare("=", 0.0, -0.0)).isTrue();
+        assertThat(compare("<>", 0.0, -0.0)).isFalse();
+        assertThat(compare("<", -0.0, 0.0)).isFalse();
     }
 }

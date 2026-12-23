@@ -16,7 +16,6 @@ package org.eclipse.daanse.olap.function.def.operators.plus;
 import org.eclipse.daanse.mdx.model.api.expression.operation.InfixOperationAtom;
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.calc.Calc;
-import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
@@ -40,8 +39,8 @@ public class PlusOperatorDef extends AbstractFunctionDefinition{
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler)
     {
-        final DoubleCalc calc0 = compiler.compileDouble(call.getArg(0));
-        final DoubleCalc calc1 = compiler.compileDouble(call.getArg(1));
+        final Calc<?> calc0 = compiler.compileScalar(call.getArg(0));
+        final Calc<?> calc1 = compiler.compileScalar(call.getArg(1));
         return new PlusCalc(call.getType(), calc0, calc1) {
         };
     }

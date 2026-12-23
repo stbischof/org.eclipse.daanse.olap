@@ -16,7 +16,6 @@ package org.eclipse.daanse.olap.function.def.operators.or;
 import org.eclipse.daanse.mdx.model.api.expression.operation.InfixOperationAtom;
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.calc.Calc;
-import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
@@ -29,8 +28,8 @@ public class OrStringOperatorDef extends AbstractFunctionDefinition {
     // <String Expression> || <String Expression>
     static InfixOperationAtom infixOperationAtom = new InfixOperationAtom("||");
     static FunctionMetaData functionMetaData = new FunctionMetaDataR(infixOperationAtom, "Concatenates two strings.",
-            DataType.STRING, new FunctionParameterR[] { FunctionParameterR.param(DataType.STRING, "String1").describedAs("First String Expression"),
-                    FunctionParameterR.param(DataType.STRING, "String2").describedAs("Second String Expression")}).withTextKey("Or.String.Operator").caption("OR Operation");
+            DataType.STRING, new FunctionParameterR[] { FunctionParameterR.param(DataType.VALUE, "String1").describedAs("First String Expression"),
+                    FunctionParameterR.param(DataType.VALUE, "String2").describedAs("Second String Expression")}).withTextKey("Or.String.Operator").caption("OR Operation");
 
     public OrStringOperatorDef() {
         super(functionMetaData);
@@ -38,8 +37,9 @@ public class OrStringOperatorDef extends AbstractFunctionDefinition {
 
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
-        final StringCalc calc0 = compiler.compileString(call.getArg(0));
-        final StringCalc calc1 = compiler.compileString(call.getArg(1));
+        // any scalar: a number or a name goes in as its text
+        final Calc<?> calc0 = compiler.compileExactScalar(call.getArg(0));
+        final Calc<?> calc1 = compiler.compileExactScalar(call.getArg(1));
         return new OrStringCalc(call.getType(), calc0, calc1);
     }
 

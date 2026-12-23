@@ -20,6 +20,7 @@ import static org.mockito.Mockito.when;
 import java.util.function.BiFunction;
 import java.util.stream.Stream;
 
+import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.NumericType;
@@ -89,10 +90,10 @@ class OperatorNullSemanticsTest {
     }
 
     private Double evaluateBinary(Double v0, Double v1,
-            BiFunction<DoubleCalc, DoubleCalc, DoubleCalc> factory) {
+            BiFunction<DoubleCalc, DoubleCalc, Calc<?>> factory) {
         when(calc0.evaluate(evaluator)).thenReturn(v0);
         when(calc1.evaluate(evaluator)).thenReturn(v1);
-        return factory.apply(calc0, calc1).evaluate(evaluator);
+        return (Double) factory.apply(calc0, calc1).evaluate(evaluator);
     }
 
     // --- PlusCalc -------------------------------------------------------
@@ -145,7 +146,7 @@ class OperatorNullSemanticsTest {
     @DisplayName("MinusPrefixCalc maps Java null to Java null")
     void minusPrefixCharacterization(String testName, Double v, Double expected) {
         when(calc0.evaluate(evaluator)).thenReturn(v);
-        Double result = new TestableMinusPrefixCalc(NumericType.INSTANCE, calc0).evaluate(evaluator);
+        Double result = (Double) new TestableMinusPrefixCalc(NumericType.INSTANCE, calc0).evaluate(evaluator);
         assertThat(result).isEqualTo(expected);
     }
 
