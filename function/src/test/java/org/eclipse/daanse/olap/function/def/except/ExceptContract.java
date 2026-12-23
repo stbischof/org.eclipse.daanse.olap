@@ -21,17 +21,12 @@ import static org.eclipse.daanse.olap.api.DataType.SYMBOL;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code Except}. One overload, three parameters —
- * {@code (Set1, Set2, All)} — shaped exactly like {@link DrilldownMemberContract}'s
- * {@code (Set1, Set2, Recursive)}. {@code ExceptFunDef.compileCall} resolves and accepts the
- * optional {@code ALL} flag but never reads it ({@code // todo: implement ALL}): {@code
- * ExceptCalc} always removes duplicates, so {@code Except(Set1, Set2, ALL)} currently behaves
- * identically to {@code Except(Set1, Set2)}. Like {@code DrilldownMemberCalc} (and unlike
- * {@code DrilldownLevelTopBottomCalc}), {@code ExceptCalc} does not override {@code dependsOn} —
- * the generic child-calc walk applies. Both arguments here are constant (a {@code Members}
- * enumeration and a literal-member set literal never get the {@code MemberValueCalc}-style
- * scalar coercion — see {@link MembersContract}/{@link MinusContract}), so the whole call
- * depends on nothing (verified against a real connection).
+ * {@code Except(<Set1>, <Set2>[, ALL])} returns the members of {@code Set1} that are not in
+ * {@code Set2}.
+ *
+ * <p>One overload. The {@code ALL} flag resolves but is never read
+ * ({@code // todo: implement ALL}): duplicates in {@code Set1} are kept with or without it. The
+ * calc depends on what its arguments depend on; constant sets make the call depend on nothing.
  */
 public final class ExceptContract {
 
@@ -61,12 +56,8 @@ public final class ExceptContract {
             .edgeCaseMdx("no overlap",                 "Except([Geo].Members, {[Measures].[Amount]})")
             .edgeCaseMdx("full overlap",                "Except([Geo].Members, [Geo].Members)")
             .edgeCaseMdx("with ALL flag",                "Except([Geo].Members, {[Geo].[All Geo].[North]}, ALL)")
-            // "RECURSIVE" is not Except's own reserved word, but reserved-word recognition is
-            // global (see DescendantsContract's matching case): DrilldownMember registers it,
-            // so it still parses as a SYMBOL literal here. Unlike Descendants/DrilldownMember,
-            // though, ExceptFunDef.compileCall never reads arg(2) at all (see the class
-            // Javadoc's "todo: implement ALL" note) — so this neither crashes nor is validated;
-            // it is silently accepted and ignored exactly like a correct ALL would be.
+            // RECURSIVE is reserved by DrilldownMember and reserved words are global, so it
+            // parses as a symbol. ExceptFunDef never reads its third argument.
             .edgeCaseMdx("symbol reserved by another function",
                          "Except([Geo].Members, {[Geo].[All Geo].[North]}, RECURSIVE)")
 
@@ -84,10 +75,10 @@ public final class ExceptContract {
 
             .resultStyle("Except([Geo].Members, {[Geo].[All Geo].[North]})", ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST)
             .resultStyle("Except([Geo].Members, {[Geo].[All Geo].[North]})", ResultStyle.ITERABLE, ResultStyle.MUTABLE_LIST)
-            .independentMutableListKnownDefect("Except([Geo].Members, {[Geo].[All Geo].[North]})",
-                            "the calc hands out its own list rather than a copy: modifying the"
-                            + " result, which MUTABLE_LIST entitles the caller to do, changes what"
-                            + " the next evaluation returns")
+            .independentMutableList("Except([Geo].Members, {[Geo].[All Geo].[North]})")
+            // an empty side: the answer must still be a copy, not the input list
+            .independentMutableList("Except([Geo].Members, {})")
+            .independentMutableList("Except({}, [Geo].Members)")
 
             .build();
 }

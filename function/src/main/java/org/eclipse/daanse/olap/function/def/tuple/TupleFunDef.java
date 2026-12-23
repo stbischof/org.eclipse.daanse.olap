@@ -14,6 +14,9 @@
 package org.eclipse.daanse.olap.function.def.tuple;
 
 import java.io.PrintWriter;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
 import org.eclipse.daanse.mdx.model.api.expression.operation.ParenthesesOperationAtom;
@@ -58,11 +61,17 @@ public class TupleFunDef extends AbstractFunctionDefinition {
         if (args.length == 1  && !(args[0].getType() instanceof MemberType)) {
             return args[0].getType();
         } else {
-            MemberType[] types = new MemberType[args.length];
-            for (int i = 0; i < args.length; i++) {
-                Expression arg = args[i];
-                types[i] = TypeUtil.toMemberType(arg.getType());
+            List<MemberType> spread = new ArrayList<>();
+            for (Expression arg : args) {
+                if (arg.getType() instanceof TupleType tuple) {
+                    for (Type element : tuple.elementTypes()) {
+                        spread.add(TypeUtil.toMemberType(element));
+                    }
+                } else {
+                    spread.add(TypeUtil.toMemberType(arg.getType()));
+                }
             }
+            MemberType[] types = spread.toArray(MemberType[]::new);
             TupleType.checkHierarchies(types);
             return new TupleType(types);
         }
@@ -71,6 +80,14 @@ public class TupleFunDef extends AbstractFunctionDefinition {
     @Override
     public Calc<?> compileCall( ResolvedFunCall call, ExpressionCompiler compiler) {
         final Expression[] args = call.getArgs();
+        if (Arrays.stream(args).anyMatch(arg -> arg.getType() instanceof TupleType)) {
+            final Calc<?>[] parts = new Calc<?>[args.length];
+            for (int i = 0; i < args.length; i++) {
+                parts[i] = args[i].getType() instanceof TupleType ? compiler.compileTuple(args[i])
+                        : compiler.compileMember(args[i]);
+            }
+            return new SpreadTupleCalc(call.getType(), parts);
+        }
         final MemberCalc[] memberCalcs = new MemberCalc[args.length];
         for (int i = 0; i < args.length; i++) {
             memberCalcs[i] = compiler.compileMember(args[i]);

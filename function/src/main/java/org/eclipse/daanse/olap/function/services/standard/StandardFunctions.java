@@ -109,6 +109,7 @@ import org.eclipse.daanse.olap.function.def.member.firstsibling.FirstSiblingReso
 import org.eclipse.daanse.olap.function.def.member.lastchild.LastChildResolver;
 import org.eclipse.daanse.olap.function.def.member.lastsibling.LastSiblingResolver;
 import org.eclipse.daanse.olap.function.def.member.memberorderkey.MemberOrderKeyResolver;
+import org.eclipse.daanse.olap.function.def.tuplecount.TupleCountResolver;
 import org.eclipse.daanse.olap.function.def.member.members.MembersResolver;
 import org.eclipse.daanse.olap.function.def.member.members.NonFunctionMembersResolver;
 import org.eclipse.daanse.olap.function.def.member.namedsetcurrentordinal.NamedSetCurrentOrdinalResolver;
@@ -357,6 +358,7 @@ public final class StandardFunctions {
         svc.addResolver(new MembersResolver());
         svc.addResolver(new NextMemberResolver());
         svc.addResolver(new MemberOrderKeyResolver());
+        svc.addResolver(new TupleCountResolver());
         svc.addResolver(new ParentResolver());
         svc.addResolver(new PrevMemberResolver());
         svc.addResolver(new CountResolver());

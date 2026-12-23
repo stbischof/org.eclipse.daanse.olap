@@ -32,8 +32,10 @@ public class TupleItemMemberTypeCalc extends AbstractNestedMemberCalc{
                 getChildCalc(0, MemberCalc.class).evaluate(evaluator);
         final Integer index =
                 getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
+        // A member is a tuple of one: Item(0) is the member, any other place the null member of its
+        // hierarchy.
         if (index == null || index != 0) {
-            return null;
+            return member == null ? null : member.getHierarchy().getNullMember();
         }
         return member;
     }

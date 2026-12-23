@@ -25,8 +25,10 @@
 package org.eclipse.daanse.olap.calc.base.type.tuplebase;
 
 import java.util.AbstractList;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -126,7 +128,17 @@ public class ArrayTupleList extends AbstractEndToEndTupleList {
         return new AbstractList<>() {
             @Override
             public Member get( int index ) {
+                Objects.checkIndex( index, size * arity );
                 return objectData[ index ];
+            }
+
+            @Override
+            public Member set( int index, Member element ) {
+                assert mutable;
+                Objects.checkIndex( index, size * arity );
+                final Member stood = objectData[ index ];
+                objectData[ index ] = element;
+                return stood;
             }
 
             @Override
@@ -143,6 +155,9 @@ public class ArrayTupleList extends AbstractEndToEndTupleList {
 
     @Override
     public List<Member> get( int index ) {
+        // Behind the tuples lie empty places: without this, reading past the last tuple hands out nulls
+        // instead of saying there is none, and the walk over the list fails where it should end.
+        Objects.checkIndex( index, size );
         final int startIndex = index * arity;
         final List<Member> list =
                 new AbstractList<>() {
@@ -157,7 +172,8 @@ public class ArrayTupleList extends AbstractEndToEndTupleList {
             }
         };
         if ( mutable ) {
-            return List.copyOf(list);
+            // a copy that cannot be written, but that takes a tuple holding no member in a place
+            return Collections.unmodifiableList( new ArrayList<>( list ) );
         }
         return list;
     }
@@ -165,10 +181,11 @@ public class ArrayTupleList extends AbstractEndToEndTupleList {
     @Override
     public List<Member> set( int index, List<Member> element ) {
         assert mutable;
+        final List<Member> stood = get( index );
         for ( int i = 0, startIndex = index * arity; i < arity; i++ ) {
             objectData[ startIndex + i ] = element.get( i );
         }
-        return null; // not compliant with List contract
+        return stood; // the tuple that stood there, as the list contract says
     }
 
     @Override
@@ -210,8 +227,9 @@ public class ArrayTupleList extends AbstractEndToEndTupleList {
                     "Tuple length does not match arity" );
         }
         int n = index * arity;
-        ensureCapacity( size + 1 + arity );
-        System.arraycopy( objectData, n, objectData, n + arity, arity );
+        // room for one tuple more, counted in members; and every tuple behind the gap moves, not one
+        ensureCapacity( ( size + 1 ) * arity );
+        System.arraycopy( objectData, n, objectData, n + arity, size * arity - n );
         for ( final Member member : members ) {
             objectData[ n ] = member;
             n++;
@@ -250,14 +268,14 @@ public class ArrayTupleList extends AbstractEndToEndTupleList {
     }
 
     @Override
-    @SuppressWarnings( "squid:S1168" ) // null expected downstream.
     public List<Member> remove( int index ) {
         assert mutable;
         final int n = index * arity;
-        // Strict compliance with List API:
-        System.arraycopy( objectData, n + arity, objectData, n, arity );
+        final List<Member> stood = get( index );
+        // every tuple behind the gap moves forward, not one
+        System.arraycopy( objectData, n + arity, objectData, n, size * arity - ( n + arity ) );
         --size;
-        return null; // previous
+        return stood; // the tuple that stood there, as the list contract says
     }
 
     @Override
@@ -268,7 +286,17 @@ public class ArrayTupleList extends AbstractEndToEndTupleList {
         return new AbstractList<>() {
             @Override
             public Member get( int index ) {
+                Objects.checkIndex( index, size );
                 return objectData[ index * arity + column ];
+            }
+
+            @Override
+            public Member set( int index, Member element ) {
+                assert mutable;
+                Objects.checkIndex( index, size );
+                final Member stood = objectData[ index * arity + column ];
+                objectData[ index * arity + column ] = element;
+                return stood;
             }
 
             @Override
@@ -336,19 +364,4 @@ public class ArrayTupleList extends AbstractEndToEndTupleList {
 
 
 
-    @Override public boolean equals( Object o ) {
-        if ( this == o ) {
-            return true;
-        }
-        if ( o == null || getClass() != o.getClass() || !super.equals( o ) ) {
-            return false;
-        }
-        final ArrayTupleList lists = (ArrayTupleList) o;
-        return size == lists.size && Arrays.equals( objectData, lists.objectData );
-    }
-
-    @Override public int hashCode() {
-        int result = Objects.hash( super.hashCode(), size );
-        return 31 * result + Arrays.hashCode( objectData );
-    }
 }

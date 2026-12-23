@@ -18,7 +18,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.eclipse.daanse.olap.api.calc.Calc;
@@ -29,6 +31,7 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.NumericType;
+import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.calc.base.value.CurrentValueUnknownCalc;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -44,7 +47,61 @@ class MemberValueCalcsTest {
         return calc;
     }
 
+    @Test
+    void theFactoryChoosesByTheNumberOfMembersAndANonScalarTypeIsRefused() {
+        assertThat(MemberValueCalc.create(NumericType.INSTANCE, new MemberCalc[0], false))
+                .isInstanceOf(CurrentValueUnknownCalc.class);
+        assertThat(MemberValueCalc.create(NumericType.INSTANCE, new MemberCalc[] { memberCalc(null) }, false))
+                .isInstanceOf(MemberValueCalc.class);
+        assertThat(MemberValueCalc.create(NumericType.INSTANCE,
+                new MemberCalc[] { memberCalc(null), memberCalc(null), memberCalc(null) }, false))
+                .isInstanceOf(MemberArrayValueCalc.class);
 
+        SetType notScalar = new SetType(MemberType.Unknown);
+        assertThatThrownBy(() -> new MemberValueCalc(notScalar, memberCalc(null), false))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Invalid type");
+        assertThatThrownBy(() -> new MemberArrayValueCalc(notScalar,
+                new MemberCalc[] { memberCalc(null), memberCalc(null) }, false))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Invalid type");
+    }
+
+    @Test
+    void anEvaluationInsideAMemberCalcKeepsTheMembersOfTheOuterOne() {
+        Member a = mock(Member.class);
+        Member b = mock(Member.class);
+        Member inner = mock(Member.class);
+        List<Member[]> checked = new ArrayList<>();
+        Evaluator evaluator = mock(Evaluator.class);
+        when(evaluator.needToReturnNullForUnrelatedDimension(any())).thenAnswer(call -> {
+            checked.add(((Member[]) call.getArgument(0)).clone());
+            return false;
+        });
+        when(evaluator.evaluateCurrent()).thenReturn(5);
+
+        MemberArrayValueCalc[] self = new MemberArrayValueCalc[1];
+        MemberCalc recursing = mock(MemberCalc.class);
+        when(recursing.getType()).thenReturn(MemberType.Unknown);
+        boolean[] once = { false };
+        when(recursing.evaluate(any())).thenAnswer(call -> {
+            if (!once[0]) {
+                once[0] = true;
+                // the same compiled calc evaluated again, inside, with other members
+                self[0].evaluate(evaluator);
+            }
+            return b;
+        });
+        MemberCalc first = mock(MemberCalc.class);
+        when(first.getType()).thenReturn(MemberType.Unknown);
+        int[] calls = { 0 };
+        when(first.evaluate(any())).thenAnswer(call -> calls[0]++ == 0 ? a : inner);
+        self[0] = new MemberArrayValueCalc(NumericType.INSTANCE, new MemberCalc[] { first, recursing }, true);
+
+        assertThat(self[0].evaluate(evaluator)).isEqualTo(5);
+        // the inner evaluation checks (inner, b), the outer one still its own (a, b)
+        assertThat(checked).hasSize(2);
+        assertThat(checked.get(0)).containsExactly(inner, b);
+        assertThat(checked.get(1)).containsExactly(a, b);
+    }
 
     @Test
     void theCurrentCellIsHandedThroughUnchangedAndDependsOnEveryHierarchy() {
