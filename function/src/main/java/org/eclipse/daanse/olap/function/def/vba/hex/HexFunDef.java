@@ -37,7 +37,7 @@ public class HexFunDef  extends AbstractFunctionDefinition {
 
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
-        final Calc<?> calc = compiler.compile(call.getArg(0));
+        final Calc<?> calc = compiler.compileExactScalar(call.getArg(0));
         return new HexCalc(call.getType(), calc);
     }
 

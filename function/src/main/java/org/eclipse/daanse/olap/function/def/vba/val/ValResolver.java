@@ -13,14 +13,17 @@
 */
 package org.eclipse.daanse.olap.function.def.vba.val;
 
+import java.util.List;
+
 import org.eclipse.daanse.olap.api.function.FunctionResolver;
-import org.eclipse.daanse.olap.function.core.resolver.ParametersCheckingFunctionDefinitionResolver;
+import org.eclipse.daanse.olap.function.core.resolver.AbstractFunctionDefinitionMultiResolver;
 import org.osgi.service.component.annotations.Component;
 
+// one Val with two overloads, text (VBA) and number, resolved alike in test and at runtime
 @Component(service = FunctionResolver.class)
-public class ValResolver extends ParametersCheckingFunctionDefinitionResolver {
+public class ValResolver extends AbstractFunctionDefinitionMultiResolver {
 
     public ValResolver() {
-        super(new ValFunDef());
+        super(List.of(new ValFunDef(), new ValNumberFunDef()));
     }
 }

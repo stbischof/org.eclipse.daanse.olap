@@ -11,6 +11,7 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.abs;
 
+import static org.eclipse.daanse.olap.api.DataType.EMPTY;
 import static org.eclipse.daanse.olap.api.DataType.INTEGER;
 import static org.eclipse.daanse.olap.api.DataType.MEMBER;
 import static org.eclipse.daanse.olap.api.DataType.NUMERIC;
@@ -19,7 +20,10 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 
 import org.eclipse.daanse.olap.testkit.function.FunctionContract;
 
-/** The contract of the MDX function {@code Abs}. */
+/**
+ * The contract of the MDX function {@code Abs(<Numeric Expression>)}: the absolute value of a
+ * number. {@code NULL} gives NULL.
+ */
 public final class AbsContract {
 
     private AbsContract() {
@@ -30,7 +34,7 @@ public final class AbsContract {
             .returns(NUMERIC)
             .arity(1, 1)
 
-            .resolvesTo(AbsFunDef.class, NUMERIC)
+            .resolvesToReturning(NUMERIC, AbsFunDef.class, NUMERIC)
             .resolvesTo(AbsFunDef.class, INTEGER)          // Integer -> Numeric, free
             .resolvesWithCost(3, AbsFunDef.class, MEMBER)  // Member -> Numeric, cost 3
             .rejects(SET)
@@ -39,6 +43,7 @@ public final class AbsContract {
             .rejects(NUMERIC, NUMERIC)                     // arity 2
 
             .autoEdgeCases()
+            .edgeCase("empty argument", EMPTY)
             .edgeCaseMdx("negative zero", "Abs(-0.0)")
             .edgeCaseMdx("fractional operand", "Abs(0.5)")
             .edgeCaseMdx("largest double", "Abs(1.7976931348623157E308)")
@@ -53,14 +58,9 @@ public final class AbsContract {
             .valueIsNull("Abs(NULL)")
 
             .scalarDependsOn("Abs(1)")                                        // depends on nothing
-            // A fixed member operand doesn't depend on its own hierarchy but does depend on
-            // every other hierarchy in the cube — same "depends on everything except the
-            // hierarchy it fixes" shape MinusContract/ValueContract/ValidMeasureContract/
-            // CalculatedChildContract document.
+            // a fixed member depends on every hierarchy except its own
             .scalarDoesNotDependOn("Abs([Measures].[Amount])", "[Measures]")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("Abs(-3)")
             .build();
 }

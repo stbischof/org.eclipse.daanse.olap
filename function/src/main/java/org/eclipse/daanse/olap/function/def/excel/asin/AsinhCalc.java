@@ -31,7 +31,11 @@ public class AsinhCalc extends AbstractNestedDoubleCalc {
         if (NullSemantics.isNull(x)) {
             return null;
         }
-        return Math.log(x + Math.sqrt(1.0 + (x * x)));
+        // log(x + sqrt(1 + x^2)) cancels for a large negative x and overflows for a huge one: use the odd
+        // symmetry and, far out, log(2|x|)
+        double a = Math.abs(x);
+        double r = a > 1e8 ? Math.log(2 * a) : Math.log(a + Math.sqrt(1.0 + a * a));
+        return x < 0 ? -r : r;
     }
 
 }

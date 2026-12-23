@@ -66,9 +66,9 @@ class RoundCalcTest {
 
     static Stream<Arguments> arguments() {
         return Stream.of(Arguments.of("round to nearest integer when digits is zero", 42.7, 0, "exact", 43.0),
-                Arguments.of("round halfway value when digits is zero", 42.5, 0, "exact", 43.0),
+                Arguments.of("round halfway value when digits is zero", 42.5, 0, "exact", 42.0),   // VBA: a half goes to the even number
                 Arguments.of("round to one decimal place", 42.76, 1, "close", 42.8),
-                Arguments.of("round to two decimal places", 42.765, 2, "close", 42.77),
+                Arguments.of("round to two decimal places", 42.765, 2, "close", 42.76)   /* VBA: a half goes to the even digit */,
                 Arguments.of("handle negative numbers", -42.76, 1, "close", -42.8),
                 Arguments.of("round to negative decimal places", 1234.56, -1, "close", 1230.0),
                 Arguments.of("handle zero", 0.0, 2, "exact", 0.0),

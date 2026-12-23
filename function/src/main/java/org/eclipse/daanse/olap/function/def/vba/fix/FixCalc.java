@@ -13,8 +13,9 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.fix;
 
-import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
+import org.eclipse.daanse.olap.api.evaluator.Evaluator;
+import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedIntegerCalc;
 import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
@@ -28,19 +29,24 @@ public class FixCalc extends AbstractNestedIntegerCalc {
     @Override
     public Integer evaluateInternal(Evaluator evaluator) {
         Object number = getChildCalc(0, Calc.class).evaluate(evaluator);
-        if (number instanceof Number num) {
-            int v = num.intValue();
-            double dv = num.doubleValue();
-            if (v < 0 && v < dv) {
-                v++;
-            }
-            return v;
-        } else {
-            throw new InvalidArgumentException(
-                new StringBuilder("Invalid parameter. ")
-                    .append("number parameter ").append(number)
-                    .append(" of Int function must be of type number").toString());
+        if (number == null) {
+            return null;
         }
+        if (number == NotLoaded.INSTANCE) {
+            // the marker of the dirty evaluation pass, whose results are discarded
+            return 0;
+        }
+        if (!(number instanceof Number num)) {
+            throw new InvalidArgumentException("Fix reads no number from '" + number + "'");
+        }
+        return wholePartOf(num.doubleValue(), number);
+    }
+
+    private static int wholePartOf(double value, Object number) {
+        if (!Double.isFinite(value) || value <= Integer.MIN_VALUE - 1.0 || value >= Integer.MAX_VALUE + 1.0) {
+            throw new InvalidArgumentException("Fix has no whole number for " + number);
+        }
+        return (int) value;
     }
 
 }

@@ -21,6 +21,6 @@ import org.osgi.service.component.annotations.Component;
 public class AsinResolver extends ParametersCheckingFunctionDefinitionResolver {
 
     public AsinResolver() {
-        super(new AsinhFunDef());
+        super(new AsinFunDef());   // built Asinh's definition: Asin was Asinh
     }
 }

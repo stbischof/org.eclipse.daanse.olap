@@ -11,7 +11,7 @@
  *   SmartCity Jena - initial
  *   Stefan Bischof (bipolis.org) - initial
  */
-package org.eclipse.daanse.olap.function.def.udf.val;
+package org.eclipse.daanse.olap.function.def.vba.val;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.FunctionOperationAtom;
 import org.eclipse.daanse.olap.api.DataType;
@@ -25,7 +25,8 @@ import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 
-public class ValFunDef  extends AbstractFunctionDefinition {
+/** Val of a number: the number itself (the second overload of the one Val function). */
+public class ValNumberFunDef extends AbstractFunctionDefinition {
 
     static FunctionOperationAtom atom = new FunctionOperationAtom("Val");
     static String description = "VB function Val";
@@ -33,14 +34,14 @@ public class ValFunDef  extends AbstractFunctionDefinition {
             DataType.NUMERIC , new FunctionParameterR[] { FunctionParameterR.param(DataType.NUMERIC, "Value").describedAs("Value") })
             .origin(FunctionOrigin.UDF).library("daanse.udf").withTextKey("Val.Function").caption("Val Function");
 
-    public ValFunDef() {
+    public ValNumberFunDef() {
         super(functionMetaData);
     }
 
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
         final DoubleCalc doubleCalc = compiler.compileDouble(call.getArg(0));
-        return new ValCalc(call.getType(), doubleCalc);
+        return new ValNumberCalc(call.getType(), doubleCalc);
 
     }
 

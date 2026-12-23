@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.sqr;
 
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -31,6 +32,10 @@ public class SqrCalc extends AbstractNestedDoubleCalc {
         if (number == null) {
             // A NULL operand yields NULL; guard before unboxing.
             return null;
+        }
+        if (number < 0) {
+            // VBA: an error, not NaN (rule 2)
+            throw new DaanseEvaluationException("Sqr: the number must not be negative, it is " + number);
         }
         return Math.sqrt(number);
     }

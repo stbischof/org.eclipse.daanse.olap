@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.log;
 
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -31,6 +32,10 @@ public class LogCalc extends AbstractNestedDoubleCalc {
         if (number == null) {
             // A NULL operand yields NULL; guard before unboxing.
             return null;
+        }
+        if (number <= 0) {
+            // VBA: an error, not minus infinity or NaN (rule 2)
+            throw new DaanseEvaluationException("Log: the number must be positive, it is " + number);
         }
         return Math.log(number);
     }

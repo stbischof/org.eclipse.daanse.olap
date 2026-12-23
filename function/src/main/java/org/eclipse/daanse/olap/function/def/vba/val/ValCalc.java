@@ -13,16 +13,24 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.val;
 
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
+import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
 
 public class ValCalc extends AbstractNestedDoubleCalc {
+
+    private static final Pattern BLANKS = Pattern.compile("\\s");
+    private static final Pattern HEX_DIGITS = Pattern.compile("[0-9a-fA-F]*");
+    private static final Pattern OCTAL_DIGITS = Pattern.compile("[0-7]*");
+    private static final Pattern DECIMAL_NUMBER = Pattern.compile("-?[0-9]*[.]?[0-9]*(?:[eE][-+]?[0-9]+)?");
+    private static final Pattern A_DIGIT = Pattern.compile("[0-9]");
+    private static final long WIDEST_WHOLE_NUMBER_OF_TWO_BYTES = 0xFFFFL;
 
     protected ValCalc(Type type, Calc<?> doubleCalc) {
         super(type, doubleCalc);
@@ -31,45 +39,45 @@ public class ValCalc extends AbstractNestedDoubleCalc {
     @Override
     public Double evaluateInternal(Evaluator evaluator) {
         String string = getChildCalc(0, StringCalc.class).evaluate(evaluator);
-        // The Val function stops reading the string at the first character it
-        // can't recognize as part of a number. Symbols and characters that are
-        // often considered parts of numeric values, such as dollar signs and
-        // commas, are not recognized. However, the function recognizes the
-        // radix prefixes &O (for octal) and &H (for hexadecimal). Blanks,
-        // tabs, and linefeed characters are stripped from the argument.
-        //
-        // The following returns the value 1615198:
-        //
-        // Val(" 1615 198th Street N.E.")
-        // In the code below, Val returns the decimal value -1 for the
-        // hexadecimal value shown:
-        //
-        // Val("&HFFFF")
-        // Note The Val function recognizes only the period (.) as a valid
-        // decimal separator. When different decimal separators are used, as in
-        // international applications, use CDbl instead to convert a string to
-        // a number.
-
-        string = string.replaceAll("\\s", ""); // remove all whitespace
-        if (string.startsWith("&H")) {
-            string = string.substring(2);
-            Pattern p = Pattern.compile("[0-9a-fA-F]*");
-            Matcher m = p.matcher(string);
-            m.find();
-            return (double) Integer.parseInt(m.group(), 16);
-        } else if (string.startsWith("&O")) {
-            string = string.substring(2);
-            Pattern p = Pattern.compile("[0-7]*");
-            Matcher m = p.matcher(string);
-            m.find();
-            return (double) Integer.parseInt(m.group(), 8);
-        } else {
-            // find the first number
-            Pattern p = Pattern.compile("-?[0-9]*[.]?[0-9]*");
-            Matcher m = p.matcher(string);
-            m.find();
-            return Double.parseDouble(m.group());
+        if (string == null) {
+            return null;
         }
+        String packed = BLANKS.matcher(string).replaceAll("");
+        String withoutPrefix = packed.length() < 2 ? "" : packed.substring(2);
+        if (startsWith(packed, "&H")) {
+            return radixNumber(withoutPrefix, HEX_DIGITS, 16);
+        }
+        if (startsWith(packed, "&O")) {
+            return radixNumber(withoutPrefix, OCTAL_DIGITS, 8);
+        }
+        return decimalNumber(packed);
+    }
+
+    private static boolean startsWith(String text, String prefix) {
+        return text.length() >= prefix.length()
+                && text.substring(0, prefix.length()).toUpperCase(Locale.ROOT).equals(prefix);
+    }
+
+    private static Double radixNumber(String text, Pattern digits, int radix) {
+        String leading = leadingMatchOf(text, digits);
+        if (leading.isEmpty()) {
+            return 0.0;
+        }
+        long value = Long.parseLong(leading, radix);
+        return (double) (value <= WIDEST_WHOLE_NUMBER_OF_TWO_BYTES ? (short) value : (int) value);
+    }
+
+    private static Double decimalNumber(String text) {
+        String leading = leadingMatchOf(text, DECIMAL_NUMBER);
+        if (!A_DIGIT.matcher(leading).find()) {
+            return 0.0;
+        }
+        return Double.valueOf(leading);
+    }
+
+    private static String leadingMatchOf(String text, Pattern pattern) {
+        Matcher matcher = pattern.matcher(text);
+        return matcher.find() ? matcher.group() : "";
     }
 
 }

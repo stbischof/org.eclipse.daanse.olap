@@ -24,7 +24,6 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.type.NumericType;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -76,7 +75,7 @@ class ValCalcTest {
                 Arguments.of("price with currency", "99.99$", 99.99),
 
                 // Hexadecimal numbers
-                Arguments.of("hex prefix", "&H10", 16.0), Arguments.of("hex FFFF", "&HFFFF", 65535.0),
+                Arguments.of("hex prefix", "&H10", 16.0), Arguments.of("hex FFFF", "&HFFFF", -1.0),
                 Arguments.of("hex with spaces", " &H FF ", 255.0),
 //                Arguments.of("hex lowercase", "&habcd", 43981.0),
 
@@ -163,7 +162,6 @@ class ValCalcTest {
 
     @Test
     @DisplayName("Should handle text-only input")
-    @Disabled
     void shouldHandleTextOnlyInput() {
         when(stringCalc.evaluate(evaluator)).thenReturn("hello");
         Double result = valCalc.evaluate(evaluator);

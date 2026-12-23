@@ -38,7 +38,7 @@ public class IntFunDef  extends AbstractFunctionDefinition {
 
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
-        final Calc<?> calc = compiler.compile(call.getArg(0));
+        final Calc<?> calc = compiler.compileScalar(call.getArg(0));
         return new IntCalc(call.getType(), calc);
     }
 

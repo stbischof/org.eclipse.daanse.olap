@@ -31,7 +31,8 @@ public class AcoshCalc extends AbstractNestedDoubleCalc {
         if (NullSemantics.isNull(x)) {
             return null;
         }
-        return Math.log(x + Math.sqrt((x * x) - 1.0));
+        // x + sqrt(x^2 - 1) overflows for a huge x: far out, log(2x)
+        return x > 1e8 ? Math.log(2 * x) : Math.log(x + Math.sqrt((x * x) - 1.0));
     }
 
 }

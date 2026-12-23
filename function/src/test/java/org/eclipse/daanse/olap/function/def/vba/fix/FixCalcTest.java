@@ -69,15 +69,15 @@ class FixCalcTest {
         when(calc.evaluate(evaluator)).thenReturn("not a number");
 
         assertThatThrownBy(() -> fixCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
-                .hasMessageContaining("Invalid parameter").hasMessageContaining("must be of type number");
+                .hasMessageContaining("Fix").hasMessageContaining("not a number");
     }
 
     @Test
-    @DisplayName("Should throw exception for null input")
-    void shouldThrowExceptionForNullInput() {
+    @DisplayName("Should leave an empty argument empty")
+    void shouldLeaveNullInputEmpty() {
         when(calc.evaluate(evaluator)).thenReturn(null);
 
-        assertThatThrownBy(() -> fixCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class);
+        assertThat(fixCalc.evaluate(evaluator)).isNull();
     }
 
     @Test

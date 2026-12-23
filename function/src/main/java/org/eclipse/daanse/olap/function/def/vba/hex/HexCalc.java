@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.hex;
 
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -28,6 +29,9 @@ public class HexCalc extends AbstractNestedStringCalc {
     @Override
     public String evaluateInternal(Evaluator evaluator) {
         Object number = getChildCalc(0, Calc.class).evaluate(evaluator);
+        if (NullSemantics.isNull(number)) {
+            return null;   // NULL in, NULL out
+        }
         if (number instanceof Number num) {
             return Integer.toHexString(num.intValue())
                     .toUpperCase();

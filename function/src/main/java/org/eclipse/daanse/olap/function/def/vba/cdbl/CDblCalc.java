@@ -13,11 +13,17 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.cdbl;
 
+import java.util.Locale;
+import java.util.OptionalDouble;
+
 import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
+import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
+import org.eclipse.daanse.olap.function.def.vba.VbaDates;
+import org.eclipse.daanse.olap.function.def.vba.VbaNumbers;
 
 public class CDblCalc extends AbstractNestedDoubleCalc {
 
@@ -39,10 +45,23 @@ public class CDblCalc extends AbstractNestedDoubleCalc {
         }
         if (expression instanceof Number number) {
             return number.doubleValue();
-        } else {
-            final String s = String.valueOf(expression);
-            return Double.valueOf(s);
         }
+        if (expression instanceof Boolean bool) {
+            return Boolean.TRUE.equals(bool) ? -1.0 : 0.0;
+        }
+        return numberOf(String.valueOf(expression), VbaDates.locale(evaluator));
+    }
+
+    /**
+     * The number the text names by VBA's rule in the signs of the connection's locale (VbaNumbers): "1,234.5"
+     * is 1234.5 in English, as Analysis Services reads it.
+     */
+    private static Double numberOf(String text, Locale locale) {
+        OptionalDouble number = VbaNumbers.read(text, locale);
+        if (number.isEmpty()) {
+            throw new InvalidArgumentException("CDbl reads no number from '" + text + "'");
+        }
+        return number.getAsDouble();
     }
 
 }

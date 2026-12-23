@@ -13,11 +13,12 @@
  */
 package org.eclipse.daanse.olap.function.def.excel.mod;
 
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
-import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
 
 public class ModCalc extends AbstractNestedDoubleCalc {
 
@@ -29,44 +30,22 @@ public class ModCalc extends AbstractNestedDoubleCalc {
     public Double evaluateInternal(Evaluator evaluator) {
         Object first = getChildCalc(0, Calc.class).evaluate(evaluator);
         Object second = getChildCalc(1, Calc.class).evaluate(evaluator);
-        double iFirst;
-        if (!(first instanceof Number numberFirst)) {
-            throw new InvalidArgumentException(
-                new StringBuilder("Invalid parameter. ")
-                .append("first parameter ").append(first)
-                .append(" of Mod function must be of type number").toString());
-        } else {
-            iFirst = numberFirst.doubleValue();
+        if (NullSemantics.isNull(first) || NullSemantics.isNull(second)) {
+            return null;   // NULL in, NULL out
         }
-        double iSecond;
-        if (!(second instanceof Number numberSecond)) {
-            throw new InvalidArgumentException(
-                new StringBuilder("Invalid parameter. ")
-                .append("second parameter ").append(second)
-                .append(" of Mod function must be of type number").toString());
-        } else {
-            iSecond = numberSecond.doubleValue();
+        if (!(first instanceof Number n) || !(second instanceof Number d)) {
+            throw new DaanseEvaluationException("Invalid parameter. Mod function takes numbers, not " + (first instanceof Number ? second : first));
         }
-        // Use formula "mod(n, d) = n - d * int(n / d)".
-        if (iSecond == 0) {
-            throw new ArithmeticException("/ by zero");
+        if (d.doubleValue() == 0) {
+            throw new DaanseEvaluationException("Mod: the divisor must not be nought");
         }
-        return iFirst - iSecond * intNative(iFirst / iSecond);
+        // mod(n, d) = n - d * int(n / d), with INT rounding towards minus infinity, in doubles: an int cast
+        // overflowed for a quotient beyond 2^31 (Mod(1e10, 3) came out wrong)
+        return n.doubleValue() - d.doubleValue() * Math.floor(n.doubleValue() / d.doubleValue());
     }
 
-    /**
-     * Equivalent of the toInt function on the native 'double' type.
-     * Not an MDX function.
-     *
-     * @param dv Double value
-     * @return Value rounded towards negative infinity
-     */
+    /** INT of VBA: rounded towards minus infinity. Kept for the callers of the old name. */
     public static int intNative(double dv) {
-        int v = (int) dv;
-        if (v < 0 && v > dv) {
-            v--;
-        }
-        return v;
+        return (int) Math.floor(dv);
     }
-
 }
