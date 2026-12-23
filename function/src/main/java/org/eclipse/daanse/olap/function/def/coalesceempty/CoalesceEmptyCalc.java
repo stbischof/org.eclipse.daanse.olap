@@ -23,7 +23,9 @@ public class CoalesceEmptyCalc extends AbstractNestedUnknownCalc {
     private final Calc<?>[] calcs;
 
     protected CoalesceEmptyCalc(Type type, Calc<?>[] calcs) {
-        super(type);
+        // the children go to the nested calc: kept only here, dependsOn saw none and answered false for every
+        // hierarchy, so the expression cache could serve a value across contexts
+        super(type, calcs);
         this.calcs = calcs;
     }
 

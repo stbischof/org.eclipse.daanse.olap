@@ -14,12 +14,19 @@
 package org.eclipse.daanse.olap.function.def.operators.greater;
 
 import org.eclipse.daanse.olap.api.function.FunctionResolver;
+import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.function.core.resolver.ParametersCheckingFunctionDefinitionResolver;
+import org.eclipse.daanse.olap.function.def.operators.mixed.MixedComparisonResolver;
 import org.osgi.service.component.annotations.Component;
 
 @Component(service = FunctionResolver.class)
 public class GreaterStringResolver extends ParametersCheckingFunctionDefinitionResolver {
     public GreaterStringResolver() {
         super(new GreaterStringOperatorDef());
+    }
+
+    @Override
+    protected boolean checkExpressions(Expression[] expressions) {
+        return !MixedComparisonResolver.mixed(expressions);
     }
 }

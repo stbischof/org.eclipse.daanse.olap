@@ -11,7 +11,10 @@
  */
 package org.eclipse.daanse.olap.function.def.operators.minus;
 
+import org.eclipse.daanse.olap.function.def.except.ExceptFunDef;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract;
+import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
+import static org.eclipse.daanse.olap.api.DataType.DATE_TIME;
 import static org.eclipse.daanse.olap.api.DataType.INTEGER;
 import static org.eclipse.daanse.olap.api.DataType.MEMBER;
 import static org.eclipse.daanse.olap.api.DataType.NUMERIC;
@@ -19,24 +22,13 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 import static org.eclipse.daanse.olap.api.DataType.STRING;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.InfixOperationAtom;
+import org.eclipse.daanse.olap.function.def.operators.datetime.DateArithmeticFunDef;
 
 /**
- * The contract of the infix MDX operator {@code -} ({@code MinusOperatorDef} via
- * {@code MinusResolver}): {@code <Numeric Expression> - <Numeric Expression>}.
+ * {@code <Numeric Expression> - <Numeric Expression>} subtracts the right operand from the left.
  *
- * <p>Unary negation ({@code - <Numeric Expression>}) is a separate atom —
- * {@code MinusPrefixOperatorDef} is a {@code PrefixOperationAtom("-")}, not this
- * {@code InfixOperationAtom("-")} — and has its own contract.
- *
- * <p>{@code MinusCalc} does not override {@code dependsOn}; it uses the generic "depends on
- * hierarchy if any child calc does" walk. A literal member operand like {@code
- * [Measures].[Amount]} is coerced to a scalar via an implicit {@code MemberValueCalc}-style
- * wrapper, which — the same "depends on everything except the hierarchy it fixes" shape {@link
- * ValueContract}/{@link ValidMeasureContract}/{@link CalculatedChildContract} document —
- * therefore does <em>not</em> depend on {@code Measures} itself, but does depend on every other
- * hierarchy in the cube. Asserted below with {@code scalarDoesNotDependOn} only, for the same
- * reason those contracts give: a positive {@code scalarDependsOn} would need every other
- * hierarchy in the fixture cube listed to satisfy {@code dependsOnExactly}.
+ * <p>Unary negation is a separate prefix operator with its own contract. A member operand is
+ * read for its value, so it depends on every hierarchy except its own.
  */
 public final class MinusContract {
 
@@ -45,11 +37,17 @@ public final class MinusContract {
 
     public static final FunctionContract CONTRACT = FunctionContract.of("-")
             .atom(InfixOperationAtom.class)
-            .signatures("<Numeric Expression> - <Numeric Expression>")
-            .returns(NUMERIC)
+            // no returns(...): the functions return NUMERIC, SET and DATE_TIME
+            .signatures("<Numeric Expression> - <Numeric Expression>", "<Set> - <Set>",
+                    "<DateTime> - <Numeric Expression>", "<DateTime> - <DateTime>")
             .arity(2, 2)
 
             .resolvesTo(MinusOperatorDef.class, NUMERIC, NUMERIC)
+            // two sets: the first without what the second holds, as Analysis Services reads {A, B, C} - {A}
+            .resolvesTo(ExceptFunDef.class, SET, SET)
+            // a date: that many days earlier, or the days between two dates, as Analysis Services reckons
+            .resolvesTo(DateArithmeticFunDef.class, DATE_TIME, NUMERIC)
+            .resolvesTo(DateArithmeticFunDef.class, DATE_TIME, DATE_TIME)
             .resolvesTo(MinusOperatorDef.class, INTEGER, NUMERIC)          // Integer -> Numeric, free
             .resolvesWithCost(3, MinusOperatorDef.class, MEMBER, NUMERIC)  // Member -> Numeric, cost 3
             .rejects(STRING, NUMERIC)
@@ -72,14 +70,24 @@ public final class MinusContract {
             .value("0 - 5",   "-5")
             .value("3 - 10",  "-7")
             .value("-1 - 0",  "-1")
+            // a NULL operand counts as 0; only NULL - NULL is NULL
             .value("NULL - 5",  "-5")
             .value("5 - NULL",  "5")
+            // dates: 5 March less 1 March is 4 days, a day back is the
+            // 4th, half a day back is noon of the 4th
+            .value("CDate(\"2024-03-05\") - CDate(\"2024-03-01\")", "4")
+            .value("Day(CDate(\"2024-03-05\") - 1)", "4")
+            .value("Hour(CDate(\"2024-03-05\") - 0.5)", "12")
 
-            .scalarDependsOn("5 - 3")                                        // depends on nothing
+            .scalarDependsOn("5 - 3")
             .scalarDoesNotDependOn("[Measures].[Amount] - 1", "[Measures]")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("5 - 3")
+            .waive(Promise.SIGNATURE,
+                    "unrelated FunDefs share the atom with different return categories, as for *: Except for two "
+                            + "sets (MinusSetResolver), the date forms (MinusDateResolver) and Minus for numbers. The "
+                            + "generic accepted-calls probe expands \"<Set> - <Set>\" to every category that converts "
+                            + "to a set (Level, Member, Tuple), while MinusSetResolver resolves only two sets, so that "
+                            + "a member minus a member stays a number; MinusDateResolver likewise only a real date.")
             .build();
 }

@@ -46,8 +46,9 @@ public class DivideCalc extends AbstractNestedDoubleCalc {
             if (NullSemantics.isNull(v0)) {
                 return null;
             } else if (NullSemantics.isNull(v1)) {
-                // Null only in denominator returns Infinity.
-                return Double.POSITIVE_INFINITY;
+                // an empty denominator counts as 0 beside a number: infinity with the sign of the numerator, as
+                // Analysis Services answers -2 / NULL with -INF
+                return Math.copySign(Double.POSITIVE_INFINITY, v0);
             } else {
                 return v0 / v1;
             }

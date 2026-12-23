@@ -14,25 +14,22 @@
 
 package org.eclipse.daanse.olap.function.def.operators.minus;
 
+import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
-import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
-import org.eclipse.daanse.olap.calc.base.NullSemantics;
-import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
+import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedUnknownCalc;
+import org.eclipse.daanse.olap.function.def.operators.WholeNumbers;
 
-public class MinusPrefixCalc extends AbstractNestedDoubleCalc {
+/** {@code -a}: a whole number stays a whole number ({@link WholeNumbers}); NULL stays NULL. */
+public class MinusPrefixCalc extends AbstractNestedUnknownCalc {
 
-    protected MinusPrefixCalc(Type type, final DoubleCalc calc) {
+    protected MinusPrefixCalc(Type type, Calc<?> calc) {
         super(type, calc);
     }
 
     @Override
-    public Double evaluateInternal(Evaluator evaluator) {
-        final Double v = getChildCalc(0, DoubleCalc.class).evaluate(evaluator);
-        if (NullSemantics.isNull(v)) {
-            return null;
-        } else {
-            return - v;
-        }
+    public Object evaluateInternal(Evaluator evaluator) {
+        return WholeNumbers.negate(evaluator, getChildCalc(0).evaluate(evaluator));
     }
+
 }

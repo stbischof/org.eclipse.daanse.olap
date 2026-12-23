@@ -13,36 +13,22 @@
  */
 package org.eclipse.daanse.olap.function.def.operators.plus;
 
+import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
-import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
-import org.eclipse.daanse.olap.calc.base.NullSemantics;
-import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
+import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedUnknownCalc;
+import org.eclipse.daanse.olap.function.def.operators.WholeNumbers;
 
-public class PlusCalc extends AbstractNestedDoubleCalc {
+/** {@code a + b}: two whole numbers add up to a whole number, as Analysis Services adds them ({@link WholeNumbers}); a NULL operand adds nothing. */
+public class PlusCalc extends AbstractNestedUnknownCalc {
 
-    protected PlusCalc(Type type, DoubleCalc calc0, DoubleCalc calc1) {
+    protected PlusCalc(Type type, Calc<?> calc0, Calc<?> calc1) {
         super(type, calc0, calc1);
     }
 
     @Override
-    public Double evaluateInternal(Evaluator evaluator) {
-        final Double v0 = getChildCalc(0, DoubleCalc.class).evaluate(evaluator);
-        final Double v1 = getChildCalc(1, DoubleCalc.class).evaluate(evaluator);
-
-        if (NullSemantics.isNull(v0)) {
-            if (NullSemantics.isNull(v1)) {
-                return null;
-            } else {
-                return v1;
-            }
-        } else {
-            if (NullSemantics.isNull(v1)) {
-                return v0;
-            } else {
-                return v0 + v1;
-            }
-        }
+    public Object evaluateInternal(Evaluator evaluator) {
+        return WholeNumbers.plus(evaluator, getChildCalc(0).evaluate(evaluator), getChildCalc(1).evaluate(evaluator));
     }
 
 }

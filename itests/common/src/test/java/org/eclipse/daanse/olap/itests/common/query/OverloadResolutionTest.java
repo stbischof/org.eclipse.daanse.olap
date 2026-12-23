@@ -53,6 +53,7 @@ import org.eclipse.daanse.olap.function.core.resolver.AbstractMetaDataMultiResol
 import org.eclipse.daanse.olap.function.core.resolver.FunctionMetaDataMatcher;
 import org.eclipse.daanse.olap.function.core.resolver.ParametersCheckingFunctionDefinitionResolver;
 import org.eclipse.daanse.olap.function.def.cast.CaseTestResolver;
+import org.eclipse.daanse.olap.function.def.coalesceempty.CoalesceEmptyResolver;
 import org.eclipse.daanse.olap.function.services.standard.StandardFunctions;
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
@@ -237,6 +238,17 @@ class OverloadResolutionTest {
         }
     }
 
+    /** A text beside a number takes the value overload: the chosen branch as it is, as SSAS's Variant. */
+    @Test
+    void anIifBetweenATextAndANumberTakesTheVariantOfTheirCommonType() {
+        try (World world = shop()) {
+            assertThat(value(world, "IIf(1 = 1, \"a\", 1)")).isEqualTo("a");
+            // an integer literal is a Short, as Analysis Services types it
+            assertThat(value(world, "IIf(1 = 2, \"a\", 1)")).isEqualTo((short) 1);
+            // the numeric overload works in doubles, whatever its literals are
+            assertThat(value(world, "IIf(1 = 1, 2, 3)")).as("one kind keeps its own overload").isEqualTo(2.0);
+        }
+    }
 
     // ---- 003 the matcher ---------------------------------------------------------------------------------------
 
@@ -442,4 +454,12 @@ class OverloadResolutionTest {
         assertThat(service.getResolvers(atom)).containsExactly(bare);
     }
 
+    @Test
+    void aMatchOfAHandWrittenResolverCarriesItsBindings() {
+        try (World world = shop()) {
+            FunctionResolutionResult result = new CoalesceEmptyResolver()
+                    .resolve(new Expression[] { num(1), num(2) }, validator(world)).orElseThrow();
+            assertThat(result.bindings()).as("CoalesceEmpty(1, 2)").extracting(ArgumentBinding::argumentIndex).containsExactly(0, 1);
+        }
+    }
 }

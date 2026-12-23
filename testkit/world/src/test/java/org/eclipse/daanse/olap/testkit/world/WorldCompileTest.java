@@ -33,7 +33,8 @@ class WorldCompileTest {
     @Test
     void theCompiledExpressionEvaluatesInTheDefaultContext() {
         try (World world = Shop.world()) {
-            assertThat(world.compile("1 + 2").evaluate()).isEqualTo(3.0);
+            // two whole numbers add up to a whole number
+            assertThat(world.compile("1 + 2").evaluate()).isEqualTo((short) 3);
         }
     }
 
@@ -46,7 +47,7 @@ class WorldCompileTest {
         try (World world = World.of(twoCubes)) {
             assertThatThrownBy(() -> world.compile("1")).hasMessageContaining("[A, B]")
                     .hasMessageContaining("compile(cube, mdx)");
-            assertThat(world.compile("B", "1 + 1").evaluate()).isEqualTo(2.0);
+            assertThat(world.compile("B", "1 + 1").evaluate()).isEqualTo((short) 2);
         }
     }
 }
