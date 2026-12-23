@@ -37,7 +37,8 @@ public class InStrRevFunDef  extends AbstractFunctionDefinition {
         StringCalc stringMatchCalc = compiler.compileString(call.getArg(1));
         IntegerCalc compareCalc = null;
         if (call.getArgCount() == 2) {
-            startCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), 1);
+            // VBA: without a start, the search runs over the whole text (-1), not from the first character
+            startCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -1);
             compareCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), 0);
         }
         if (call.getArgCount() == 3) {

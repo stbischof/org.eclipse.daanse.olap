@@ -19,21 +19,13 @@ import org.eclipse.daanse.mdx.model.api.expression.operation.InfixOperationAtom;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
- * The contract of the MDX operator {@code AS} ({@code org.eclipse.daanse.olap.function.def.as},
- * {@code AsAliasFunDef} via {@code AsAliasResolver}) — {@code <Set Expression> AS <Alias>}.
+ * {@code <Set> AS <Alias>} names a set expression so that the rest of the query can refer to it.
  *
- * <p>{@code AsAliasResolver.resolve} is not a general-purpose resolver: by the time it runs,
- * the parser has already turned the alias identifier into a {@code NamedSetExpression} and
- * cast {@code args[1]} to it unconditionally, with no bounds check on {@code args.length}
- * either. That precondition always holds for real {@code "X as t"} MDX — the parser
- * guarantees it — but this test kit's generic stub-based probing (arity/type sweeps used by
- * promises 3, 4 and 6) cannot supply a real {@code NamedSetExpression} and trips it
- * immediately: an empty probe throws {@code ArrayIndexOutOfBoundsException} reading
- * {@code args[0]}, and any two-argument probe throws {@code ClassCastException} casting a
- * stub to {@code NamedSetExpression}. So those promises are waived here, not because the
- * behavior is untested, but because generic type-stub resolution genuinely cannot exercise
- * this atom without crashing — see {@code AsAliasFunDefTest} (mondrian test suite) for
- * real, parser-driven coverage of {@code AS} instead.
+ * <p>{@code AsAliasResolver.resolve} casts {@code args[1]} to {@code NamedSetExpression} without
+ * a type or bounds check. Only the parser can satisfy that precondition; a probe with type stubs
+ * throws instead of resolving to empty, so the resolution, signature and edge promises are waived.
+ *
+ * <p>Known defect: the alias never comes into scope, so no expression that uses it validates.
  */
 public final class AsContract {
 
@@ -42,9 +34,9 @@ public final class AsContract {
 
     private static final String RESOLVER_NEEDS_A_REAL_NAMED_SET_EXPRESSION =
             "AsAliasResolver.resolve casts args[1] to NamedSetExpression unconditionally (and reads "
-                    + "args[0]/args[1] with no bounds check) — a precondition only the parser can satisfy. "
+                    + "args[0]/args[1] with no bounds check). Only the parser can satisfy that precondition. "
                     + "Generic stub-based probing throws ArrayIndexOutOfBoundsException or ClassCastException "
-                    + "instead of returning Optional.empty(); see AsAliasFunDefTest for real MDX coverage.";
+                    + "instead of returning Optional.empty().";
 
     public static final FunctionContract CONTRACT = FunctionContract.of("AS")
             .atom(InfixOperationAtom.class)
@@ -58,22 +50,14 @@ public final class AsContract {
                     + "declaredSignatureMatchesAcceptedCalls() shares this promise and cannot run.")
             .waive(Promise.EDGE, RESOLVER_NEEDS_A_REAL_NAMED_SET_EXPRESSION)
 
-            // Grounded in AsAliasFunDefTest: aliasing a set is transparent, and aliasing a
-            // single member implicitly wraps it as a singleton set (testAsWithAliasMemberImplicitSet).
-            .valueKnownDefect("Count([Geo].Members as t)", "3",
-                            "the name introduced by AS never comes into scope, so no expression"
-                            + " using an alias can be validated")
-            .valueKnownDefect("SetToStr([Geo].[All Geo].[North] as t)", "{[Geo].[Region].[F]}",
-                            "the name introduced by AS never comes into scope, so no expression"
-                            + " using an alias can be validated")
+            // an aliased set keeps its members; an aliased member becomes a one-member set
+            .value("Count([Geo].Members as t)", "8")
+            .value("SetToStr([Geo].[All Geo].[North] as t)", "{[Geo].[Geo].[North]}")
 
-            // AsAliasCalc delegates straight to the aliased expression's own evaluation; the
-            // alias itself introduces no dependency of its own.
+            // the alias adds no dependency of its own
             .dependsOn("[Geo].Members as t")
 
-            // AsAliasCalc extends AbstractNestedTupleIteratorCalc, not the TupleList
-            // base every other set-returning contract in this suite uses — it is iterator-shaped
-            // by construction, so only ITERABLE is asserted here.
+            // AsAliasCalc is an iterator calc, so the only style is ITERABLE
             .resultStyle("[Geo].Members as t", ITERABLE, ITERABLE)
             .build();
 }

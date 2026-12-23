@@ -24,7 +24,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.type.StringType;
-import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -62,26 +62,16 @@ class MidCalcTest {
         assertThat(result).isEqualTo(expected);
     }
 
+    /** SSAS counts a start of nought or less as one; VBA raises an error there. */
     @Test
-    @DisplayName("Should throw InvalidArgumentException for beginIndex <= 0")
-    void shouldThrowExceptionForInvalidBeginIndex() {
+    @DisplayName("A start of nought or less counts as one, as in SSAS")
+    void aStartOfNoughtOrLessCountsAsOne() {
         when(valueCalc.evaluate(evaluator)).thenReturn("Hello");
+        when(lengthCalc.evaluate(evaluator)).thenReturn(3);
         when(beginIndexCalc.evaluate(evaluator)).thenReturn(0);
-        when(lengthCalc.evaluate(evaluator)).thenReturn(3);
-
-        assertThatThrownBy(() -> midCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
-                .hasMessageContaining("Start parameter of Mid function must be positive");
-    }
-
-    @Test
-    @DisplayName("Should throw InvalidArgumentException for negative beginIndex")
-    void shouldThrowExceptionForNegativeBeginIndex() {
-        when(valueCalc.evaluate(evaluator)).thenReturn("Hello");
+        assertThat(midCalc.evaluate(evaluator)).isEqualTo("Hel");
         when(beginIndexCalc.evaluate(evaluator)).thenReturn(-1);
-        when(lengthCalc.evaluate(evaluator)).thenReturn(3);
-
-        assertThatThrownBy(() -> midCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
-                .hasMessageContaining("Start parameter of Mid function must be positive");
+        assertThat(midCalc.evaluate(evaluator)).isEqualTo("Hel");
     }
 
     @Test
@@ -91,7 +81,7 @@ class MidCalcTest {
         when(beginIndexCalc.evaluate(evaluator)).thenReturn(1);
         when(lengthCalc.evaluate(evaluator)).thenReturn(-1);
 
-        assertThatThrownBy(() -> midCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
+        assertThatThrownBy(() -> midCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class)
                 .hasMessageContaining("Length parameter of Mid function must be non-negative");
     }
 

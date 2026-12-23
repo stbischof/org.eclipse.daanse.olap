@@ -28,8 +28,7 @@ public class ChrFunDef  extends AbstractFunctionDefinition {
 
     static FunctionOperationAtom atom = new FunctionOperationAtom("Chr");
     static String description = """
-        Returns an Integer representing the character code corresponding to
-        the first letter in a string.""";
+            Returns the character of a character code, as UTF-16.""";
     static FunctionMetaData functionMetaData = new FunctionMetaDataR(atom, description,
             DataType.STRING, new FunctionParameterR[] {
                     FunctionParameterR.param(DataType.INTEGER, "charcode").describedAs("Char Code")}).withTextKey("Chr").caption("Chr Function");

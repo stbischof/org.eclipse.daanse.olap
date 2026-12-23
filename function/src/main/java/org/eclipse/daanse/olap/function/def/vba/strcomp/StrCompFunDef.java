@@ -22,6 +22,7 @@ import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.type.DecimalType;
 import org.eclipse.daanse.olap.calc.base.constant.ConstantIntegerCalc;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
+import org.eclipse.daanse.olap.function.def.vba.instr.InStrCalc;
 
 public class StrCompFunDef  extends AbstractFunctionDefinition {
 
@@ -37,10 +38,11 @@ public class StrCompFunDef  extends AbstractFunctionDefinition {
 
         IntegerCalc compareCalc = null;
         if (call.getArgCount() == 2) {
-            compareCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), 0);
+            compareCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0),
+                    InStrCalc.USE_COMPARE_OPTION);
         }
         if (call.getArgCount() == 3) {
-            compareCalc = compiler.compileInteger(call.getArg(2));;
+            compareCalc = compiler.compileInteger(call.getArg(2));
         }
 
         return new StrCompCalc(call.getType(), string1Calc, string2Calc, compareCalc);

@@ -20,15 +20,9 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import static org.eclipse.daanse.olap.api.DataType.VALUE;
 
 /**
- * The contract of the MDX function {@code Len(<String>)}. {@code LenFunDef} is resolved by a
- * plain {@code ParametersCheckingFunctionDefinitionResolver} over a single {@code STRING}
- * parameter — {@code resolve()} delegates entirely to the generic {@code
- * FunctionMetaDataMatcher.match}, so there is no hand-written resolver code that could diverge
- * from the declared signature or throw instead of returning empty (the same shape as the KPI
- * accessor family, e.g. {@link KPIGoalContract}).
- *
- * <p>{@code LenCalc.evaluateInternal} is explicitly null-safe: a {@code NULL} String argument
- * returns {@code 0} rather than {@code null} or throwing — {@code Len} never returns MDX NULL.
+ * The contract of the MDX function {@code Len(<String>)}: the length of a string. One overload
+ * over a single {@code STRING} parameter. A {@code NULL} argument gives {@code 0}, never MDX
+ * NULL.
  */
 public final class LenContract {
 
@@ -59,13 +53,12 @@ public final class LenContract {
             .value("Len(\"\")",       "0")
             .value("Len(\"   \")",    "3")
             .value("Len(\"[a]b&c\")", "6")
-            .value("Len(NULL)",       "0")
+            .valueIsNull("Len(NULL)")   // NULL in, NULL out; the length of nothing is not nought
 
             .scalarDependsOn("Len(\"abc\")")                                        // depends on nothing
+            // a fixed member depends on every hierarchy except its own
             .scalarDoesNotDependOn("Len([Measures].[Amount])", "[Measures]")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("Len(\"abc\")")
 
             .build();

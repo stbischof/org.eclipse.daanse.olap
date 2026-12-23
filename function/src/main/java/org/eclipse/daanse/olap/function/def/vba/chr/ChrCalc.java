@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.chr;
 
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -27,7 +28,12 @@ public class ChrCalc extends AbstractNestedStringCalc {
     @Override
     public String evaluateInternal(Evaluator evaluator) {
         Integer charCode = getChildCalc(0, IntegerCalc.class).evaluate(evaluator);
-        return new String(new char[] { (char) (int)charCode });
+        if (charCode == null) {
+            return null;   // NULL in, NULL out
+        }
+        if (charCode < 0 || charCode > 65535) {
+            throw new DaanseEvaluationException("Chr: the character code must be between 0 and 65535, it is " + charCode);
+        }
+        return new String(Character.toChars(charCode));
     }
-
 }

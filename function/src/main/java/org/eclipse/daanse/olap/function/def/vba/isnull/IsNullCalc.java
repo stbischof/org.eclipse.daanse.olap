@@ -16,6 +16,7 @@ package org.eclipse.daanse.olap.function.def.vba.isnull;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedBooleanCalc;
 
 public class IsNullCalc extends AbstractNestedBooleanCalc {
@@ -27,7 +28,8 @@ public class IsNullCalc extends AbstractNestedBooleanCalc {
     @Override
     public Boolean evaluateInternal(Evaluator evaluator) {
         Object expression = getChildCalc(0, Calc.class).evaluate(evaluator);
-        return expression == null;
+        // an empty cell arrives as the NULL sentinel, not as null: VBA's IsNull is true for it
+        return NullSemantics.isNull(expression);
     }
 
 }

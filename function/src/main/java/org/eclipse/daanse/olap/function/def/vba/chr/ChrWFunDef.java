@@ -28,8 +28,7 @@ public class ChrWFunDef  extends AbstractFunctionDefinition {
 
     static FunctionOperationAtom atom = new FunctionOperationAtom("ChrW");
     static String description = """
-        Returns an Integer representing the character code corresponding to
-        the first letter in a string.""";
+            Returns the character of a Unicode character code, as UTF-16.""";
     static FunctionMetaData functionMetaData = new FunctionMetaDataR(atom, description,
             DataType.STRING, new FunctionParameterR[] {
                     FunctionParameterR.param(DataType.INTEGER, "charcode").describedAs("Char Code")}).withTextKey("ChrW").caption("ChrW Function");
@@ -41,7 +40,8 @@ public class ChrWFunDef  extends AbstractFunctionDefinition {
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
         final IntegerCalc charcodeCalc = compiler.compileInteger(call.getArg(0));
-        return new ChrBCalc(call.getType(), charcodeCalc);
+        // ChrW built ChrB's calc, which cut every code to a byte: ChrW(4660) was "4"
+        return new ChrWCalc(call.getType(), charcodeCalc);
     }
 
 }

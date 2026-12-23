@@ -22,8 +22,6 @@ import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
-import org.eclipse.daanse.olap.api.type.NullType;
-import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
@@ -44,10 +42,8 @@ public class UCaseFunDef extends AbstractFunctionDefinition {
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
         final Locale locale = compiler.getEvaluator().getConnectionLocale();
+        // a NULL argument resolves like any text and the calc answers NULL
         final StringCalc stringCalc = compiler.compileString(call.getArg(0));
-        if (stringCalc.getType().getClass().equals(NullType.class)) {
-            throw new DaanseEvaluationException("No method with the signature UCase(NULL) matches known functions.");
-        }
         return new UCaseCalc(call.getType(), stringCalc, locale);
     }
 

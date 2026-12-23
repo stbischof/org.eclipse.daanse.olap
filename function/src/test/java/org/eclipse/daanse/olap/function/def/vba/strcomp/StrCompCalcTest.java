@@ -162,7 +162,9 @@ class StrCompCalcTest {
         when(compareCalc.evaluate(evaluator)).thenReturn(1);
         Integer result2 = strCompCalc.evaluate(evaluator);
 
-        assertThat(result1).isEqualTo(result2); // Compare parameter is ignored
+        // VBA: compare 0 is binary (Hello before hello), compare 1 is text without case (equal)
+        assertThat(result1).isEqualTo(-1);
+        assertThat(result2).isEqualTo(0);
         assertThat(result1).isNegative(); // 'H' < 'h' in ASCII
     }
 

@@ -39,7 +39,7 @@ public class ReplaceResolver extends AbstractFunctionDefinitionMultiResolver {
             FunctionParameterR.param(DataType.INTEGER, "Compare").describedAs("Compare").asOptional() }; // compare is currently ignored
 
     private static FunctionMetaData functionMetaData = new FunctionMetaDataR(atom, DESCRIPTION,
-            DataType.NUMERIC, params).withTextKey("Replace").caption("Replace Function");
+            DataType.STRING, params).withTextKey("Replace").caption("Replace Function");
 
     public ReplaceResolver() {
         super(List.of(new ReplaceFunDef(functionMetaData)));

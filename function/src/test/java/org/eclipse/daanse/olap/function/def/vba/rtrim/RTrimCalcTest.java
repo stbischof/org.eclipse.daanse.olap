@@ -66,17 +66,17 @@ class RTrimCalcTest {
                 Arguments.of("multiple spaces", "   ", ""), Arguments.of("only whitespace", "     ", ""),
 
                 // Different whitespace characters (chars <= ' ' which is ASCII 32)
-                Arguments.of("trailing tab", "Hello\t", "Hello"), Arguments.of("trailing newline", "Hello\n", "Hello"),
-                Arguments.of("trailing carriage return", "Hello\r", "Hello"),
-                Arguments.of("trailing form feed", "Hello\f", "Hello"),
-                Arguments.of("mixed trailing whitespace", "Hello \t\n\r", "Hello"),
+                Arguments.of("trailing tab", "Hello\t", "Hello\t"), Arguments.of("trailing newline", "Hello\n", "Hello\n"),
+                Arguments.of("trailing carriage return", "Hello\r", "Hello\r"),
+                Arguments.of("trailing form feed", "Hello\f", "Hello\u000c"),
+                Arguments.of("mixed trailing whitespace", "Hello \t\n\r", "Hello \t\n\r"),
 
                 // Control characters (ASCII < 32)
-                Arguments.of("trailing null char", "Hello\u0000", "Hello"),
-                Arguments.of("trailing backspace", "Hello\u0008", "Hello"),
-                Arguments.of("trailing vertical tab", "Hello\u000B", "Hello"),
-                Arguments.of("trailing escape", "Hello\u001B", "Hello"),
-                Arguments.of("mixed control chars", "Hello\u0000\u0008\u001B", "Hello"),
+                Arguments.of("trailing null char", "Hello\u0000", "Hello\u0000"),
+                Arguments.of("trailing backspace", "Hello\u0008", "Hello\u0008"),
+                Arguments.of("trailing vertical tab", "Hello\u000B", "Hello\u000b"),
+                Arguments.of("trailing escape", "Hello\u001B", "Hello\u001b"),
+                Arguments.of("mixed control chars", "Hello\u0000\u0008\u001B", "Hello\u0000\u0008\u001b"),
 
                 // Preserving internal whitespace
                 Arguments.of("spaces in middle preserved", "  Hello World  ", "  Hello World"),
@@ -98,8 +98,8 @@ class RTrimCalcTest {
                         "This is a very long string with many trailing spaces"),
 
                 // All characters are whitespace
-                Arguments.of("all spaces", "     ", ""), Arguments.of("all tabs", "\t\t\t", ""),
-                Arguments.of("mixed all whitespace", " \t\n\r\f", ""),
+                Arguments.of("all spaces", "     ", ""), Arguments.of("all tabs", "\t\t\t", "\t\t\t"),
+                Arguments.of("mixed all whitespace", " \t\n\r\f", " \t\n\r\u000c"),
 
                 // Single characters
                 Arguments.of("single char no trailing", "A", "A"), Arguments.of("single char with trailing", "A ", "A"),
@@ -108,12 +108,12 @@ class RTrimCalcTest {
                 // Special boundary cases
                 Arguments.of("space then space char (ASCII 32)", "Hello  ", "Hello"),
                 Arguments.of("char 33 (!) - should not trim", "Hello!!", "Hello!!"),
-                Arguments.of("mixed low ASCII", "Hello\u0020\u0001", "Hello"), // space (32) and char 1
+                Arguments.of("mixed low ASCII", "Hello\u0020\u0001", "Hello \u0001"), // space (32) and char 1
 
                 // Complex whitespace patterns
                 Arguments.of("alternating spaces and text", " A B C ", " A B C"),
-                Arguments.of("tabs between words", "Hello\t\tWorld\t", "Hello\t\tWorld"),
-                Arguments.of("newlines between words", "Hello\n\nWorld\n", "Hello\n\nWorld"),
+                Arguments.of("tabs between words", "Hello\t\tWorld\t", "Hello\t\tWorld\t"),
+                Arguments.of("newlines between words", "Hello\n\nWorld\n", "Hello\n\nWorld\n"),
 
                 // Edge case: string ending exactly at space boundary
                 Arguments.of("ends with char 32", "Hello ", "Hello"),

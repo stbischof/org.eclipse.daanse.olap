@@ -28,7 +28,7 @@ public class LenCalc extends AbstractNestedIntegerCalc {
     public Integer evaluateInternal(Evaluator evaluator) {
         String value = getChildCalc(0, StringCalc.class).evaluate(evaluator);
         if (value == null) {
-            return 0;
+            return null;   // NULL in, NULL out; the length of nothing is not nought
         }
         return value.length();
     }

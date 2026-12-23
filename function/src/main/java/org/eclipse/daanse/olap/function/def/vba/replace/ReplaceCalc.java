@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.replace;
 
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
@@ -33,39 +34,49 @@ public class ReplaceCalc extends AbstractNestedStringCalc {
         String replace = getChildCalc(2, StringCalc.class).evaluate(evaluator);
         Integer start = getChildCalc(3, IntegerCalc.class).evaluate(evaluator);
         Integer count = getChildCalc(4, IntegerCalc.class).evaluate(evaluator);
-        Integer compare = getChildCalc(5, IntegerCalc.class).evaluate(evaluator); // compare is currently ignored
-        return replace(expression, find, replace, start, count);
+        Integer compare = getChildCalc(5, IntegerCalc.class).evaluate(evaluator);
+        if (expression == null || find == null || replace == null || start == null || count == null) {
+            return null;   // NULL in, NULL out
+        }
+        return replace(expression, find, replace, start, count, compare == null ? 0 : compare);
     }
 
+    /**
+     * VBA: the text from the start on, with up to count occurrences (all for -1) replaced from the left,
+     * not overlapping; an empty search text or a count of nought leaves the text; a start behind the end is
+     * the empty text; compare = 1 finds without case. The former code kept the prefix before the start.
+     */
     public static String replace(String expression, String find, String repl, int start, int count) {
-        if (expression == null || find == null || repl == null) return expression;
-        if (find.isEmpty()) return expression;                // avoid infinite loop semantics
-        if (count == 0) return expression;
+        return replace(expression, find, repl, start, count, 0);
+    }
 
-        final int from = Math.max(0, start - 1);              // 1-based -> 0-based, clamp at 0
-        if (from >= expression.length()) return expression;   // nothing to do
-
-        final String s = expression;
+    public static String replace(String expression, String find, String repl, int start, int count, int compare) {
+        if (start < 1) {
+            throw new DaanseEvaluationException("Replace: the start must be positive, it is " + start);
+        }
+        if (start - 1 >= expression.length()) {
+            return "";
+        }
+        final String s = expression.substring(start - 1);
+        if (find.isEmpty() || count == 0) {
+            return s;
+        }
+        final boolean ignoreCase = compare == 1;
+        final String haystack = ignoreCase ? s.toLowerCase() : s;
+        final String needle = ignoreCase ? find.toLowerCase() : find;
         final StringBuilder out = new StringBuilder(s.length());
-        out.append(s, 0, from);
-
-        int pos = from;
+        int pos = 0;
         int replaced = 0;
-        final boolean unlimited = (count < 0);
-
         for (;;) {
-            int idx = s.indexOf(find, pos);
-            if (idx < 0) break;
-            if (!unlimited && replaced == count) break;
-
-            out.append(s, pos, idx);
-            out.append(repl);
+            int idx = haystack.indexOf(needle, pos);
+            if (idx < 0 || (count > 0 && replaced == count)) {
+                break;
+            }
+            out.append(s, pos, idx).append(repl);
             pos = idx + find.length();
             replaced++;
         }
-
         out.append(s, pos, s.length());
         return out.toString();
     }
-
 }

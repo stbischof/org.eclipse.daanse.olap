@@ -60,9 +60,9 @@ class TrimCalcTest {
                 Arguments.of("empty string", "", ""), Arguments.of("only spaces", "   ", ""),
                 Arguments.of("single space", " ", ""),
                 Arguments.of("middle spaces preserved", "  hello world  ", "hello world"),
-                Arguments.of("tabs and spaces", "\t  hello  \t", "hello"),
-                Arguments.of("newlines", "\n  hello  \n", "hello"),
-                Arguments.of("mixed whitespace", " \t\n hello \t\n ", "hello"),
+                Arguments.of("tabs and spaces", "\t  hello  \t", "\t  hello  \t"),
+                Arguments.of("newlines", "\n  hello  \n", "\n  hello  \n"),
+                Arguments.of("mixed whitespace", " \t\n hello \t\n ", "\t\n hello \t\n"),   // VBA: only spaces come off
                 Arguments.of("multiple words", "  first second  ", "first second"), Arguments.of("null", null, null),
                 Arguments.of("single character", " a ", "a"));
     }

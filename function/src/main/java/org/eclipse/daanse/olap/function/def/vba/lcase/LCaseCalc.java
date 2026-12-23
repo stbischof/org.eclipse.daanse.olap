@@ -13,6 +13,8 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.lcase;
 
+import java.util.Locale;
+
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -27,7 +29,11 @@ public class LCaseCalc extends AbstractNestedStringCalc {
     @Override
     public String evaluateInternal(Evaluator evaluator) {
         String string = getChildCalc(0, StringCalc.class).evaluate(evaluator);
-        return string.toLowerCase();
+        if (string == null) {
+            return null;   // NULL in, NULL out
+        }
+        // the locale of the connection (rule 5): under tr an I becomes a dotless i
+        Locale locale = evaluator.getConnectionLocale();
+        return string.toLowerCase(locale == null ? Locale.getDefault() : locale);
     }
-
 }

@@ -19,7 +19,7 @@ import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedIntegerCalc;
 import org.eclipse.daanse.olap.common.ExecutionConfig;
-import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 
 public class InStrRevCalc extends AbstractNestedIntegerCalc {
     protected InStrRevCalc(Type type, final StringCalc stringCheckCalc, final StringCalc stringMatchCalc, final IntegerCalc startCalc, final IntegerCalc compareCalc) {
@@ -32,35 +32,29 @@ public class InStrRevCalc extends AbstractNestedIntegerCalc {
         String stringMatch = getChildCalc(1, StringCalc.class).evaluate(evaluator);
         Integer start = getChildCalc(2, IntegerCalc.class).evaluate(evaluator);
         Integer compare = getChildCalc(3, IntegerCalc.class).evaluate(evaluator);
-        return inStrRev(stringCheck, stringMatch, start, compare);
+        if (stringCheck == null || stringMatch == null || start == null) {
+            return null;   // NULL in, NULL out
+        }
+        return inStrRev(stringCheck, stringMatch, start, compare == null ? 0 : compare);
     }
 
-    public static int inStrRev(
-            String stringCheck,
-            String stringMatch,
-            int start /* default -1 */,
-            int compare /* default BinaryCompare */)
-        {
-            // todo: implement binary vs. text compare
-            if (start == 0 || start < -1) {
-                throw new InvalidArgumentException(
-                    "start must be -1 or a location in the string to start");
-            }
-            String lwStringCheck = stringCheck;
-            String lwStringMatch = stringMatch;
-            if(!ExecutionConfig.current().caseSensitiveMdxInstr()) {
-                if(stringCheck != null) {
-                    lwStringCheck = stringCheck.toLowerCase();
-                }
-                if(stringMatch != null) {
-                    lwStringMatch = stringMatch.toLowerCase();
-                }
-            }
-            if (start != -1) {
-                return lwStringCheck == null ? 0 : lwStringCheck.lastIndexOf(lwStringMatch, start - 1) + 1;
-            } else {
-                return lwStringCheck == null ? 0 : lwStringCheck.lastIndexOf(lwStringMatch) + 1;
-            }
+    /**
+     * VBA: the position of the last hit that ends by the start (-1: the whole text). compare as in InStr.
+     * The former code searched for a hit *beginning* at or before the start, so a hit crossing the start
+     * counted, and the two-argument form started at 1 and never found anything but a hit at the very front.
+     */
+    public static int inStrRev(String stringCheck, String stringMatch, int start, int compare) {
+        if (start == 0 || start < -1) {
+            throw new DaanseEvaluationException("InStrRev: start must be -1 or a location in the string to start, it is " + start);
         }
-
+        boolean ignoreCase = compare == 1 || !ExecutionConfig.current().caseSensitiveMdxInstr();
+        String check = ignoreCase ? stringCheck.toLowerCase() : stringCheck;
+        String match = ignoreCase ? stringMatch.toLowerCase() : stringMatch;
+        int end = start == -1 ? check.length() : Math.min(start, check.length());
+        if (match.isEmpty()) {
+            return end;
+        }
+        int from = end - match.length();
+        return from < 0 ? 0 : check.lastIndexOf(match, from) + 1;
+    }
 }

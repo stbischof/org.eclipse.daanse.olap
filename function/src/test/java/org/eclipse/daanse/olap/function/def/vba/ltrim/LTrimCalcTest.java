@@ -66,17 +66,17 @@ class LTrimCalcTest {
                 Arguments.of("multiple spaces", "   ", ""), Arguments.of("only whitespace", "     ", ""),
 
                 // Different whitespace characters (chars <= ' ' which is ASCII 32)
-                Arguments.of("leading tab", "\tHello", "Hello"), Arguments.of("leading newline", "\nHello", "Hello"),
-                Arguments.of("leading carriage return", "\rHello", "Hello"),
-                Arguments.of("leading form feed", "\fHello", "Hello"),
-                Arguments.of("mixed leading whitespace", " \t\n\rHello", "Hello"),
+                Arguments.of("leading tab", "\tHello", "\tHello"), Arguments.of("leading newline", "\nHello", "\nHello"),
+                Arguments.of("leading carriage return", "\rHello", "\rHello"),
+                Arguments.of("leading form feed", "\fHello", "\fHello"),
+                Arguments.of("mixed leading whitespace", " \t\n\rHello", "\t\n\rHello"),   // VBA: only spaces come off
 
                 // Control characters (ASCII < 32)
-                Arguments.of("leading null char", "\u0000Hello", "Hello"),
-                Arguments.of("leading backspace", "\u0008Hello", "Hello"),
-                Arguments.of("leading vertical tab", "\u000BHello", "Hello"),
-                Arguments.of("leading escape", "\u001BHello", "Hello"),
-                Arguments.of("mixed control chars", "\u0000\u0008\u001BHello", "Hello"),
+                Arguments.of("leading null char", "\u0000Hello", "\u0000Hello"),
+                Arguments.of("leading backspace", "\u0008Hello", "\u0008Hello"),
+                Arguments.of("leading vertical tab", "\u000BHello", "\u000bHello"),
+                Arguments.of("leading escape", "\u001BHello", "\u001bHello"),
+                Arguments.of("mixed control chars", "\u0000\u0008\u001BHello", "\u0000\u0008\u001bHello"),
 
                 // Preserving internal whitespace
                 Arguments.of("spaces in middle preserved", "  Hello World  ", "Hello World  "),
@@ -98,8 +98,8 @@ class LTrimCalcTest {
                         "This is a very long string with many leading spaces"),
 
                 // All characters are whitespace
-                Arguments.of("all spaces", "     ", ""), Arguments.of("all tabs", "\t\t\t", ""),
-                Arguments.of("mixed all whitespace", " \t\n\r\f", ""),
+                Arguments.of("all spaces", "     ", ""), Arguments.of("all tabs", "\t\t\t", "\t\t\t"),
+                Arguments.of("mixed all whitespace", " \t\n\r\f", "\t\n\r\u000c"),
 
                 // Single characters
                 Arguments.of("single char no leading", "A", "A"), Arguments.of("single char with leading", " A", "A"),
@@ -108,7 +108,7 @@ class LTrimCalcTest {
                 // Special boundary cases
                 Arguments.of("space then space char (ASCII 32)", "  Hello", "Hello"),
                 Arguments.of("char 33 (!) - should not trim", "!!Hello", "!!Hello"),
-                Arguments.of("mixed low ASCII", "\u0001\u0020Hello", "Hello") // char 1 and space (32)
+                Arguments.of("mixed low ASCII", "\u0001\u0020Hello", "\u0001 Hello") // char 1 and space (32)
         );
     }
 }

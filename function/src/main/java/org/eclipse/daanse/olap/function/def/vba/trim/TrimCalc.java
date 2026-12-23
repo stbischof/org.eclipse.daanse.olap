@@ -30,6 +30,15 @@ public class TrimCalc extends AbstractNestedStringCalc {
         if (string == null) {
             return null;
         }
-        return string.trim();
+        // VBA: only spaces come off the ends; String.trim() would take every character up to U+0020
+        int from = 0;
+        int to = string.length();
+        while (from < to && string.charAt(from) == ' ') {
+            from++;
+        }
+        while (to > from && string.charAt(to - 1) == ' ') {
+            to--;
+        }
+        return string.substring(from, to);
     }
 }

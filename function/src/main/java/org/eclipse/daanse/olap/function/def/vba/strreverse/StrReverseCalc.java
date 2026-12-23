@@ -27,17 +27,11 @@ public class StrReverseCalc extends AbstractNestedStringCalc {
     @Override
     public String evaluateInternal(Evaluator evaluator) {
         String string = getChildCalc(0, StringCalc.class).evaluate(evaluator);
-        return strReverse(string);
+        return string == null ? null : strReverse(string);
     }
 
+    /** The text turned round by code points, so that a surrogate pair stays whole. */
     public static String strReverse(String expression) {
-        final char[] chars = expression.toCharArray();
-        for (int i = 0, j = chars.length - 1; i < j; i++, j--) {
-            char c = chars[i];
-            chars[i] = chars[j];
-            chars[j] = c;
-        }
-        return new String(chars);
+        return new StringBuilder(expression).reverse().toString();
     }
-
 }

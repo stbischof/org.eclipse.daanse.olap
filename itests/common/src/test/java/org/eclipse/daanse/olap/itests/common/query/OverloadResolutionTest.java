@@ -179,7 +179,8 @@ class OverloadResolutionTest {
     @CsvSource(delimiter = ';', value = {
             "Generate with a text       ; Generate({[Product].[Product].[Tea], [Product].[Product].[Mug]}, [Product].[Product].CurrentMember.Name, \", \") ; Tea, Mug",
             "Replace with 3 arguments   ; Replace(\"xyzxyz\", \"xy\", \"a\")        ; azaz",
-            "Replace with 4 arguments   ; Replace(\"xyzxyz\", \"xy\", \"a\", 2)     ; xyzaz",
+            // VBA: with a start the result begins at the start (fun.text)
+            "Replace with 4 arguments   ; Replace(\"xyzxyz\", \"xy\", \"a\", 2)     ; yzaz",
             "Replace with 5 arguments   ; Replace(\"xyzxyz\", \"xy\", \"a\", 1, 1)  ; azxyz",
             "= with two texts           ; \"foo\" = \"bar\"                         ; false",
             "<> with two texts          ; \"foo\" <> \"bar\"                        ; true" })

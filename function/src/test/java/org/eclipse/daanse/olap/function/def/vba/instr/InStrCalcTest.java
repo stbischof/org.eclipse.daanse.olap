@@ -24,7 +24,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.type.NumericType;
-import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -74,7 +74,7 @@ class InStrCalcTest {
         when(stringMatchCalc.evaluate(evaluator)).thenReturn("es");
         when(compareCalc.evaluate(evaluator)).thenReturn(1);
 
-        assertThatThrownBy(() -> inStrCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
+        assertThatThrownBy(() -> inStrCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class)
                 .hasMessageContaining("start must be -1 or a location in the string to start");
     }
 
@@ -86,7 +86,7 @@ class InStrCalcTest {
         when(stringMatchCalc.evaluate(evaluator)).thenReturn("es");
         when(compareCalc.evaluate(evaluator)).thenReturn(1);
 
-        assertThatThrownBy(() -> inStrCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
+        assertThatThrownBy(() -> inStrCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class)
                 .hasMessageContaining("start must be -1 or a location in the string to start");
     }
 
@@ -99,7 +99,7 @@ class InStrCalcTest {
                 Arguments.of("not found", 1, "Hello World", "xyz", 1, 0),
                 Arguments.of("empty search string", 1, "Hello World", "", 1, 1),
                 Arguments.of("search in empty string", 1, "", "test", 1, 0),
-                Arguments.of("both strings empty", 1, "", "", 1, 1),
+                Arguments.of("both strings empty", 1, "", "", 1, 0),   // VBA: a zero-length text answers nought
 
                 // Start position tests
                 Arguments.of("start from position 3", 3, "Hello World", "llo", 1, 3),
@@ -113,9 +113,9 @@ class InStrCalcTest {
                 Arguments.of("mixed case match", 1, "HeLLo WoRLd", "llo wo", 1, 3),
 
                 // Null string tests
-                Arguments.of("null stringCheck", 1, null, "test", 1, 0),
+                Arguments.of("null stringCheck", 1, null, "test", 1, null),   // NULL in, NULL out
 //                Arguments.of("null stringMatch", 1, "Hello World", null, 1, 1),
-                Arguments.of("both strings null", 1, null, null, 1, 0),
+                Arguments.of("both strings null", 1, null, null, 1, null),
 
                 // Multiple occurrences
                 Arguments.of("first occurrence", 1, "test test test", "test", 1, 1),

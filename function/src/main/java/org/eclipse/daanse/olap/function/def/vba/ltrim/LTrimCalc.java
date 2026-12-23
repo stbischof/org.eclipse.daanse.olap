@@ -27,15 +27,14 @@ public class LTrimCalc extends AbstractNestedStringCalc {
     @Override
     public String evaluateInternal(Evaluator evaluator) {
         String string = getChildCalc(0, StringCalc.class).evaluate(evaluator);
+        if (string == null) {
+            return null;   // NULL in, NULL out
+        }
+        // VBA: only spaces come off; a tab, a line break or a no-break space stays
         int i = 0;
-        int n = string.length();
-        while (i < n) {
-            if (string.charAt(i) > ' ') {
-                break;
-            }
+        while (i < string.length() && string.charAt(i) == ' ') {
             i++;
         }
         return string.substring(i);
     }
-
 }

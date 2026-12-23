@@ -41,7 +41,7 @@ public class AscWFunDef  extends AbstractFunctionDefinition {
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
         final StringCalc str = compiler.compileString(call.getArg(0));
-        return new AscCalc(call.getType(), str);
+        return new AscCalc(call.getType(), str, "AscW");
     }
 
 }

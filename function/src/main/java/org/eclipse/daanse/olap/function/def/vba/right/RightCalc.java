@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.right;
 
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
@@ -29,6 +30,12 @@ public class RightCalc extends AbstractNestedStringCalc {
     public String evaluateInternal(Evaluator evaluator) {
         String string = getChildCalc(0, StringCalc.class).evaluate(evaluator);
         Integer length = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
+        if (string == null || length == null) {
+            return null;   // NULL in, NULL out
+        }
+        if (length < 0) {
+            throw new DaanseEvaluationException("Right: the length must not be negative, it is " + length);
+        }
         return right(string, length);
     }
 
@@ -39,5 +46,4 @@ public class RightCalc extends AbstractNestedStringCalc {
         }
         return string.substring(stringLength - length, stringLength);
     }
-
 }
