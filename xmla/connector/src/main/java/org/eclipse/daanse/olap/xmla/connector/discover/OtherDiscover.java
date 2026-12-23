@@ -84,7 +84,6 @@ import org.eclipse.daanse.xmla.model.rowset.core.DiscoverPropertiesRow;
 import org.eclipse.daanse.xmla.model.rowset.server.DiscoverXmlMetadataRow;
 import org.eclipse.daanse.xmla.model.rowset.core.RowsetCoreFactory;
 import org.eclipse.daanse.xmla.model.rowset.server.RowsetServerFactory;
-import org.eclipse.daanse.xmla.api.XmlaRefusedException;
 import org.eclipse.daanse.xmla.api.XmlaRequest;
 import org.eclipse.daanse.xmla.model.io.RowsetCatalog;
 import org.eclipse.emf.ecore.EEnum;
@@ -796,8 +795,9 @@ public class OtherDiscover {
      * the first one, exactly like DISCOVER_XML_METADATA above.
      * <p>
      * The document describes one cube: the one PERSPECTIVE_NAME names, else the one
-     * the {@code Cube} property names, else the catalog's only cube. A catalog of
-     * several cubes asked without either is refused as Analysis Services refuses it.
+     * the {@code Cube} property names, else the base cube of the catalog. Analysis
+     * Services refuses a catalog of several cubes asked without either; here the base
+     * answers, the cube MDSCHEMA_CUBES tells to be no perspective.
      * <p>
      * The VERSION restriction is honoured: an unsupported version is refused the way
      * Analysis Services refuses it (error {@code 0xC114022F}), never silently
@@ -830,8 +830,12 @@ public class OtherDiscover {
         Connection connection = contexts.getConnection(caller,
                 catalog.getName());
         CatalogReader reader = connection.getCatalogReader();
-        String cubeName = perspectiveName.or(() -> cubeProperty(restrictions)).or(() -> onlyCube(reader))
-                .orElseThrow(OtherDiscover::noCubeNamed);
+        Optional<String> named = perspectiveName.or(() -> cubeProperty(restrictions))
+                .or(() -> DiscoverScope.baseCube(reader.getCubes()));
+        if (named.isEmpty()) {
+            return List.of();
+        }
+        String cubeName = named.get();
 
         // The DAX statements that follow name the catalog but not the cube.
         contexts.rememberCube(caller, catalogName.orElse(catalog.getName()), cubeName);
@@ -852,24 +856,6 @@ public class OtherDiscover {
             return Optional.empty();
         }
         return Optional.of(properties.getCube());
-    }
-
-    /**
-     * The catalog's cube where it has exactly one. DAX Studio names a cube only when it is a perspective, so a
-     * catalog of one cube is asked for without a name, and Analysis Services answers it with that cube.
-     */
-    private static Optional<String> onlyCube(CatalogReader reader) {
-        List<String> names = reader.getCubes().stream().map(cube -> cube.getName()).toList();
-        return names.size() == 1 ? Optional.of(names.get(0)) : Optional.empty();
-    }
-
-    /** Analysis Services' number for a CSDL request that names no cube in a database of several. */
-    private static final long MORE_THAN_ONE_CUBE = 0xC1140231L;
-
-    private static XmlaRefusedException noCubeNamed() {
-        return new XmlaRefusedException(XmlaRefusedException.Side.CLIENT, MORE_THAN_ONE_CUBE,
-                "Errors in the metadata manager. The database contains more than one cube. You must specify a "
-                        + "specific cube or perspective name.");
     }
 
     /**

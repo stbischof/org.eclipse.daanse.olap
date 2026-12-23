@@ -32,8 +32,8 @@ import org.junit.jupiter.api.Test;
  * Which cube a DISCOVER_CSDL_METADATA describes.
  *
  * <p>PERSPECTIVE_NAME names it, else the {@code Cube} property does. DAX Studio sends neither for a cube that is no
- * perspective, and Analysis Services then answers with the database's only cube, or, in a database of several cubes,
- * refuses with 0xC1140231.
+ * perspective, and is answered with the base cube, the first of the catalog. Analysis Services refuses it where the
+ * database has several.
  *
  * <pre>
  *  Hiddensee  Ferries                 one cube
@@ -105,12 +105,9 @@ class TheCubeOfACsdlDocumentTest {
     }
 
     @Test
-    void aCatalogOfSeveralCubesAskedWithoutANameIsRefusedAsAnalysisServicesRefusesIt() {
-        assertThat(answer(ruegen, "Ruegen", null, null)).as("the refusal of Analysis Services")
-                .contains("XMLAnalysisError.0xc1140231")
-                .contains("The database contains more than one cube. You must specify a specific cube or "
-                        + "perspective name.")
-                .doesNotContain(set("Ruegen", "Port"));
+    void aCatalogOfSeveralCubesAskedWithoutANameGivesTheBaseCube() {
+        assertThat(answer(ruegen, "Ruegen", null, null)).as("the first cube").contains(set("Ruegen", "Port"))
+                .doesNotContain(set("Ruegen", "Quay")).doesNotContain("Fault");
     }
 
     @Test

@@ -129,8 +129,10 @@ public class MdSchemaDiscover {
                 source = Integer.parseInt(cubeSource.get());
             }
             if ((source & CUBE_SOURCE_CUBE) != 0) {
+                // of all cubes, not of the restricted ones: the base stays the same
+                Optional<String> base = DiscoverScope.baseCube(cubes);
                 for (Cube cube : filterByName(cubes, cubeName)) {
-                    EObject row = cubeRow(catalog.getName(), cube, servedSince);
+                    EObject row = cubeRow(catalog.getName(), cube, servedSince, base);
                     if (row != null) {
                         result.add(row);
                     }
@@ -157,8 +159,11 @@ public class MdSchemaDiscover {
 
     /**
      * One MDSCHEMA_CUBES row for a real cube, or {@code null} for an invisible one.
+     *
+     * @param base the cube the others are told to be perspectives of
      */
-    private static EObject cubeRow(String catalogName, Cube cube, LocalDateTime servedSince) {
+    private static EObject cubeRow(String catalogName, Cube cube, LocalDateTime servedSince,
+            Optional<String> base) {
         if (cube == null || !cube.isVisible()) {
             return null;
         }
@@ -179,7 +184,7 @@ public class MdSchemaDiscover {
         row.setIsWriteEnabled(cube.isWriteEnabled());
         row.setIsSqlEnabled(Boolean.TRUE);
         row.setCubeCaption(cube.getCaption() == null ? cube.getName() : cube.getCaption());
-        //row.setBaseCubeName(cube.getName());
+        base.filter(name -> !name.equals(cube.getName())).ifPresent(row::setBaseCubeName);
         row.setCubeSource(CUBE_SOURCE_CUBE);
         row.setPreferredQueryPatterns(1);
         return row;

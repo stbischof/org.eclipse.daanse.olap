@@ -19,6 +19,7 @@ import java.util.Optional;
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Catalog;
+import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.db.DatabaseSchema;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
 import org.eclipse.daanse.xmla.api.XmlaRequest;
@@ -110,5 +111,18 @@ public final class DiscoverScope {
         Connection connection = contexts.getConnection(caller, catalog.getName());
         List<? extends DatabaseSchema> schemas = connection.getCatalogReader().getDatabaseSchemas();
         return schemas == null ? List.of() : schemas;
+    }
+
+    /**
+     * The base cube of a catalog: the first visible one, in the order of the catalog.
+     * <p>
+     * MDSCHEMA_CUBES tells the other cubes to be perspectives of it, by their
+     * BASE_CUBE_NAME, and DISCOVER_CSDL_METADATA describes it where no cube is named.
+     * A client that names a cube only when it is a perspective, as DAX Studio does,
+     * reaches every cube of the catalog this way.
+     */
+    public static Optional<String> baseCube(List<Cube> cubes) {
+        return cubes.stream().filter(Cube::isVisible).findFirst().or(() -> cubes.stream().findFirst())
+                .map(Cube::getName);
     }
 }
