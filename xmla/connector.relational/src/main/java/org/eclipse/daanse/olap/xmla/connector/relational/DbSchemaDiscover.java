@@ -42,6 +42,7 @@ import org.eclipse.daanse.xmla.model.rowset.relational.RowsetRelationalFactory;
 import org.eclipse.daanse.xmla.api.RestrictionValues;
 import org.eclipse.emf.ecore.EObject;
 import org.eclipse.daanse.olap.xmla.connector.common.CatalogTimestamps;
+import org.eclipse.daanse.olap.xmla.connector.common.DdlIds;
 import org.eclipse.daanse.olap.xmla.connector.common.DiscoverScope;
 import org.eclipse.daanse.olap.xmla.connector.common.OleDbType;
 
@@ -318,6 +319,9 @@ public class DbSchemaDiscover {
         // Declaring it in the inline schema is not enough.
         row.setCompatibilityLevel(MULTIDIMENSIONAL_COMPATIBILITY_LEVEL);
         row.setType(TYPE_MULTIDIMENSIONAL);
+        // DAX Studio tells databases apart by this ID alone: without it every catalog
+        // is the same one, and choosing another keeps asking for the first.
+        row.setDatabaseId(DdlIds.of(context.getName()));
         return row;
     }
 

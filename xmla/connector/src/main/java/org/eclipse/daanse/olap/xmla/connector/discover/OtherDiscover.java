@@ -38,6 +38,7 @@ import org.eclipse.daanse.olap.api.element.StoredMeasure;
 import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.xmla.connector.common.CatalogTimestamps;
+import org.eclipse.daanse.olap.xmla.connector.common.DdlIds;
 import org.eclipse.daanse.olap.xmla.connector.discover.csdl.CsdlDocuments;
 import org.eclipse.daanse.olap.xmla.connector.discover.csdl.CsdlEmitterImpl;
 import org.eclipse.daanse.olap.xmla.connector.discover.csdl.CsdlRequest;
@@ -729,7 +730,7 @@ public class OtherDiscover {
 
     /** The characters AMO refuses, left out of every ID. */
     private static String idOf(String value) {
-        return AmoNames.REFUSED.matcher(value).replaceAll("");
+        return DdlIds.of(value);
     }
 
     private static void setIfPresent(String value, Consumer<String> setter) {

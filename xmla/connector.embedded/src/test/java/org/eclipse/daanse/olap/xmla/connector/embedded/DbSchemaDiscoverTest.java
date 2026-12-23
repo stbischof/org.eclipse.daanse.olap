@@ -52,6 +52,7 @@ import org.eclipse.daanse.xmla.model.rowset.relational.DbschemaProviderTypesRow;
 import org.eclipse.daanse.xmla.model.rowset.relational.DbschemaSchemataRow;
 import org.eclipse.daanse.xmla.model.rowset.relational.DbschemaTablesInfoRow;
 import org.eclipse.daanse.xmla.model.rowset.relational.DbschemaTablesRow;
+import org.eclipse.daanse.xmla.model.rowset.server.DiscoverXmlMetadataRow;
 import org.eclipse.emf.ecore.EObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -238,6 +239,34 @@ class DbSchemaDiscoverTest {
         DbschemaCatalogsRow row = (DbschemaCatalogsRow) discover("DBSCHEMA_CATALOGS", Map.of()).get(0);
 
         assertThat(row.getDateModified()).isEqualTo(LocalDateTime.of(2026, 3, 4, 5, 6, 7));
+    }
+
+    /**
+     * Every catalog has its own DATABASE_ID, the one DISCOVER_XML_METADATA tells for
+     * it: DAX Studio changes the database only when this ID changes.
+     */
+    @Test
+    void dbSchemaCatalogsTellsTheIdOfEachDatabase() {
+        Context<?> second = Mockito.mock(Context.class);
+        when(contexts.getContexts()).thenAnswer(invocation -> List.of(context, second));
+        when(context.getName()).thenReturn("Shop");
+        when(second.getName()).thenReturn("Shop: Sales (2026)");
+        for (Context<?> each : List.of(context, second)) {
+            when(each.getDescription()).thenReturn(Optional.empty());
+            when(each.getAccessRoles()).thenReturn(List.of());
+            when(each.getServedSince()).thenReturn(Optional.empty());
+        }
+
+        List<EObject> rows = discover("DBSCHEMA_CATALOGS", Map.of());
+
+        assertThat(rows).extracting(row -> ((DbschemaCatalogsRow) row).getDatabaseId())
+                .containsExactly("Shop", "Shop Sales 2026");
+
+        when(catalog.getName()).thenReturn("Shop: Sales (2026)");
+        when(contexts.get(any())).thenAnswer(invocation -> List.of(catalog));
+        DiscoverXmlMetadataRow server = (DiscoverXmlMetadataRow) discover("DISCOVER_XML_METADATA",
+                Map.of("ObjectExpansion", "ReferenceOnly")).get(0);
+        assertThat(server.getMetaData()).as("the same ID in the DDL").contains("<ID>Shop Sales 2026</ID>");
     }
 
     @Test

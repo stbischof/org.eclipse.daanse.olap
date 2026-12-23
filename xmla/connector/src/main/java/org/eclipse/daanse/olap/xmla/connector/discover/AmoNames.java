@@ -18,6 +18,8 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import org.eclipse.daanse.olap.xmla.connector.common.DdlIds;
+
 /**
  * The names and IDs of one collection in the DDL, as AMO accepts them below a
  * database: none of its 26 refused characters, at most 100 characters, and
@@ -30,7 +32,7 @@ import java.util.regex.Pattern;
 final class AmoNames {
 
     /** The characters AMO refuses in the Name and ID of every object below a database. */
-    static final Pattern REFUSED = Pattern.compile("[.,;'`:/\\\\*|?\"&%$!+=()\\[\\]{}<>]");
+    static final Pattern REFUSED = DdlIds.REFUSED;
 
     /** The longest Name or ID AMO accepts for a multidimensional object. */
     static final int MAX_LENGTH = 100;
