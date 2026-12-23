@@ -24,15 +24,9 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
 
 /**
- * The contract of the MDX property {@code FirstChild}: {@code <Member>.FirstChild}. A single
- * {@code ParametersCheckingFunctionDefinitionResolver} over one {@code MEMBER} parameter —
- * {@code resolve()} delegates entirely to the generic {@code FunctionMetaDataMatcher.match}, so
- * there is no hand-written resolver code to diverge from the declared signature or throw
- * instead of returning empty. {@code FirstChildCalc.firstChild} falls back to {@code
- * member.getHierarchy().getNullMember()} when the member has no children — mirrors {@code
- * ChildrenFunDef}'s own {@code <Member>.Children} shape exactly (same atom family, same
- * MEMBER/HIERARCHY/DIMENSION cost ladder), only returning the first element instead of the
- * whole set.
+ * {@code <Member>.FirstChild} returns the first child of a member.
+ *
+ * <p>A member without children gives the null member of its hierarchy.
  */
 public final class FirstChildContract {
 
@@ -48,7 +42,7 @@ public final class FirstChildContract {
             .resolvesTo(FirstChildFunDef.class, MEMBER)
             .resolvesWithCost(1, FirstChildFunDef.class, HIERARCHY)   // Hierarchy -> Member
             .resolvesWithCost(2, FirstChildFunDef.class, DIMENSION)   // Dimension -> Member
-            .rejects(LEVEL)     // Level converts to Hierarchy/Set/Dimension, never Member
+            .rejects(LEVEL)     // Level does not convert to Member
             .rejects(SET)
             .rejects(TUPLE)
             .rejects(NUMERIC)
@@ -57,22 +51,22 @@ public final class FirstChildContract {
             .rejects(MEMBER, MEMBER)       // arity 2
 
             .autoEdgeCases()
-            .edgeCaseMdx("leaf member",         "[Geo].[All Geo].[North].FirstChild")
-            .edgeCaseMdx("member with children", "[Geo].[All Geo].[North].Parent.FirstChild")
-            .edgeCaseMdx("null member",          "[Geo].[All Geo].[North].Parent.Parent.FirstChild")
+            .edgeCaseMdx("member with children (North)", "[Geo].[All Geo].[North].FirstChild")
+            .edgeCaseMdx("All member",                   "[Geo].[All Geo].[North].Parent.FirstChild")
+            .edgeCaseMdx("null member",                  "[Geo].[All Geo].[North].Parent.Parent.FirstChild")
 
-            // [Geo] is a one-level hierarchy under an All member: a leaf has no children
-            // (falls back to the null-member sentinel), and the All member's first child is
-            // the established [Geo].[All Geo].[North] (index 0 — same ordering HeadContract/ItemContract
-            // rely on).
+            // North is not a leaf: its children are A and B, so North.FirstChild is A.
+            // North.Parent.Parent is the null member of [Geo] (All has no parent), so the comparison
+            // is false. The first child of All is North.
             .value("([Geo].[All Geo].[North].FirstChild IS [Geo].[All Geo].[North].Parent.Parent)", "false")
             .value("([Geo].[All Geo].[North].Parent.FirstChild IS [Geo].[All Geo].[North])", "true")
+            // A is a leaf: no child, so the result is the null member of [Geo]
+            .value("([Geo].[All Geo].[North].[A].FirstChild IS [Geo].[All Geo].Parent)", "true")
+
 
             .dependsOn("[Geo].[All Geo].[North].FirstChild")
             .dependsOn("[Geo].[All Geo].[North].Parent.FirstChild")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("([Geo].[All Geo].[North].FirstChild IS [Geo].[All Geo].[North].Parent.Parent)")
 
             .build();

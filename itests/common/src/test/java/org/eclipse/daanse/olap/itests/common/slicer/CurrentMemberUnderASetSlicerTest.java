@@ -139,6 +139,11 @@ class CurrentMemberUnderASetSlicerTest {
         static OlapExtension olap = OlapExtension
                 .of(shop().config("currentMemberWithCompoundSlicerAlert", "OFF"));
 
+        @Test
+        void theCurrentMemberIsThePlaceholderWhoseNameIsEmptyLikeTheNullMembers(World world) {
+            assertThatMdx(askedFor(world, WHICH, "Which", TWO_PARTS)).succeeded()
+                    .cell(on("Measures", "Which")).isEmpty();
+        }
 
         @Test
         void aTupleAroundThePlaceholderHasNoValue(World world) {

@@ -24,23 +24,10 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
 
 /**
- * The contract of the MDX property {@code Ordinal}: {@code <Level>.Ordinal} — the zero-based
- * depth of a level. A wholly separate atom from {@link LevelNumberContract}'s {@code
- * "Level_Number"} (easy to confuse by meaning — both ultimately report a depth — but a distinct
- * {@code PlainPropertyOperationAtom}, own package, own resolver, and a different calling
- * category: {@code Level_Number} takes a {@code Member}, {@code Ordinal} takes the {@code Level}
- * itself). A single {@code ParametersCheckingFunctionDefinitionResolver} over one {@code LEVEL}
- * parameter — {@code resolve()} delegates entirely to the generic {@code
- * FunctionMetaDataMatcher.match}, so there is no hand-written resolver code to diverge from the
- * declared signature or throw instead of returning empty. {@code OrdinalCalc.evaluateInternal}
- * is a plain {@code level.getDepth()} pass-through — the same trivial structural navigation
- * {@link LevelNumberContract} already exercises (and asserts) for {@code Member.getLevel()
- * .getDepth()} — so RESULT is not waived.
+ * {@code <Level>.Ordinal} returns the zero-based depth of a level.
  *
- * <p>Same {@code MEMBER}/{@code DIMENSION} cost ladder as {@link PeriodsToDateContract}'s own
- * {@code LEVEL}-parameter conversions ({@code Member -> Level} cost 1, {@code Dimension -> Level}
- * cost 3); {@code Hierarchy} does not convert to {@code Level} at all ({@link CaptionContract}
- * establishes the same fact for its own four-way overlap).
+ * <p>It is a different property from {@code Level_Number}, which takes a member; {@code Ordinal}
+ * takes the level itself.
  */
 public final class OrdinalContract {
 
@@ -65,14 +52,12 @@ public final class OrdinalContract {
             .rejects(LEVEL, LEVEL)       // arity 2
 
             .autoEdgeCases()
-            .edgeCaseMdx("leaf level",                    "[Geo].[All Geo].[North].Level.Ordinal")
+            .edgeCaseMdx("middle level (Region)",         "[Geo].[All Geo].[North].Level.Ordinal")
             .edgeCaseMdx("root level (All)",               "[Geo].[All Geo].[North].Parent.Level.Ordinal")
             .edgeCaseMdx("member reference",               "[Geo].[All Geo].[North].Ordinal")
             .edgeCaseMdx("dimension reference",            "[Geo].Dimension.Ordinal")
 
-            // [Geo] is a one-level hierarchy under an All member: the All member's level
-            // sits at depth 0, and its (only) real level of children — F, M — sits at depth 1
-            // (the same numbering LevelNumberContract establishes for [Geo].[All Geo].[North].Level_Number).
+            // the All level has depth 0, the level of North below it depth 1
             .value("[Geo].[All Geo].[North].Level.Ordinal", "1")
             .value("[Geo].[All Geo].[North].Parent.Level.Ordinal", "0")
             // Dimension -> Level goes through the current member of the default hierarchy,
@@ -81,8 +66,6 @@ public final class OrdinalContract {
 
             .scalarDependsOn("[Geo].[All Geo].[North].Level.Ordinal")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("[Geo].[All Geo].[North].Level.Ordinal")
 
             .build();

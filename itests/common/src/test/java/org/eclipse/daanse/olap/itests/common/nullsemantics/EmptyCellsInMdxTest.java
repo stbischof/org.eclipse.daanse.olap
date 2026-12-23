@@ -82,7 +82,7 @@ class EmptyCellsInMdxTest {
             var result = world.run("WITH MEMBER [Measures].[P] AS '[Geo].[Geo].[All Geo].Parent.Name' "
                     + "MEMBER [Measures].[I] AS 'IIf([Geo].[Geo].[All Geo].Parent IS NULL, 1, 0)' "
                     + "SELECT {[Measures].[P], [Measures].[I]} ON 0 FROM [Sales]");
-            assertThatMdx(result).cell(on("Measures", "P")).hasValue("#null");
+            assertThatMdx(result).cell(on("Measures", "P")).isEmpty();   // the null member has no name in MDX
             assertThatMdx(result).cell(on("Measures", "I")).hasValue(1);
         }
     }

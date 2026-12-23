@@ -162,6 +162,8 @@ class TuplesAndFiltersTest {
                     .containsExactly("[Geo].[Geo].[DE]", "[Geo].[Geo].[IT]");
             assertThat(rows(world, "Filter([Geo].[Geo].[Country].Members, [Geo].[Geo].CurrentMember.Name MATCHES \"[DF].*\")"))
                     .containsExactly("[Geo].[Geo].[DE]", "[Geo].[Geo].[FR]");
+            // a number against a text: every number comes before every text, no error (as SSAS)
+            assertThat(rows(world, "Filter([Geo].[Geo].[Country].Members, [Measures].[Amount] > \"abc\")")).isEmpty();
         }
     }
 
@@ -251,4 +253,14 @@ class TuplesAndFiltersTest {
         }
     }
 
+    /** An empty measure compares as 0: Not(a - b < k) with a and b empty removes the member. */
+    @Test
+    void anEmptyMeasureComparesAsZero() {
+        try (World world = world()) {
+            // IT has no fact in 2023: both sides are empty, the difference is 0, and 0 < 1 holds
+            assertThat(rows(world, "Filter([Geo].[Geo].[Country].Members, NOT (([Measures].[Amount], [Year].[Year].[2023])"
+                    + " - ([Measures].[Amount], [Year].[Year].[2023]) < 1))"))
+                    .isEmpty();
+        }
+    }
 }

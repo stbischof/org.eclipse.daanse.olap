@@ -22,7 +22,13 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
 
-/** The contract of the MDX property {@code CurrentMember}: {@code <Hierarchy>.CurrentMember}. */
+/**
+ * The contract of the MDX property {@code CurrentMember}: {@code <Hierarchy>.CurrentMember} returns
+ * the member of the hierarchy in the current evaluation context.
+ *
+ * <p>Without an override in scope the current member is the hierarchy's default, here the All member.
+ * The result depends on exactly the hierarchy it reads.
+ */
 public final class CurrentMemberContract {
 
     private CurrentMemberContract() {
@@ -49,18 +55,13 @@ public final class CurrentMemberContract {
             .edgeCaseMdx("member reference",     "[Geo].[All Geo].[North].CurrentMember")
             .edgeCaseMdx("level reference",      "[Geo].[All Geo].[North].Level.CurrentMember")
 
-            // With no override in scope, the current member of a hierarchy defaults to its
-            // All member — the same member [Geo].[All Geo].[North].Parent already established elsewhere.
+            // no override in scope: the current member is the All member
             .value("([Geo].CurrentMember IS [Geo].[All Geo].[North].Parent)", "true")
 
-            // HierarchyCurrentMemberFixedCalc.dependsOn(h) is literally "h == this.hierarchy":
-            // the textbook single-hierarchy dependency every other contract in this suite
-            // relies on but none has tested directly until now.
+            // depends on its own hierarchy and nothing else
             .dependsOn("[Geo].CurrentMember", "[Geo].[Geo]")
             .dependsOn("[Geo].[All Geo].[North].Level.CurrentMember", "[Geo].[Geo]")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("([Geo].CurrentMember IS [Geo].[All Geo].[North].Parent)")
             .build();
 }

@@ -51,22 +51,25 @@ public class StrToSetResolver extends NoExpressionRequiredFunctionResolver {
         {
             return Optional.empty();
         }
-        for (int i = 1; i < args.length; i++) {
-            Expression exp = args[i];
-            if (!(exp instanceof DimensionExpression
-                  || exp instanceof HierarchyExpressionImpl))
-            {
-                return Optional.empty();
-            }
-        }
         FunctionParameterR[] argTypes = new FunctionParameterR[args.length];
         argTypes[0] = FunctionParameterR.param(DataType.STRING);
-        for (int i = 1; i < argTypes.length; i++) {
-            argTypes[i] = FunctionParameterR.param(DataType.HIERARCHY);
+        if (StrToSetFunDef.isConstrained(args)) {
+            // SSAS: StrToSet(Set_Specification, CONSTRAINED) -- member names only
+            argTypes[1] = FunctionParameterR.param(DataType.SYMBOL);
+        } else {
+            for (int i = 1; i < args.length; i++) {
+                Expression exp = args[i];
+                if (!(exp instanceof DimensionExpression
+                      || exp instanceof HierarchyExpressionImpl))
+                {
+                    return Optional.empty();
+                }
+                argTypes[i] = FunctionParameterR.param(DataType.HIERARCHY);
+            }
         }
 
         FunctionMetaData functionMetaData = functionMetaDataFor(argTypes);
-        return Optional.of(FunctionResolutionResultR.of(new StrToSetFunDef(functionMetaData), List.<Conversion>of()));
+        return Optional.of(FunctionResolutionResultR.of(new StrToSetFunDef(functionMetaData), List.<Conversion>of()).boundTo(args));
     }
 
 
@@ -83,6 +86,11 @@ public class StrToSetResolver extends NoExpressionRequiredFunctionResolver {
         return List.of(functionMetaDataFor(new FunctionParameterR[] { FunctionParameterR.param(DataType.STRING, "StringParameter").describedAs("String Parameter") }));
     }
 
+
+    @Override
+    public List<String> getReservedWords() {
+        return List.of(StrToSetFunDef.CONSTRAINED);
+    }
 
     @Override
     public OperationAtom getFunctionAtom() {

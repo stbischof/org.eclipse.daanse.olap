@@ -15,73 +15,30 @@ import org.eclipse.daanse.olap.testkit.function.FunctionContract;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
- * The contract of the MDX function {@code Parameter(<Name>, <Type>, <DefaultValue>[,
- * <Description>])}, which declares a query parameter — eight overloads, one triple
- * ({@code Type} category, {@code DefaultValue} category, return category) per parameter kind:
- * NUMERIC/STRING (via a {@code NUMERIC}/{@code STRING} {@code Symbol} literal for {@code
- * Type}) or a dimension/hierarchy/level (a {@code Member} default) or a set (a {@code Set}
- * default), each with an optional trailing {@code Description}. No single return category
- * applies across all eight (same reasoning as {@link StarContract}), so none is declared.
+ * {@code Parameter(<Name>, <Type>, <DefaultValue>[, <Description>])} declares a query parameter.
+ * {@code Type} is the symbol {@code NUMERIC} or {@code STRING}, or a dimension, hierarchy or
+ * level with a member or set default. The eight overloads have no common return category, so
+ * none is declared.
  *
- * <p>{@code ParameterResolver.createFunDef} — reached from {@code
- * AbstractMetaDataMultiResolver.resolve()} once the generic type/category match against one
- * of the eight overloads already succeeds — used to have two crash points fixed here, the
- * same "resolve() must be a pure predicate" violation {@link ParamRefContract} found and
- * fixed in the sibling {@code ParamRef} function (both share {@code
- * ParameterFunDef.getParameterName}):
- * <ul>
- *   <li>{@code getParameterName(args)} threw {@code Util.newInternal(...)} whenever {@code
- *       args[0]} (the parameter Name) was not a string {@code Literal} — fixed identically to
- *       {@code ParamRefResolver}: {@code createFunDef} now checks {@code args[0] instanceof
- *       Literal} itself and returns {@code null} (declines the match) instead.
- *   <li>The {@code SYMBOL} branch (for the NUMERIC/STRING {@code Type} argument) cast {@code
- *       typeArg} to {@code Literal} unconditionally — {@code ClassCastException} for any
- *       SYMBOL-typed argument the parser did not itself produce as a literal. Fixed the same
- *       way: an {@code instanceof} check that declines the match instead of casting blindly.
- * </ul>
+ * <p>{@code ParameterResolver.createFunDef} declines the match when the name is not a string
+ * literal or a symbol type is not a literal. It throws when a symbol type is neither
+ * {@code NUMERIC} nor {@code STRING}, when a dimension, hierarchy or level type is not constant
+ * ({@code ParameterFunDef.isConstant}), when a member or set default belongs to another
+ * dimension, hierarchy or level than the type, or when the description is not a string literal.
+ * Only parsed MDX satisfies these preconditions, a typed stub does not, so RESOLUTION, SIGNATURE
+ * and EDGE are waived.
  *
- * <p>Those two fixes are not sufficient to make generic stub-based resolution probing safe
- * for this atom, though — {@code createFunDef} has several more throw points past them that
- * a real precondition only the parser satisfies, not a rewrite this contract attempts:
- * <ul>
- *   <li>The {@code DIMENSION}/{@code HIERARCHY}/{@code LEVEL} {@code Type} branch requires
- *       {@code ParameterFunDef.isConstant(typeArg)} — true only for a handful of concrete AST
- *       node shapes ({@code LevelExpression}, {@code HierarchyExpressionImpl}, {@code
- *       DimensionExpression}, or a specific {@code Hierarchy(CurrentMember(...))} call) — and
- *       throws a diagnosed {@code OlapRuntimeException} otherwise; a generic stub is none of
- *       those shapes.
- *   <li>The default-value argument is cross-checked against the resolved parameter type
- *       (dimension/hierarchy/level consistency) and throws on a mismatch a stub cannot avoid
- *       triggering meaningfully.
- *   <li>A supplied {@code Description} argument must itself be a string {@code Literal} or it
- *       throws — the same shape of precondition as the Name fix above, just not fixed here
- *       (this one is response-shape validation deep in default-value semantics, not a bare
- *       unguarded cast).
- * </ul>
- * RESOLUTION, SIGNATURE and EDGE are waived for the combined reason above — the same
- * "generic stub probing cannot supply a real precondition-satisfying AST node" situation
- * {@link AsContract} documents for {@code AsAliasResolver}, just spread across more throw
- * points here instead of one.
- *
- * <p>RESULT/DEPENDENCIES/RESULT_SHAPE are waived too: {@code ParameterFunDef.compileCall}
- * throws {@code UnsupportedOperationException} unconditionally — a {@code Parameter} call is
- * never compiled directly, it is rewritten during validation ({@code createCall}) into a real
- * query {@code Parameter} object, the same reasoning {@link ParamRefContract} gives (their
- * {@code FunDef} classes are identical on this point).
+ * <p>RESULT, DEPENDENCIES and RESULT_SHAPE are waived: a {@code Parameter} call is rewritten
+ * into a query parameter during validation and {@code compileCall} always throws.
  */
 public final class ParameterContract {
 
     private static final String STUB_CANNOT_SATISFY_PRECONDITIONS =
-            "ParameterResolver.createFunDef requires args[0] to be a string Literal and, for a "
-                    + "NUMERIC/STRING Type, args[1] to be a Symbol Literal too — see ParamRefContract's "
-                    + "identical Name-literal finding, fixed the same way here. For a dimension/"
-                    + "hierarchy/level Type it additionally requires ParameterFunDef.isConstant(args[1]), "
-                    + "true only for a few concrete AST node shapes (LevelExpression, "
-                    + "HierarchyExpressionImpl, DimensionExpression, or a specific Hierarchy(CurrentMember"
-                    + "(...)) call) that a generic stub is never one of. This test kit's stub-based "
-                    + "probing (TypedExpressionStub) can satisfy none of these preconditions, so the "
-                    + "resolver declines (or, before the two local fixes documented in the class Javadoc, "
-                    + "threw on) every probed call regardless of category.";
+            "ParameterResolver.createFunDef declines a call whose name is not a string literal or "
+                    + "whose NUMERIC/STRING type is not a symbol literal, and throws for a dimension, "
+                    + "hierarchy or level type unless ParameterFunDef.isConstant(args[1]) holds. Only "
+                    + "parsed MDX produces such expressions; the typed stubs used for probing never "
+                    + "do, so the resolver resolves no probed call.";
 
     private ParameterContract() {
     }
@@ -100,20 +57,17 @@ public final class ParameterContract {
 
             .waive(Promise.RESOLUTION, STUB_CANNOT_SATISFY_PRECONDITIONS)
             .waive(Promise.SIGNATURE, STUB_CANNOT_SATISFY_PRECONDITIONS
-                    + " hasDeclaredSignature() itself would pass; it is waived only because "
-                    + "declaredSignatureMatchesAcceptedCalls() shares this promise and cannot run.")
+                    + " The declared signature is correct; the promise is waived because its "
+                    + "accepted-calls check needs resolving stubs.")
             .waive(Promise.EDGE, STUB_CANNOT_SATISFY_PRECONDITIONS
-                    + " Unlike ParamRefContract, the two local fixes here are not enough on their own — "
-                    + "the isConstant()/default-value/description throw points past them are still "
-                    + "reachable from resolve() for most probed shapes, so survivesEdgeCases' stub sweep "
-                    + "cannot run clean without a much larger rewrite of createFunDef this contract does "
-                    + "not attempt (see the class Javadoc).")
+                    + " Past these two guards createFunDef still throws for a non-constant type, an "
+                    + "inconsistent default value or a non-literal description, so the stub sweep of "
+                    + "the edge cases cannot run without exceptions.")
 
             .waive(Promise.RESULT,
-                    "ParameterFunDef.compileCall throws UnsupportedOperationException "
-                            + "unconditionally — a Parameter call is rewritten during validation into a "
-                            + "real query Parameter object, never compiled directly; this module has no "
-                            + "schema declaring such a parameter and never reaches Stage B regardless.")
+                    "ParameterFunDef.compileCall always throws UnsupportedOperationException: "
+                            + "validation rewrites a Parameter call into a query parameter, so the call "
+                            + "is never compiled.")
             .waive(Promise.DEPENDENCIES,
                     "same reasoning as Promise.RESULT above: no compiled Calc, no fixture parameter.")
             .waive(Promise.RESULT_SHAPE,

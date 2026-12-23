@@ -405,7 +405,8 @@ public class MdSchemaDiscover {
         if (Dimension.MEASURES_UNIQUE_NAME.equals(dimension.getUniqueName())) {
             origin = 6;
         } else {
-            origin = hierarchy.origin() != null ? Integer.parseInt(hierarchy.origin()) : 1;
+            // a declared number, else 1 (user defined); a text that is no number is no reason to fail the rowset
+            origin = originBitmask(hierarchy.origin());
         }
 
         List<Member> firstLevelMembers = reader.getLevelMembers(hierarchy.getLevels().getFirst(), true);
@@ -1524,6 +1525,22 @@ public class MdSchemaDiscover {
      * The catalogs in scope: the named one when the server has it, all of them
      * otherwise.
      */
+    /**
+     * Whether a name a restriction carries names this element: without regard to case, as the query's
+     * name resolution reads names.
+     */
+    private static int originBitmask(String declared) {
+        try {
+            return declared == null ? 1 : Integer.parseInt(declared.strip());
+        } catch (NumberFormatException notANumber) {
+            return 1;
+        }
+    }
+
+    static boolean sameName(String restricted, String name) {
+        return restricted.equalsIgnoreCase(name);
+    }
+
     private static List<Cube> filterByName(List<Cube> cubes, Optional<String> cubeName) {
         if (cubeName.isEmpty()) {
             return cubes;

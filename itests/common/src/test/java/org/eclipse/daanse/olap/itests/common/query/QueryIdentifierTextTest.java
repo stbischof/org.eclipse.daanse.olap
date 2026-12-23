@@ -374,7 +374,7 @@ class QueryIdentifierTextTest {
             var named = world.run("WITH MEMBER [Measures].[Name] AS 'StrToMember(\"[P].[P].[Nope]\").Name' "
                     + "MEMBER [Measures].[Hier] AS 'StrToMember(\"[D].[D2].[Nope]\").Hierarchy.UniqueName' "
                     + "SELECT {[Measures].[Name], [Measures].[Hier]} ON 0 FROM [Sales]");
-            assertThat(values(named)).containsExactly("#null", "[D].[D2]");
+            assertThat(values(named)).containsExactly("-", "[D].[D2]");
         }
     }
 

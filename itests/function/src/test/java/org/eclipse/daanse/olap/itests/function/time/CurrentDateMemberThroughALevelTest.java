@@ -52,7 +52,7 @@ class CurrentDateMemberThroughALevelTest {
     @Test
     void anExactAskFindsNothing(World world) {
         assertThatMdx(world.run(asked("CurrentDateMember([Time], " + FORMAT + ").UniqueName")))
-                .cell(on("Measures", "Asked")).hasValue("[Time].[Time].[#null]");
+                .cell(on("Measures", "Asked")).isEmpty();
     }
 
     @Test

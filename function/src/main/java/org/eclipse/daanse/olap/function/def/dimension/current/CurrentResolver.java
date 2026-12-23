@@ -15,7 +15,9 @@ package org.eclipse.daanse.olap.function.def.dimension.current;
 
 import org.eclipse.daanse.olap.function.core.resolver.ParametersCheckingFunctionDefinitionResolver;
 
-//@Component(service = FunctionResolver.class)
+// deliberately no @Component and not in StandardFunctions either: this Current is an unimplemented
+// duplicate (its definition throws on compile) of the set's Current in NamedSetCurrentResolver, and a
+// registered-but-unimplemented function must not resolve (003)
 public class CurrentResolver extends ParametersCheckingFunctionDefinitionResolver {
 
 	public CurrentResolver() {

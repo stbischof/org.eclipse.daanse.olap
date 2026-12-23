@@ -15,16 +15,15 @@ package org.eclipse.daanse.olap.result;
 
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.result.Datatype;
 import org.eclipse.daanse.olap.api.result.IDaanseOlap4jProperty;
 import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.common.StandardProperty;
-import org.eclipse.daanse.olap.element.PropertyBase;
 
 public class PropertyImpl implements IDaanseOlap4jProperty {
 
@@ -54,14 +53,11 @@ public class PropertyImpl implements IDaanseOlap4jProperty {
             cellNames.add(property.getName());
         }
 
-         Map<String,StandardProperty> map=    StandardProperty.STANDARD_PROPERTIES
-        .stream().sorted((p1,p2)->p1.getName().compareTo(p2.getName())).collect(Collectors.toMap(p-> p.getName(),p->p));
-      
-        for (Map.Entry<String,StandardProperty> e
-            : map.entrySet()
-            )
-        {
-            PropertyBase o = e.getValue();
+        // sorted by name, and kept so: collected into a HashMap the order was lost
+        List<StandardProperty> sorted = StandardProperty.STANDARD_PROPERTIES.stream()
+                .sorted((p1, p2) -> p1.getName().compareTo(p2.getName())).toList();
+
+        for (StandardProperty o : sorted) {
             if (o.isMemberProperty()
                 && !memberNames.contains(o.getName()))
             {

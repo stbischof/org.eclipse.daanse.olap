@@ -28,31 +28,16 @@ import org.eclipse.daanse.olap.function.def.dimension.member.DimensionOfMemberFu
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
- * The contract of the MDX property {@code Dimension} — {@code <Dimension|Hierarchy|Level|
- * Member>.Dimension}. Four independent {@code ParametersCheckingFunctionDefinitionResolver}s
- * (one per category, each in its own {@code dimension.<category>} package) share one {@code
- * PlainPropertyOperationAtom("Dimension")}; every {@code resolve()} delegates to the generic
- * {@code FunctionMetaDataMatcher.match}, so none can throw or diverge from its own declared
- * signature. No ambiguity between the four: for every argument category the exact-match
- * overload is strictly cheaper than any other overload it could also reach via conversion —
- * <ul>
- *   <li>{@code MEMBER}: exact (0) beats Dimension/Hierarchy/Level (all cost 1).
- *   <li>{@code HIERARCHY}: exact (0) beats Dimension/Member (both cost 1); Hierarchy does not
- *       convert to Level at all.
- *   <li>{@code LEVEL}: exact (0) beats Hierarchy (1) and Dimension (2); Level does not convert
- *       to Member at all.
- *   <li>{@code DIMENSION}: exact (0) beats Hierarchy/Member (cost 2) and Level (cost 3).
- * </ul>
- * {@code SET}/{@code TUPLE} never reach {@code DIMENSION} ({@code convertFromSet} is always
- * false; {@code convertFromTuple} only reaches NUMERIC/SET/STRING/VALUE), nor do
- * {@code NUMERIC}/{@code STRING}.
+ * {@code <Dimension|Hierarchy|Level|Member>.Dimension} returns the dimension of an element.
  *
- * <p>Unlike {@link CaptionContract}/{@link DataMemberContract}, RESULT is not waived:
- * {@code Member.getDimension()}/{@code Hierarchy.getDimension()}/{@code Level.getDimension()}
- * are plain structural navigation (a stored/derived back-pointer), the same kind of accessor
- * already exercised via {@code .Parent}/{@code .Level} in {@link AncestorContract} and
- * {@link CousinContract} — not a business-logic method left unimplemented outside this
- * repository.
+ * <p>Four resolvers, one per category, share the atom {@code Dimension}. For every category the
+ * exact overload (cost 0) is strictly cheaper than any overload reachable by conversion, so
+ * resolution is unambiguous. {@code SET}, {@code TUPLE}, {@code NUMERIC} and {@code STRING}
+ * convert to none of the four.
+ *
+ * <p>Known defect: the MDX parser treats {@code .Dimension} as a reserved token and rejects
+ * these expressions, so no MDX case reaches the function: the value and dependency cases are
+ * recorded defects, and the edge cases pass on the string literal the formula falls back to.
  */
 public final class DimensionContract {
 

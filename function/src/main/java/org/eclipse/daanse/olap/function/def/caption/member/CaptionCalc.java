@@ -28,6 +28,11 @@ public class CaptionCalc extends AbstractNestedStringCalc {
     @Override
     public String evaluateInternal(Evaluator evaluator) {
         final Member member = getChildCalc(0, MemberCalc.class).evaluate(evaluator);
+        // the null member has no name, unique name or caption in MDX: an empty cell, as in Analysis Services; axes
+        // and rowsets still show it as nullMemberRepresentation says
+        if (member.isNull()) {
+            return null;
+        }
         return member.getCaption();
     }
 

@@ -17,6 +17,9 @@ import org.eclipse.daanse.olap.function.def.set.hierarchy.AllMembersContract;
 import org.eclipse.daanse.olap.function.def.ancestor.AncestorContract;
 import org.eclipse.daanse.olap.function.def.vba.clng.CLngContract;
 import org.eclipse.daanse.olap.function.def.vba.cstr.CStrContract;
+import org.eclipse.daanse.olap.function.def.member.relation.IsAncestorContract;
+import org.eclipse.daanse.olap.function.def.member.relation.IsLeafContract;
+import org.eclipse.daanse.olap.function.def.member.relation.IsSiblingContract;
 import org.eclipse.daanse.olap.function.def.member.AncestorsContract;
 import org.eclipse.daanse.olap.function.def.as.AsContract;
 import org.eclipse.daanse.olap.function.def.set.ascendants.AscendantsContract;
@@ -75,6 +78,8 @@ import org.eclipse.daanse.olap.function.def.nativizeset.NativizeSetContract;
 import org.eclipse.daanse.olap.function.def.nonempty.NonEmptyContract;
 import org.eclipse.daanse.olap.function.def.nonemptycrossjoin.NonEmptyCrossJoinContract;
 import org.eclipse.daanse.olap.function.def.order.OrderContract;
+import org.eclipse.daanse.olap.function.def.member.membervalue.MemberValueContract;
+import org.eclipse.daanse.olap.function.def.root.RootContract;
 import org.eclipse.daanse.olap.function.def.numeric.ordinal.OrdinalContract;
 import org.eclipse.daanse.olap.function.def.parameter.ParamRefContract;
 import org.eclipse.daanse.olap.function.def.parameter.ParameterContract;
@@ -85,10 +90,12 @@ import org.eclipse.daanse.olap.function.def.settostr.SetToStrContract;
 import org.eclipse.daanse.olap.function.def.set.siblings.SiblingsContract;
 import org.eclipse.daanse.olap.function.def.crossjoin.StarContract;
 import org.eclipse.daanse.olap.function.def.vba.str.StrContract;
+import org.eclipse.daanse.olap.function.def.member.strtomember.StrToMemberContract;
 import org.eclipse.daanse.olap.function.def.set.stripcalculatedmembers.StripCalculatedMembersContract;
 import org.eclipse.daanse.olap.function.def.subset.SubsetContract;
 import org.eclipse.daanse.olap.function.def.sum.SumContract;
 import org.eclipse.daanse.olap.function.def.headtail.TailContract;
+import org.eclipse.daanse.olap.function.def.axis.AxisContract;
 import org.eclipse.daanse.olap.function.def.toggledrillstate.ToggleDrillStateContract;
 import org.eclipse.daanse.olap.function.def.topbottomcount.TopCountContract;
 import org.eclipse.daanse.olap.function.def.topbottompercentsum.TopPercentContract;
@@ -118,6 +125,9 @@ public final class FunctionContracts {
                 AddCalculatedMembersContract.CONTRACT,
                 AllMembersContract.CONTRACT,
                 AncestorContract.CONTRACT,
+                IsAncestorContract.CONTRACT,
+                IsLeafContract.CONTRACT,
+                IsSiblingContract.CONTRACT,
                 CLngContract.CONTRACT,
                 CStrContract.CONTRACT,
                 AncestorsContract.CONTRACT,
@@ -178,6 +188,8 @@ public final class FunctionContracts {
                 NonEmptyContract.CONTRACT,
                 NonEmptyCrossJoinContract.CONTRACT,
                 OrderContract.CONTRACT,
+                MemberValueContract.CONTRACT,
+                RootContract.CONTRACT,
                 OrdinalContract.CONTRACT,
                 ParamRefContract.CONTRACT,
                 ParameterContract.CONTRACT,
@@ -188,10 +200,12 @@ public final class FunctionContracts {
                 SiblingsContract.CONTRACT,
                 StarContract.CONTRACT,
                 StrContract.CONTRACT,
+                StrToMemberContract.CONTRACT,
                 StripCalculatedMembersContract.CONTRACT,
                 SubsetContract.CONTRACT,
                 SumContract.CONTRACT,
                 TailContract.CONTRACT,
+                AxisContract.CONTRACT,
                 ToggleDrillStateContract.CONTRACT,
                 TopCountContract.CONTRACT,
                 TopPercentContract.CONTRACT,

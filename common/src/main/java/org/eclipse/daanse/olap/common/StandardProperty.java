@@ -402,6 +402,12 @@ public final class StandardProperty extends PropertyBase {
 	public static final StandardProperty MEMBER_KEY = new StandardProperty("MEMBER_KEY", Datatype.TYPE_STRING, false,
 			true, false, "Member key.");
 	/**
+	 * The value of the member, as Analysis Services answers MEMBER_VALUE: the level's value column, its name where it
+	 * has none. A member whose key is a date has that date as its value, which is what Excel reads for a timeline.
+	 */
+	public static final StandardProperty MEMBER_VALUE = new StandardProperty("MEMBER_VALUE", Datatype.TYPE_OTHER, false,
+			true, false, "The value of the member: a date for a level keyed by dates, its name otherwise.");
+	/**
 	 * Definition of the property which holds the key of the current member.
 	 */
 	public static final StandardProperty KEY = new StandardProperty("KEY", Datatype.TYPE_STRING, false, true, false,
@@ -475,7 +481,7 @@ public final class StandardProperty extends PropertyBase {
 			PARENT_COUNT, DESCRIPTION_PROPERTY, VISIBLE, CELL_FORMATTER, CELL_FORMATTER_SCRIPT,
 			CELL_FORMATTER_SCRIPT_LANGUAGE, BACK_COLOR, CELL_EVALUATION_LIST, CELL_ORDINAL, FORE_COLOR, FONT_NAME,
 			FONT_SIZE, FONT_FLAGS, FORMAT_STRING, FORMATTED_VALUE, NON_EMPTY_BEHAVIOR, SOLVE_ORDER, VALUE, DATATYPE,
-			MEMBER_KEY, KEY, SCENARIO, DISPLAY_FOLDER, FORMAT_EXP, ACTION_TYPE, DRILLTHROUGH_COUNT, UPDATEABLE);
+			MEMBER_KEY, KEY, MEMBER_VALUE, SCENARIO, DISPLAY_FOLDER, FORMAT_EXP, ACTION_TYPE, DRILLTHROUGH_COUNT, UPDATEABLE);
 
 	static {
 		// Populate synonyms.

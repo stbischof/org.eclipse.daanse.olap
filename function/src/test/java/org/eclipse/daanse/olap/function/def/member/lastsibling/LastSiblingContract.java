@@ -24,21 +24,10 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
 
 /**
- * The contract of the MDX property {@code LastSibling}: {@code <Member>.LastSibling} — returns
- * the last child of the member's parent. Same shape as {@link FirstSiblingContract}: a single
- * {@code ParametersCheckingFunctionDefinitionResolver} over one {@code MEMBER} parameter,
- * {@code resolve()} delegating entirely to the generic {@code FunctionMetaDataMatcher.match},
- * no hand-written resolver code to diverge or throw.
+ * {@code <Member>.LastSibling} returns the last child of the member's parent.
  *
- * <p>{@code LastSiblingCalc}'s three branches mirror {@code FirstSiblingCalc}'s exactly (root
- * member uses {@code getHierarchyRootMembers}; non-root uses {@code getMemberChildren(parent)};
- * the hierarchy's own null member short-circuits and returns itself), indexing
- * {@code children.get(children.size() - 1)} instead of {@code children.get(0)} — same
- * never-empty invariant applies, since the member being queried is always itself one of the
- * children/root-members it looks up. Fixed a copy-paste-only naming glitch: the private helper
- * that computes the LAST sibling was still named {@code firstSibling} (evidently copied from
- * {@code FirstSiblingCalc}); its logic was already correct, only the identifier was misleading
- * — renamed to {@code lastSibling}, no behavior change.
+ * <p>A root member takes the last root member of its hierarchy. The null member returns
+ * itself. The member is always among the siblings it looks up, so the list is never empty.
  */
 public final class LastSiblingContract {
 
@@ -54,7 +43,7 @@ public final class LastSiblingContract {
             .resolvesTo(LastSiblingFunDef.class, MEMBER)
             .resolvesWithCost(1, LastSiblingFunDef.class, HIERARCHY)   // Hierarchy -> Member
             .resolvesWithCost(2, LastSiblingFunDef.class, DIMENSION)   // Dimension -> Member
-            .rejects(LEVEL)     // Level converts to Hierarchy/Set/Dimension, never Member
+            .rejects(LEVEL)     // Level does not convert to Member
             .rejects(SET)
             .rejects(TUPLE)
             .rejects(NUMERIC)
@@ -63,12 +52,11 @@ public final class LastSiblingContract {
             .rejects(MEMBER, MEMBER)       // arity 2
 
             .autoEdgeCases()
-            .edgeCaseMdx("leaf member with siblings", "[Geo].[All Geo].[North].LastSibling")
+            .edgeCaseMdx("member with siblings",       "[Geo].[All Geo].[North].LastSibling")
             .edgeCaseMdx("root member (All)",          "[Geo].[All Geo].[North].Parent.LastSibling")
             .edgeCaseMdx("null member",                "[Geo].[All Geo].[North].Parent.Parent.LastSibling")
 
-            // [Geo] is a one-level hierarchy under an All member: F is index 0, M is index 1
-            // (same ordering FirstSiblingContract relies on).
+            // the children of All are North (index 0) and South (index 1)
             .value("([Geo].[All Geo].[North].LastSibling IS [Geo].[All Geo].[South])", "true")
             .value("([Geo].[All Geo].[South].LastSibling IS [Geo].[All Geo].[South])", "true")
             .value("([Geo].[All Geo].[North].Parent.LastSibling IS [Geo].[All Geo].[North].Parent)", "true")
@@ -77,8 +65,6 @@ public final class LastSiblingContract {
             .dependsOn("[Geo].[All Geo].[North].LastSibling")
             .dependsOn("[Geo].[All Geo].[North].Parent.LastSibling")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("([Geo].[All Geo].[North].LastSibling IS [Geo].[All Geo].[South])")
 
             .build();

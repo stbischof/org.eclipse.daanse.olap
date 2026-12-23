@@ -38,7 +38,18 @@ public class StrToTupleMemberTypeCalc extends AbstractNestedMemberCalc{
         if (string == null) {
             throw new DaanseEvaluationException(new EmptyExpressionWasSpecifiedException());
         }
-        return NamesFromText.parseMember(evaluator, string, hierarchy);
+        return NamesFromText.parseMember(evaluator, unbracketed(string), hierarchy);
+    }
+
+    /**
+     * A tuple of one member may stand in its brackets, ([Product].[Category].[Boats]), as Analysis Services reads it
+     * the member was read from the text as it stood, and the
+     * bracket was no member.
+     */
+    static String unbracketed(String text) {
+        String stripped = text.strip();
+        return stripped.length() > 1 && stripped.charAt(0) == '(' && stripped.charAt(stripped.length() - 1) == ')'
+                ? stripped.substring(1, stripped.length() - 1) : text;
     }
 
 }

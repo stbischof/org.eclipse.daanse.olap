@@ -25,21 +25,10 @@ import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperat
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
- * The contract of the MDX property {@code Level}: {@code <Member>.Level}. A single {@code
- * ParametersCheckingFunctionDefinitionResolver} over one {@code MEMBER} parameter — {@code
- * resolve()} delegates entirely to the generic {@code FunctionMetaDataMatcher.match}, so there
- * is no hand-written resolver code to diverge from the declared signature or throw instead of
- * returning empty. {@code MemberLevelCalc.evaluateInternal} is a plain {@code
- * member.getLevel()} pass-through, the same kind of trivial structural navigation already
- * exercised (and asserted) for {@link DimensionContract}/{@link HierarchyContract} — so, unlike
- * {@link CaptionContract}/{@link DataMemberContract}, RESULT is not waived. Only one overload
- * exists (there is no {@code <Level_Number>} confusion here — {@code Level_Number} is a wholly
- * separate atom/property, {@code LevelNumberFunDef}, not in scope for this contract), so its
- * cost ladder for {@code HIERARCHY}/{@code DIMENSION} conversion mirrors {@link
- * FirstChildContract}/{@link LastChildContract}/{@link FirstSiblingContract}/{@link
- * LastSiblingContract} exactly (same {@code MEMBER} param, only the return category differs).
- * {@code LEVEL} itself is rejected as an argument: {@code convertFromLevel} has no {@code
- * MEMBER} case, so a bare Level cannot reach this property at all.
+ * The contract of the MDX property {@code Level}: {@code <Member>.Level} returns the level of a member.
+ *
+ * <p>There is one overload. Hierarchy and Dimension arguments convert to Member; a Level argument is
+ * rejected because Level does not convert to Member.
  */
 public final class LevelContract {
 
@@ -64,13 +53,12 @@ public final class LevelContract {
             .rejects(MEMBER, MEMBER)       // arity 2
 
             .autoEdgeCases()
-            .edgeCaseMdx("leaf member",                    "[Geo].[All Geo].[North].Level")
+            .edgeCaseMdx("region member",                  "[Geo].[All Geo].[North].Level")
             .edgeCaseMdx("root member (All)",                "[Geo].[All Geo].[North].Parent.Level")
             .edgeCaseMdx("null member",                      "[Geo].[All Geo].[North].Parent.Parent.Level")
             .edgeCaseMdx("hierarchy/dimension reference",    "[Geo].Level")
 
-            // [Geo] is a one-level hierarchy under an All member: F and M sit on the same
-            // (only) real level.
+            // North and South sit on the same level
             .value("([Geo].[All Geo].[North].Level IS [Geo].[All Geo].[South].Level)", "true")
 
             .dependsOn("[Geo].[All Geo].[North].Level")

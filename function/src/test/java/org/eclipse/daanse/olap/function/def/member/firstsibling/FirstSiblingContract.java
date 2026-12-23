@@ -24,18 +24,10 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
 
 /**
- * The contract of the MDX property {@code FirstSibling}: {@code <Member>.FirstSibling} —
- * returns the first child of the member's parent. Same shape as {@link FirstChildContract}:
- * a single {@code ParametersCheckingFunctionDefinitionResolver} over one {@code MEMBER}
- * parameter, {@code resolve()} delegating entirely to the generic
- * {@code FunctionMetaDataMatcher.match}, no hand-written resolver code to diverge or throw.
+ * {@code <Member>.FirstSibling} returns the first child of the member's parent.
  *
- * <p>{@code FirstSiblingCalc.firstSibling} has three branches: a root member (no parent, not
- * null) uses {@code getHierarchyRootMembers}; a non-root member uses
- * {@code getMemberChildren(parent)}; the hierarchy's own null member (no parent, {@code
- * isNull()}) short-circuits and returns itself, avoiding the empty-list case that the other two
- * branches structurally cannot hit — the member being queried is always itself one of the
- * children/root-members it looks up, so {@code children.get(0)} never indexes an empty list.
+ * <p>A root member takes the first root member of its hierarchy. The null member returns
+ * itself. The member is always among the siblings it looks up, so the list is never empty.
  */
 public final class FirstSiblingContract {
 
@@ -51,7 +43,7 @@ public final class FirstSiblingContract {
             .resolvesTo(FirstSiblingFunDef.class, MEMBER)
             .resolvesWithCost(1, FirstSiblingFunDef.class, HIERARCHY)   // Hierarchy -> Member
             .resolvesWithCost(2, FirstSiblingFunDef.class, DIMENSION)   // Dimension -> Member
-            .rejects(LEVEL)     // Level converts to Hierarchy/Set/Dimension, never Member
+            .rejects(LEVEL)     // Level does not convert to Member
             .rejects(SET)
             .rejects(TUPLE)
             .rejects(NUMERIC)
@@ -60,12 +52,11 @@ public final class FirstSiblingContract {
             .rejects(MEMBER, MEMBER)       // arity 2
 
             .autoEdgeCases()
-            .edgeCaseMdx("leaf member with siblings", "[Geo].[All Geo].[South].FirstSibling")
+            .edgeCaseMdx("member with siblings",       "[Geo].[All Geo].[South].FirstSibling")
             .edgeCaseMdx("root member (All)",          "[Geo].[All Geo].[North].Parent.FirstSibling")
             .edgeCaseMdx("null member",                "[Geo].[All Geo].[North].Parent.Parent.FirstSibling")
 
-            // [Geo] is a one-level hierarchy under an All member: F is index 0, M is index 1
-            // (same ordering HeadContract/ItemContract/FirstChildContract rely on).
+            // the children of All are North (index 0) and South (index 1)
             .value("([Geo].[All Geo].[South].FirstSibling IS [Geo].[All Geo].[North])", "true")
             .value("([Geo].[All Geo].[North].FirstSibling IS [Geo].[All Geo].[North])", "true")
             .value("([Geo].[All Geo].[North].Parent.FirstSibling IS [Geo].[All Geo].[North].Parent)", "true")
@@ -74,8 +65,6 @@ public final class FirstSiblingContract {
             .dependsOn("[Geo].[All Geo].[South].FirstSibling")
             .dependsOn("[Geo].[All Geo].[North].Parent.FirstSibling")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("([Geo].[All Geo].[South].FirstSibling IS [Geo].[All Geo].[North])")
 
             .build();

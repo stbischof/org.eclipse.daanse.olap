@@ -19,26 +19,19 @@ import static org.eclipse.daanse.olap.api.DataType.MEMBER;
 import static org.eclipse.daanse.olap.api.DataType.SET;
 
 /**
- * The contract of the MDX function {@code Cousin(<Member>, <Ancestor Member>)} — the member
- * under {@code <Ancestor Member>} at the same relative position {@code <Member>} has under its
- * own parent (e.g. {@code Cousin([Feb 2001], [Q3 2001])} is {@code [August 2001]}). {@code
- * CousinFunDef} is resolved by a plain {@code ParametersCheckingFunctionDefinitionResolver}
- * over two {@code MEMBER} parameters — {@code resolve()} delegates entirely to the generic
- * {@code FunctionMetaDataMatcher.match}, so there is no hand-written resolver code that could
- * diverge from the declared signature or throw instead of returning empty.
+ * {@code Cousin(<Member>, <Ancestor Member>)} returns the member under the ancestor that has the
+ * same relative position as the member has under its own parent, for example
+ * {@code Cousin([Feb 2001], [Q3 2001])} is {@code [August 2001]}.
  *
- * <p>{@code MemberNavigation.cousin} is already null-safe and well-behaved: a {@code NULL} (or any
- * null-sentinel) ancestor is returned as-is; a member shallower than the ancestor returns the
- * hierarchy's null member; a genuine hierarchy mismatch between the two arguments throws a
- * diagnosed {@code CousinHierarchyMismatchException} — but only from {@code
- * CousinCalc.evaluateInternal} (Stage B), never {@code resolve()} (Stage A), so it is inert in
- * this test kit regardless of the (cube-free) stub category probed.
+ * <p>A null ancestor is returned as is. A member shallower than the ancestor gives the null
+ * member of the hierarchy. An ancestor with too few descendants at the member's position also
+ * gives the null member. Arguments from different hierarchies throw
+ * {@code CousinHierarchyMismatchException} at evaluation, not at resolution.
  *
- * <p>{@code [Geo]} is flat (only one real level beneath {@code All}), so there is no
- * genuinely different branch to cross — the one non-degenerate value case here is
- * {@code Cousin(member, member's-own-parent)}, which the recursion works out to be the
- * original member itself (asking "who is under {@code All} at the same position {@code F} is
- * under {@code All}" is just {@code F} again).
+ * <p>The value cases cover the degenerate forms only: the cousin under the member's own parent
+ * is the member itself. A cousin across parents, such as
+ * {@code Cousin([Geo].[All Geo].[North].[A], [Geo].[All Geo].[South])}, which is {@code [C]}, is
+ * not covered.
  */
 public final class CousinContract {
 
@@ -51,9 +44,9 @@ public final class CousinContract {
             .arity(2, 2)
 
             .resolvesTo(CousinFunDef.class, MEMBER, MEMBER)
-            .resolvesWithCost(1, CousinFunDef.class, HIERARCHY, MEMBER)   // Hierarchy -> Member, position 0
-            .resolvesWithCost(1, CousinFunDef.class, MEMBER, HIERARCHY)   // Hierarchy -> Member, position 1
-            .resolvesWithCost(2, CousinFunDef.class, DIMENSION, MEMBER)   // Dimension -> Member, position 0
+            .resolvesWithCost(1, CousinFunDef.class, HIERARCHY, MEMBER)   // Hierarchy -> Member
+            .resolvesWithCost(1, CousinFunDef.class, MEMBER, HIERARCHY)   // Hierarchy -> Member
+            .resolvesWithCost(2, CousinFunDef.class, DIMENSION, MEMBER)   // Dimension -> Member
             .rejects(SET, MEMBER)       // Set does not convert to Member
             .rejects(MEMBER, SET)
             .rejects(MEMBER, LEVEL)      // Level does not convert to Member
@@ -65,9 +58,8 @@ public final class CousinContract {
             .edgeCaseMdx("self cousin (ancestor is own parent)", "Cousin([Geo].[All Geo].[North], [Geo].[All Geo].[North].Parent)")
             .edgeCaseMdx("ancestor NULL",                 "Cousin([Geo].[All Geo].[North], [Geo].[All Geo].[North].Parent.Parent)")
             .edgeCaseMdx("member shallower than ancestor", "Cousin([Geo].[All Geo].[North].Parent, [Geo].[All Geo].[North])")
-            // Documented, currently-inert (see the class Javadoc): throws a diagnosed
-            // CousinHierarchyMismatchException, but only inside evaluateInternal (Stage B).
-            .edgeCaseMdx("hierarchy mismatch (documented gap)",
+            // resolves; the CousinHierarchyMismatchException is thrown only at evaluation
+            .edgeCaseMdx("hierarchy mismatch (diagnosed exception at evaluation)",
                     "Cousin([Geo].[All Geo].[North], [Measures].[Amount])")
 
             .value("(Cousin([Geo].[All Geo].[North], [Geo].[All Geo].[North].Parent) IS [Geo].[All Geo].[North])", "true")
@@ -76,8 +68,6 @@ public final class CousinContract {
 
             .dependsOn("Cousin([Geo].[All Geo].[North], [Geo].[All Geo].[North].Parent)")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("(Cousin([Geo].[All Geo].[North], [Geo].[All Geo].[North].Parent) IS [Geo].[All Geo].[North])")
             .build();
 }
