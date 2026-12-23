@@ -22,12 +22,11 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code Crossjoin}. Unlike the {@code "*"} operator (see
- * {@link StarContract}), {@code Crossjoin} has exactly one resolver ({@code CrossJoinResolver})
- * and every argument is independently coerced to {@code <Set>} — a Member, Tuple or Level
- * argument is accepted and implicitly wrapped in braces, matching what
- * {@code CrossJoinResolver.resolve()} and the declared {@code Set1, Set2, ...} overload both
- * accept.
+ * {@code Crossjoin(<Set>, <Set>[, <Set>...])} returns the cross product of two or more sets.
+ *
+ * <p>One resolver. Every argument converts to {@code SET} on its own, so a Member, Tuple or
+ * Level argument is accepted as an implicit set. The {@code *} operator resolves differently,
+ * see {@link StarContract}.
  */
 public final class CrossjoinContract {
 

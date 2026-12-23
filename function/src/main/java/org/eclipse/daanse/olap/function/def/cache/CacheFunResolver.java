@@ -42,7 +42,7 @@ public class CacheFunResolver extends NoExpressionRequiredFunctionResolver {
             return Optional.empty();
         }
         final Expression exp = args[0];
-        return Optional.of(FunctionResolutionResultR.of(new CacheFunDef(exp.getCategory()), List.<Conversion>of()));
+        return Optional.of(FunctionResolutionResultR.of(new CacheFunDef(exp.getCategory()), List.<Conversion>of()).boundTo(args));
     }
 
     @Override

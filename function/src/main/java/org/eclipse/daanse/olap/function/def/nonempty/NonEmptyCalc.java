@@ -84,8 +84,22 @@ public class NonEmptyCalc extends AbstractNestedTupleListCalc {
         }
     }
 
+    /**
+     * The check whether a tuple is empty reads the cell at the tuple in the context of the caller, so the
+     * result depends on every hierarchy the two sets do not set themselves -- as NonEmptyCrossJoin says.
+     * Answered with the arguments alone, a NonEmpty in a calculated member would be taken for independent of
+     * the row and column and keep one result for every cell.
+     */
     @Override
     public boolean dependsOn(Hierarchy hierarchy) {
-        return HierarchyDependsChecker.checkAnyDependsButFirst(getChildCalcs(), hierarchy);
+        if (HierarchyDependsChecker.checkAnyDependsButFirst(getChildCalcs(), hierarchy)
+                || getChildCalc(0, TupleListCalc.class).dependsOn(hierarchy)) {
+            return true;
+        }
+        TupleListCalc listCalc2 = getChildCalc(1, TupleListCalc.class);
+        if (getChildCalc(0, TupleListCalc.class).getType().usesHierarchy(hierarchy, true)) {
+            return false;
+        }
+        return listCalc2 == null || !listCalc2.getType().usesHierarchy(hierarchy, true);
     }
 }

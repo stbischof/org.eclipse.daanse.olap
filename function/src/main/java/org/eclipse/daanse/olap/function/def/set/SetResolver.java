@@ -64,7 +64,7 @@ public class SetResolver  extends NoExpressionRequiredFunctionResolver {
             return Optional.empty();
         }
 
-        return Optional.of(FunctionResolutionResultR.of(new SetFunDef(parameterTypes), conversions));
+        return Optional.of(FunctionResolutionResultR.of(new SetFunDef(parameterTypes), conversions).boundTo(args));
     }
 
     @Override

@@ -23,29 +23,12 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code NativizeSet(<Set>)} — a query-optimization hint,
- * not a set-transforming function: it asks the engine to try evaluating its argument via a
- * native SQL rewrite, but is defined to return the same members {@code <Set>} alone would.
+ * {@code NativizeSet(<Set>)} is an optimization hint: it asks the engine to evaluate its argument
+ * through a native SQL rewrite and returns the same tuples as the argument alone.
  *
- * <p>{@code NativizeSetResolver} is an {@code AbstractFunctionDefinitionMultiResolver} with a
- * single declared overload — {@code resolve()} delegates to the generic {@code
- * FunctionMetaDataMatcher.match}, and the resolver's {@code createFunDef} override only ever
- * constructs a fresh {@code NativizeSetFunDef} or returns {@code null} for a metadata that
- * cannot occur (there is exactly one), so there is no path that could throw or diverge from
- * the declared signature.
- *
- * <p>{@code NativizeSetFunDef.createCall} is overridden to walk the resolved call with a
- * {@code FindLevelsVisitor} that records the levels/dimensions involved — this runs when a
- * matched call is turned into a {@code ResolvedFunCall} AST node, a step {@code
- * CallAssert}/{@code EdgeCaseBattery} never reaches (they only ever invoke {@code resolve()}),
- * so it is inert in this test kit regardless of the (cube-free) stub category probed.
- *
- * <p>{@code compileCall} takes the same cube-touching path for every argument shape: for the
- * single-hierarchy sets this test kit's fixture produces ({@code arity == 1}), it always falls
- * back to wrapping the argument's own compiled calc unchanged in a {@code NonNativeListCalc}/
- * {@code NonNativeIterCalc} — a transparent delegate whose {@code evaluateInternal} just calls
- * {@code parent().evaluate(evaluator)} — so {@code NativizeSet([Geo].Members)} evaluates
- * identically to {@code [Geo].Members} alone.
+ * <p>For a single-hierarchy set the compiled calc wraps the argument's own calc in a
+ * transparent delegate, so {@code NativizeSet([Geo].Members)} evaluates like
+ * {@code [Geo].Members}.
  */
 public final class NativizeSetContract {
 
@@ -61,8 +44,8 @@ public final class NativizeSetContract {
             .resolvesWithCost(2, NativizeSetFunDef.class, MEMBER)   // Member -> Set
             .resolvesWithCost(2, NativizeSetFunDef.class, TUPLE)    // Tuple -> Set
             .resolvesWithCost(1, NativizeSetFunDef.class, LEVEL)    // Level -> Set
-            .rejects(DIMENSION)   // Dimension converts to Member/Hierarchy/Level, never Set
-            .rejects(HIERARCHY)   // Hierarchy converts to Member/Dimension/Tuple, never Set
+            .rejects(DIMENSION)   // Dimension does not convert to Set
+            .rejects(HIERARCHY)   // Hierarchy does not convert to Set
             .rejects(NUMERIC)
             .rejects()             // arity 0
             .rejects(SET, SET)     // arity 2
@@ -70,7 +53,7 @@ public final class NativizeSetContract {
             .autoEdgeCases()
             .edgeCaseMdx("empty set",              "NativizeSet({})")
             .edgeCaseMdx("simple set",              "NativizeSet([Geo].Members)")
-            .edgeCaseMdx("member operand (lenient)", "NativizeSet([Geo].[All Geo].[North])")
+            .edgeCaseMdx("member operand",           "NativizeSet([Geo].[All Geo].[North])")
             .edgeCaseMdx("crossjoined set",          "NativizeSet([Geo].Members * [Measures].[Amount])")
 
             .value("Count(NativizeSet([Geo].Members))", "8")

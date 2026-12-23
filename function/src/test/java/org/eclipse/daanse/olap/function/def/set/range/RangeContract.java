@@ -22,7 +22,15 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 import org.eclipse.daanse.mdx.model.api.expression.operation.InfixOperationAtom;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
-/** The contract of the MDX operator {@code :} (Range). */
+/**
+ * The contract of the MDX operator {@code <Member> : <Member>} (Range), which returns the members
+ * from the first endpoint to the second, inclusive. The order of the endpoints does not matter.
+ * Endpoints of different levels raise a diagnosed evaluation exception.
+ *
+ * <p>An endpoint that is the null member at run time gives the empty set. Two {@code NULL}
+ * literals are refused at compile time. Known defect: one {@code NULL} literal is refused during
+ * validation, because no type can be deduced for the call.
+ */
 public final class RangeContract {
 
     private RangeContract() {
@@ -37,7 +45,7 @@ public final class RangeContract {
             .resolvesTo(RangeFunDef.class, MEMBER, MEMBER)
             .resolvesWithCost(1, RangeFunDef.class, HIERARCHY, MEMBER)   // Hierarchy -> Member
             .resolvesWithCost(2, RangeFunDef.class, DIMENSION, MEMBER)   // Dimension -> Member
-            .rejects(LEVEL, MEMBER)    // Level converts to Hierarchy/Set/Dimension, never Member
+            .rejects(LEVEL, MEMBER)    // Level converts to Dimension/Hierarchy/Set, never Member
             .rejects(SET, MEMBER)
             .rejects(NUMERIC, MEMBER)
             .rejects()                     // arity 0
@@ -46,25 +54,21 @@ public final class RangeContract {
             .autoEdgeCases()
             .edgeCaseMdx("same member",             "[Geo].[All Geo].[North] : [Geo].[All Geo].[North]")
             .edgeCaseMdx("reversed order",           "[Geo].[All Geo].[South] : [Geo].[All Geo].[North]")
-            .edgeCaseMdx("different levels",         "[Geo].[All Geo].[North] : [Measures].[Amount]")
+            .edgeCaseMdx("different hierarchies",    "[Geo].[All Geo].[North] : [Measures].[Amount]")
             .edgeCaseMdx("one side runtime null",    "[Geo].[All Geo].[North].PrevMember : [Geo].[All Geo].[South]")
             .edgeCaseMdx("one side compile-time NULL", "NULL : [Geo].[All Geo].[North]")
-            // RangeFunDef.compileMembers throws a diagnosed OlapRuntimeException
-            // ("Function does not support two NULL member parameters") at compile time.
             .edgeCaseMdx("both sides NULL",          "NULL : NULL")
 
             .value("Count([Geo].[All Geo].[North] : [Geo].[All Geo].[South])",   "2")
             .value("SetToStr([Geo].[All Geo].[North] : [Geo].[All Geo].[North])", "{[Geo].[Geo].[North]}")
-            // RangeCalc.evaluateInternal returns {} whenever either endpoint is the null member,
-            // whether that null came in as a compile-time NULL literal or a runtime .PrevMember.
-            .value("Count([Geo].[All Geo].[North].PrevMember : [Geo].[All Geo].[South])", "0")
-            .valueKnownDefect("Count(NULL : [Geo].[All Geo].[North])", "0",
-                            "a range with a NULL endpoint is refused during validation,"
-                            + " because no type can be deduced for the call, so the expression"
-                            + " has no value to compare. The refusal is diagnosed now rather"
-                            + " than an IllegalArgumentException, which is why the edge case"
-                            + " passes; whether MDX ought to answer the empty set here instead"
-                            + " of refusing is a separate question")
+            // [North].PrevMember is the null member: an open end, the range runs from the start of the level (as in
+            // Analysis Services; Mondrian gave the empty set)
+            .value("Count([Geo].[All Geo].[North].PrevMember : [Geo].[All Geo].[South])", "2")
+            .value("Count([Geo].[All Geo].[North] : NULL)", "2")
+            .valueKnownDefect("Count(NULL : [Geo].[All Geo].[North])", "1",
+                            "a range with NULL in front is refused during validation,"
+                            + " because no type can be deduced for the call, so there is no"
+                            + " value; Analysis Services runs it from the start of the level")
 
             .dependsOn("[Geo].[All Geo].[North] : [Geo].[All Geo].[South]")
             .dependsOn("[Geo].[All Geo].[North] : [Geo].CurrentMember", "[Geo].[Geo]")

@@ -23,6 +23,7 @@ import org.eclipse.daanse.olap.function.def.set.ascendants.AscendantsContract;
 import org.eclipse.daanse.olap.function.def.topbottomcount.BottomCountContract;
 import org.eclipse.daanse.olap.function.def.topbottompercentsum.BottomPercentContract;
 import org.eclipse.daanse.olap.function.def.topbottompercentsum.BottomSumContract;
+import org.eclipse.daanse.olap.function.def.nonstandard.CachedExistsContract;
 import org.eclipse.daanse.olap.function.def.caption.CaptionContract;
 import org.eclipse.daanse.olap.function.def.set.children.ChildrenContract;
 import org.eclipse.daanse.olap.function.def.openingclosingperiod.ClosingPeriodContract;
@@ -125,6 +126,7 @@ public final class FunctionContracts {
                 BottomCountContract.CONTRACT,
                 BottomPercentContract.CONTRACT,
                 BottomSumContract.CONTRACT,
+                CachedExistsContract.CONTRACT,
                 CaptionContract.CONTRACT,
                 ChildrenContract.CONTRACT,
                 ClosingPeriodContract.CONTRACT,

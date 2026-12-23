@@ -22,7 +22,10 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
-/** The contract of the MDX function {@code Distinct}. */
+/**
+ * The contract of the MDX function {@code Distinct(<Set>)}, which removes duplicate tuples from a
+ * set and keeps the first occurrence of each.
+ */
 public final class DistinctContract {
 
     private DistinctContract() {
@@ -37,7 +40,7 @@ public final class DistinctContract {
             .resolvesWithCost(2, DistinctFunDef.class, MEMBER)   // Member -> Set
             .resolvesWithCost(2, DistinctFunDef.class, TUPLE)    // Tuple -> Set
             .resolvesWithCost(1, DistinctFunDef.class, LEVEL)    // Level -> Set
-            .rejects(DIMENSION)   // Dimension converts to Member/Hierarchy/Level, never Set
+            .rejects(DIMENSION)   // Dimension converts to Member/Tuple/Hierarchy/Level, never Set
             .rejects(HIERARCHY)   // Hierarchy converts to Member/Dimension/Tuple, never Set
             .rejects(NUMERIC)
             .rejects()             // arity 0
@@ -47,7 +50,7 @@ public final class DistinctContract {
             .edgeCaseMdx("empty set",              "Distinct({})")
             .edgeCaseMdx("already distinct",        "Distinct([Geo].Members)")
             .edgeCaseMdx("set with duplicates",     "Distinct({[Geo].[All Geo].[North], [Geo].[All Geo].[North], [Geo].[All Geo].[South]})")
-            .edgeCaseMdx("member operand (lenient)", "Distinct([Geo].[All Geo].[North])")
+            .edgeCaseMdx("member argument, converted to a set", "Distinct([Geo].[All Geo].[North])")
 
             .value("Count(Distinct({[Geo].[All Geo].[North], [Geo].[All Geo].[North], [Geo].[All Geo].[South]}))", "2")
             .value("SetToStr(Distinct({[Geo].[All Geo].[North], [Geo].[All Geo].[North], [Geo].[All Geo].[South]}))",

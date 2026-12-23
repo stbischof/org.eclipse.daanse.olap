@@ -19,7 +19,15 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
-/** The contract of the MDX function {@code AddCalculatedMembers}. */
+/**
+ * The contract of the MDX function {@code AddCalculatedMembers(<Set>)}, which appends the
+ * calculated members of the set's hierarchy to the set and never removes a member.
+ *
+ * <p>The resolver requires the argument expression itself to be a Set. It does not honour the
+ * Member/Level/Tuple -&gt; Set conversions that the declared {@code <Set>} parameter allows, which
+ * is why SIGNATURE is waived. A Set of tuples is not rejected: the resolver throws
+ * {@code IllegalArgumentException}; no case covers that.
+ */
 public final class AddCalculatedMembersContract {
 
     private AddCalculatedMembersContract() {
@@ -30,12 +38,8 @@ public final class AddCalculatedMembersContract {
             .returns(SET)
             .arity(1, 1)
 
-            // AddCalculatedMembersResolver.checkExpressions requires the argument to be a
-            // literal Set of single-hierarchy members: a Member argument type-matches the
-            // declared <Set> parameter (a member converts to a singleton set) but is still
-            // rejected because the raw expression itself is not a SetType.
             .resolvesTo(AddCalculatedMembersFunDef.class, SET)
-            .rejects(MEMBER)
+            .rejects(MEMBER)                       // converts to Set, but is not a Set expression
             .rejects(NUMERIC)
             .rejects()                             // arity 0
             .rejects(SET, SET)                     // arity 2
@@ -44,13 +48,12 @@ public final class AddCalculatedMembersContract {
             .edgeCaseMdx("empty set",            "AddCalculatedMembers({})")
             .edgeCaseMdx("no calculated members", "AddCalculatedMembers([Geo].Members)")
 
-            // [Geo] has no calculated members in the Sales cube: a pure pass-through.
+            // [Geo] has no calculated members: the set passes through unchanged
             .value("SetToStr(AddCalculatedMembers([Geo].Members))", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], "
                             + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B], "
                             + "[Geo].[Geo].[South], [Geo].[Geo].[South].[C], "
                             + "[Geo].[Geo].[South].[D], [Geo].[Geo].[South].[E]}")
-            // AddCalculatedMembers only ever appends; it never removes a member that was
-            // already in the set — true regardless of how many calculated members exist.
+            // members are only ever appended
             .value("Count(AddCalculatedMembers([Measures].Members)) >= Count([Measures].Members)", "true")
 
             .dependsOn("AddCalculatedMembers([Geo].Members)")
@@ -60,16 +63,9 @@ public final class AddCalculatedMembersContract {
             .resultStyle("AddCalculatedMembers([Geo].Members)", ResultStyle.ITERABLE, ResultStyle.MUTABLE_LIST)
             .independentMutableList("AddCalculatedMembers([Geo].Members)")
 
-            // AddCalculatedMembersResolver.checkExpressions requires the *raw* argument
-            // expression to already be a SetType; it does not honor the implicit Member/Level
-            // -> Set conversion that FunctionMetaDataMatcher applies when matching the
-            // declared <Set> parameter. So the generic accepted-calls probe (which drives
-            // every overload it can type-match, including converted ones) finds Member/Level/
-            // Tuple calls the matcher accepts but the resolver deliberately does not. That is
-            // the resolver narrowing its own declaration on purpose, not an undocumented gap.
             .waive(Promise.SIGNATURE,
-                    "checkExpressions requires a literal SetType argument; FunctionMetaDataMatcher's "
-                            + "generic probe still matches Member/Level/Tuple against <Set> via implicit "
-                            + "conversion, which the resolver deliberately rejects (see rejects(MEMBER) above)")
+                    "the resolver accepts only an expression of SetType; the declared <Set> parameter"
+                            + " also admits Member, Level and Tuple by conversion, which the resolver"
+                            + " refuses")
             .build();
 }

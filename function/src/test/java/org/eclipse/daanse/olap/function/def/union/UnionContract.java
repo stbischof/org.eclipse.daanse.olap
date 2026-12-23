@@ -22,22 +22,12 @@ import static org.eclipse.daanse.olap.api.DataType.SYMBOL;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code Union(<Set1>, <Set2>[, ALL|DISTINCT])}. {@code
- * UnionResolver} is an {@code AbstractFunctionDefinitionMultiResolver} over one declared
- * overload with an optional {@code ALL}/{@code DISTINCT} symbol and its own correctly
- * declared reserved words (compare {@link HierarchizeContract}'s "PRE"/"POST", {@link
- * ToggleDrillStateContract}'s "RECURSIVE") — {@code resolve()} delegates to the generic
- * {@code FunctionMetaDataMatcher.match}, so there is no hand-written resolver code that could
- * diverge from the declared signature or throw instead of returning empty.
+ * The contract of the MDX function {@code Union(<Set1>, <Set2>[, ALL|DISTINCT])}: the union of
+ * two sets.
  *
- * <p>{@code UnionFunDef.compileCall} reads the {@code ALL}/{@code DISTINCT} flag via {@code
- * CallChecks.getLiteralArg} and cross-checks the two sets' hierarchy compatibility via {@code
- * CallChecks.checkCompatible} — both Stage B only (compile time), never {@code resolve()} (Stage
- * A), so inert in this test kit regardless of the (cube-free) stub category probed.
- *
- * <p>{@code UnionCalc} defaults to {@code DISTINCT} (deduplicating via {@code
- * MemberNavigation.addUnique}); {@code ALL} is a literal concatenation that keeps duplicates and short-
- * circuits to whichever operand is non-empty when the other is empty.
+ * <p>The default is {@code DISTINCT}, which removes duplicates. {@code ALL} concatenates the two
+ * sets and keeps duplicates; when one operand is empty it returns the other. {@code compileCall}
+ * reads the flag and checks that both sets have compatible hierarchies.
  */
 public final class UnionContract {
 
@@ -66,22 +56,14 @@ public final class UnionContract {
             .edgeCaseMdx("second set empty",    "Union([Geo].Members, {})")
             .edgeCaseMdx("default (DISTINCT)",  "Union([Geo].Members, [Geo].Members)")
             .edgeCaseMdx("explicit DISTINCT",   "Union([Geo].Members, [Geo].Members, DISTINCT)")
+            // the parser cannot read ALL, so the formula is taken as a string literal;
+            // see the known defect below
             .edgeCaseMdx("explicit ALL",        "Union([Geo].Members, [Geo].Members, ALL)")
-            // "PRE" is not ALL/DISTINCT, but it is reserved globally (HierarchizeResolver
-            // registers it — see DescendantsContract's matching note), so it still parses as
-            // a SYMBOL literal here. CallChecks.getLiteralArg then throws a diagnosed exception
-            // for the mismatch — but only inside compileCall (Stage B), never resolve().
+            // PRE is reserved by Hierarchize, so it parses as a symbol.
             .edgeCaseMdx("symbol reserved by another function", "Union([Geo].Members, [Geo].Members, PRE)")
 
             .value("Count(Union([Geo].Members, [Geo].Members))",      "8")
-            .valueKnownDefect("Count(Union([Geo].Members, [Geo].Members, ALL))", "6",
-                            "the MDX parser cannot read this expression, and a calculated member"
-                            + " whose formula it cannot read is taken as a string literal rather"
-                            + " than refused, so the cell holds the text of the formula and the"
-                            + " function is never called. The fallback is deliberate and sits in"
-                            + " MdxParserUtil.getExpression in org.eclipse.daanse.mdx: the catch at"
-                            + " line 113 swallows the parse failure, prints a stack trace and"
-                            + " returns the literal, with a comment doubting that choice")
+            .value("Count(Union([Geo].Members, [Geo].Members, ALL))", "16")
             .value("Count(Union({}, [Geo].Members))",                    "8")
             .value("Count(Union([Geo].Members, {}))",                    "8")
             .value("SetToStr(Union({[Geo].[All Geo].[North]}, {[Geo].[All Geo].[South]}))", "{[Geo].[Geo].[North], [Geo].[Geo].[South]}")
@@ -91,6 +73,10 @@ public final class UnionContract {
             .resultStyle("Union([Geo].Members, [Geo].Members)", ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST)
             .resultStyle("Union([Geo].Members, [Geo].Members)", ResultStyle.ITERABLE, ResultStyle.MUTABLE_LIST)
             .independentMutableList("Union([Geo].Members, [Geo].Members)")
+            // ALL with an empty side: the answer must be a copy of the other side
+            .independentMutableList("Union([Geo].Members, {}, ALL)")
+            .independentMutableList("Union({}, [Geo].Members, ALL)")
+            .independentMutableList("Union([Geo].Members, {}, DISTINCT)")
 
             .build();
 }

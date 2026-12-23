@@ -23,18 +23,9 @@ import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperat
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX property {@code <Member>.Siblings}. {@code SiblingsFunDef} is
- * resolved by a plain {@code ParametersCheckingFunctionDefinitionResolver} over a single
- * {@code MEMBER} parameter — {@code resolve()} delegates entirely to the generic {@code
- * FunctionMetaDataMatcher.match}, so there is no hand-written resolver code that could diverge
- * from the declared signature or throw instead of returning empty.
- *
- * <p>{@code SiblingsCalc} includes the member itself among its siblings (per the declared
- * description) — a root member (no parent) gets the hierarchy's root members instead of its
- * (nonexistent) parent's children, and the null member (e.g. {@code
- * [Geo].[All Geo].[North].Parent.Parent} on this flat, {@code hasAll=true} fixture) has no siblings at
- * all, not even itself — {@code SiblingsCalc.memberSiblings} special-cases {@code
- * member.isNull()} to return an empty list before touching {@code getParentMember()}.
+ * The contract of the MDX property {@code <Member>.Siblings}, which returns the children of the
+ * member's parent, including the member itself. A root member gets the root members of its
+ * hierarchy. The null member has no siblings, not even itself.
  */
 public final class SiblingsContract {
 
@@ -48,10 +39,10 @@ public final class SiblingsContract {
             .arity(1, 1)
 
             .resolvesTo(SiblingsFunDef.class, MEMBER)
-            .resolvesWithCost(1, SiblingsFunDef.class, HIERARCHY)   // Hierarchy -> Member (implicit CurrentMember)
+            .resolvesWithCost(1, SiblingsFunDef.class, HIERARCHY)   // Hierarchy -> Member
             .resolvesWithCost(2, SiblingsFunDef.class, DIMENSION)   // Dimension -> Member
             .rejects(SET)          // Set does not convert to Member
-            .rejects(LEVEL)         // Level does not convert to Member
+            .rejects(LEVEL)         // Level converts to Dimension/Hierarchy/Set, never Member
             .rejects(NUMERIC)
             .rejects(MEMBER, MEMBER)   // arity 2
 
@@ -60,13 +51,11 @@ public final class SiblingsContract {
             .edgeCaseMdx("root member (All)", "[Geo].[All Geo].[North].Parent.Siblings")
             .edgeCaseMdx("null member",       "[Geo].[All Geo].[North].Parent.Parent.Siblings")
 
-            // [Geo] is flat: F and M are both children of the All member, so Siblings of
-            // either (which includes the member itself) is the full two-member set.
+            // North and South are the children of the All member
             .value("Count([Geo].[All Geo].[North].Siblings)", "2")
-            // hasAll=true: the All member is the hierarchy's only root, so its own Siblings
-            // (a root member's siblings are the hierarchy's root members) is itself alone.
+            // the All member is the only root member
             .value("Count([Geo].[All Geo].[North].Parent.Siblings)", "1")
-            // The null member has no siblings at all, not even itself.
+            // [North].Parent.Parent is the null member
             .value("Count([Geo].[All Geo].[North].Parent.Parent.Siblings)", "0")
 
             .dependsOn("[Geo].[All Geo].[North].Siblings")

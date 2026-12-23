@@ -16,6 +16,7 @@ package org.eclipse.daanse.olap.function.def.nonstandard;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.calc.TupleCalc;
@@ -55,7 +56,9 @@ public class CachedExistsCalc extends AbstractNestedTupleListCalc {
                 if (tuples == null) {
                     tuples = TupleCollections.emptyList(getChildCalc(0, TupleListCalc.class).getType().getArity());
                 }
-                return tuples;
+                // the cached list stays the cache's: a caller that changes what it got changes its own copy
+                //
+                return tuples.copyList(-1);
             }
 
             // Build a mapping from subtotal tuple types to the input set's tuple types
@@ -95,7 +98,7 @@ public class CachedExistsCalc extends AbstractNestedTupleListCalc {
             if (tuples == null) {
                 tuples = TupleCollections.emptyList(getChildCalc(0, TupleListCalc.class).getType().getArity());
             }
-            return tuples;
+            return tuples.copyList(-1);
         } finally {
             evaluator.getTiming().markEnd(TIMING_NAME);
         }
@@ -179,9 +182,16 @@ public class CachedExistsCalc extends AbstractNestedTupleListCalc {
         return builder.toString();
     }
 
+    /** Tells the compiled calls apart: the same name over another set is another split. */
+    private static final AtomicLong CALLS = new AtomicLong();
+
+    private final long call = CALLS.incrementAndGet();
+
+    // the split is keyed by the compiled call as well as by name and levels, so the same name over another set does not
+    // read the split of the first set; the same call at the same place still finds it
     private String makeSetCacheKey(String setName, Member[] members) {
         StringBuilder builder = new StringBuilder();
-        builder.append(setName);
+        builder.append(setName).append('#').append(call).append('#');
         for (Member m : members) {
             builder.append(m.getLevel().getUniqueName());
         }

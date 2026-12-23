@@ -13,9 +13,12 @@
  */
 package org.eclipse.daanse.olap.function.def.headtail;
 
+import java.util.List;
+
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
+import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
@@ -45,7 +48,13 @@ public class HeadCalc extends AbstractNestedTupleListCalc {
         if (count == null || count <= 0) {
             return TupleCollections.emptyList(members.getArity());
         }
-        return members.subList(0, Math.min(count, members.size()));
+        // a copy, never a view of the input: the answer is MUTABLE_LIST
+        final int size = Math.min(count, members.size());
+        TupleList copy = TupleCollections.createList(members.getArity(), size);
+        for (List<Member> tuple : members.subList(0, size)) {
+            copy.add(tuple);
+        }
+        return copy;
     }
 
 }

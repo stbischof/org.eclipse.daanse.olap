@@ -31,6 +31,7 @@ import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListC
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
 import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
+import org.eclipse.daanse.olap.fun.MemberNavigation;
 import org.eclipse.daanse.olap.function.def.set.level.LevelMembersCalc;
 
 public class AddCalculatedMembersCalc extends AbstractNestedTupleListCalc {
@@ -93,11 +94,15 @@ public class AddCalculatedMembersCalc extends AbstractNestedTupleListCalc {
         List<Member> workingList = new ArrayList<>(memberList);
         final CatalogReader schemaReader = evaluator.getQuery().getCatalogReader(true);
         for (Level level : levels) {
-            List<Member> calcMemberList = schemaReader.getCalculatedMembers(level);
+            // a hidden calculated measure is in no member list
+            List<Member> calcMemberList = MemberNavigation.visibleInLists(schemaReader.getCalculatedMembers(level));
             for (Member calcMember : calcMemberList) {
                 Member parentMember = calcMember.getParentMember();
-                if (parentMember == null || memberList.stream().anyMatch(m -> m.getParentMember() != null
-                        && m.getParentMember().getUniqueName().equals(parentMember.getUniqueName()))) {
+                // a calculated member the set holds already is not added again;
+                // Mondrian appended it a second time
+                if ((parentMember == null || memberList.stream().anyMatch(m -> m.getParentMember() != null
+                        && m.getParentMember().getUniqueName().equals(parentMember.getUniqueName())))
+                        && !workingList.contains(calcMember)) {
                     workingList.add(calcMember);
                 }
             }

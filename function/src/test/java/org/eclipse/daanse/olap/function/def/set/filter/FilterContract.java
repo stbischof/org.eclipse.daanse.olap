@@ -22,19 +22,13 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code Filter}. One overload, {@code (Set, Logical
- * Expression)}. Unlike most of the functions contracted so far, {@code FilterFunDef}
- * genuinely branches on {@code ExpressionCompiler.getAcceptableResultStyles()} — it picks
- * between an iterable-producing and a list-producing compiled form, and among several Calc
- * subclasses depending on what the Set child itself returns — rather than always compiling
- * one fixed shape and relying on the compiler to wrap it.
+ * The contract of the MDX function {@code Filter(<Set>, <Logical Expression>)}, which returns the
+ * tuples of the set for which the condition is true.
  *
- * <p>{@code BaseListFilterCalc}/{@code BaseIterFilterCalc.dependsOn} use {@code
- * HierarchyDependsChecker.checkAnyDependsButFirst}: the Set argument's own hierarchy is
- * excluded, exactly like {@link DrilldownLevelBottomContract}. The Logical Expression
- * argument's own dependencies are not excluded, though — a condition that references {@code
- * CurrentMember} of the very hierarchy being filtered still reports it, since that reference
- * lives in the second child Calc, not the first.
+ * <p>{@code FilterFunDef} compiles to an iterable or a list form, depending on the result styles
+ * the caller accepts and on what the Set argument returns. A hierarchy of the Set argument is
+ * never reported as a dependency, even when the condition reads its {@code CurrentMember}: the
+ * iteration sets that member. Other dependencies of the condition are reported.
  */
 public final class FilterContract {
 
@@ -68,18 +62,10 @@ public final class FilterContract {
             .value("SetToStr(Filter([Geo].Members, [Geo].CurrentMember IS [Geo].[All Geo].[North]))", "{[Geo].[Geo].[North]}")
             .value("Count(Filter({}, 1 = 1))", "0")
 
-            // The Set argument's own hierarchy is excluded from the reported dependencies
-            // (see the class Javadoc). The predicate's own [Measures].[Amount] literal
-            // is coerced to a scalar via the MemberValueCalc-style wrapper (see
-            // MinusContract/FormatContract), which fixes its own hierarchy but depends on
-            // every other one — combined with the Set-hierarchy exclusion, the call depends
-            // on neither Gender nor Measures (verified against a real connection).
+            // [Geo] is the set's hierarchy; a fixed member depends on every hierarchy except its own
             .doesNotDependOn("Filter([Geo].Members, [Measures].[Amount] > 1000)",
-                    "[Geo].[Region]", "[Measures]")
-            // A condition that reads the filtered hierarchy's CurrentMember is still bound to
-            // the iteration itself (the predicate is evaluated once per set element, shadowing
-            // the outer context), so it does not add an outer dependency either — the whole
-            // call depends on nothing.
+                    "[Geo].[Geo]", "[Measures]")
+            // the iteration sets [Geo].CurrentMember, so the call depends on nothing
             .dependsOn("Filter([Geo].Members, [Geo].CurrentMember IS [Geo].[All Geo].[North])")
 
             .resultStyle("Filter([Geo].Members, 1 = 1)", ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST)

@@ -28,9 +28,10 @@ public class ExceptFunDef extends AbstractFunctionDefinition {
 
         @Override
         public Calc compileCall( ResolvedFunCall call, ExpressionCompiler compiler) {
-            // todo: implement ALL
+            // ALL keeps the duplicates of the first set; without it each element stays once, at its first
+            // occurrence (SSAS)
             final TupleListCalc listCalc0 = compiler.compileList(call.getArg(0));
             final TupleListCalc listCalc1 = compiler.compileList(call.getArg(1));
-            return new ExceptCalc(call.getType(), listCalc0, listCalc1);
+            return new ExceptCalc(call.getType(), listCalc0, listCalc1, call.getArgCount() > 2);
         }
     }

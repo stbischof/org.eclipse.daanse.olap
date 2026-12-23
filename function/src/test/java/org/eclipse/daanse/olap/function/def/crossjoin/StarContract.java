@@ -24,11 +24,12 @@ import org.eclipse.daanse.olap.function.def.operators.multiply.MultiplyOperatorD
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
- * The contract of the MDX operator {@code *}. Two unrelated functions share one atom
- * ({@code InfixOperationAtom("*")}): {@code CrossJoinFunDef} (via {@code StarCrossJoinResolver}),
- * and {@code MultiplyOperatorDef} (via {@code MultiplyResolver}). Which one a bare {@code *}
- * resolves to depends entirely on the calling context — {@code StarCrossJoinResolver} bows
- * out whenever {@code Validator.requiresExpression()} is true, i.e. in a scalar position.
+ * The operator {@code *} is {@code <Set> * <Set>} (cross join) or
+ * {@code <Numeric Expression> * <Numeric Expression>} (multiplication).
+ *
+ * <p>Two functions share the atom: {@code CrossJoinFunDef} and {@code MultiplyOperatorDef}.
+ * {@code StarCrossJoinResolver} resolves to empty in a scalar position
+ * ({@code Validator.requiresExpression()}), so the calling context decides which one wins.
  */
 public final class StarContract {
 
@@ -37,38 +38,29 @@ public final class StarContract {
 
     public static final FunctionContract CONTRACT = FunctionContract.of("*")
             .atom(InfixOperationAtom.class)
-            // CrossJoin and Multiply return different categories (SET vs NUMERIC); there is no
-            // single expected return category to declare for the shared atom.
+            // no returns(...): the two functions return SET and NUMERIC
             .signatures("<Set> * <Set>", "<Numeric Expression> * <Numeric Expression>")
-            .arity(2, Integer.MAX_VALUE)   // see the SIGNATURE waiver below: this is what is
-                                            // *declared*, not what actually resolves
+            .arity(2, Integer.MAX_VALUE)   // as declared; only two arguments resolve, see below
 
-            // In the default (set) context, Member/Set combinations resolve to CrossJoin: it
-            // matches at cost 0, cheaper than coercing both operands to Numeric for Multiply.
+            // set context: CrossJoin when an operand is a set (SSAS); two members multiply as everywhere else,
+            // their cells converted to numbers (Mondrian crossed them)
             .resolvesTo(CrossJoinFunDef.class, SET, SET)
             .resolvesTo(CrossJoinFunDef.class, SET, MEMBER)
             .resolvesTo(CrossJoinFunDef.class, MEMBER, SET)
-            .resolvesTo(CrossJoinFunDef.class, MEMBER, MEMBER)
+            .resolvesWithCost(6, MultiplyOperatorDef.class, MEMBER, MEMBER)   // Member -> Numeric, twice
             .resolvesTo(MultiplyOperatorDef.class, NUMERIC, NUMERIC)
             .resolvesTo(MultiplyOperatorDef.class, INTEGER, NUMERIC)
             .resolvesWithCost(3, MultiplyOperatorDef.class, MEMBER, NUMERIC)   // Member -> Numeric
-            // The crux of "*": the same Member/Member call that resolves to CrossJoin above
-            // resolves to Multiply instead as soon as the position requires a scalar —
-            // StarCrossJoinResolver.resolve() returns empty whenever requiresExpression() is
-            // true, so only MultiplyResolver is left standing.
+            // scalar context: StarCrossJoinResolver resolves to empty, so Multiply wins
             .resolvesToInScalarContext(MultiplyOperatorDef.class, MEMBER, MEMBER)
             .resolvesToInScalarContext(MultiplyOperatorDef.class, NUMERIC, NUMERIC)
             .rejects(STRING, NUMERIC)
             .rejects()
-            // Despite getRepresentativeFunctionMetaDatas() advertising a repeatable "Set1,
-            // Set2, ..." overload, StarCrossJoinResolver.resolve() only ever matches the four
-            // concrete two-argument FunDefs it was constructed with — a third argument is
-            // rejected, not folded into a nested cross join.
+            // the declared "Set1, Set2, ..." overload is not honoured: only the three
+            // two-argument FunDefs resolve
             .rejects(SET, SET, SET)
 
-            // edgeCaseMdx runs as a calculated member body, i.e. always in scalar context, so
-            // only the Multiply side of "*" is reachable here; see the dependsOn/resultStyle
-            // cases below for CrossJoin.
+            // an edge case runs as a calculated member, in scalar context: Multiply only
             .autoEdgeCases()
             .edgeCaseMdx("zero",              "0 * 5")
             .edgeCaseMdx("negative",          "-3 * 4")
@@ -85,14 +77,13 @@ public final class StarContract {
             .value("0.5 * 2", "1")
             .valueIsNull("NULL * 5")
 
-            // Multiply, in scalar context.
+            // Multiply, scalar context
             .scalarDependsOn("2 * 3")                                              // depends on nothing
             .scalarDoesNotDependOn("[Measures].[Amount] * 2", "[Measures]")
-            // CrossJoin, in the set context a genuine axis expression provides.
+            // CrossJoin, set context
             .dependsOn("[Geo].Members * [Measures].[Amount]")
 
-            // Only reachable through CrossJoin: Multiply returns a scalar, so a set-context
-            // ResultStyle promise does not apply to it (same reasoning as AbsContract's waiver).
+            // CrossJoin only: Multiply returns a scalar and has no set shape
             .resultStyle("[Geo].Members * [Measures].[Amount]",
                          ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST)
             .resultStyle("[Geo].Members * [Measures].[Amount]",
@@ -104,12 +95,12 @@ public final class StarContract {
                             + "accepted-calls probe (declaredSignatureMatchesAcceptedCalls) reports dozens of "
                             + "resolver-only matches beyond that: Multiply's two <Numeric Expression> "
                             + "parameters accept every category TypeUtil.canConvert can coerce to NUMERIC "
-                            + "(Dimension, Hierarchy, Level, Member, Tuple, Value, Null, Integer), none of "
+                            + "(Member, Tuple, Value, Null, Integer), none of "
                             + "which the declared \"<Numeric Expression> * <Numeric Expression>\" signature "
-                            + "spells out — the same is true of every simple numeric-parameter function, "
+                            + "spells out. The same is true of every simple numeric-parameter function, "
                             + "it is just far more visible here because both parameters are numeric. "
                             + "StarCrossJoinResolver.getRepresentativeFunctionMetaDatas() additionally "
                             + "advertises a repeatable Set/Set overload that resolve() does not actually "
-                            + "accept beyond two arguments — see rejects(SET, SET, SET) above.")
+                            + "accept beyond two arguments, see rejects(SET, SET, SET) above.")
             .build();
 }

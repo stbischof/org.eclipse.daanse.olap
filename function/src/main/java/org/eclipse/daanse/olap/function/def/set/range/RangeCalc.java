@@ -13,6 +13,9 @@
  */
 package org.eclipse.daanse.olap.function.def.set.range;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.eclipse.daanse.olap.api.calc.MemberCalc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.element.Member;
@@ -33,8 +36,20 @@ public class RangeCalc extends AbstractNestedTupleListCalc {
     public TupleList evaluateInternal(Evaluator evaluator) {
         final Member member0 = getChildCalc(0, MemberCalc.class).evaluate(evaluator);
         final Member member1 = getChildCalc(1, MemberCalc.class).evaluate(evaluator);
-        if (member0.isNull() || member1.isNull()) {
+        if (member0.isNull() && member1.isNull()) {
             return TupleCollections.emptyList(1);
+        }
+        if (member0.isNull() || member1.isNull()) {
+            // an end that is the null member is open: the range runs to the start or the end of the other end's level,
+            // as Analysis Services reads it; Mondrian gave the empty set
+            final Member given = member0.isNull() ? member1 : member0;
+            final List<Member> level = evaluator.getCatalogReader().getLevelMembers(given.getLevel(), false);
+            final int at = level.indexOf(given);
+            if (at < 0) {
+                return TupleCollections.emptyList(1);
+            }
+            return new UnaryTupleList(new ArrayList<>(member0.isNull() ? level.subList(0, at + 1)
+                    : level.subList(at, level.size())));
         }
         if (member0.getLevel() != member1.getLevel()) {
             throw evaluator.newEvalException(RangeFunDef.functionMetaData, "Members must belong to the same level");

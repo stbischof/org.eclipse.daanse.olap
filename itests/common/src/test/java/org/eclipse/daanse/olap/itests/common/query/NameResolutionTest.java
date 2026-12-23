@@ -474,12 +474,15 @@ class NameResolutionTest {
     }
 
     @Test
-    void anIgnoredUnknownMemberGivesEmptySetsInsteadOfErrors() {
+    void anIgnoredUnknownMemberIsTheNullMemberInsteadOfAnError() {
         try (World world = shop().config("ignoreInvalidMembersDuringQuery", true)) {
             var descendants = world.run("SELECT NON EMPTY CrossJoin(Descendants([Product].[Product].[Nope]), {[Measures].[Amount]}) ON 0 FROM [Sales]");
             assertThat(view(descendants).axis(0).orElseThrow().size()).isZero();
+            // an ignored member reads as the null member, and a range to the null member runs to the end of the level,
+            // as Analysis Services reads it (Mondrian: empty)
             var range = world.run(onRows("{[Product].[Product].[Drinks].[Coffee] : [Product].[Product].[Drinks].[Nope]}"));
-            assertThat(view(range).axis(1).orElseThrow().size()).isZero();
+            assertThat(rows(range)).containsExactly("[Product].[Product].[Drinks].[Coffee]",
+                    "[Product].[Product].[Drinks].[Tea]", "[Product].[Product].[Food].[Bread]");
         }
     }
 

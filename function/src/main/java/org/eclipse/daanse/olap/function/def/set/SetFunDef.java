@@ -15,20 +15,14 @@ package org.eclipse.daanse.olap.function.def.set;
 
 import java.io.PrintWriter;
 import java.text.MessageFormat;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.stream.Collectors;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.BracesOperationAtom;
 import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.calc.Calc;
-import org.eclipse.daanse.olap.api.calc.MemberCalc;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
-import org.eclipse.daanse.olap.api.calc.TupleCalc;
-import org.eclipse.daanse.olap.api.calc.compiler.CompileRequest;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
-import org.eclipse.daanse.olap.api.calc.tuple.TupleIteratorCalc;
-import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.function.SetConstructorFunction;
 import org.eclipse.daanse.olap.api.query.Validator;
@@ -36,8 +30,8 @@ import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.SetType;
+import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
-import org.eclipse.daanse.olap.exceptions.ResultStyleException;
 import org.eclipse.daanse.olap.fun.TupleExistence;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
@@ -57,7 +51,8 @@ public class SetFunDef extends AbstractFunctionDefinition implements SetConstruc
 
     static OperationAtom functionAtom = new BracesOperationAtom();
     public static final String DESCRIPTION = "Brace operator constructs a set.";
-    private final static String argsMustHaveSameHierarchy = "All arguments to function ''{0}'' must have same hierarchy.";
+    // the message names the two hierarchies, so the reader sees which element is the odd one
+    private final static String argsMustHaveSameHierarchy = "All arguments to function ''{0}'' must have the same hierarchy: {1} beside {2}.";
 
     SetFunDef(FunctionParameterR[] parameterTypes) {
         super(new FunctionMetaDataR(SetFunDef.functionAtom, DESCRIPTION,
@@ -88,7 +83,7 @@ public class SetFunDef extends AbstractFunctionDefinition implements SetConstruc
                 } else {
                     if (!TypeUtil.isUnionCompatible(type0, type)) {
                         throw new OlapRuntimeException(MessageFormat.format(argsMustHaveSameHierarchy,
-                                getFunctionMetaData().operationAtom().name()));
+                                getFunctionMetaData().operationAtom().name(), hierarchyName(type0), hierarchyName(type)));
                     }
                 }
             }
@@ -114,43 +109,6 @@ public class SetFunDef extends AbstractFunctionDefinition implements SetConstruc
         // a tuple written out of two hierarchies of one dimension exists only where a row carries both (auto-exists)
         return TupleExistence.standingTogether(
                 new SetListCalc(call.getType(), args, compiler, ResultStyle.LIST_MUTABLELIST), call.getType());
-    }
-
-    static List<Calc<?>> compileSelf(Expression[] args, ExpressionCompiler compiler,
-            List<ResultStyle> resultStyles) {
-        List<Calc<?>> calcs = new ArrayList<>(args.length);
-        for (Expression arg : args) {
-            calcs.add(SetFunDef.createCalc(arg, compiler, resultStyles));
-        }
-        return calcs;
-    }
-
-    private static TupleIteratorCalc createCalc(Expression arg, ExpressionCompiler compiler,
-            List<ResultStyle> resultStyles) {
-        final Type type = arg.getType();
-        if (type instanceof SetType) {
-            final Calc<?> calc = compiler.compile(arg, CompileRequest.as(null, resultStyles));
-            switch (calc.getResultStyle()) {
-            case ITERABLE:
-                final TupleIteratorCalc tupleIteratorCalc = (TupleIteratorCalc) calc;
-                return new SetIterableCalc(type, calc, tupleIteratorCalc) {
-
-                };
-            case LIST:
-            case MUTABLE_LIST:
-                final TupleListCalc tupleListCalc = (TupleListCalc) calc;
-                return new SetMutableCalc(type, calc, tupleListCalc);
-            }
-            throw ResultStyleException.generateBadType(ResultStyle.ITERABLE_LIST_MUTABLELIST, calc.getResultStyle());
-        } else if (TypeUtil.couldBeMember(type)) {
-            final MemberCalc memberCalc = compiler.compileMember(arg);
-            final ResolvedFunCall call = SetFunDef.wrapAsSet(arg);
-            return new SetMemberCalc(type, memberCalc);
-        } else {
-            final TupleCalc tupleCalc = compiler.compileTuple(arg);
-            final ResolvedFunCall call = SetFunDef.wrapAsSet(arg);
-            return new SetCalc(call.getType(), tupleCalc);
-        }
     }
 
     /**
@@ -180,5 +138,13 @@ public class SetFunDef extends AbstractFunctionDefinition implements SetConstruc
         }
 
         return new ResolvedFunCallImpl(new SetFunDef(categories), args, new SetType(type));
+    }
+
+    private static String hierarchyName(Type type) {
+        if (type instanceof TupleType tuple) {
+            // a tuple type has no single hierarchy (getHierarchy throws): name them in order
+            return tuple.getHierarchies().stream().map(h -> h == null ? "?" : h.getUniqueName()).collect(Collectors.joining(", ", "(", ")"));
+        }
+        return type.getHierarchy() == null ? String.valueOf(type) : type.getHierarchy().getUniqueName();
     }
 }

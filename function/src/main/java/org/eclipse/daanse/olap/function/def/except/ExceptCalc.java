@@ -27,25 +27,29 @@ import org.eclipse.daanse.olap.calc.base.type.tuplebase.ArrayTupleList;
 
 public class ExceptCalc extends AbstractNestedTupleListCalc {
 
+    private final boolean all;
+
     public ExceptCalc(Type type, TupleListCalc listCalc0, TupleListCalc listCalc1) {
+        this(type, listCalc0, listCalc1, false);
+    }
+
+    public ExceptCalc(Type type, TupleListCalc listCalc0, TupleListCalc listCalc1, boolean all) {
         super(type, listCalc0, listCalc1);
+        this.all = all;
     }
 
     @Override
     public TupleList evaluateInternal(Evaluator evaluator) {
         TupleList list0 = getChildCalc(0, TupleListCalc.class).evaluate(evaluator);
-        if (list0.isEmpty()) {
-            return list0;
-        }
         TupleList list1 = getChildCalc(1, TupleListCalc.class).evaluate(evaluator);
-        if (list1.isEmpty()) {
-            return list0;
-        }
-        final Set<List<Member>> set1 = new HashSet<>(list1);
+        // always a fresh list: the answer is MUTABLE_LIST, and handing an input through let a caller's
+        // change reach the next evaluation
+        final Set<List<Member>> excluded = new HashSet<>(list1);
+        final Set<List<Member>> seen = all ? null : new HashSet<>();
         final TupleList result = new ArrayTupleList(list0.getArity(), list0.size());
-        for (List<Member> tuple1 : list0) {
-            if (!set1.contains(tuple1)) {
-                result.add(tuple1);
+        for (List<Member> tuple : list0) {
+            if (!excluded.contains(tuple) && (all || seen.add(tuple))) {
+                result.add(tuple);
             }
         }
         return result;

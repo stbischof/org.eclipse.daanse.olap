@@ -56,7 +56,7 @@ import org.eclipse.daanse.olap.fun.MemberExtractingVisitor;
 import org.eclipse.daanse.olap.fun.TupleExistence;
 import org.eclipse.daanse.olap.fun.VanishesWithFacts;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
-import org.eclipse.daanse.olap.function.def.set.ExprIterCalc;
+import org.eclipse.daanse.olap.function.def.set.SetFunDef;
 import org.eclipse.daanse.olap.function.def.set.SetListCalc;
 import org.eclipse.daanse.olap.util.CancellationChecker;
 import org.slf4j.Logger;
@@ -201,9 +201,10 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
             // this can return an TupleIteratorCalc or TupleListCalc
             return compiler.compile(exp, CompileRequest.as(null, ResultStyle.ITERABLE_LIST_MUTABLELIST));
         } else {
-            // this always returns an TupleIteratorCalc
-            return new ExprIterCalc(new SetType(type), new Expression[] { exp }, compiler,
-                    ResultStyle.ITERABLE_LIST_MUTABLELIST);
+            // the validator wraps a member or tuple argument in {} before it gets here (no query
+            // reached this branch); should one arrive, it is that set
+            return compiler.compile(SetFunDef.wrapAsSet(exp),
+                    CompileRequest.as(null, ResultStyle.ITERABLE_LIST_MUTABLELIST));
         }
     }
 
@@ -560,10 +561,17 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
             query.putEvalCache(navigatedKey, navigatedWithoutAll);
         }
 
-        final String allMemberListKey = "ALL_MEMBER_LIST-" + ctag;
+        // the members the check puts in place depend on the hierarchies the list holds: a crossjoin checks each of its
+        // arguments on its own (nonEmptyOptimizeList), and the pay types of HR were checked with the context made for
+        // the quarters -- Time, the first argument, left at its default year instead of read over all years
+        StringBuilder listHierarchies = new StringBuilder();
+        for (Member member : list.get(0)) {
+            listHierarchies.append('|').append(member.getHierarchy().getUniqueName());
+        }
+        final String allMemberListKey = "ALL_MEMBER_LIST-" + ctag + listHierarchies;
         List<Member> allMemberList = Util.cast((List) query.getEvalCache(allMemberListKey));
 
-        final String nonAllMembersKey = "NON_ALL_MEMBERS-" + ctag;
+        final String nonAllMembersKey = "NON_ALL_MEMBERS-" + ctag + listHierarchies;
         Member[][] nonAllMembers = (Member[][]) query.getEvalCache(nonAllMembersKey);
         if (nonAllMembers == null) {
             //
@@ -700,7 +708,7 @@ public class CrossJoinFunDef extends AbstractFunctionDefinition {
             // add it to the result List.
             final TupleCursor cursor = list.tupleCursor();
             int currentIteration = 0;
-            Execution execution = query.getStatement().getCurrentExecution();
+            Execution execution = CancellationChecker.executionOf(evaluator);
             // a calculated measure that fixes one member of a hierarchy is read there: the check goes to that member,
             // as the cell will (Analysis Services decides by the cell); where the measures name several members of one
             // hierarchy, the check stays at its All member. No calc is evaluated here -- doing so cost 400 times the

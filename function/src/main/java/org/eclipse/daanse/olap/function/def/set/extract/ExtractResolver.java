@@ -25,13 +25,18 @@ import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.function.FunctionInterface;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.function.FunctionResolutionResult;
+import org.eclipse.daanse.olap.api.function.FunctionResolver;
 import org.eclipse.daanse.olap.api.query.Validator;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 import org.eclipse.daanse.olap.function.core.resolver.FunctionResolutionResultR;
 import org.eclipse.daanse.olap.function.core.resolver.NoExpressionRequiredFunctionResolver;
+import org.osgi.service.component.annotations.Component;
 
+// registered under OSGi like every other resolver; it was missing here, so Extract existed only in the
+// non-OSGi registry
+@Component(service = FunctionResolver.class)
 public class ExtractResolver extends NoExpressionRequiredFunctionResolver {
     @Override
     public Optional<FunctionResolutionResult> resolve(Expression[] args, Validator validator) {
@@ -61,7 +66,7 @@ public class ExtractResolver extends NoExpressionRequiredFunctionResolver {
         parameterTypes[0] = FunctionParameterR.param(DataType.SET);
         Arrays.fill(parameterTypes, 1, parameterTypes.length, FunctionParameterR.param(DataType.HIERARCHY));
 
-        return Optional.of(FunctionResolutionResultR.of(new ExtractFunDef(parameterTypes), conversions));
+        return Optional.of(FunctionResolutionResultR.of(new ExtractFunDef(parameterTypes), conversions).boundTo(args));
     }
 
     @Override

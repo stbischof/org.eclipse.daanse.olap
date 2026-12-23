@@ -26,6 +26,7 @@ import org.eclipse.daanse.olap.api.function.FunctionResolutionResult;
 import org.eclipse.daanse.olap.api.function.FunctionResolver;
 import org.eclipse.daanse.olap.api.query.Validator;
 import org.eclipse.daanse.olap.api.query.component.Expression;
+import org.eclipse.daanse.olap.api.type.NullType;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -62,6 +63,11 @@ public class SetItemStringResolver extends NoExpressionRequiredFunctionResolver 
         } else {
             arity = 1;
         }
+        // A NULL index is a number, not a name: SSAS answers {a, b}.Item(NULL) with a, as Item(0);
+        // without this a set of members found both overloads at equal cost
+        if (args.length == 2 && args[1].getType() instanceof NullType) {
+            return Optional.empty();
+        }
         // All args must be strings.
         for (int i = 1; i < args.length; i++) {
             if (!validator.canConvert(i, args[i], DataType.STRING, conversions)) {
@@ -83,7 +89,7 @@ public class SetItemStringResolver extends NoExpressionRequiredFunctionResolver 
                 category, Expressions.functionParameterOf(args))
                 .withTextKey("Set.Item.String.Function").caption("Set.Item(String) Function");
 
-        return Optional.of(FunctionResolutionResultR.of(new SetItemFunDef(functionMetaData), conversions));
+        return Optional.of(FunctionResolutionResultR.of(new SetItemFunDef(functionMetaData), conversions).boundTo(args));
     }
 
     @Override
