@@ -69,7 +69,8 @@ public class ParallelPeriodCalc extends AbstractNestedMemberCalc{
             // The ancestorLevel and the member must be from the
             // same hierarchy.
             if (member.getHierarchy() != ancestorLevel.getHierarchy()) {
-                new FunctionMbrAndLevelHierarchyMismatchException(
+                // built and dropped before: the call went on with a level of the wrong hierarchy
+                throw new FunctionMbrAndLevelHierarchyMismatchException(
                     "ParallelPeriod",
                     ancestorLevel.getHierarchy().getUniqueName(),
                     member.getHierarchy().getUniqueName());

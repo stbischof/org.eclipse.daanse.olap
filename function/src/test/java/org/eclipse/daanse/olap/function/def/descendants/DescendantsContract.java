@@ -25,13 +25,13 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code Descendants}. Two resolvers share the atom:
- * {@code DescendantsMemberResolver} (first argument a Member, 6 overloads) and
- * {@code DescendantsSetResolver} (first argument a Set, 6 overloads) — both produce the same
- * {@code DescendantsByLevelFunDef}. Only {@code DescendantsSetResolver} declares the DESC_FLAG
- * reserved words (SELF, AFTER, BEFORE, ...); {@code DescendantsMemberResolver} does not
- * override {@code getReservedWords()}, but the words are declared once per atom, not per
- * resolver, so every call site still gets them.
+ * {@code Descendants(<Member>|<Set>[, <Level>|<Numeric Expression>[, <Symbol>]])} returns the
+ * descendants of a member or of every member of a set, at a level or a depth, filtered by a flag.
+ *
+ * <p>Two resolvers with six overloads each, {@code DescendantsMemberResolver} and
+ * {@code DescendantsSetResolver}, produce the same {@code DescendantsByLevelFunDef}. Only the set
+ * resolver declares the flag words; reserved words count per atom, so both forms accept them.
+ * With a level or depth and no flag the flag is {@code SELF}.
  */
 public final class DescendantsContract {
 
@@ -88,30 +88,18 @@ public final class DescendantsContract {
             .edgeCaseMdx("depth negative",             "Descendants([Geo].[All Geo].[North], -1)")
             .edgeCaseMdx("depth MAX_VALUE",            "Descendants([Geo].[All Geo].[North], 2147483647)")
             .edgeCaseMdx("depth MIN_VALUE",            "Descendants([Geo].[All Geo].[North], -2147483648)")
-            // A literal NULL depth resolves to the (Member, Numeric) overload (Null -> Numeric
-            // is accepted by TypeUtil.canConvert), but its type stays NullType at compile time
-            // (unlike Member/Tuple -> Set, that conversion is never materialized). Neither
-            // depthSpecified nor depthEmpty is true, so DescendantsByLevelFunDef.compileCall
-            // falls through to compiler.compileLevel(NULL), which has no NullType case and
-            // throws a bare IllegalArgumentException — not a diagnosed OlapRuntimeException.
+            // NULL resolves to (Member, Numeric) but keeps NullType; compiling it as a level is refused
             .edgeCaseMdx("depth NULL",                 "Descendants([Geo].[All Geo].[North], NULL)")
             .edgeCaseMdx("LEAVES with depth",          "Descendants([Geo].[All Geo].[North], 0, LEAVES)")
-            // "RECURSIVE" is not one of Descendants' own DESC_FLAG words, but reserved-word
-            // recognition is global (FunctionServiceImpl.isReservedWord is one flat set across
-            // every registered resolver, per IdImpl.accept): DrilldownMember registers it, so
-            // the bare word still parses as a SYMBOL literal here, not a failed member lookup.
-            // It then reaches CallChecks.getLiteralArg(call, 2, Flag.SELF, Flag.class), which
-            // throws a diagnosed DaanseEvaluationException("Allowed values are: {SELF, AFTER,
-            // ...}") — a proper OlapRuntimeException — for the unmatched symbol.
+            // RECURSIVE is reserved by DrilldownMember and reserved words are global, so it
+            // parses as a symbol.
             .edgeCaseMdx("symbol reserved by another function",
                          "Descendants([Geo].[All Geo].[North], [Geo].[All Geo].[North].Level, RECURSIVE)")
             .edgeCaseMdx("null member",                "Descendants([Geo].[All Geo].[North].Parent.Parent)")
             .edgeCaseMdx("set of members",             "Descendants([Geo].Members, [Geo].[All Geo].[North].Level)")
             .edgeCaseMdx("empty set",                  "Descendants({}, [Geo].[All Geo].[North].Level)")
 
-            // With no third argument, the default flag is SELF (not SELF_BEFORE_AFTER, which
-            // only applies when the level/depth argument is omitted too) — so a member at
-            // exactly the given level yields just itself.
+            // default flag SELF: a member at the given level yields only itself
             .value("Count(Descendants([Geo].[All Geo].[North], [Geo].[All Geo].[North].Level))", "1")
             .value("Count(Descendants([Geo].[All Geo].[North].Parent, [Geo].[All Geo].[North].Level))", "2")
             .value("SetToStr(Descendants([Geo].[All Geo].[North].Parent, [Geo].[All Geo].[North].Level))",

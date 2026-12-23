@@ -27,6 +27,7 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
+import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.UnaryTupleList;
 import org.eclipse.daanse.olap.fun.MemberNavigation;
 
@@ -51,8 +52,45 @@ public class DrilldownLevelCalc extends AbstractNestedTupleListCalc{
             Level level = levelCalc.evaluate(evaluator);
             searchDepth = level.getDepth();
         }
-        return new UnaryTupleList(
-            drill(searchDepth, list.slice(0), evaluator, includeCalcMembers));
+        if (list.getArity() == 1) {
+            return new UnaryTupleList(
+                drill(searchDepth, list.slice(0), evaluator, includeCalcMembers));
+        }
+        // a tuple set without an index: the first position is drilled and the other positions stay, as
+        // with index 0; slicing the first position made the result single-valued
+        return drillTuples(searchDepth, list, evaluator, includeCalcMembers);
+    }
+
+    private TupleList drillTuples(int searchDepth, TupleList list, Evaluator evaluator, boolean includeCalcMembers) {
+        List<Member> first = list.slice(0);
+        HashMap<Member, List<Member>> calcMembersByParent = getCalcMembersByParent(first.get(0).getHierarchy(), evaluator,
+                includeCalcMembers);
+        if (searchDepth == -1) {
+            for (Member member : first) {
+                searchDepth = Math.max(searchDepth, member.getLevel().getDepth());
+            }
+        }
+        TupleList result = TupleCollections.createList(list.getArity());
+        Member[] tupleClone = new Member[list.getArity()];
+        for (int i = 0, m = list.size(); i < m; i++) {
+            List<Member> tuple = list.get(i);
+            result.add(tuple);
+            Member member = tuple.get(0);
+            Member nextMember = i == m - 1 ? null : list.get(i + 1).get(0);
+            if (member.getLevel().getDepth() == searchDepth && !MemberNavigation.isAncestorOf(member, nextMember, true)) {
+                List<Member> children = new ArrayList<>(evaluator.getCatalogReader().getMemberChildren(member));
+                List<Member> calcChildren = calcMembersByParent.get(member);
+                if (calcChildren != null) {
+                    children.addAll(calcChildren);
+                }
+                for (Member child : children) {
+                    tuple.toArray(tupleClone);
+                    tupleClone[0] = child;
+                    result.addTuple(tupleClone);
+                }
+            }
+        }
+        return result;
     }
 
     private List<Member> drill(int searchDepth, List<Member> list, Evaluator evaluator, boolean includeCalcMembers)
@@ -76,45 +114,25 @@ public class DrilldownLevelCalc extends AbstractNestedTupleListCalc{
         }
 
         List<Member> drilledSet = new ArrayList<>();
-
-        List<Member> parentMembers = new ArrayList<>();
-
         for (int i = 0, m = list.size(); i < m; i++) {
             Member member = list.get(i);
             drilledSet.add(member);
-
             Member nextMember =
                 i == (m - 1)
                 ? null
                 : list.get(i + 1);
-
-            //
-            // This member is drilled if it's at the correct depth
-            // and if it isn't drilled yet. A member is considered
-            // to be "drilled" if it is immediately followed by
-            // at least one descendant
-            //
             if (member.getLevel().getDepth() == searchDepth
                 && !MemberNavigation.isAncestorOf(member, nextMember, true))
             {
-                parentMembers.add(member);
-            }
-        }
-
-        for(Member parentMember: parentMembers) {
-            List<Member> childMembers =
-                    evaluator.getCatalogReader().getMemberChildren(parentMember);
-            for (Member childMember : childMembers) {
-                drilledSet.add(childMember);
-            }
-            List<Member> childrenCalcMembers = calcMembersByParent.get(parentMember);
-            if(childrenCalcMembers != null) {
-                for (Member childMember : childrenCalcMembers) {
-                    drilledSet.add(childMember);
+                // the children follow their parent, as in Mondrian; appending every child at the end would put {North,
+                // South}'s cities after South
+                drilledSet.addAll(evaluator.getCatalogReader().getMemberChildren(member));
+                List<Member> childrenCalcMembers = calcMembersByParent.get(member);
+                if (childrenCalcMembers != null) {
+                    drilledSet.addAll(childrenCalcMembers);
                 }
             }
         }
-
         return drilledSet;
     }
 
@@ -123,7 +141,9 @@ public class DrilldownLevelCalc extends AbstractNestedTupleListCalc{
         if(includeCalcMembers) {
             final CatalogReader schemaReader =
                     evaluator.getCatalogReader();
-            calculatedMembers = schemaReader.getCalculatedMembers(hierarchy);
+            // a hidden calculated measure is in no member list
+            calculatedMembers = MemberNavigation.visibleInLists(
+                    schemaReader.getCalculatedMembers(hierarchy));
         }
         else {
             calculatedMembers = new ArrayList<>();

@@ -22,23 +22,14 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
- * The contract of the MDX function {@code Wtd(<Member>)} — a shortcut for {@code
- * PeriodsToDate(<Level Week>, <Member>)}: {@code WtdMultiResolver} wraps a single {@code
- * XtdFunDef} bound to {@code LevelType.TIME_WEEKS}, the same shape {@link MtdContract}
- * documents in full for {@code LevelType.TIME_MONTHS} — see that contract's Javadoc for the
- * resolver-safety and Stage-A/B reasoning shared by the whole {@code Mtd}/{@code Qtd}/
- * {@code Wtd}/{@code Ytd} family.
+ * The contract of the MDX function {@code Wtd(<Member>)}, a shortcut for
+ * {@code PeriodsToDate(<Week level>, <Member>)}: the {@code XtdFunDef} of {@link MtdContract},
+ * bound to {@code LevelType.TIME_WEEKS}.
  *
- * <p>Unlike {@link MtdContract}/{@link QtdContract}, no assertion here names a concrete
- * Week-level member: the {@code [Time]} default hierarchy this test kit's fixture is known to
- * use for Month/Quarter (Year &gt; Quarter &gt; Month) has no Week level at all — a real Week
- * hierarchy, if this fixture even declares one, would be a differently-shaped, unverified
- * hierarchy this module has no schema resource to confirm. RESULT and RESULT_SHAPE are waived
- * outright (no member this contract can safely name, and no known value for the zero-arg form
- * either without a real query context); the zero-argument form needs no member reference, so
- * it is the only DEPENDENCIES case exercised below (mirroring {@code
- * XtdWithoutMemberCalc.dependsOn}'s "depends on every Time-typed hierarchy" override that
- * {@link MtdContract} documents in full).
+ * <p>The {@code [Time]} fixture (Year &gt; Quarter &gt; Month) has no Week level, so no case names a
+ * Week member and RESULT and RESULT_SHAPE are waived. Known defect: {@code Wtd()} fails with an
+ * internal error, because {@code XtdFunDef.getFirstTimeLevel} finds no {@code TIME_WEEKS} level in
+ * the cube and throws {@code Util.badValue} instead of a message that names the missing level.
  */
 public final class WtdContract {
 
@@ -64,21 +55,19 @@ public final class WtdContract {
             .edgeCaseMdx("member NULL",                                "Wtd(NULL)")
 
             .dependsOnKnownDefect("Wtd()",
-                            "Wtd looks for a level of type TIME_WEEKS, and the engine's"
-                            + " level-type switch has no case for that value, so it fails with an"
-                            + " internal error rather than saying the catalogue has no weekly"
-                            + " level", "[Time].[Time]")
+                            "Wtd looks for a level of type TIME_WEEKS; [Time] has none, and"
+                            + " XtdFunDef.getFirstTimeLevel answers with Util.badValue, an internal"
+                            + " error, rather than saying the catalogue has no weekly level",
+                            "[Time].[Time]")
 
             .waive(Promise.RESULT,
-                    "no Week-level member is known to exist/be nameable in this test kit's Time "
-                            + " fixture (only Year > Quarter > Month is established, see the class "
-                            + " Javadoc) — the zero-arg form has no value to assert either, since its "
-                            + " result depends on the query's implicit current Time member, which this "
-                            + " cube-free module never sets up. Moot regardless: this module never "
-                            + " reaches Stage B (no test overrides connection()).")
+                    "[Time] has the levels Year, Quarter and Month and no Week level, so no Week"
+                            + " member can be named; Wtd() has no value either, see the known defect"
+                            + " on the dependency case")
             .waive(Promise.RESULT_SHAPE,
-                    "same reasoning as Promise.RESULT above: no member argument this contract can "
-                            + " safely name, and Stage B never runs here regardless.")
+                    "[Time] has no Week level, so there is no member argument to compile, and"
+                            + " Wtd() fails before a Calc exists (see the known defect on the"
+                            + " dependency case)")
 
             .build();
 }

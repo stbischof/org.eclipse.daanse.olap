@@ -48,7 +48,19 @@ public class DrilldownLevelResolver extends AbstractFunctionDefinitionMultiResol
             FunctionParameterR.param(DataType.EMPTY, canonicalNameOf(DataType.EMPTY) + 2).describedAs("Omitted Numeric Expression argument"),
             new FunctionParameterR(DataType.SYMBOL, "Include_Members", Optional.of(RESERVED_WORDS))
                     .describedAs("INCLUDE_CALC_MEMBERS includes calculated members in the drilled-down result.") };
-    // {"fxx", "fxxl", "fxxen", "fxxeny", "fxxeey"}
+    // SSAS also takes the symbol alone, after the level, and after an omitted level
+    private static FunctionParameterR[] xy = { FunctionParameterR.param(DataType.SET).describedAs("Set"),
+            new FunctionParameterR(DataType.SYMBOL, "Include_Members", Optional.of(RESERVED_WORDS))
+                    .describedAs("INCLUDE_CALC_MEMBERS includes calculated members in the drilled-down result.") };
+    private static FunctionParameterR[] xly = { FunctionParameterR.param(DataType.SET).describedAs("Set"),
+            FunctionParameterR.param(DataType.LEVEL).describedAs("Level"),
+            new FunctionParameterR(DataType.SYMBOL, "Include_Members", Optional.of(RESERVED_WORDS))
+                    .describedAs("INCLUDE_CALC_MEMBERS includes calculated members in the drilled-down result.") };
+    private static FunctionParameterR[] xey = { FunctionParameterR.param(DataType.SET).describedAs("Set"),
+            FunctionParameterR.param(DataType.EMPTY).describedAs("Omitted Level argument"),
+            new FunctionParameterR(DataType.SYMBOL, "Include_Members", Optional.of(RESERVED_WORDS))
+                    .describedAs("INCLUDE_CALC_MEMBERS includes calculated members in the drilled-down result.") };
+    // {"fxx", "fxxl", "fxxen", "fxxeny", "fxxeey", "fxxy", "fxxly", "fxxey"}
 
 
     private static FunctionMetaData functionMetaData = new FunctionMetaDataR(atom, DESCRIPTION, DataType.SET,
@@ -59,8 +71,16 @@ public class DrilldownLevelResolver extends AbstractFunctionDefinitionMultiResol
             DataType.SET, xen).withTextKey("DrilldownLevel.withIndex.Function").caption("DrilldownLevel Function");
     private static FunctionMetaData functionMetaData3 = new FunctionMetaDataR(atom, DESCRIPTION,
             DataType.SET, xeny).withTextKey("DrilldownLevel.withIndexIncludeMembers.Function").caption("DrilldownLevel Function");
+    // each overload its own text key: the bundle holds one text per key, and three overloads under one key
+    // left two of them described by the third's example and parameters
     private static FunctionMetaData functionMetaData4 = new FunctionMetaDataR(atom, DESCRIPTION,
             DataType.SET, xeey).withTextKey("DrilldownLevel.withIncludeMembers.Function").caption("DrilldownLevel Function");
+    private static FunctionMetaData functionMetaData5 = new FunctionMetaDataR(atom, DESCRIPTION,
+            DataType.SET, xy).withTextKey("DrilldownLevel.withSetIncludeMembers.Function").caption("DrilldownLevel Function");
+    private static FunctionMetaData functionMetaData6 = new FunctionMetaDataR(atom, DESCRIPTION,
+            DataType.SET, xly).withTextKey("DrilldownLevel.withLevelIncludeMembers.Function").caption("DrilldownLevel Function");
+    private static FunctionMetaData functionMetaData7 = new FunctionMetaDataR(atom, DESCRIPTION,
+            DataType.SET, xey).withTextKey("DrilldownLevel.withOmittedLevelIncludeMembers.Function").caption("DrilldownLevel Function");
 
     @Override
     public List<String> getReservedWords() {
@@ -71,6 +91,7 @@ public class DrilldownLevelResolver extends AbstractFunctionDefinitionMultiResol
     public DrilldownLevelResolver() {
         super(List.of(new DrilldownLevelFunDef(functionMetaData), new DrilldownLevelFunDef(functionMetaData1),
                 new DrilldownLevelFunDef(functionMetaData2), new DrilldownLevelFunDef(functionMetaData3),
-                new DrilldownLevelFunDef(functionMetaData4)));
+                new DrilldownLevelFunDef(functionMetaData4), new DrilldownLevelFunDef(functionMetaData5),
+                new DrilldownLevelFunDef(functionMetaData6), new DrilldownLevelFunDef(functionMetaData7)));
     }
 }

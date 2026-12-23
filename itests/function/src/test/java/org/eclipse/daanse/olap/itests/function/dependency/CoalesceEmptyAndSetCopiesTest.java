@@ -15,6 +15,7 @@ package org.eclipse.daanse.olap.itests.function.dependency;
 import static org.eclipse.daanse.olap.testkit.function.eval.CalcAssertions.assertThatScalarExpr;
 import static org.eclipse.daanse.olap.testkit.function.eval.CalcAssertions.assertThatSetExpr;
 
+import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.testkit.world.World;
@@ -78,4 +79,16 @@ class CoalesceEmptyAndSetCopiesTest {
         assertThatSetExpr(connection, "Sales", "Except({[A].[A].[a1], [A].[A].[a2]}, {})").producesIndependentMutableList();
     }
 
+    /** Union ALL with an empty side and CachedExists hand out lists of their own; NonEmptyCrossJoin promises none. */
+    @Test
+    void unionAllCachedExistsAndNonEmptyCrossJoinHandOutListsOfTheirOwn() {
+        assertThatSetExpr(connection, "Sales", "Union({[A].[A].[a1], [A].[A].[a2]}, {}, ALL)").producesIndependentMutableList();
+        assertThatSetExpr(connection, "Sales", "Union({}, [A].[A].[L].Members, ALL)").producesIndependentMutableList();
+        assertThatSetExpr(connection, "Sales", "CachedExists(CrossJoin([A].[A].[L].Members, [B].[B].[L].Members), ([B].[B].[b1]), \"k\")")
+                .producesIndependentMutableList();
+        // NonEmptyCrossJoin promises no list of the caller's own (LIST, not MUTABLE_LIST): the compiler copies it
+        // where a caller needs to change it
+        assertThatSetExpr(connection, "Sales", "NonEmptyCrossJoin([A].[A].[L].Members, [B].[B].[L].Members)")
+                .hasResultStyle(ResultStyle.LIST);
+    }
 }

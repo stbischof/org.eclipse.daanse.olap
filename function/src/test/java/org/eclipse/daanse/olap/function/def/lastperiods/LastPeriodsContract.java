@@ -22,16 +22,13 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code LastPeriods}. One overload, {@code (Index,
- * Member?)}: with the Member argument omitted, {@code getResultType}/{@code compileCall} fall
- * back to {@code Cube.getTimeHierarchy(...).CurrentMember} — real cube metadata, so that path
- * is only exercised through the {@code Member}-supplied edge cases and values below; the
- * default-Time edge case is included purely for resolution/structural coverage.
+ * The contract of the MDX function {@code LastPeriods}: {@code LastPeriods(<Index>[, <Member>])} returns
+ * Index members of the member's level, ending at the member; a negative Index starts at the member
+ * and counts forward.
  *
- * <p>{@code LastPeriodsCalc.lastPeriods} used to check {@code indexValue == 0} — auto-unboxing
- * a null {@code Integer} — before a null Index was guarded; a literal NULL Index now returns
- * the empty set like {@code indexValue == 0} does, matching {@link HeadContract}/{@link
- * TailContract}'s {@code count == null} guard.
+ * <p>Without a Member the current member of the cube's time hierarchy, here {@code [Time]}, is used.
+ * An Index of 0 or NULL, or a null member, yields the empty set; an Index of 1 or -1 yields just the
+ * member.
  */
 public final class LastPeriodsContract {
 
@@ -41,7 +38,7 @@ public final class LastPeriodsContract {
     public static final FunctionContract CONTRACT = FunctionContract.of("LastPeriods")
             .signatures("<Set> LastPeriods(<Numeric Expression>, <Member>)")
             .returns(SET)
-            .arity(1, 2)                          // the second parameter is .asOptional()
+            .arity(1, 2)                          // the second parameter is optional
 
             .resolvesTo(LastPeriodsFunDef.class, NUMERIC)
             .resolvesTo(LastPeriodsFunDef.class, NUMERIC, MEMBER)
@@ -63,17 +60,17 @@ public final class LastPeriodsContract {
             .edgeCaseMdx("null member",                 "LastPeriods(2, [Geo].[All Geo].[North].Parent.Parent)")
             .edgeCaseMdx("default member (Time.CurrentMember)", "LastPeriods(3)")
 
-            // [Geo] is a single flat level with two members, F (index 0) then M (index 1);
-            // LastPeriods treats it as an ordered "period" axis just like Time. A positive
-            // Index counts backward from Member; a negative Index counts forward from Member.
+            // North and South are neighbours on one level; any level serves as the period axis
             .value("Count(LastPeriods(0, [Geo].[All Geo].[North]))",   "0")
             .value("Count(LastPeriods(1, [Geo].[All Geo].[North]))",   "1")
             .value("Count(LastPeriods(NULL, [Geo].[All Geo].[North]))", "0")
             .value("SetToStr(LastPeriods(2, [Geo].[All Geo].[South]))", "{[Geo].[Geo].[North], [Geo].[Geo].[South]}")
             .value("SetToStr(LastPeriods(-2, [Geo].[All Geo].[North]))", "{[Geo].[Geo].[North], [Geo].[Geo].[South]}")
-            // Falling off the start/end of the level clamps to the first/last member instead
-            // of returning fewer periods than asked for.
+            // running past the start of the level clamps to its first member (past the end: to its last)
             .value("SetToStr(LastPeriods(1000, [Geo].[All Geo].[South]))", "{[Geo].[Geo].[North], [Geo].[Geo].[South]}")
+            // one argument: the current member of [Time], which is its All member
+            .value("Count(LastPeriods(1))", "1")
+
 
             .dependsOn("LastPeriods(2, [Geo].[All Geo].[South])")
 

@@ -23,6 +23,7 @@ import org.eclipse.daanse.olap.api.query.component.Literal;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.type.EmptyType;
 import org.eclipse.daanse.olap.api.type.LevelType;
+import org.eclipse.daanse.olap.api.type.SymbolType;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 
 public class DrilldownLevelFunDef extends AbstractFunctionDefinition {
@@ -43,18 +44,19 @@ public class DrilldownLevelFunDef extends AbstractFunctionDefinition {
                 instanceof LevelType
                 ? compiler.compileLevel(call.getArg(1))
                 : null;
+        // the symbol may stand at any position after the set (alone, after the level, after an omitted
+        // level, after the index); an index is only a numeric third argument
+        final boolean includeCalcMembers = call.getArgCount() > 1
+                && call.getArg(call.getArgCount() - 1) instanceof Literal literal
+                && DrilldownLevelFunDef.INCLUDE_CALC_MEMBERS.equals(literal.getValue());
         final IntegerCalc indexCalc =
             call.getArgCount() > 2
                 && call.getArg(2) != null
                 && !(call.getArg(2).getType() instanceof EmptyType)
+                && !(call.getArg(2).getType() instanceof SymbolType)
                 ? compiler.compileInteger(call.getArg(2))
                 : null;
         final int arity = tupleListCalc.getType().getArity();
-        final boolean includeCalcMembers =
-            call.getArgCount() == 4
-                && call.getArg(3) != null
-                && call.getArg(3) instanceof Literal literal
-                && DrilldownLevelFunDef.INCLUDE_CALC_MEMBERS.equals(literal.getValue());
         if (indexCalc == null) {
             return new DrilldownLevelCalc(call.getType(), tupleListCalc, levelCalc, includeCalcMembers);
         } else {

@@ -20,6 +20,7 @@ import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.MemberCalc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
+import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -44,9 +45,29 @@ public class DescendantsByDepthCalc extends AbstractNestedTupleListCalc {
         List<Member> result = new ArrayList<>();
         final Integer depth = depthCalc.evaluate(evaluator);
         final CatalogReader schemaReader = evaluator.getCatalogReader();
-        descendantsByDepth(member, result, schemaReader, depth, flag.before, flag.self, flag.after, evaluator);
+        descendantsByDepth(member, result, schemaReader, clamped(member, depth), flag.before, flag.self, flag.after,
+                evaluator);
         Sorter.hierarchizeMemberList(result, false);
         return new UnaryTupleList(result);
+    }
+
+    /**
+     * A distance past the deepest level of the hierarchy stands for that level, as Analysis Services answers:
+     * Descendants of a category at distance 3 or 5 are its products, those at distance 2, and a leaf at any distance is
+     * itself. The clamp is the hierarchy's, not the
+     * member's: under a member whose subtree ends early while the hierarchy goes deeper (a parent-child tree) the
+     * distance stays and finds nobody, as Mondrian answers too. Mondrian answered nobody in either case.
+     */
+    private static int clamped(Member member, int depth) {
+        if (member == null || depth <= 0) {
+            return depth;
+        }
+        List<? extends Level> levels = member.getHierarchy().getLevels();
+        if (levels.isEmpty()) {
+            return depth;
+        }
+        int deepest = levels.get(levels.size() - 1).getDepth() - member.getDepth();
+        return deepest >= 0 && depth > deepest ? deepest : depth;
     }
 
     private void descendantsByDepth(Member member, List<Member> result, final CatalogReader schemaReader,

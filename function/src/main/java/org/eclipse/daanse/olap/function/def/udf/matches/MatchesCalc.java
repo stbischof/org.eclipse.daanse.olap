@@ -14,11 +14,13 @@
 package org.eclipse.daanse.olap.function.def.udf.matches;
 
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedBooleanCalc;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 
 public class MatchesCalc extends AbstractNestedBooleanCalc {
 
@@ -32,7 +34,15 @@ public class MatchesCalc extends AbstractNestedBooleanCalc {
         final StringCalc regexCalc = getChildCalc(1, StringCalc.class);
         String string = stringCalc.evaluate(evaluator);
         String regex = regexCalc.evaluate(evaluator);
-        return Boolean.valueOf(Pattern.matches(regex, string));
+        if (string == null || regex == null) {
+            return null;   // an empty operand gives an empty cell
+        }
+        try {
+            return Boolean.valueOf(Pattern.matches(regex, string));
+        } catch (PatternSyntaxException e) {
+            // a pattern that is no pattern is an error cell naming the operator, not a raw exception
+            throw new DaanseEvaluationException("MATCHES: the pattern '" + regex + "' is not valid: " + e.getDescription());
+        }
 
     }
 

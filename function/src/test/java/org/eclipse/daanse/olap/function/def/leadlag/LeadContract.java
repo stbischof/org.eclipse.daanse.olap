@@ -24,17 +24,17 @@ import org.eclipse.daanse.mdx.model.api.expression.operation.MethodOperationAtom
 import org.eclipse.daanse.olap.testkit.function.FunctionContract.Promise;
 
 /**
- * The contract of the MDX method {@code <Member>.Lead(<Numeric Expression>)} — a member further
- * along the specified member's level ({@code Lead(m, n)} is the same navigation as
- * {@code Lag(m, -n)}; see {@link LagContract} for the full resolver/registration analysis, which
- * applies identically here — {@code LeadResolver} wraps the very same {@code LeadLagFunDef}
- * class, differentiated only by its own {@code MethodOperationAtom}/{@code FunctionMetaData}
- * ("Lead" instead of "Lag"), which {@code LeadLagFunDef.compileCall} reads back at compile time
- * to decide the calc's sign).
+ * The contract of the MDX method {@code Lead}: {@code <Member>.Lead(<Numeric Expression>)} returns the
+ * member that many positions further along the member's level; {@code m.Lead(n)} equals
+ * {@code m.Lag(-n)}.
  *
- * <p>The {@code LeadLagCalc} null-amount unboxing fix documented in {@link LagContract} was
- * made directly in the shared calc class, so it already covers {@code Lead} too — nothing
- * further to fix here.
+ * <p>Shares {@code LeadLagFunDef} with {@link LagContract}: a NULL amount counts as 0. Lead passes the
+ * amount on unchanged, so the {@code Integer.MIN_VALUE} guard of Lag (needed for the negation) plays no
+ * part here.
+ *
+ * <p>While the known defect of the method call holds, no MDX case reaches the calc: the edge cases end
+ * in the diagnosed validation error, so the NULL handling is stated from the code of
+ * {@code LeadLagCalc}, not verified by a case.
  */
 public final class LeadContract {
 
@@ -62,13 +62,11 @@ public final class LeadContract {
             .edgeCaseMdx("positive lead within range", "[Geo].[All Geo].[North].Lead(1)")
             .edgeCaseMdx("negative lead (= lag)",      "[Geo].[All Geo].[South].Lead(-1)")
             .edgeCaseMdx("lead out of range",          "[Geo].[All Geo].[South].Lead(1)")
-            // Fixed (see LagContract): used to NPE unboxing a NULL amount before the null
-            // check existed in the shared LeadLagCalc.
-            .edgeCaseMdx("NULL amount (fixed)",        "[Geo].[All Geo].[North].Lead(NULL)")
+            .edgeCaseMdx("NULL amount counts as 0",    "[Geo].[All Geo].[North].Lead(NULL)")
+            // Lead does not negate the amount; the value goes to getLeadMember unchanged
             .edgeCaseMdx("Integer.MIN_VALUE amount",   "[Geo].[All Geo].[North].Lead(-2147483648)")
 
-            // [Geo] is a one-level hierarchy under an All member: F is index 0, M is index 1
-            // (same ordering LagContract/FirstSiblingContract rely on).
+            // North and South are neighbours on the same level, North first
             .value("([Geo].[All Geo].[North].Lead(0) IS [Geo].[All Geo].[North])", "true")
             .value("([Geo].[All Geo].[North].Lead(1) IS [Geo].[All Geo].[South])", "true")
             .value("([Geo].[All Geo].[South].Lead(-1) IS [Geo].[All Geo].[North])", "true")

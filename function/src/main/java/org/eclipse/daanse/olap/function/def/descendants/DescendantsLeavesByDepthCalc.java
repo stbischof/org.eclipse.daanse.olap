@@ -59,9 +59,9 @@ public class DescendantsLeavesByDepthCalc extends AbstractNestedTupleListCalc {
     private void descendantsLeavesByDepth(final Member member, final List<Member> result,
             final CatalogReader schemaReader, final int depthLimit) {
         if (!schemaReader.isDrillable(member)) {
-            if (depthLimit >= 0) {
-                result.add(member);
-            }
+            // a leaf is its own result, with a depth or without one (Analysis Services: Descendants(leaf, ,
+            // LEAVES) counts 1)
+            result.add(member);
             return;
         }
         List<Member> frontier = List.of(member);

@@ -23,21 +23,12 @@ import static org.eclipse.daanse.olap.api.calc.ResultStyle.MUTABLE_LIST;
 
 
 /**
- * The contract of the MDX function {@code Qtd(<Member>)} — a shortcut for {@code
- * PeriodsToDate(<Level Quarter>, <Member>)}: {@code QtdMultiResolver} wraps a single {@code
- * XtdFunDef} bound to {@code LevelType.TIME_QUARTERS}, the same shape {@link MtdContract}
- * documents in full for {@code LevelType.TIME_MONTHS} — see that contract's Javadoc for the
- * resolver-safety and Stage-A/B reasoning shared by the whole {@code Mtd}/{@code Qtd}/
- * {@code Wtd}/{@code Ytd} family.
+ * The contract of the MDX function {@code Qtd(<Member>)}, a shortcut for
+ * {@code PeriodsToDate(<Quarter level>, <Member>)}: the {@code XtdFunDef} of {@link MtdContract},
+ * bound to {@code LevelType.TIME_QUARTERS}.
  *
- * <p>Unlike {@code Mtd} (whose Month argument is always this test kit's finest Time level, so
- * {@code MemberNavigation.periodsToDate} always degenerates to a single-element list), {@code Qtd}'s
- * Quarter level has a finer level (Month) beneath it in this fixture — passing a Month-level
- * member would exercise the real multi-element "quarter to date" range, but {@code
- * CatalogReader.getMemberRange}'s exact traversal has no implementation in this repository to
- * trace (it lives in the Rolap engine), so — matching {@code MtdContract}'s same choice for
- * the same reason — the one asserted value here uses a Quarter-level argument instead,
- * which degenerates to a single-element list exactly like {@code Mtd}'s does.
+ * <p>A Quarter member is already at the target level and yields the single-element list
+ * {@code [member]}. A Month member yields the months of its quarter up to and including it.
  */
 public final class QtdContract {
 
@@ -64,6 +55,10 @@ public final class QtdContract {
             .edgeCaseMdx("member NULL",          "Qtd(NULL)")
 
             .value("Count(Qtd([Time].[All Time].[2023].[Q2]))", "1")
+
+            // a fixed member: no dependency; without argument: the current member of every Time hierarchy
+            // Jan and Feb
+            .value("Count(Qtd([Time].[All Time].[2023].[Q1].[Feb]))", "2")
 
             .dependsOn("Qtd([Time].[All Time].[2023].[Q2])")
             .dependsOn("Qtd()", "[Time].[Time]")

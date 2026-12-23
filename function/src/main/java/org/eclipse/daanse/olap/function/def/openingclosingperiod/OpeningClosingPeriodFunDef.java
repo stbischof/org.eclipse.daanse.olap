@@ -20,11 +20,14 @@ import org.eclipse.daanse.olap.api.calc.MemberCalc;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.Validator;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
+import org.eclipse.daanse.olap.api.type.LevelType;
 import org.eclipse.daanse.olap.api.type.MemberType;
+import org.eclipse.daanse.olap.api.type.NullType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.exceptions.FunctionMbrAndLevelHierarchyMismatchException;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
@@ -45,6 +48,12 @@ public class OpeningClosingPeriodFunDef extends AbstractFunctionDefinition {
 
     @Override
     public Type getResultType(Validator validator, Expression[] args) {
+        for (Expression arg : args) {
+            if (arg.getType() instanceof NullType) {
+                throw new OlapRuntimeException(
+                        (opening ? "OpeningPeriod" : "ClosingPeriod") + ": Function does not support NULL member parameter");
+            }
+        }
         if (args.length == 0) {
             // With no args, the default implementation cannot
             // guess the hierarchy, so we supply the Time
@@ -75,21 +84,22 @@ public class OpeningClosingPeriodFunDef extends AbstractFunctionDefinition {
             levelCalc = null;
             break;
         case 1:
-            // ClosingPeriodResolved/OpeningPeriodResolved declare (Member) and (Level) as two
-            // separate one-arg overloads (see their own Javadoc), each constructing its own
-            // OpeningClosingPeriodFunDef instance with a distinct FunctionMetaData. A genuine
-            // one-arg Member call must not be silently reinterpreted as a Level with an
-            // implicit default-Time member, or the member argument passed in is discarded
-            // entirely and a completely unrelated dimension's current member is used instead.
-            // The argument's own type decides, as in Mondrian: only a member expression takes
-            // the member path. A hierarchy or dimension argument also binds to the (Member)
-            // overload (through the implicit CurrentMember conversion), but it names a level
-            // of the cube's Time hierarchy, so it takes the level path and reports "no time
-            // dimension" on a cube without one instead of quietly answering something else.
+            // ClosingPeriodResolved/OpeningPeriodResolved declare (Member) and (Level) as two separate one-arg
+            // overloads (see their own Javadoc), each constructing its own OpeningClosingPeriodFunDef instance with a
+            // distinct FunctionMetaData. A genuine one-arg Member call must not be silently reinterpreted as a Level
+            // with an implicit default-Time member, or the member argument passed in is discarded entirely and a
+            // completely unrelated dimension's current member is used instead. The argument's own type decides: a
+            // member expression takes the member path, and so does a hierarchy or dimension argument, as that
+            // hierarchy's current member (the member overload). Only a level takes the level path.
+            final Type argType = call.getArg(0).getType();
             if (getFunctionMetaData().parameters()[0].dataType() == DataType.MEMBER
-                    && call.getArg(0).getType() instanceof MemberType) {
+                    && argType instanceof MemberType) {
                 levelCalc = null;
                 memberCalc = compiler.compileMember(call.getArg(0));
+            } else if (!(argType instanceof LevelType) && argType.getHierarchy() != null) {
+                levelCalc = null;
+                memberCalc = new HierarchyCurrentMemberFixedCalc(
+                        MemberType.forHierarchy(argType.getHierarchy()), argType.getHierarchy());
             } else {
                 defaultTimeHierarchy =
                     compiler.getEvaluator().getCube()

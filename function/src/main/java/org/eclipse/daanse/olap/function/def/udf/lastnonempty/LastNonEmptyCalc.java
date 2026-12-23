@@ -78,15 +78,18 @@ public class LastNonEmptyCalc extends AbstractNestedMemberCalc {
             //}
             return member;
         }
-        // Not found. Return the hierarchy's 'null member'.
-        // It is possible that a MemberType has a Dimension but
-        // no hierarchy, so we have to just get the type's Dimension's
-        // default hierarchy and return it's null member.
-        final Hierarchy hierarchy = tupleListCalc.getType().getHierarchy();
-        return (hierarchy == null)
-            ? tupleListCalc.getType().getDimension()
-                .getHierarchies().getFirst().getNullMember()
-            : hierarchy.getNullMember();
+        // nothing found: the null member of the hierarchy, taken from the type, else from the members themselves (an
+        // enumerated set's type may name no hierarchy), else from the dimension; an empty set of no known kind gives an
+        // empty cell
+        Hierarchy hierarchy = tupleListCalc.getType().getHierarchy();
+        if (hierarchy == null && !memberList.isEmpty()) {
+            hierarchy = memberList.get(0).getHierarchy();
+        }
+        if (hierarchy != null) {
+            return hierarchy.getNullMember();
+        }
+        var dimension = tupleListCalc.getType().getDimension();
+        return dimension == null ? null : dimension.getHierarchies().getFirst().getNullMember();
 
     }
 
