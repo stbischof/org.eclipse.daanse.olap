@@ -48,11 +48,13 @@ public class UnionCalc extends AbstractNestedTupleListCalc {
         assert list0 != null;
         assert list1 != null;
         if (all) {
+            // with an empty side still a list of its own: the other side can be a named set's cached list, and a
+            // caller that changes the answer would change the set
             if (list0.isEmpty()) {
-                return list1;
+                return list1.copyList(-1);
             }
             if (list1.isEmpty()) {
-                return list0;
+                return list0.copyList(-1);
             }
             TupleList result = TupleCollections.createList(list0.getArity());
             result.addAll(list0);

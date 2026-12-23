@@ -45,8 +45,7 @@ public class MutableListFilterCalc extends BaseListFilterCalc {
             evaluator.setNonEmpty(false);
             final TupleCursor cursor = members0.tupleCursor();
             int currentIteration = 0;
-            Execution execution =
-                evaluator.getQuery().getStatement().getCurrentExecution();
+            Execution execution = CancellationChecker.executionOf(evaluator);
             while (cursor.forward()) {
                 CancellationChecker.checkCancelOrTimeout(
                     currentIteration++, execution);

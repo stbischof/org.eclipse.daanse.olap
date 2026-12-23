@@ -216,4 +216,22 @@ class UnionFunDefTest {
 		return null;
 	}
   }
+
+  /**
+   * Union ALL with an empty side is still a list of its own: the other side can be a named set's cached list, and
+   * changing the answer must not change it.
+   */
+  @Test
+  void unionAllWithAnEmptySideHandsOutAListOfItsOwn() {
+    UnionCalc union = mock(UnionCalc.class);
+    doCallRealMethod().when(union).union(any(), any(), anyBoolean());
+    Member member = mock(Member.class);
+    for (boolean emptyFirst : new boolean[] { true, false }) {
+      TupleList kept = new UnaryTupleList(new ArrayList<>(List.of(member)));
+      TupleList empty = new UnaryTupleList();
+      TupleList answer = emptyFirst ? union.union(empty, kept, true) : union.union(kept, empty, true);
+      answer.clear();
+      assertEquals(1, kept.size(), "the input stays as it was, empty side first: " + emptyFirst);
+    }
+  }
 }

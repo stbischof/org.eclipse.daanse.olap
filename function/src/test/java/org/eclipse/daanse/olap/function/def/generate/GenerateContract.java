@@ -21,27 +21,16 @@ import static org.eclipse.daanse.olap.api.DataType.SYMBOL;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code Generate}. Two resolvers share the atom, both
- * producing {@code GenerateFunDef}, distinguished by {@code getResultType} inspecting the
- * second argument's type: {@code GenerateListResolver} — {@code (Set1, Set2, All?)}, unions
- * the per-member Set2 results into a Set — and {@code GenerateStringResolver} — {@code (Set,
- * String[, Separator])} / {@code (Set, Numeric, Separator)} — joins a per-member string (or
- * {@code Str(numeric)}) into one String. Like {@link StarContract}, the two return categories
- * (Set vs String) mean there is no single {@code .returns(...)} to declare.
+ * The contract of the MDX function {@code Generate}. {@code Generate(<Set1>, <Set2>[, ALL])} unions
+ * Set2 evaluated for each member of Set1; {@code Generate(<Set>, <String>[, <Separator>])} and
+ * {@code Generate(<Set>, <Numeric>, <Separator>)} join one string per member.
  *
- * <p>Neither resolver overrides {@code getReservedWords()}, so {@code declaresReservedWords}
- * would see an empty set for this atom even though {@code Generate(Set1, Set2, ALL)} is a
- * documented, working overload: the bare word {@code ALL} only tokenizes as a SYMBOL literal
- * here because {@code ExceptResolver} happens to register it globally (see {@link
- * ExceptContract} and {@link DescendantsContract}'s "reserved-word recognition is global"
- * note). Generate's own ALL flag rides on that coincidence rather than declaring the word
- * itself — a fragile, undeclared cross-function coupling.
- *
- * <p>{@code GenerateListCalc}/{@code GenerateStringCalc.dependsOn} both use {@code
- * HierarchyDependsChecker.checkAnyDependsButFirst}: the outer Set1 argument's own hierarchy is
- * excluded, exactly like {@link FilterContract} and {@link DrilldownLevelBottomContract} — but
- * a Set2/value-expression that itself reads Set1's hierarchy via {@code CurrentMember} still
- * reports it, since that reference lives in the (not excluded) second child Calc.
+ * <p>The return category is Set or String depending on the second argument, so no single
+ * {@code returns} is declared. Neither resolver declares {@code ALL} as a reserved word; it parses
+ * as a symbol only because {@code Except}, {@code Intersect} and {@code Union} register it globally.
+ * The quoted formula of a calculated member is parsed without the reserved words, so the
+ * {@code value} case with {@code ALL} is a known defect. The first argument's hierarchy is excluded
+ * from the dependencies, because the iteration itself binds it.
  */
 public final class GenerateContract {
 
@@ -81,36 +70,20 @@ public final class GenerateContract {
             .edgeCaseMdx("numeric form",                    "Generate([Geo].Members, 1, \", \")")
             .edgeCaseMdx("string form, empty set",          "Generate({}, [Geo].CurrentMember.Name)")
 
-            // A constant Set2 (one that does not depend on the Gender member being iterated)
-            // gets unioned once per [Geo] member; by default the identical single-tuple
-            // result is deduplicated down to one row, but ALL keeps both.
+            // a constant Set2 yields the same tuple per member: deduplicated by default, kept by ALL
             .value("Count(Generate([Geo].Members, {[Measures].[Amount]}))", "1")
-            .valueKnownDefect("Count(Generate([Geo].Members, {[Measures].[Amount]}, ALL))", "3",
-                            "the MDX parser cannot read this expression, and a calculated member"
-                            + " whose formula it cannot read is taken as a string literal rather"
-                            + " than refused, so the cell holds the text of the formula and the"
-                            + " function is never called. The fallback is deliberate and sits in"
-                            + " MdxParserUtil.getExpression in org.eclipse.daanse.mdx: the catch at"
-                            + " line 113 swallows the parse failure, prints a stack trace and"
-                            + " returns the literal, with a comment doubting that choice")
+            .value("Count(Generate([Geo].Members, {[Measures].[Amount]}, ALL))", "8")
             .value("SetToStr(Generate([Geo].Members, {[Measures].[Amount]}))", "{[Measures].[Amount]}")
             .value("Generate([Geo].Members, [Geo].CurrentMember.Name)", "All GeoNorthABSouthCDE")
             .value("Generate([Geo].Members, [Geo].CurrentMember.Name, \", \")", "All Geo, North, A, B, South, C, D, E")
 
-            // The outer Set1 argument's own hierarchy is excluded from the reported
-            // dependencies (see the class Javadoc): a Set2 unrelated to Gender depends only on
-            // Measures, NOT on Gender even though Gender is what is being iterated.
+            // Set1's own hierarchy is excluded; Set2 here depends on nothing outside the iteration
             .dependsOn("Generate([Geo].Members, {[Measures].[Amount]})")
-            // A Set2 that reads the iterated hierarchy's CurrentMember is still bound to the
-            // iteration itself (shadowing the outer context, exactly like FilterContract), so
-            // it does not add an outer dependency either.
+            // CurrentMember of the iterated hierarchy is bound by the iteration, not by the outer context
             .dependsOn("Generate([Geo].Members, {[Geo].CurrentMember})")
             .scalarDependsOn("Generate([Geo].Members, [Geo].CurrentMember.Name)")
 
-            // Only reachable through the Set-returning overload: the String-returning overload
-            // has no set-context ResultStyle promise to honor (same reasoning as SumContract's
-            // waiver, but here the Set overload already covers the promise, so no waiver is
-            // needed).
+            // only the Set-returning overload has a result style to honour
             .resultStyle("Generate([Geo].Members, {[Measures].[Amount]})",
                          ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST)
             .resultStyle("Generate([Geo].Members, {[Measures].[Amount]})",

@@ -49,10 +49,12 @@ public class SetItemCalc extends AbstractNestedMemberCalc{
             evaluator.restore(savepoint);
         }
         try {
-            final Integer index =
+            final Integer asked =
                 indexCalc.evaluate(evaluator);
+            // NULL counts as 0, as in SSAS: Item(NULL) is the first element
+            final int index = asked == null ? 0 : asked;
             int listSize = list.size();
-            if (index == null || index >= listSize || index < 0) {
+            if (index >= listSize || index < 0) {
                 return nullMember;
             } else {
                 return list.get(index);

@@ -26,7 +26,7 @@ class HeadContractTest extends AbstractFunctionTest {
         return HeadContract.CONTRACT;
     }
 
-    /** Head and Tail share one FunDef but not one atom. */
+    /** Head and Tail resolve to the same definition class through different resolvers. */
     @Test
     void headAndTailShareOneDefinitionButNotOneAtom() {
         assertThatFunction(functionService(), "Head").calledWith(SET, NUMERIC)

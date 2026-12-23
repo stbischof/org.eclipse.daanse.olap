@@ -22,16 +22,12 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code NonEmptyCrossJoin(<Set1>, <Set2>)} — a two-argument
- * cross join, unlike {@code Crossjoin} (which accepts any number via a repeatable second
- * parameter, see {@link CrossjoinContract}) — {@code NonEmptyCrossJoinResolver} declares
- * exactly two required {@code Set} parameters, so a third argument is rejected outright.
+ * {@code NonEmptyCrossJoin(<Set1>, <Set2>)} returns the cross join of two sets without the empty
+ * tuples.
  *
- * <p>{@code NonEmptyCrossJoinFunDef} extends {@code CrossJoinFunDef} (inheriting its {@code
- * getResultType}) but overrides {@code compileCall} to read {@code call.getArg(0)}/{@code (1)}
- * unconditionally — safe here only because the declared signature's fixed arity of 2 is
- * enforced generically by {@code FunctionMetaDataMatcher.match} before {@code compileCall} is
- * ever reached (Stage B, not exercised in this test kit anyway).
+ * <p>Unlike {@code Crossjoin} it takes exactly two sets; a third argument is rejected.
+ * {@code NonEmptyCrossJoinFunDef} extends {@code CrossJoinFunDef} and inherits its result type.
+ * Known defect: the calc reports {@code LIST} even when {@code MUTABLE_LIST} is requested.
  */
 public final class NonEmptyCrossJoinContract {
 
@@ -63,7 +59,7 @@ public final class NonEmptyCrossJoinContract {
             .value("Count(NonEmptyCrossJoin({}, [Geo].Members))", "0")
 
             .doesNotDependOn("NonEmptyCrossJoin([Geo].Members, {[Measures].[Amount]})",
-                       "[Geo].[Region]", "[Measures]")
+                       "[Geo].[Geo]", "[Measures]")
 
             .resultStyleKnownDefect("NonEmptyCrossJoin([Geo].Members, {[Measures].[Amount]})",
                          ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST,
@@ -73,9 +69,7 @@ public final class NonEmptyCrossJoinContract {
                             + " builds its result with mutableCrossJoin and could honour that,"
                             + " but the native path returns what the native evaluator produces"
                             + " for LIST, and no provider here can try that path")
-            // Answering LIST to a request for something merely iterable is fine: a list can
-            // be iterated. Only the request above, for a list the caller may modify, is
-            // answered with something weaker than asked.
+            // LIST satisfies a request for ITERABLE; only the MUTABLE_LIST request is underserved
             .resultStyle("NonEmptyCrossJoin([Geo].Members, {[Measures].[Amount]})",
                          ResultStyle.ITERABLE, ResultStyle.LIST)
             .independentMutableListKnownDefect("NonEmptyCrossJoin([Geo].Members, {[Measures].[Amount]})",

@@ -22,16 +22,9 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 
 /**
- * The contract of the MDX function {@code SetToStr(<Set>)}. {@code SetToStrFunDef} is
- * resolved by a plain {@code ParametersCheckingFunctionDefinitionResolver} over a single
- * {@code SET} parameter — {@code resolve()} delegates entirely to the generic {@code
- * FunctionMetaDataMatcher.match}, so there is no hand-written resolver code that could diverge
- * from the declared signature or throw instead of returning empty.
- *
- * <p>{@code SetToStrCalc.evaluateInternal} formats a member-arity-1 set as {@code
- * "{unique, name, ...}"} and a tuple-arity set as {@code "{(a, b), (c, d), ...}"} — the two
- * value assertions below cover both shapes, grounded in the same {@code [Geo].[All Geo].[North]} /
- * {@code [Measures].[Amount]} facts {@link AsContract} and {@link CrossjoinContract} use.
+ * The contract of the MDX function {@code SetToStr(<Set>)}, which returns the set as a string:
+ * {@code {m1, m2}} with unique names for a set of members, {@code {(a, b), (c, d)}} for a set of
+ * tuples.
  */
 public final class SetToStrContract {
 
@@ -47,7 +40,7 @@ public final class SetToStrContract {
             .resolvesWithCost(2, SetToStrFunDef.class, MEMBER)   // Member -> Set
             .resolvesWithCost(2, SetToStrFunDef.class, TUPLE)    // Tuple -> Set
             .resolvesWithCost(1, SetToStrFunDef.class, LEVEL)    // Level -> Set
-            .rejects(DIMENSION)   // Dimension converts to Member/Hierarchy/Level, never Set
+            .rejects(DIMENSION)   // Dimension converts to Member/Tuple/Hierarchy/Level, never Set
             .rejects(HIERARCHY)   // Hierarchy converts to Member/Dimension/Tuple, never Set
             .rejects(NUMERIC)
             .rejects()             // arity 0
@@ -57,7 +50,7 @@ public final class SetToStrContract {
             .edgeCaseMdx("empty set",              "SetToStr({})")
             .edgeCaseMdx("member set",              "SetToStr([Geo].Members)")
             .edgeCaseMdx("tuple set",                "SetToStr({([Geo].[All Geo].[North], [Measures].[Amount])})")
-            .edgeCaseMdx("member operand (lenient)", "SetToStr([Geo].[All Geo].[North])")
+            .edgeCaseMdx("member argument, converted to a set", "SetToStr([Geo].[All Geo].[North])")
 
             .value("SetToStr({})", "{}")
             .value("SetToStr({[Geo].[All Geo].[North]})", "{[Geo].[Geo].[North]}")
@@ -66,8 +59,6 @@ public final class SetToStrContract {
 
             .scalarDependsOn("SetToStr([Geo].Members)")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("SetToStr({})")
 
             .build();

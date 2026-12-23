@@ -24,7 +24,10 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import org.eclipse.daanse.mdx.model.api.expression.operation.PlainPropertyOperationAtom;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
-/** The contract of the MDX property {@code Children}: {@code <Member>.Children}. */
+/**
+ * The contract of the MDX property {@code <Member>.Children}, which returns the children of a
+ * member. A leaf and the null member give the empty set. The result list is immutable.
+ */
 public final class ChildrenContract {
 
     private ChildrenContract() {
@@ -39,7 +42,7 @@ public final class ChildrenContract {
             .resolvesTo(ChildrenFunDef.class, MEMBER)
             .resolvesWithCost(1, ChildrenFunDef.class, HIERARCHY)   // Hierarchy -> Member
             .resolvesWithCost(2, ChildrenFunDef.class, DIMENSION)   // Dimension -> Member
-            .rejects(LEVEL)     // Level converts to Hierarchy/Set/Dimension, never Member
+            .rejects(LEVEL)     // Level converts to Dimension/Hierarchy/Set, never Member
             .rejects(SET)
             .rejects(TUPLE)
             .rejects(NUMERIC)
@@ -48,21 +51,21 @@ public final class ChildrenContract {
             .rejects(MEMBER, MEMBER)       // arity 2
 
             .autoEdgeCases()
-            .edgeCaseMdx("leaf member",             "[Geo].[All Geo].[North].Children")
+            .edgeCaseMdx("inner member",            "[Geo].[All Geo].[North].Children")
             .edgeCaseMdx("member with children",     "[Geo].[All Geo].[North].Parent.Children")
             .edgeCaseMdx("null member",              "[Geo].[All Geo].[North].Parent.Parent.Children")
 
-            // [Geo] is a one-level hierarchy under an All member: a leaf has no children,
-            // and the All member's children are exactly the two established Gender members.
+            // [North] has the children A and B; the All member has North and South
             .value("Count([Geo].[All Geo].[North].Children)",           "2")
             .value("SetToStr([Geo].[All Geo].[North].Parent.Children)", "{[Geo].[Geo].[North], [Geo].[Geo].[South]}")
+            // a leaf has no children
+            .value("Count([Geo].[All Geo].[North].[A].Children)", "0")
+
 
             .dependsOn("[Geo].[All Geo].[North].Children")
             .dependsOn("[Geo].[All Geo].[North].Parent.Children")
 
-            // ChildrenCalc explicitly passes mutable = false to AbstractNestedTupleListCalc
-            // ("The list is immutable, hence 'false' above" — its own comment), so it reports
-            // ResultStyle.LIST, not MUTABLE_LIST: no independentMutableList() claim here.
+            // ChildrenCalc returns an immutable list: LIST, and no independentMutableList case
             .resultStyle("[Geo].[All Geo].[North].Children", ResultStyle.LIST, ResultStyle.LIST)
             .resultStyle("[Geo].[All Geo].[North].Children", ResultStyle.ITERABLE, ResultStyle.LIST)
             .build();

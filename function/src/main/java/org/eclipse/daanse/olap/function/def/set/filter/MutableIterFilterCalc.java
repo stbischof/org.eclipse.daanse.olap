@@ -50,8 +50,7 @@ public class MutableIterFilterCalc extends BaseIterFilterCalc {
             evaluator.setNonEmpty(false);
             TupleCursor cursor = list.tupleCursor();
             int currentIteration = 0;
-            Execution execution =
-                evaluator.getQuery().getStatement().getCurrentExecution();
+            Execution execution = CancellationChecker.executionOf(evaluator);
             while (cursor.forward()) {
                 CancellationChecker.checkCancelOrTimeout(
                     currentIteration++, execution);

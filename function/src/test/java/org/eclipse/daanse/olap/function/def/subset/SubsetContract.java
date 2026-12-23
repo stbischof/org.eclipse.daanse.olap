@@ -21,24 +21,12 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code Subset(<Set>, <Start>[, <Count>])}. {@code
- * SubsetResolver} is an {@code AbstractFunctionDefinitionMultiResolver} over one declared
- * overload with an optional {@code Count} — {@code resolve()} delegates to the generic {@code
- * FunctionMetaDataMatcher.match}, so there is no hand-written resolver code that could diverge
- * from the declared signature or throw instead of returning empty.
+ * The contract of the MDX function {@code Subset(<Set>, <Start>[, <Count>])}: {@code Count}
+ * tuples of the set from the zero-based position {@code Start}, or all remaining tuples without
+ * {@code Count}.
  *
- * <p>{@code SubsetCalc.evaluateInternal} used to unbox {@code start} and {@code count}
- * unconditionally — {@code NullPointerException} for {@code Subset(set, NULL)} or {@code
- * Subset(set, 0, NULL)}, the same null-unboxing bug class fixed repeatedly elsewhere this
- * session (e.g. {@code HeadCalc}, {@code TailCalc}, {@code SetItemCalc}). Fixed: a {@code
- * NULL} {@code Start} or {@code Count} now produces the same empty result the function
- * already returns for an out-of-range {@code Start}, instead of crashing.
- *
- * <p>Integer overflow in {@code end = start + count} for extreme {@code Start}/{@code Count}
- * combinations is a separate, still-unfixed latent issue (silently wraps to an unexpected —
- * but not crashing — empty result) — the same class of gap {@code BottomCountContract}
- * documents for its own negative-count overflow, left as a documented edge case rather than a
- * promise waiver.
+ * <p>A {@code NULL} or out-of-range {@code Start} and a {@code NULL} {@code Count} give the empty
+ * set. {@code start + count} is clamped to the end of the set, also beyond {@code Integer.MAX_VALUE}.
  */
 public final class SubsetContract {
 
@@ -67,26 +55,19 @@ public final class SubsetContract {
             .edgeCaseMdx("start NULL",             "Subset([Geo].Members, NULL)")
             .edgeCaseMdx("count beyond end",       "Subset([Geo].Members, 0, 100)")
             .edgeCaseMdx("count NULL",             "Subset([Geo].Members, 0, NULL)")
-            // Documented, currently-inert: end = start + count overflows silently (see the
-            // class Javadoc) instead of crashing, but is not asserted precisely here.
-            .edgeCaseMdx("count MAX_VALUE (documented overflow gap)",
+            .edgeCaseMdx("count MAX_VALUE",
                     "Subset([Geo].Members, 1, 2147483647)")
 
             .value("Count(Subset([Geo].Members, 0))", "8")
             .value("Count(Subset([Geo].Members, 1))", "7")
-            .valueKnownDefect("Subset([Geo].Members, 1).Item(0).Name", "F",
-                            "a method call that takes an argument does not resolve: the"
-                            + " argument is lost and the receiver is typed as a numeric"
-                            + " expression. The no-argument forms work. The defect is in the MDX"
-                            + " parser, org.eclipse.daanse.mdx, not here")
+            .value("Subset([Geo].Members, 1).Item(0).Name", "North")
             .value("Count(Subset([Geo].Members, 0, 1))", "1")
-            .valueKnownDefect("Subset([Geo].Members, 0, 1).Item(0).Name", "All Gender",
-                            "a method call that takes an argument does not resolve: the"
-                            + " argument is lost and the receiver is typed as a numeric"
-                            + " expression. The no-argument forms work. The defect is in the MDX"
-                            + " parser, org.eclipse.daanse.mdx, not here")
+            .value("Subset([Geo].Members, 0, 1).Item(0).Name", "All Geo")
             .value("Count(Subset([Geo].Members, 5))", "3")
             .value("Count(Subset([Geo].Members, NULL))", "0")
+            // start + count beyond Integer.MAX_VALUE is clamped to the end of the set
+            .value("Count(Subset([Geo].Members, 1, 2147483647))", "7")
+
 
             .dependsOn("Subset([Geo].Members, 0, 1)")
 

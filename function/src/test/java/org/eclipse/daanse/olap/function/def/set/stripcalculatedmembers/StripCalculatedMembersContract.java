@@ -23,17 +23,9 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code StripCalculatedMembers(<Set>)}. {@code
- * StripCalculatedMembersFunDef} is resolved by a plain {@code
- * ParametersCheckingFunctionDefinitionResolver} over a single {@code SET} parameter — {@code
- * resolve()} delegates entirely to the generic {@code FunctionMetaDataMatcher.match}, so
- * there is no hand-written resolver code that could diverge from the declared signature or
- * throw instead of returning empty.
- *
- * <p>{@code StripCalculatedMembersCalc} delegates straight to {@code
- * MemberNavigation.removeCalculatedMembers} — this test kit's {@code [Geo]} fixture has no
- * calculated members to strip, so the only value assertion grounded here is the identity
- * case: a set of ordinary members passes through unchanged.
+ * The contract of the MDX function {@code StripCalculatedMembers(<Set>)}, which removes the
+ * calculated members from a set. {@code [Geo]} has none, so the value cases show a set of stored
+ * members passing through unchanged.
  */
 public final class StripCalculatedMembersContract {
 
@@ -49,7 +41,7 @@ public final class StripCalculatedMembersContract {
             .resolvesWithCost(2, StripCalculatedMembersFunDef.class, MEMBER)   // Member -> Set
             .resolvesWithCost(2, StripCalculatedMembersFunDef.class, TUPLE)    // Tuple -> Set
             .resolvesWithCost(1, StripCalculatedMembersFunDef.class, LEVEL)    // Level -> Set
-            .rejects(DIMENSION)   // Dimension converts to Member/Hierarchy/Level, never Set
+            .rejects(DIMENSION)   // Dimension converts to Member/Tuple/Hierarchy/Level, never Set
             .rejects(HIERARCHY)   // Hierarchy converts to Member/Dimension/Tuple, never Set
             .rejects(NUMERIC)
             .rejects()             // arity 0
@@ -58,7 +50,7 @@ public final class StripCalculatedMembersContract {
             .autoEdgeCases()
             .edgeCaseMdx("empty set",              "StripCalculatedMembers({})")
             .edgeCaseMdx("no calculated members",  "StripCalculatedMembers([Geo].Members)")
-            .edgeCaseMdx("member operand (lenient)", "StripCalculatedMembers([Geo].[All Geo].[North])")
+            .edgeCaseMdx("member argument, converted to a set", "StripCalculatedMembers([Geo].[All Geo].[North])")
 
             .value("Count(StripCalculatedMembers([Geo].Members))", "8")
             .value("Count(StripCalculatedMembers({}))", "0")

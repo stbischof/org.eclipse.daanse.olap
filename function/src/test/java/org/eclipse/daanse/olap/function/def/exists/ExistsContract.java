@@ -20,14 +20,12 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code Exists}. One overload, {@code (Set1, Set2)}, no
- * optional third argument (unlike {@link ExceptContract} and
- * {@link DrilldownMemberContract}) and no reserved words. Note the asymmetry with {@code
- * Except}: an empty Set2 makes {@code ExistsCalc} return an empty result (nothing can be
- * shown to exist against nothing), whereas {@code Except} with an empty Set2 returns Set1
- * unchanged (nothing to exclude). {@code ExistsCalc} does not override {@code dependsOn}: like
- * {@code ExceptCalc}, both arguments here are constant, so the whole call depends on nothing
- * (verified against a real connection).
+ * {@code Exists(<Set1>, <Set2>)} returns the tuples of {@code Set1} that exist with at least one
+ * tuple of {@code Set2}.
+ *
+ * <p>One overload, no flag. An empty {@code Set2} yields an empty result, whereas {@code Except}
+ * with an empty {@code Set2} returns {@code Set1}. The calc depends on what its arguments depend
+ * on; constant sets make the call depend on nothing.
  */
 public final class ExistsContract {
 
@@ -54,9 +52,8 @@ public final class ExistsContract {
             .edgeCaseMdx("member present in Set2",       "Exists([Geo].Members, {[Geo].[All Geo].[North]})")
             .edgeCaseMdx("Set2 from another hierarchy",  "Exists([Geo].Members, {[Measures].[Amount]})")
 
-            // A tuple "exists" only if it is on the same hierarchy chain as some tuple of
-            // Set2; a Gender member not equal to (or an ancestor/descendant of) the one member
-            // named in Set2 is filtered out.
+            // within one hierarchy a member exists with North if it is North, an ancestor or a
+            // descendant of it
             .value("Count(Exists([Geo].Members, {[Geo].[All Geo].[North]}))", "4")
             .value("SetToStr(Exists([Geo].Members, {[Geo].[All Geo].[North]}))", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], "
                             + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B]}")

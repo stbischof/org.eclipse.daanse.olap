@@ -17,6 +17,7 @@ import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleCursor;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIterable;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIteratorCalc;
+import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.execution.Execution;
@@ -43,7 +44,7 @@ public class GenerateStringCalc extends AbstractNestedStringCalc {
             final TupleIterable iter11 = (TupleIterable) getChildCalc(0, TupleIteratorCalc.class).evaluate(evaluator);
             final TupleCursor cursor = iter11.tupleCursor();
             int currentIteration = 0;
-            Execution execution = evaluator.getQuery().getStatement().getCurrentExecution();
+            Execution execution = CancellationChecker.executionOf(evaluator);
             while (cursor.forward()) {
                 CancellationChecker.checkCancelOrTimeout(currentIteration++, execution);
                 cursor.setContext(evaluator);
@@ -60,8 +61,15 @@ public class GenerateStringCalc extends AbstractNestedStringCalc {
         }
     }
 
+    /**
+     * The delimiter is read in the context of each element like the text, so it counts as well: it is no child
+     * calc, and a delimiter that reads a hierarchy from outside was left out, so the result was kept across the
+     * cells it differs in. The iterated hierarchy stays out, as for the text.
+     */
     @Override
     public boolean dependsOn(Hierarchy hierarchy) {
-        return HierarchyDependsChecker.checkAnyDependsButFirst(getChildCalcs(), hierarchy);
+        Calc<?>[] children = getChildCalcs();
+        return HierarchyDependsChecker.checkAnyDependsButFirst(
+                new Calc<?>[] { children[0], children[1], sepCalc }, hierarchy);
     }
 }

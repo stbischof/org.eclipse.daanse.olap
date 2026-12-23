@@ -22,11 +22,10 @@ import static org.eclipse.daanse.olap.api.DataType.SYMBOL;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code Hierarchize}. One overload, {@code (Set,
- * PrePost?)}. Unlike most of the two/three-argument SYMBOL-flag functions contracted so far
- * (compare {@link DescendantsContract}, {@link DrilldownMemberContract}), {@code
- * HierarchizeResolver} correctly overrides {@code getReservedWords()} with its own "PRE" and
- * "POST" — no borrowed cross-function coincidence needed for the flag to parse.
+ * The contract of the MDX function {@code Hierarchize}: {@code Hierarchize(<Set>[, PRE | POST])} orders
+ * a set by hierarchy position, parents before their children (PRE, the default) or after (POST).
+ *
+ * <p>The resolver declares {@code PRE} and {@code POST} as its own reserved words.
  */
 public final class HierarchizeContract {
 
@@ -53,24 +52,18 @@ public final class HierarchizeContract {
             .edgeCaseMdx("default PRE", "Hierarchize([Geo].Members)")
             .edgeCaseMdx("explicit PRE",  "Hierarchize([Geo].Members, PRE)")
             .edgeCaseMdx("explicit POST", "Hierarchize([Geo].Members, POST)")
-            // "ALL" is not one of Hierarchize's own PRE/POST words, but it is reserved
-            // globally (ExceptResolver registers it — see DescendantsContract's matching
-            // note), so it still parses as a SYMBOL literal here. CallChecks.getLiteralArg then
-            // throws a diagnosed DaanseEvaluationException("Allowed values are: {PRE, POST}")
-            // for the mismatch.
+            // ALL is a reserved word of Except, Intersect and Union, not of Hierarchize
             .edgeCaseMdx("symbol reserved by another function", "Hierarchize([Geo].Members, ALL)")
 
-            // [Geo] is flat (F and M are siblings under (All)), so PRE vs POST does not
-            // visibly reorder [Geo].Members itself; pairing a member with its own Parent
-            // shows the difference without needing to know the All member's schema-specific
-            // name — the IIf compares names inside the MDX itself.
+            // pairing a member with its own Parent makes the PRE/POST difference visible
             .value("Count(Hierarchize([Geo].Members))", "8")
             .value("IIf(Hierarchize({[Geo].[All Geo].[North], [Geo].[All Geo].[North].Parent}, PRE).Item(0).Name = "
                    + "[Geo].[All Geo].[North].Parent.Name, \"YES\", \"NO\")", "YES")
             .value("IIf(Hierarchize({[Geo].[All Geo].[North], [Geo].[All Geo].[North].Parent}, POST).Item(0).Name = "
                    + "[Geo].[All Geo].[North].Parent.Name, \"YES\", \"NO\")", "NO")
+            // no symbol: the default is PRE
             .value("IIf(Hierarchize({[Geo].[All Geo].[North], [Geo].[All Geo].[North].Parent}).Item(0).Name = "
-                   + "[Geo].[All Geo].[North].Parent.Name, \"YES\", \"NO\")", "YES")   // default is PRE
+                   + "[Geo].[All Geo].[North].Parent.Name, \"YES\", \"NO\")", "YES")
 
             .dependsOn("Hierarchize([Geo].Members)")
             .dependsOn("Hierarchize([Geo].Members, POST)")

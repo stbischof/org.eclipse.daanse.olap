@@ -51,8 +51,11 @@ public class SetItemTupleCalc extends AbstractNestedTupleCalc{
         }
         assert list != null;
         try {
-            final Integer index =
+            final Integer asked =
                 indexCalc.evaluate(evaluator);
+            // NULL counts as 0, as in SSAS: Item(NULL) is the first tuple; an index
+            // outside the set gives the null tuple
+            final int index = asked == null ? 0 : asked;
             int listSize = list.size();
             if (index >= listSize || index < 0) {
                 return nullTuple;

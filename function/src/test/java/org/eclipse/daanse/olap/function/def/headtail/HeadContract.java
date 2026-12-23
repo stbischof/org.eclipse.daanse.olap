@@ -19,8 +19,12 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
-
-/** The contract of the MDX function {@code Head}. */
+/**
+ * The contract of the MDX function {@code Head}: {@code Head(<Set>[, <Count>])} returns the first
+ * Count tuples of the set; Count defaults to 1.
+ *
+ * <p>A NULL, zero or negative count yields the empty set; a count beyond the end yields the whole set.
+ */
 public final class HeadContract {
 
     private HeadContract() {
@@ -29,15 +33,15 @@ public final class HeadContract {
     public static final FunctionContract CONTRACT = FunctionContract.of("Head")
             .signatures("<Set> Head(<Set>, <Numeric Expression>)")
             .returns(SET)
-            .arity(1, 2)                          // the second parameter is .asOptional()
+            .arity(1, 2)                          // the second parameter is optional
 
             .resolvesTo(HeadTailFunDef.class, SET)
             .resolvesTo(HeadTailFunDef.class, SET, NUMERIC)
             .resolvesTo(HeadTailFunDef.class, SET, INTEGER)
             .resolvesWithCost(2, HeadTailFunDef.class, MEMBER, NUMERIC)   // Member -> Set
-            .rejects(NUMERIC, SET)
-            .rejects(SET, NUMERIC, NUMERIC)
-            .rejects()
+            .rejects(NUMERIC, SET)            // Numeric does not convert to Set
+            .rejects(SET, NUMERIC, NUMERIC)   // arity 3
+            .rejects()                        // arity 0
 
             .autoEdgeCases()
             .edgeCaseMdx("empty set",           "Head({}, 2)")
@@ -48,8 +52,7 @@ public final class HeadContract {
             .edgeCaseMdx("count beyond end",    "Head([Geo].Members, 1000)")
             .edgeCaseMdx("count MAX_VALUE",     "Head([Geo].Members, 2147483647)")
             .edgeCaseMdx("count MIN_VALUE",     "Head([Geo].Members, -2147483648)")
-            // A null count is treated like count <= 0 (empty result) — HeadCalc.head checks
-            // "count == null || count <= 0" before ever unboxing count.
+            // a NULL count is treated like count <= 0: empty result
             .edgeCaseMdx("count NULL",          "Head([Geo].Members, NULL)")
 
 
@@ -60,17 +63,15 @@ public final class HeadContract {
             .value("Count(Head([Geo].Members, NULL))", "0")
 
 
-            // A level's members do not move with the current member of their own hierarchy,
-            // and a literal count depends on nothing at all.
+            // a hierarchy's members and a literal count depend on nothing
             .dependsOn("Head([Geo].Members, 2)")
-            // The measure argument is coerced to a scalar, and the wrapper that does that
-            // fixes its own hierarchy while depending on every other one. Which "every
-            // other" is depends on the catalogue, so only the fixed one is pinned here.
+            // a fixed member depends on every hierarchy except its own
             .doesNotDependOn("Head([Geo].Members, [Measures].[Amount])", "[Measures]")
 
             .resultStyle("Head([Geo].Members, 2)", ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST)
             .resultStyle("Head([Geo].Members, 2)", ResultStyle.ITERABLE, ResultStyle.MUTABLE_LIST)
             .independentMutableList("Head([Geo].Members, 2)")
             .independentMutableList("Head(Order([Geo].Members, [Measures].[Amount]), 1)")
+            .independentMutableList("Head([Geo].Members, 100)")
             .build();
 }

@@ -26,6 +26,7 @@ import org.eclipse.daanse.olap.api.function.FunctionResolutionResult;
 import org.eclipse.daanse.olap.api.function.FunctionResolver;
 import org.eclipse.daanse.olap.api.query.Validator;
 import org.eclipse.daanse.olap.api.query.component.Expression;
+import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 import org.eclipse.daanse.olap.function.core.resolver.AbstractFunctionDefinitionMultiResolver;
@@ -51,15 +52,9 @@ public class StarCrossJoinResolver extends AbstractFunctionDefinitionMultiResolv
             "Returns the cross product of Member and Set.", DataType.SET,
             starCrossJoinMemberSetParam).withTextKey("StarCrossJoin.Member.Set").caption("Cross Join Operation with Member and Set");
 
-    static final FunctionParameterR[] starCrossJoinMemberMemberParam = { FunctionParameterR.param(DataType.MEMBER).describedAs("First Member"), FunctionParameterR.param(DataType.MEMBER)
-            .describedAs("Second Member") };
-    static final FunctionMetaData starCrossJoinMemberMember = new FunctionMetaDataR(atom,
-            "Returns the cross product of two Members.", DataType.SET,
-            starCrossJoinMemberMemberParam).withTextKey("StarCrossJoin.Member.Member.Operation").caption("Cross Join Operation with Member and Member");
-
     public StarCrossJoinResolver() {
         super(List.of(new CrossJoinFunDef(starCrossJoinSetSet), new CrossJoinFunDef(starCrossJoinSetMember),
-                new CrossJoinFunDef(starCrossJoinMemberSet), new CrossJoinFunDef(starCrossJoinMemberMember)));
+                new CrossJoinFunDef(starCrossJoinMemberSet)));
     }
 
     @Override
@@ -69,6 +64,12 @@ public class StarCrossJoinResolver extends AbstractFunctionDefinitionMultiResolv
         // This means that [Measures].[Unit Sales] * [Gender].[M] is
         // well-defined.
         if (validator.requiresExpression()) {
+            return Optional.empty();
+        }
+        // SSAS: * is a cross join only when an operand is a set; two members or two tuples multiply, also where a set
+        // would fit -- in a branch of IIf, which has a set form, the product went into a cross join of two measures.
+        // Mondrian crossed two members; SSAS refuses a member times a member on an axis as a number where a set is due.
+        if (args.length != 2 || !(args[0].getType() instanceof SetType) && !(args[1].getType() instanceof SetType)) {
             return Optional.empty();
         }
         return super.resolve(args, validator);

@@ -23,13 +23,9 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code Unorder}. One overload, {@code (Set)}. {@code
- * UnorderFunDef.compileCall} does {@code return compiler.compile(call.getArg(0))} — it does
- * not wrap the argument in any Calc of its own (the doc comment: "Currently Unorder has no
- * effect. In future, we may use the function as a marker..."). So today {@code
- * Unorder(X)} compiles to exactly the same Calc {@code X} alone would, and its dependsOn,
- * ResultStyle and value are all simply whatever {@code X} already produces — there is no
- * Unorder-specific behavior to test beyond resolution.
+ * The contract of the MDX function {@code Unorder(<Set>)}: declares that the order of the set
+ * does not matter. {@code UnorderFunDef.compileCall} compiles the argument itself and adds no
+ * Calc of its own, so value, dependencies and result style are those of the argument.
  */
 public final class UnorderContract {
 
@@ -45,8 +41,8 @@ public final class UnorderContract {
             .resolvesWithCost(2, UnorderFunDef.class, MEMBER)   // Member -> Set
             .resolvesWithCost(2, UnorderFunDef.class, TUPLE)    // Tuple -> Set
             .resolvesWithCost(1, UnorderFunDef.class, LEVEL)    // Level -> Set
-            .rejects(DIMENSION)   // Dimension converts to Member/Hierarchy/Level, never Set
-            .rejects(HIERARCHY)   // Hierarchy converts to Member/Dimension/Tuple, never Set
+            .rejects(DIMENSION)   // Dimension does not convert to Set
+            .rejects(HIERARCHY)   // Hierarchy does not convert to Set
             .rejects(NUMERIC)
             .rejects()             // arity 0
             .rejects(SET, SET)     // arity 2
@@ -54,10 +50,9 @@ public final class UnorderContract {
             .autoEdgeCases()
             .edgeCaseMdx("empty set",               "Unorder({})")
             .edgeCaseMdx("already-ordered set",      "Unorder([Geo].Members)")
-            .edgeCaseMdx("member operand (lenient)", "Unorder([Geo].[All Geo].[North])")
+            .edgeCaseMdx("member operand converts to a singleton set", "Unorder([Geo].[All Geo].[North])")
 
-            // A pure pass-through today: the order the underlying set already has is
-            // preserved exactly, nothing is shuffled.
+            // the order of the underlying set is preserved
             .value("Count(Unorder([Geo].Members))", "8")
             .value("SetToStr(Unorder([Geo].Members))", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], "
                             + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B], "

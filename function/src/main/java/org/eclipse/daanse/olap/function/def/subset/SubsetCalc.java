@@ -46,7 +46,8 @@ public class SubsetCalc extends AbstractNestedTupleListCalc{
                 if (count == null) {
                     return TupleCollections.emptyList(list.getArity());
                 }
-                end = start + count;
+                // long arithmetic: start + count overflows an int for a very large count
+                end = (int) Math.min((long) start + count, list.size());
             } else {
                 end = list.size();
             }

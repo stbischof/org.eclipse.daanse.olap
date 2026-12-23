@@ -58,7 +58,7 @@ public class CrossJoinResolver  extends NoExpressionRequiredFunctionResolver {
         FunctionMetaData functionMetaData = new FunctionMetaDataR(functionAtom, "Returns the cross product of two sets.",
                 DataType.SET, Expressions.functionParameterOf(args))
                 .withTextKey("Crossjoin.Function").caption("Crossjoin Function");
-        return Optional.of(FunctionResolutionResultR.of(new CrossJoinFunDef(functionMetaData), conversions));
+        return Optional.of(FunctionResolutionResultR.of(new CrossJoinFunDef(functionMetaData), conversions).boundTo(args));
       }
     }
 
