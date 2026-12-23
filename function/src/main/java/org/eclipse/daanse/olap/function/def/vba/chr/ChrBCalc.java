@@ -13,6 +13,9 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.chr;
 
+import java.nio.charset.StandardCharsets;
+
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -27,7 +30,12 @@ public class ChrBCalc extends AbstractNestedStringCalc {
     @Override
     public String evaluateInternal(Evaluator evaluator) {
         Integer charCode = getChildCalc(0, IntegerCalc.class).evaluate(evaluator);
-        return new String(new byte[] { (byte) (int)charCode });
+        if (charCode == null) {
+            return null;   // NULL in, NULL out
+        }
+        if (charCode < 0 || charCode > 255) {
+            throw new DaanseEvaluationException("ChrB: the character code must be between 0 and 255, it is " + charCode);
+        }
+        return new String(new byte[] { (byte) (int) charCode }, StandardCharsets.ISO_8859_1);
     }
-
 }

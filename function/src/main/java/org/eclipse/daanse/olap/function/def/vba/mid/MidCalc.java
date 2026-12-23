@@ -18,7 +18,7 @@ import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedStringCalc;
-import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 
 public class MidCalc extends AbstractNestedStringCalc {
     private final IntegerCalc lengthCalc;
@@ -31,6 +31,9 @@ public class MidCalc extends AbstractNestedStringCalc {
     public String evaluateInternal(Evaluator evaluator) {
         String value = getChildCalc(0, StringCalc.class).evaluate(evaluator);
         Integer beginIndex = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
+        if (value == null || beginIndex == null) {
+            return null;   // NULL in, NULL out
+        }
         Integer length;
         if (lengthCalc != null) {
             length = getChildCalc(2, IntegerCalc.class).evaluate(evaluator);
@@ -43,16 +46,13 @@ public class MidCalc extends AbstractNestedStringCalc {
     }
 
     public static String mid(String value, int beginIndex, int length) {
-        // Arguments are 1-based. Spec says that the function gives an error if
-        // Start <= 0 or Length < 0.
+        // Arguments are 1-based. VBA raises an error for Start <= 0; SSAS counts such a start as one (both public
+        // servers), and SSAS is the yardstick. A negative length stays an error.
         if (beginIndex <= 0) {
-            throw new InvalidArgumentException(
-                "Invalid parameter. "
-                + "Start parameter of Mid function must be positive");
+            beginIndex = 1;
         }
         if (length < 0) {
-            throw new InvalidArgumentException(
-                "Invalid parameter. "
+            throw new DaanseEvaluationException("Invalid parameter. "
                 + "Length parameter of Mid function must be non-negative");
         }
 

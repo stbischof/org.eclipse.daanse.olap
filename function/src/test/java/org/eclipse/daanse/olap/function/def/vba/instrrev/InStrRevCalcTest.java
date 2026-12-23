@@ -24,7 +24,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.type.NumericType;
-import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -74,7 +74,7 @@ class InStrRevCalcTest {
         when(startCalc.evaluate(evaluator)).thenReturn(0);
         when(compareCalc.evaluate(evaluator)).thenReturn(1);
 
-        assertThatThrownBy(() -> inStrRevCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
+        assertThatThrownBy(() -> inStrRevCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class)
                 .hasMessageContaining("start must be -1 or a location in the string to start");
     }
 
@@ -86,7 +86,7 @@ class InStrRevCalcTest {
         when(startCalc.evaluate(evaluator)).thenReturn(-2);
         when(compareCalc.evaluate(evaluator)).thenReturn(1);
 
-        assertThatThrownBy(() -> inStrRevCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
+        assertThatThrownBy(() -> inStrRevCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class)
                 .hasMessageContaining("start must be -1 or a location in the string to start");
     }
 
@@ -97,9 +97,9 @@ class InStrRevCalcTest {
                 Arguments.of("found in middle", "Hello World", "o W", -1, 1, 5),
                 Arguments.of("found at beginning", "Hello World", "Hello", -1, 1, 1),
                 Arguments.of("not found", "Hello World", "xyz", -1, 1, 0),
-                Arguments.of("empty search string", "Hello World", "", -1, 1, 12),
+                Arguments.of("empty search string", "Hello World", "", -1, 1, 11),   // VBA: the start, here the length
                 Arguments.of("search in empty string", "", "test", -1, 1, 0),
-                Arguments.of("both strings empty", "", "", -1, 1, 1),
+                Arguments.of("both strings empty", "", "", -1, 1, 0),   // VBA: a zero-length text answers nought
 
                 // Start position tests (1-based indexing)
 //                Arguments.of("start from position 8", "Hello World", "o", 8, 1, 5),
@@ -119,9 +119,9 @@ class InStrRevCalcTest {
                 Arguments.of("mixed case match", "HeLLo WoRLd hello", "HELLO", -1, 1, 13),
 
                 // Null string tests
-                Arguments.of("null stringCheck", null, "test", -1, 1, 0),
+                Arguments.of("null stringCheck", null, "test", -1, 1, null),   // NULL in, NULL out
 //                Arguments.of("null stringMatch", "Hello World", null, -1, 1, 12),
-                Arguments.of("both strings null", null, null, -1, 1, 0),
+                Arguments.of("both strings null", null, null, -1, 1, null),   // NULL in, NULL out
 
                 // Special characters
                 Arguments.of("special characters", "Hello@World@Test", "@World", -1, 1, 6),

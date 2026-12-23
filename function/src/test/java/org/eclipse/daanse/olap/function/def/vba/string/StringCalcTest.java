@@ -14,6 +14,7 @@
 package org.eclipse.daanse.olap.function.def.vba.string;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -23,6 +24,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.type.StringType;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -130,7 +132,7 @@ class StringCalcTest {
 
         // character % 256 = 44, which is ','
         char expectedChar = (char) (300 % 256);
-        String expectedResult = String.valueOf(expectedChar).repeat(3);
+        String expectedResult = String.valueOf((char) 300).repeat(3);   // beyond 255 the character stays: VBA has no byte cut
         assertThat(result).isEqualTo(expectedResult);
     }
 
@@ -163,15 +165,8 @@ class StringCalcTest {
         when(numberCalc.evaluate(evaluator)).thenReturn(-5);
         when(characterCalc.evaluate(evaluator)).thenReturn("A");
 
-        try {
-            // Negative array size would cause exception, but let's see what happens
-            // The implementation creates char[number], so negative would likely throw
-            String result = stringCalc.evaluate(evaluator);
-            assertThat(result).isNotNull();
-        } catch (NegativeArraySizeException e) {
-            // Expected for negative numbers
-            assertThat(e).isInstanceOf(NegativeArraySizeException.class);
-        }
+        // outside the domain is an error cell naming the function
+        assertThatThrownBy(() -> stringCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class).hasMessageContaining("String");
     }
 
     @Test

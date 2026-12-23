@@ -65,7 +65,7 @@ public class AsAliasResolver extends NoExpressionRequiredFunctionResolver {
 
 		QueryImpl.ScopedNamedSet scopedNamedSet = (QueryImpl.ScopedNamedSet) nse.getNamedSet();
 
-		return Optional.of(FunctionResolutionResultR.of(new AsAliasFunDef(scopedNamedSet), conversions));
+		return Optional.of(FunctionResolutionResultR.of(new AsAliasFunDef(scopedNamedSet), conversions).boundTo(args));
 	}
 
 	@Override

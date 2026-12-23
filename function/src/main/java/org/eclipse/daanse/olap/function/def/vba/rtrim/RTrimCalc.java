@@ -27,18 +27,15 @@ public class RTrimCalc extends AbstractNestedStringCalc {
     @Override
     public String evaluateInternal(Evaluator evaluator) {
         String string = getChildCalc(0, StringCalc.class).evaluate(evaluator);
-        return rTrim(string);
+        return string == null ? null : rTrim(string);
     }
 
+    /** VBA: only spaces come off the end; a tab, a line break or a no-break space stays. */
     public static String rTrim(String string) {
-        int i = string.length() - 1;
-        while (i >= 0) {
-            if (string.charAt(i) > ' ') {
-                break;
-            }
+        int i = string.length();
+        while (i > 0 && string.charAt(i - 1) == ' ') {
             i--;
         }
-        return string.substring(0, i + 1);
+        return string.substring(0, i);
     }
-
 }

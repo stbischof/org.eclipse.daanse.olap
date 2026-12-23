@@ -13,6 +13,10 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.typename;
 
+import java.time.temporal.Temporal;
+import java.util.Date;
+
+import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -26,39 +30,40 @@ public class TypeNameCalc extends AbstractNestedStringCalc {
 
     @Override
     public String evaluateInternal(Evaluator evaluator) {
-        Object varName = getChildCalc(0, Calc.class).evaluate(evaluator);
-        // The string returned by TypeName can be any one of the following:
-        //
-        // String returned Variable
-        // object type An object whose type is objecttype
-        // Byte Byte value
-        // Integer Integer
-        // Long Long integer
-        // Single Single-precision floating-point number
-        // Double Double-precision floating-point number
-        // Currency Currency value
-        // Decimal Decimal value
-        // Date Date value
-        // String String
-        // Boolean Boolean value
-        // Error An error value
-        // Empty Uninitialized
-        // Null No valid data
-        // Object An object
-        // Unknown An object whose type is unknown
-        // Nothing Object variable that doesn't refer to an object
-
-        if (varName == null) {
-            return "NULL";
-        } else {
-            // strip off the package information
-            String name = varName.getClass().getName();
-            if (name.lastIndexOf(".") >= 0) {
-                name = name.substring(name.lastIndexOf(".") + 1);
-            }
-            return name;
+        Object value = getChildCalc(0, Calc.class).evaluate(evaluator);
+        // VBA's names, never a Java or implementation class name
+        if (value == null) {
+            return "Null";
         }
-
+        // an integer by its width, as Analysis Services names them: TypeName(5) Short, TypeName(40000) Integer,
+        // TypeName(5000000000) Long
+        if (value instanceof Short) {
+            return "Short";
+        }
+        if (value instanceof Long) {
+            return "Long";
+        }
+        if (value instanceof Byte) {
+            return "Byte";
+        }
+        if (value instanceof Integer) {
+            return "Integer";
+        }
+        if (value instanceof Number) {
+            return "Double";
+        }
+        if (value instanceof String) {
+            return "String";
+        }
+        if (value instanceof Boolean) {
+            return "Boolean";
+        }
+        if (value instanceof Date || value instanceof Temporal) {
+            return "Date";
+        }
+        if (value instanceof Member) {
+            return "Member";
+        }
+        return "Object";
     }
-
 }

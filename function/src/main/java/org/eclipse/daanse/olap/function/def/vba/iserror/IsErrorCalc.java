@@ -26,8 +26,13 @@ public class IsErrorCalc extends AbstractNestedBooleanCalc {
 
     @Override
     public Boolean evaluateInternal(Evaluator evaluator) {
-        Object expression = getChildCalc(0, Calc.class).evaluate(evaluator);
-        return expression instanceof Throwable;
+        // VBA: true for an error value -- here an error cell, whose evaluation throws
+        try {
+            Object expression = getChildCalc(0, Calc.class).evaluate(evaluator);
+            return expression instanceof Throwable;
+        } catch (RuntimeException error) {
+            return true;
+        }
     }
 
 }

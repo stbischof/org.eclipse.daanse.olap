@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.type.StringType;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -69,7 +70,7 @@ class SpaceCalcTest {
     void shouldThrowExceptionForNegativeNumber() {
         when(integerCalc.evaluate(evaluator)).thenReturn(-1);
 
-        assertThatThrownBy(() -> spaceCalc.evaluate(evaluator)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> spaceCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class);
     }
 
     @Test
@@ -77,7 +78,7 @@ class SpaceCalcTest {
     void shouldThrowExceptionForLargeNegativeNumber() {
         when(integerCalc.evaluate(evaluator)).thenReturn(-10);
 
-        assertThatThrownBy(() -> spaceCalc.evaluate(evaluator)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> spaceCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class);
     }
 
     @Test

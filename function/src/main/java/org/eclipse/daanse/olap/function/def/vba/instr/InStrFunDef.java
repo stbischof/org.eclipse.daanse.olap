@@ -40,13 +40,13 @@ public class InStrFunDef  extends AbstractFunctionDefinition {
             startCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), 1);
             stringCheckCalc = compiler.compileString(call.getArg(0));
             stringMatchCalc = compiler.compileString(call.getArg(1));
-            compareCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), 0);
+            compareCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), InStrCalc.USE_COMPARE_OPTION);
         }
         if (call.getArgCount() == 3) {
             startCalc = compiler.compileInteger(call.getArg(0));
             stringCheckCalc = compiler.compileString(call.getArg(1));
             stringMatchCalc = compiler.compileString(call.getArg(2));
-            compareCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), 0);
+            compareCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), InStrCalc.USE_COMPARE_OPTION);
         }
         if (call.getArgCount() == 4) {
             startCalc = compiler.compileInteger(call.getArg(0));

@@ -24,12 +24,13 @@ import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 
+// the character may be a text or a number: a number is read as its text, as SSAS does
 public class StringFunDef  extends AbstractFunctionDefinition {
 
     static FunctionOperationAtom atom = new FunctionOperationAtom("String");
     static String description = "Returns a String containing a repeating string of characters of a given length.";
     static FunctionMetaData functionMetaData = new FunctionMetaDataR(atom, description,
-            DataType.STRING, new FunctionParameterR[] { FunctionParameterR.param(DataType.INTEGER, "Number").describedAs("Numeric Expression"), FunctionParameterR.param(DataType.STRING, "Character").describedAs("Character") }).withTextKey("String").caption("String Function");
+            DataType.STRING, new FunctionParameterR[] { FunctionParameterR.param(DataType.INTEGER, "Number").describedAs("Numeric Expression"), FunctionParameterR.param(DataType.VALUE, "Character").describedAs("Character") }).withTextKey("String").caption("String Function");
 
     public StringFunDef() {
         super(functionMetaData);
@@ -38,7 +39,7 @@ public class StringFunDef  extends AbstractFunctionDefinition {
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
         final IntegerCalc numberCalc = compiler.compileInteger(call.getArg(0));
-        final org.eclipse.daanse.olap.api.calc.StringCalc characterCalc = compiler.compileString(call.getArg(1));
+        final Calc<?> characterCalc = compiler.compileExactScalar(call.getArg(1));
         return new StringCalc(call.getType(), numberCalc, characterCalc);
     }
 

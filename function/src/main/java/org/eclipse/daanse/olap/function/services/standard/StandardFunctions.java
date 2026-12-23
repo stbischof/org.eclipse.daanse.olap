@@ -189,6 +189,7 @@ import org.eclipse.daanse.olap.function.def.stdev.StdevPResolver;
 import org.eclipse.daanse.olap.function.def.stdev.StdevResolver;
 import org.eclipse.daanse.olap.function.def.string.LenResolver;
 import org.eclipse.daanse.olap.function.def.string.UCaseResolver;
+import org.eclipse.daanse.olap.function.def.string.UrlEscapeFragmentResolver;
 import org.eclipse.daanse.olap.function.def.strtoset.StrToSetResolver;
 import org.eclipse.daanse.olap.function.def.strtotuple.StrToTupleResolver;
 import org.eclipse.daanse.olap.function.def.subset.SubsetResolver;
@@ -423,6 +424,7 @@ public final class StandardFunctions {
 
         svc.addResolver(new MinusPrefixResolver());
         svc.addResolver(new UCaseResolver());
+        svc.addResolver(new UrlEscapeFragmentResolver());
         svc.addResolver(new LenResolver());
         svc.addResolver(new CalculatedChildResolver());
         svc.addResolver(new CachedExistsResolver());

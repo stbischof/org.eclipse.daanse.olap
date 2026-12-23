@@ -91,6 +91,7 @@ import org.eclipse.daanse.olap.function.def.topbottomcount.TopCountContract;
 import org.eclipse.daanse.olap.function.def.topbottompercentsum.TopPercentContract;
 import org.eclipse.daanse.olap.function.def.topbottompercentsum.TopSumContract;
 import org.eclipse.daanse.olap.function.def.string.UCaseContract;
+import org.eclipse.daanse.olap.function.def.string.UrlEscapeFragmentContract;
 import org.eclipse.daanse.olap.function.def.union.UnionContract;
 import org.eclipse.daanse.olap.function.def.unorder.UnorderContract;
 import org.eclipse.daanse.olap.function.def.periodstodate.xtd.WtdContract;
@@ -190,6 +191,7 @@ public final class FunctionContracts {
                 TopPercentContract.CONTRACT,
                 TopSumContract.CONTRACT,
                 UCaseContract.CONTRACT,
+                UrlEscapeFragmentContract.CONTRACT,
                 UnionContract.CONTRACT,
                 UnorderContract.CONTRACT,
                 WtdContract.CONTRACT,

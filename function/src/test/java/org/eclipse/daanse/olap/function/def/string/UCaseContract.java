@@ -20,23 +20,12 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import static org.eclipse.daanse.olap.api.DataType.VALUE;
 
 /**
- * The contract of the MDX function {@code UCase(<String>)}. {@code UCaseFunDef} is resolved
- * by a plain {@code ParametersCheckingFunctionDefinitionResolver} over a single {@code
- * STRING} parameter — {@code resolve()} delegates entirely to the generic {@code
- * FunctionMetaDataMatcher.match}, so there is no hand-written resolver code that could diverge
- * from the declared signature or throw instead of returning empty (the same shape as {@link
- * LenContract}).
+ * The contract of the MDX function {@code UCase(<String>)}: the string in upper case. One
+ * overload over a single {@code STRING} parameter.
  *
- * <p>{@code UCaseFunDef.compileCall} explicitly rejects a literal {@code NULL} argument with
- * a diagnosed {@code OlapRuntimeException} ("No method with the signature UCase(NULL) matches
- * known functions") — deliberate, and only reachable at Stage B (compile time), never during
- * this test kit's {@code resolve()}-only probing. That check only catches a
- * <em>literally</em>-typed {@code NULL} argument, though: {@code UCaseCalc.evaluateInternal}
- * used to call {@code value.toUpperCase(locale)} unconditionally, so any other expression that
- * merely evaluates to a runtime {@code null} (a property lookup, an {@code IIf} branch, …)
- * threw a bare {@code NullPointerException} instead of the same diagnosed rejection. Fixed:
- * {@code evaluateInternal} now returns {@code null} for a {@code null} String, propagating it
- * like every other scalar function here does, rather than crashing.
+ * <p>{@code UCaseFunDef.compileCall} rejects a literal {@code NULL} argument with an {@code
+ * OlapRuntimeException}. Any other expression that evaluates to {@code null} at run time gives
+ * {@code null}.
  */
 public final class UCaseContract {
 
@@ -61,9 +50,7 @@ public final class UCaseContract {
             .edgeCaseMdx("empty string",      "UCase(\"\")")
             .edgeCaseMdx("whitespace only",    "UCase(\"   \")")
             .edgeCaseMdx("special characters", "UCase(\"[a]b&c\")")
-            // Documented: UCaseFunDef.compileCall rejects a *literal* NULL outright (see the
-            // class Javadoc) — inert here since compileCall only runs at Stage B.
-            .edgeCaseMdx("String NULL literal (documented, rejected at compile)", "UCase(NULL)")
+            .edgeCaseMdx("NULL literal is rejected at compile time", "UCase(NULL)")
 
             .value("UCase(\"abc\")",    "ABC")
             .value("UCase(\"\")",       "")
@@ -71,10 +58,9 @@ public final class UCaseContract {
             .value("UCase(\"[a]b&c\")", "[A]B&C")
 
             .scalarDependsOn("UCase(\"abc\")")                                        // depends on nothing
+            // a fixed member depends on every hierarchy except its own
             .scalarDoesNotDependOn("UCase([Measures].[Amount])", "[Measures]")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("UCase(\"abc\")")
 
             .build();

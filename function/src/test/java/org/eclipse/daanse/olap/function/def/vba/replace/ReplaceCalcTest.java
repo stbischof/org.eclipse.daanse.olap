@@ -75,7 +75,7 @@ class ReplaceCalcTest {
         return Stream.of(Arguments.of("basic replacement", "hello world", "world", "universe", 1, -1, "hello universe"),
                 Arguments.of("multiple occurrences", "hello hello hello", "hello", "hi", 1, -1, "hi hi hi"),
                 Arguments.of("single occurrence only", "hello hello hello", "hello", "hi", 1, 1, "hi hello hello"),
-                Arguments.of("start from middle", "abcabcabc", "abc", "xyz", 4, -1, "abcxyzxyz"),
+                Arguments.of("start from middle", "abcabcabc", "abc", "xyz", 4, -1, "xyzxyz"),   // VBA: from the start on
                 Arguments.of("no matches", "hello world", "xyz", "abc", 1, -1, "hello world"),
                 Arguments.of("empty replacement", "hello world", "world", "", 1, -1, "hello "),
                 Arguments.of("replace with longer string", "a", "a", "abc", 1, -1, "abc"),
@@ -99,11 +99,11 @@ class ReplaceCalcTest {
 
         // Start from position 4 (skip first "abc")
         String result2 = ReplaceCalc.replace("abcabcabc", "abc", "xyz", 4, -1);
-        assertThat(result2).isEqualTo("abcxyzxyz");
+        assertThat(result2).isEqualTo("xyzxyz");   // VBA: the text from the start on
 
         // Start from position 7 (skip first two "abc")
         String result3 = ReplaceCalc.replace("abcabcabc", "abc", "xyz", 7, -1);
-        assertThat(result3).isEqualTo("abcabcxyz");
+        assertThat(result3).isEqualTo("xyz");
     }
 
     @Test
@@ -143,7 +143,7 @@ class ReplaceCalcTest {
 
         // Start position beyond string length
         String result3 = ReplaceCalc.replace("hello", "hello", "hi", 10, -1);
-        assertThat(result3).isEqualTo("hello");
+        assertThat(result3).isEqualTo("");   // VBA: a start behind the end is the empty text
 
         // Count of 0
         String result4 = ReplaceCalc.replace("hello world", "world", "universe", 1, 0);

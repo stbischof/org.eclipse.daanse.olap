@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.space;
 
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -29,7 +30,12 @@ public class SpaceCalc extends AbstractNestedStringCalc {
     @Override
     public String evaluateInternal(Evaluator evaluator) {
         Integer number = getChildCalc(0, IntegerCalc.class).evaluate(evaluator);
+        if (number == null) {
+            return null;   // NULL in, NULL out
+        }
+        if (number < 0) {
+            throw new DaanseEvaluationException("Space: the number must not be negative, it is " + number);
+        }
         return WHITESPACE.repeat(number);
     }
-
 }
