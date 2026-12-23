@@ -127,13 +127,12 @@ public class FunctionPrinter {
 
 			return;
 		case InfixOperationAtom _UNNAMED:
-			if (needParentheses(args)) {
-				Expressions.unparseExpressions(pw, args, "(",
-						new StringBuilder(" ").append(operationAtom.name()).append(" ").toString(), ")");
-			} else {
-				Expressions.unparseExpressions(pw, args, "",
-						new StringBuilder(" ").append(operationAtom.name()).append(" ").toString(), "");
-			}
+			// an operator call always prints its own parentheses, and the parentheses the parser keeps
+			// around one are dropped (see ParenthesesOperationAtom): that pair of rules makes print and
+			// parse a fixed point, where the old "parentheses unless the argument is one" grew or lost a
+			// pair with every round
+			Expressions.unparseExpressions(pw, args, "(",
+					new StringBuilder(" ").append(operationAtom.name()).append(" ").toString(), ")");
 			return;
 		case InternalOperationAtom _UNNAMED:
 			return;
@@ -154,9 +153,17 @@ public class FunctionPrinter {
 			return;
 
 		case ParenthesesOperationAtom _UNNAMED:
-
+			// an infix, prefix or postfix call prints its own parentheses; printing them again around it
+			// let every print-and-parse round add a pair ("((1 = 1))"), so the parser's parentheses are
+			// dropped here and the text is stable
+			if (args.length == 1 && args[0] instanceof FunctionCall fc
+					&& (fc.getOperationAtom() instanceof InfixOperationAtom
+							|| fc.getOperationAtom() instanceof PrefixOperationAtom
+							|| fc.getOperationAtom() instanceof PostfixOperationAtom)) {
+				args[0].unparse(pw);
+				return;
+			}
 			Expressions.unparseExpressions(pw, args, "(", ", ", ")");
-
 			return;
 		case PlainPropertyOperationAtom _UNNAMED:
 
@@ -165,23 +172,12 @@ public class FunctionPrinter {
 			pw.print(operationAtom.name());
 			return;
 		case PostfixOperationAtom _UNNAMED:
-
-			if (needParentheses(args)) {
-				Expressions.unparseExpressions(pw, args, "(", null,
-						new StringBuilder(" ").append(operationAtom.name()).append(")").toString());
-			} else {
-				Expressions.unparseExpressions(pw, args, "", null, " " + operationAtom.name());
-			}
+			Expressions.unparseExpressions(pw, args, "(", null,
+					new StringBuilder(" ").append(operationAtom.name()).append(")").toString());
 			return;
 		case PrefixOperationAtom _UNNAMED:
-
-			if (needParentheses(args)) {
-				Expressions.unparseExpressions(pw, args,
-						new StringBuilder("(").append(operationAtom.name()).append(" ").toString(), null, ")");
-			} else {
-				Expressions.unparseExpressions(pw, args, new StringBuilder(operationAtom.name()).append(" ").toString(),
-						null, "");
-			}
+			Expressions.unparseExpressions(pw, args,
+					new StringBuilder("(").append(operationAtom.name()).append(" ").toString(), null, ")");
 			return;
 		case QuotedPropertyOperationAtom _UNNAMED:
 			args[0].unparse(pw);
@@ -192,10 +188,6 @@ public class FunctionPrinter {
 		}
 	}
 
-	private static boolean needParentheses(Expression[] args) {
-		return !(args.length == 1 && args[0] instanceof FunctionCall fc
-				&& fc.getOperationAtom() instanceof ParenthesesOperationAtom);
-	}
 
 	public static String getSignature(FunctionMetaData functionMetaData) {
 

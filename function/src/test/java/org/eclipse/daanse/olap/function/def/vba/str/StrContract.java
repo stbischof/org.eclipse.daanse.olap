@@ -22,28 +22,14 @@ import static org.eclipse.daanse.olap.api.DataType.TUPLE;
 import static org.eclipse.daanse.olap.api.DataType.VALUE;
 
 /**
- * The contract of the VBA-compatible MDX function {@code Str(<Value>)} — a Variant-String
- * representation of a number: a leading space (reserving the sign position) for a
- * non-negative number, none for a negative one. {@code StrFunDef} is resolved by a plain
- * {@code ParametersCheckingFunctionDefinitionResolver} over a single {@code VALUE} parameter
- * — {@code resolve()} delegates entirely to the generic {@code FunctionMetaDataMatcher.match},
- * so there is no hand-written resolver code that could diverge from the declared signature or
- * throw instead of returning empty.
+ * The contract of the VBA-compatible MDX function {@code Str(<Value>)}: the string form of a number, without the
+ * blank VBA writes before a non-negative number -- Analysis Services writes none.
  *
- * <p>{@code StrCalc.evaluateInternal} calls {@code number.toString()} on whatever {@code
- * compiler.compile(call.getArg(0))} (a plain, untyped compile — not {@code compileDouble})
- * produces at runtime, and throws a diagnosed {@code InvalidArgumentException} (a proper
- * {@code OlapRuntimeException} subclass) if that value is not a {@code Number} — including
- * {@code null}, since the argument's declared category being {@code VALUE} does not guarantee
- * a runtime {@code Number}. Both cases are Stage B (evaluation) only, never {@code resolve()}
- * (Stage A), so inert in this test kit regardless of the (cube-free) stub category probed.
+ * <p>The argument is compiled untyped. At evaluation a value that is not a {@code Number} throws an {@code
+ * InvalidArgumentException}: {@code null}, a string, and also a member, which is not read as a cell, so {@code
+ * Str([Measures].[Amount])} fails.
  *
- * <p>{@code NumericLiteralImpl.accept(ExpressionCompiler)} — the path every bare numeric MDX
- * literal takes — always compiles to a {@code ConstantDoubleCalc}, i.e. a boxed {@code
- * Double}, regardless of whether the literal was written with a decimal point. {@code
- * Double.toString()} always includes one, so {@code Str(5)} is {@code " 5.0"}, not the
- * classic VBA {@code " 5"} a whole-number {@code Integer} argument would have produced — a
- * real, traced behavioral quirk of this generic-compile path, not a guess.
+ * <p>A whole number is written without a decimal point: {@code Str(5)} is {@code "5"}.
  */
 public final class StrContract {
 
@@ -71,24 +57,21 @@ public final class StrContract {
             .edgeCaseMdx("negative number", "Str(-5)")
             .edgeCaseMdx("zero",            "Str(0)")
             .edgeCaseMdx("fractional",      "Str(0.5)")
-            // Documented, currently-inert (see the class Javadoc): a String literal converts
-            // to Value at resolution time, but StrCalc's runtime "instanceof Number" check
-            // rejects it with a diagnosed InvalidArgumentException.
-            .edgeCaseMdx("string operand (documented gap)", "Str(\"abc\")")
-            .edgeCaseMdx("value NULL (documented gap)",      "Str(NULL)")
+            // a string resolves as Value, but evaluation throws InvalidArgumentException
+            .edgeCaseMdx("string operand is rejected", "Str(\"abc\")")
+            .edgeCaseMdx("NULL is rejected",      "Str(NULL)")
 
-            // See the class Javadoc: every bare numeric literal compiles to a boxed Double,
-            // and Double.toString() always includes a decimal point.
-            .value("Str(5)",   " 5.0")
-            .value("Str(-5)",  "-5.0")
-            .value("Str(0)",   " 0.0")
-            .value("Str(0.5)", " 0.5")
+            // a whole number without a decimal point, no blank before a non-negative one
+            .value("Str(5)",   "5")
+            .value("Str(-5)",  "-5")
+            .value("Str(0)",   "0")
+            .value("Str(0.5)", "0.5")
 
             .scalarDependsOn("Str(5)")                                        // depends on nothing
-            .scalarDependsOn("Str([Measures].[Amount])")
+            // the argument is a scalar: the measure's value is read, which depends on every hierarchy of the cube but
+            // the measures
+            .scalarDependsOn("Str([Measures].[Amount])", "[Geo].[Geo]", "[Sparse].[Sparse]", "[Time].[Time]")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("Str(5)")
 
             .build();

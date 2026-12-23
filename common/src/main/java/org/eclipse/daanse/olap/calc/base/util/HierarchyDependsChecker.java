@@ -47,11 +47,14 @@ public class HierarchyDependsChecker {
 		if (calcs.length == 0) {
 			return false;
 		}
-		if (calcs[0].dependsOn(hierarchy)) {
-			return true;
-		}
-		if (calcs[0].getType().usesHierarchy(hierarchy, true)) {
-			return false;
+		// a null first child is skipped like any other null child
+		if (calcs[0] != null) {
+			if (calcs[0].dependsOn(hierarchy)) {
+				return true;
+			}
+			if (calcs[0].getType().usesHierarchy(hierarchy, true)) {
+				return false;
+			}
 		}
 		for (int i = 1; i < calcs.length; i++) {
 			final Calc<?> calc = calcs[i];

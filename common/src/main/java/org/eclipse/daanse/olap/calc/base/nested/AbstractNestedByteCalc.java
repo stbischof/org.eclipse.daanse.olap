@@ -15,6 +15,7 @@ package org.eclipse.daanse.olap.calc.base.nested;
 
 import org.eclipse.daanse.olap.api.calc.ByteCalc;
 import org.eclipse.daanse.olap.api.calc.Calc;
+import org.eclipse.daanse.olap.api.type.NumericType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.AbstractNestedCalc;
 
@@ -33,6 +34,8 @@ public abstract class AbstractNestedByteCalc extends AbstractNestedCalc<Byte>
 	 */
 	protected AbstractNestedByteCalc(Type type, Calc<?>... calcs) {
 		super(type, calcs);
+		// a number like Double, Float, Integer and Long
+		requiresType(NumericType.class);
 	}
 
 }

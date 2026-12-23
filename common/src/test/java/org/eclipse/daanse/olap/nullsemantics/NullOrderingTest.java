@@ -15,6 +15,9 @@ package org.eclipse.daanse.olap.nullsemantics;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import org.assertj.core.api.Assertions;
+import org.eclipse.daanse.olap.api.result.NotLoaded;
+import org.eclipse.daanse.olap.calc.base.NullSemantics;
 import org.eclipse.daanse.olap.fun.sort.Sorter;
 import org.eclipse.daanse.olap.fun.sort.ValueOrder;
 import org.junit.jupiter.api.DisplayName;
@@ -112,5 +115,30 @@ class NullOrderingTest {
                         .isEqualTo(Integer.compare(i, j));
             }
         }
+    }
+
+    @Test
+    @DisplayName("NotLoaded sorts below every loaded value, left and right")
+    void notLoadedSortsBelowEveryLoadedValue() {
+        Object notLoaded = NotLoaded.INSTANCE;
+        assertThat(NullSemantics.compareCellValues(notLoaded, 1.0)).isNegative();
+        assertThat(NullSemantics.compareCellValues("a", notLoaded)).isPositive();
+        assertThat(NullSemantics.compareCellValues(null, notLoaded)).isNegative();
+    }
+
+    @Test
+    @DisplayName("texts compare without case")
+    void textsCompareWithoutCase() {
+        assertThat(NullSemantics.compareCellValues("apple", "APPLE")).isZero();
+        assertThat(NullSemantics.compareCellValues("apple", "Banana")).isNegative();
+    }
+
+    @Test
+    @DisplayName("mixed kinds are refused naming both")
+    void mixedKindsAreRefusedNamingBoth() {
+        Assertions.assertThatThrownBy(
+                () -> NullSemantics.compareCellValues("x", 1.0))
+                .isNotInstanceOf(ClassCastException.class).hasMessageContaining("cannot compare")
+                .hasMessageContaining("String").hasMessageContaining("Double");
     }
 }

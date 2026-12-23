@@ -13,6 +13,7 @@
 */
 package org.eclipse.daanse.olap.calc.base.type.booleanx;
 
+import org.eclipse.daanse.olap.api.exception.TypeConversionException;
 import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
@@ -40,9 +41,14 @@ public class UnknownToBooleanCalc extends AbstractNestedBooleanCalc {
 			return b;
 		}
 		if (v0 instanceof Number n) {
-			return n.intValue() != 0;
+			// Every number other than zero is true, as DoubleToBooleanCalc has it: cutting the
+			// fraction away first would make 0.5 false.
+			final double d = n.doubleValue();
+			return Double.isNaN(d) ? NullSemantics.BOOLEAN_NULL : d != 0;
 		}
-		throw evaluator.newEvalException(null, "wrong type, was:" + v0);
+		// a value of another kind is refused as this cell's error, naming the value's class, the value and the target as the
+		// compile-time refusal does
+		throw evaluator.newEvalException(null, TypeConversionException.cannotConvert(v0, "Boolean").getMessage());
 
 	}
 }

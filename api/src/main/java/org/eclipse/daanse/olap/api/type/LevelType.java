@@ -60,12 +60,20 @@ public class LevelType implements Type {
         this.hierarchy = hierarchy;
         this.level = level;
         if (level != null) {
-            assert hierarchy != null;
-            assert level.getHierarchy() == hierarchy;
+            if (!(hierarchy != null)) {
+                throw new IllegalArgumentException("LevelType: hierarchy != null does not hold");
+            }
+            if (!(level.getHierarchy() == hierarchy)) {
+                throw new IllegalArgumentException("LevelType: level.getHierarchy() == hierarchy does not hold");
+            }
         }
         if (hierarchy != null) {
-            assert dimension != null;
-            assert hierarchy.getDimension() == dimension;
+            if (!(dimension != null)) {
+                throw new IllegalArgumentException("LevelType: dimension != null does not hold");
+            }
+            if (!(hierarchy.getDimension() == dimension)) {
+                throw new IllegalArgumentException("LevelType: hierarchy.getDimension() == dimension does not hold");
+            }
         }
         StringBuilder buf = new StringBuilder("LevelType<");
         if (level != null) {

@@ -26,7 +26,8 @@ public final class StatementRouter {
     }
 
     private static final Pattern SQL_CTE = Pattern.compile(
-            "WITH\\s+(RECURSIVE\\s+)?(?!MEMBER\\b|SET\\b|CELL\\b|CALCULATED\\b)[A-Z_][A-Z0-9_]*\\s*(\\([^)]*\\)\\s*)?AS\\s*\\(");
+            // the name plain, "quoted" or [bracketed]; MDX never follows WITH with a bare name and AS (
+            "WITH\\s+(RECURSIVE\\s+)?(?!MEMBER\\b|SET\\b|CELL\\b|CALCULATED\\b)([A-Z_][A-Z0-9_]*|\"[^\"]+\"|\\[[^\\]]+\\])\\s*(\\([^)]*\\)\\s*)?AS\\s*\\(");
 
     private static final Pattern GLOBAL_CUBE = Pattern.compile(
             "CREATE\\s+GLOBAL\\s+CUBE\\b");

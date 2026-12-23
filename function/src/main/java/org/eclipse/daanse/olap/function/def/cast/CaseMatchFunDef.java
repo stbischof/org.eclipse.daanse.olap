@@ -57,7 +57,7 @@ class CaseMatchFunDef extends AbstractFunctionDefinition {
             calcList.add(exprCalcs[i]);
         }
         final Calc<?> defaultCalc = args.length % 2 == 0 ? compiler.compile(args[args.length - 1])
-                : ConstantCalcs.nullCalcOf(call.getType());
+                : ConstantCalcs.nullCalcOf(call.getType(), exprCalcs);
         calcList.add(defaultCalc);
         final Calc<?>[] calcs = calcList.toArray(Calc[]::new);
 

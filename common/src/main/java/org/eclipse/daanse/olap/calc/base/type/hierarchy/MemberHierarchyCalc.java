@@ -29,6 +29,9 @@ public class MemberHierarchyCalc extends AbstractNestedHierarchyCalc {
     @Override
     public Hierarchy evaluateInternal(Evaluator evaluator) {
         Member member = getChildCalc(0, MemberCalc.class).evaluate(evaluator);
+        if (member == null) {
+            throw evaluator.newEvalException(null, "no member to name the hierarchy of");
+        }
         return member.getHierarchy();
     }
 }

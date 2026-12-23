@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
+import org.assertj.core.api.Assertions;
 import org.eclipse.daanse.mdx.model.api.expression.operation.AmpersandQuotedPropertyOperationAtom;
 import org.eclipse.daanse.mdx.model.api.expression.operation.FunctionOperationAtom;
 import org.eclipse.daanse.mdx.model.api.expression.operation.InfixOperationAtom;
@@ -303,6 +304,12 @@ class OverloadResolutionTest {
                 .maxArity()).isEqualTo(2);
     }
 
+    @Test
+    void theMinimalArityOfAMissingParameterListIsNoNullPointer() {
+        FunctionMetaDataR bare = new FunctionMetaDataR(new FunctionOperationAtom("Bare"), "d", DataType.NUMERIC, null);
+        Assertions.assertThatCode(bare::minArity).doesNotThrowAnyException();
+        assertThat(bare.minArity()).isZero();
+    }
 
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = ';', value = {

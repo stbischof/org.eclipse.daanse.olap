@@ -32,7 +32,9 @@ import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.common.ExecutionConfig;
 import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.element.OlapMetaDataBase;
 import org.eclipse.daanse.olap.element.PropertyBase;
 import org.eclipse.daanse.olap.fun.sort.OrderKey;
 
@@ -129,18 +131,21 @@ public final class NullSemantics {
         } else if (value1 == NotLoaded.INSTANCE) {
             // the right value is not in cache; continue as best as we can
             return 1;
-        } else if (value0 instanceof String str) {
-            return str.compareToIgnoreCase((String) value1);
-        } else if (value0 instanceof Number numberValue0) {
-            return compare(numberValue0.doubleValue(), ((Number) value1).doubleValue());
-        } else if (value0 instanceof Date date) {
-            return date.compareTo((Date) value1);
-        } else if (value0 instanceof LocalDateTime localDateTime) {
-            return localDateTime.compareTo((LocalDateTime) value1);
+        } else if (value0 instanceof String str && value1 instanceof String other) {
+            return str.compareToIgnoreCase(other);
+        } else if (value0 instanceof Number numberValue0 && value1 instanceof Number numberValue1) {
+            return compare(numberValue0.doubleValue(), numberValue1.doubleValue());
+        } else if (value0 instanceof Date date && value1 instanceof Date other) {
+            return date.compareTo(other);
+        } else if (value0 instanceof LocalDateTime localDateTime && value1 instanceof LocalDateTime other) {
+            return localDateTime.compareTo(other);
         } else if (value0 instanceof OrderKey orderKey && value1 instanceof OrderKey orderKeyOther) {
             return orderKey.compareTo(orderKeyOther);
         } else {
-            throw Util.newInternal("cannot compare " + value0);
+            // mixed or unknown kinds are refused naming both, not with a bare ClassCastException
+            //
+            throw Util.newInternal("cannot compare " + value0.getClass().getSimpleName() + " " + value0 + " with "
+                    + value1.getClass().getSimpleName() + " " + value1);
         }
     }
 
@@ -182,7 +187,7 @@ public final class NullSemantics {
   }
 
   public static Member[] makeNullTuple( final TupleType tupleType ) {
-    final Type[] elementTypes = tupleType.elementTypes;
+    final Type[] elementTypes = tupleType.elementTypes();
     Member[] members = new Member[ elementTypes.length ];
     for ( int i = 0; i < elementTypes.length; i++ ) {
       MemberType type = (MemberType) elementTypes[ i ];
@@ -203,14 +208,24 @@ public final class NullSemantics {
    * Null member of unknown hierarchy.
  */
   private static class NullMember implements Member {
+    /**
+     * Named as the null member of a hierarchy is (the context's nullMemberRepresentation, "#null" by default): the
+     * item of an empty set reached .Name and failed the whole query with UnsupportedOperationException. SSAS answers
+     * an empty cell for the name of every null member; Daanse names both kinds alike.
+     * It has no level (null); what would need a hierarchy (hierarchy, dimension, member type) still refuses.
+     */
+    private static String name() {
+      return ExecutionConfig.current().nullMemberRepresentation();
+    }
+
     @Override
 	public Member getParentMember() {
-      throw new UnsupportedOperationException();
+      return null;
     }
 
     @Override
 	public Level getLevel() {
-      throw new UnsupportedOperationException();
+      return null;
     }
 
     @Override
@@ -220,7 +235,7 @@ public final class NullSemantics {
 
     @Override
 	public String getParentUniqueName() {
-      throw new UnsupportedOperationException();
+      return null;
     }
 
     @Override
@@ -250,7 +265,7 @@ public final class NullSemantics {
 
     @Override
 	public boolean isMeasure() {
-      throw new UnsupportedOperationException();
+      return false;
     }
 
     @Override
@@ -260,22 +275,22 @@ public final class NullSemantics {
 
     @Override
 	public boolean isChildOrEqualTo( Member member ) {
-      throw new UnsupportedOperationException();
+      return member == this;
     }
 
     @Override
 	public boolean isCalculated() {
-      throw new UnsupportedOperationException();
+      return false;
     }
 
     @Override
 	public boolean isEvaluated() {
-      throw new UnsupportedOperationException();
+      return false;
     }
 
     @Override
 	public int getSolveOrder() {
-      throw new UnsupportedOperationException();
+      return 0;
     }
 
     @Override
@@ -285,27 +300,27 @@ public final class NullSemantics {
 
     @Override
 	public List<Member> getAncestorMembers() {
-      throw new UnsupportedOperationException();
+      return List.of();
     }
 
     @Override
 	public boolean isCalculatedInQuery() {
-      throw new UnsupportedOperationException();
+      return false;
     }
 
     @Override
 	public Object getPropertyValue( String propertyName ) {
-      throw new UnsupportedOperationException();
+      return null;
     }
 
     @Override
 	public Object getPropertyValue( String propertyName, boolean matchCase ) {
-      throw new UnsupportedOperationException();
+      return null;
     }
 
     @Override
 	public String getPropertyFormattedValue( String propertyName ) {
-      throw new UnsupportedOperationException();
+      return null;
     }
 
     @Override
@@ -320,7 +335,7 @@ public final class NullSemantics {
 
     @Override
 	public int getOrdinal() {
-      throw new UnsupportedOperationException();
+      return -1;
     }
 
     @Override
@@ -330,36 +345,36 @@ public final class NullSemantics {
 
     @Override
 	public boolean isHidden() {
-      throw new UnsupportedOperationException();
+      return false;
     }
 
     @Override
 	public int getDepth() {
-      throw new UnsupportedOperationException();
+      return 0;
     }
 
     @Override
 	public Member getDataMember() {
-      throw new UnsupportedOperationException();
+      return null;
     }
 
     @Override
 	public String getUniqueName() {
-      throw new UnsupportedOperationException();
+      return "[" + name() + "]";
     }
 
     @Override public boolean isOnSameHierarchyChain( Member otherMember ) {
-      throw new UnsupportedOperationException();
+      return otherMember == this;
     }
 
     @Override
 	public String getName() {
-      throw new UnsupportedOperationException();
+      return name();
     }
 
     @Override
 	public String getDescription() {
-      throw new UnsupportedOperationException();
+      return null;
     }
 
     @Override
@@ -370,22 +385,22 @@ public final class NullSemantics {
 
     @Override
 	public String getQualifiedName() {
-      throw new UnsupportedOperationException();
+      return "Member '" + getUniqueName() + "'";
     }
 
     @Override
 	public String getCaption() {
-      throw new UnsupportedOperationException();
+      return name();
     }
 
     @Override
 	public String getLocalized( LocalizedProperty prop, Locale locale ) {
-      throw new UnsupportedOperationException();
+      return prop == LocalizedProperty.CAPTION ? name() : null;
     }
 
     @Override
 	public boolean isVisible() {
-      throw new UnsupportedOperationException();
+      return true;
     }
 
     @Override
@@ -395,7 +410,7 @@ public final class NullSemantics {
 
     @Override
 	public MetaData getMetaData() {
-      throw new UnsupportedOperationException();
+      return OlapMetaDataBase.empty();
     }
 
     @Override
@@ -403,15 +418,7 @@ public final class NullSemantics {
       throw new UnsupportedOperationException();
     }
 
-    @Override
-	public boolean equals( Object obj ) {
-      throw new UnsupportedOperationException();
-    }
 
-    @Override
-	public int hashCode() {
-      throw new UnsupportedOperationException();
-    }
 
 
   }

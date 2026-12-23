@@ -44,6 +44,9 @@ public class CubeType implements Type {
      * Creates a type representing a cube.
      */
     public CubeType(Cube cube) {
+        if (cube == null) {
+            throw new IllegalArgumentException("CubeType: a cube type needs a cube");
+        }
         this.cube = cube;
     }
 
@@ -108,6 +111,6 @@ public class CubeType implements Type {
     @Override
     public int getArity() {
         // not meaningful; cube cannot be used in an expression
-        throw new UnsupportedOperationException();
+        throw new UnsupportedOperationException("CubeType: a cube has no arity, it is no expression");
     }
 }

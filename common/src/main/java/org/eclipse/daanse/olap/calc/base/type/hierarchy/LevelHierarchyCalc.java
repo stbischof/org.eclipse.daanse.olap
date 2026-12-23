@@ -29,6 +29,9 @@ public class LevelHierarchyCalc extends AbstractNestedHierarchyCalc {
     @Override
     public Hierarchy evaluateInternal(Evaluator evaluator) {
         Level level = getChildCalc(0, LevelCalc.class).evaluate(evaluator);
+        if (level == null) {
+            throw evaluator.newEvalException(null, "no level to name the hierarchy of");
+        }
         return level.getHierarchy();
     }
 }

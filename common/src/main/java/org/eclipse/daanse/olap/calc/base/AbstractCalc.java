@@ -72,7 +72,8 @@ public abstract class AbstractCalc<T> implements Calc<T> {
 	}
 	
 	 protected void requiresType(Class<? extends Type> typeClass) {
-		Type type = getType();
+		// the type as given: a subclass's getType may already cast it and would throw a ClassCastException here
+		// instead of this message
 		if (!typeClass.isInstance(type)) {
 			throw new RuntimeException("Expecting Type " + typeClass + " but was " + type);
 		}

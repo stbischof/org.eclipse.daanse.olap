@@ -26,7 +26,9 @@
 
 package org.eclipse.daanse.olap.util;
 
+import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.execution.Execution;
+import org.eclipse.daanse.olap.api.execution.ExecutionContext;
 
 /**
  * Encapsulates cancel and timeouts checks
@@ -38,6 +40,17 @@ public class CancellationChecker {
 
     private CancellationChecker() {
         // constructor
+    }
+
+    /**
+     * The execution a loop of {@code evaluator} checks: the one of the scope it runs in. The statement's current
+     * execution is another one once a second execute has let this one go -- a loop stopped
+     * at the other one's cancel and ran past its own. Outside a scope, the statement's.
+     */
+    public static Execution executionOf(Evaluator evaluator) {
+        ExecutionContext scope = ExecutionContext.currentOrNull();
+        Execution own = scope == null ? null : scope.getExecution();
+        return own != null ? own : evaluator.getQuery().getStatement().getCurrentExecution();
     }
 
     public static void checkCancelOrTimeout(

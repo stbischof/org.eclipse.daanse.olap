@@ -94,7 +94,7 @@ public class TupleValueCalc extends AbstractNestedUnknownCalc {
         if (super.dependsOn(hierarchy)) {
             return true;
         }
-        for (final Type type : ((TupleType) tupleCalc.getType()).elementTypes) {
+        for (final Type type : ((TupleType) tupleCalc.getType()).elementTypes()) {
             // If the expression definitely includes the dimension (in this
             // case, that means it is a member of that dimension) then we
             // do not depend on the dimension. For example, the scalar value of

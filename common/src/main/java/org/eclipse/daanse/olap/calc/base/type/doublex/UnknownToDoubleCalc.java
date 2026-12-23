@@ -14,6 +14,7 @@
 package org.eclipse.daanse.olap.calc.base.type.doublex;
 
 
+import org.eclipse.daanse.olap.api.exception.TypeConversionException;
 import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
@@ -42,6 +43,8 @@ public class UnknownToDoubleCalc extends AbstractNestedDoubleCalc {
 		} else if (o instanceof Number n) {
 			return n.doubleValue();
 		}
-		throw evaluator.newEvalException(null, "wrtong typed, was: " + o);
+		// a value of another kind is refused as this cell's error, naming the value's class, the value and the target as the
+		// compile-time refusal does
+		throw evaluator.newEvalException(null, TypeConversionException.cannotConvert(o, "Double").getMessage());
 	}
 }

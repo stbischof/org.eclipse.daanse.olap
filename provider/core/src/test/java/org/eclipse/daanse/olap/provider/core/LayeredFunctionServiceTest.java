@@ -37,8 +37,12 @@ import org.junit.jupiter.api.Test;
 class LayeredFunctionServiceTest {
 
     private static FunctionResolver resolver(String name, List<String> reserved) {
+        return resolver(name, reserved, new FunctionParameterR[] {});
+    }
+
+    private static FunctionResolver resolver(String name, List<String> reserved, FunctionParameterR[] parameters) {
         FunctionOperationAtom atom = new FunctionOperationAtom(name);
-        FunctionMetaData metaData = new FunctionMetaDataR(atom, "d", DataType.NUMERIC, new FunctionParameterR[] {});
+        FunctionMetaData metaData = new FunctionMetaDataR(atom, "d", DataType.NUMERIC, parameters);
         return new FunctionResolver() {
             @Override
             public OperationAtom getFunctionAtom() {
@@ -70,7 +74,9 @@ class LayeredFunctionServiceTest {
     @Test
     void ownResolversComeBeforeSharedOnesOfTheSameNameWithoutDuplicates() {
         FunctionServiceImpl shared = new FunctionServiceImpl();
-        FunctionResolver sharedFoo = resolver("Foo", List.of());
+        // the shared Foo takes a number, the own one nothing: both stay
+        FunctionResolver sharedFoo = resolver("Foo", List.of(),
+                new FunctionParameterR[] { FunctionParameterR.param(DataType.NUMERIC, "x") });
         shared.addResolver(sharedFoo);
         LayeredFunctionService layer = new LayeredFunctionService(shared);
         FunctionResolver ownFoo = resolver("Foo", List.of());
@@ -79,6 +85,21 @@ class LayeredFunctionServiceTest {
 
         assertThat(layer.getResolvers(new FunctionOperationAtom("foo"))).containsExactly(ownFoo, sharedFoo);
         assertThat(layer.getResolvers()).startsWith(ownFoo).contains(sharedFoo);
+    }
+
+    /** A catalog's Abs of one number stands in for the built-in Abs of one number, which matched alike. */
+    @Test
+    void anOwnResolverOfTheSameSignaturesShadowsTheSharedOne() {
+        FunctionServiceImpl shared = new FunctionServiceImpl();
+        FunctionParameterR[] number = { FunctionParameterR.param(DataType.NUMERIC, "x") };
+        FunctionResolver sharedAbs = resolver("Abs", List.of(), number);
+        shared.addResolver(sharedAbs);
+        LayeredFunctionService layer = new LayeredFunctionService(shared);
+        FunctionResolver ownAbs = resolver("Abs", List.of(), number);
+        layer.addResolver(ownAbs);
+
+        assertThat(layer.getResolvers(new FunctionOperationAtom("Abs"))).containsExactly(ownAbs);
+        assertThat(shared.getResolvers(new FunctionOperationAtom("Abs"))).containsExactly(sharedAbs);
     }
 
     @Test

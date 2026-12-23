@@ -93,7 +93,7 @@ public class StatementImpl extends AbstractStatement implements Statement {
                 connection.parseStatement(mdx);
         } catch (OlapRuntimeException e) {
             throw new RuntimeException(
-                "daanse gave exception while parsing query", e);
+                "daanse gave exception while parsing query: " + e.getMessage(), e);
         }
         return executeQuery(parseTree, tabFields, rowCountSlot);
     }
@@ -191,11 +191,12 @@ public class StatementImpl extends AbstractStatement implements Statement {
                 e.getMessage(), e);
         } catch (OlapRuntimeException e) {
             throw new RuntimeException(
-                "daanse gave exception while executing query", e);
+                "daanse gave exception while executing query: " + e.getMessage(), e);
         }
         return openCellSet;
     }
 
+    // the outer messages below name the reason of their cause, which stays attached
     private Query parseQuery(String mdx) {
         try {
             // Create a new ExecutionImpl for parsing (similar to LocusImpl.execute(connection, ...))
@@ -214,7 +215,7 @@ public class StatementImpl extends AbstractStatement implements Statement {
             });
         } catch (OlapRuntimeException e) {
             throw new RuntimeException(
-                "daanse gave exception while parsing query", e);
+                "daanse gave exception while parsing query: " + e.getMessage(), e);
         }
     }
 

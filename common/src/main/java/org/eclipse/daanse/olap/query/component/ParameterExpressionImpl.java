@@ -143,8 +143,8 @@ public class ParameterExpressionImpl extends AbstractExpression implements Param
         if (def) {
             pw.print(new StringBuilder("Parameter(").append(Util.quoteForMdx(name)).append(", ").toString());
             switch (category) {
-            case STRING, NUMERIC:
-                pw.print(category.getName().toUpperCase());
+            case STRING, NUMERIC, LOGICAL, DATE_TIME:
+                pw.print(word(category));
                 break;
             case MEMBER:
                 pw.print(uniqueName(type));
@@ -193,6 +193,15 @@ public class ParameterExpressionImpl extends AbstractExpression implements Param
      * @param type Type
      * @return Most specific description of type
      */
+    /** The word a query writes for the type of a parameter, which is not always the name of its category. */
+    private static String word(DataType category) {
+        return switch (category) {
+        case LOGICAL -> "BOOLEAN";
+        case DATE_TIME -> "DATETIME";
+        default -> category.getName().toUpperCase();
+        };
+    }
+
     private String uniqueName(Type type) {
         if (type.getLevel() != null) {
             return type.getLevel().getUniqueName();

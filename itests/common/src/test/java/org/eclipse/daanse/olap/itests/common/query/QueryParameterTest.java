@@ -86,7 +86,8 @@ class QueryParameterTest {
             assertThat(first(connection.execute(query))).isEqualTo(10.0);
             p.setValue(3);
             assertThat(p.isSet()).isTrue();
-            assertThat(first(connection.execute(query))).isEqualTo(6.0);
+            // the value the parameter holds now; 3 set as a whole number times 2 is the whole number 6
+            assertThat(((Number) first(connection.execute(query))).doubleValue()).isEqualTo(6.0);
             p.setValue(null);
             assertThat(p.isSet()).as("set, to null").isTrue();
             assertThat(first(connection.execute(query))).isNull();
@@ -205,7 +206,7 @@ class QueryParameterTest {
                     .view().orElseThrow().cells().get(0).value()).isEqualTo(3);
             rate.unsetValue();
             assertThat(world.run("WITH MEMBER [Measures].[R] AS 'ParamRef(\"Rate\")' SELECT {[Measures].[R]} ON 0 FROM [Sales]")
-                    .view().orElseThrow().cells().get(0).value()).isEqualTo(2.0);
+                    .view().orElseThrow().cells().get(0).value()).isEqualTo((short) 2); // an integer literal is a Short, as Analysis Services types it
         }
     }
 

@@ -27,6 +27,7 @@
 package org.eclipse.daanse.olap.query.component;
 
 import java.io.PrintWriter;
+import java.io.StringWriter;
 
 import org.eclipse.daanse.olap.api.query.component.DrillThrough;
 import org.eclipse.daanse.olap.api.query.component.Explain;
@@ -50,10 +51,23 @@ public class ExplainImpl extends AbstractQueryPart implements Explain {
     public ExplainImpl(
         QueryComponent query)
     {
+        if (query == null) {
+            throw new IllegalArgumentException("EXPLAIN PLAN FOR needs a statement");
+        }
+        if (!(query instanceof Query) && !(query instanceof DrillThrough)) {
+            // A refusal, not an assertion: without -ea an assert lets the statement pass.
+            throw new IllegalArgumentException(
+                "EXPLAIN PLAN FOR takes a SELECT or a DRILLTHROUGH statement, not: " + unparsed(query));
+        }
         this.query = query;
-        assert this.query != null;
-        assert this.query instanceof Query
-            || this.query instanceof DrillThrough;
+    }
+
+    private static String unparsed(QueryComponent component) {
+        final StringWriter text = new StringWriter();
+        try (PrintWriter writer = new PrintWriter(text)) {
+            component.unparse(writer);
+        }
+        return text.toString();
     }
 
     @Override

@@ -55,6 +55,7 @@ import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.StringType;
 import org.eclipse.daanse.olap.api.type.TupleType;
 import org.eclipse.daanse.olap.api.type.Type;
+import org.eclipse.daanse.olap.calc.base.type.tuplebase.CopyingListCalc;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.query.component.SymbolLiteralImpl;
 import org.eclipse.daanse.olap.query.component.UnresolvedFunCallImpl;
@@ -252,7 +253,11 @@ public class StandardExpressionCompiler implements ExpressionCompiler {
         // 'calc instanceof TupleIteratorCalc' because some generic calcs implement both
         // TupleListCalc and TupleIteratorCalc.
         if (!(calc instanceof TupleListCalc)) {
-            return CalcAdapters.listOf((TupleIteratorCalc<?>) calc);
+            // An iterable that is a list is handed through as it is (a named set's CurrentOrdinal); a consumer
+            // that changes its list -- Hierarchize, TopCount, NativizeSet sort in place -- gets a copy, or
+            // Hierarchize([S]) reordered the named set S for the rest of the query
+            TupleListCalc listed = CalcAdapters.listOf((TupleIteratorCalc<?>) calc);
+            return mutable ? new CopyingListCalc(listed) : listed;
         }
         // A set can only be implemented as a list or an iterable.
         throw Util.newInternal("Cannot convert calc to list: " + calc);

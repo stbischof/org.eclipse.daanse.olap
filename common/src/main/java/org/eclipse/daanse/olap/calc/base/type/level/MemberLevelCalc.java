@@ -29,6 +29,9 @@ public class MemberLevelCalc extends AbstractNestedLevelCalc {
     @Override
     public Level evaluateInternal(Evaluator evaluator) {
         Member member = getChildCalc(0, MemberCalc.class).evaluate(evaluator);
+        if (member == null) {
+            throw evaluator.newEvalException(null, "no member to name the level of");
+        }
         return member.getLevel();
     }
 }

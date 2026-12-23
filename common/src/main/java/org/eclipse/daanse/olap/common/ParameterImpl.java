@@ -39,6 +39,8 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.Literal;
 import org.eclipse.daanse.olap.api.query.component.MemberExpression;
+import org.eclipse.daanse.olap.api.type.BooleanType;
+import org.eclipse.daanse.olap.api.type.DateTimeType;
 import org.eclipse.daanse.olap.api.type.MemberType;
 import org.eclipse.daanse.olap.api.type.NumericType;
 import org.eclipse.daanse.olap.api.type.SetType;
@@ -244,8 +246,11 @@ public class ParameterImpl
     }
 
     public void setType(Type type) {
+        // a parameter holds a value of a scalar type or a member, or a set of members
         assert type instanceof StringType
             || type instanceof NumericType
+            || type instanceof BooleanType
+            || type instanceof DateTimeType
             || type instanceof MemberType
             || (type instanceof SetType st
             && ((SetType) type).getElementType() instanceof MemberType)

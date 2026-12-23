@@ -36,14 +36,24 @@ import org.osgi.service.component.annotations.Component;
 public class CaseTestResolver  implements FunctionResolver {
     @Override
     public Optional<FunctionResolutionResult> resolve(Expression[] args, Validator validator) {
-        List<Conversion> conversions = new ArrayList<>();
-        if (args.length < 1) {
+        // one WHEN clause at least: CASE ELSE x END has only its default, and reading the first branch threw
+        // ArrayIndexOutOfBoundsException instead of naming no matching function
+        if (args.length < 2) {
             return Optional.empty();
         }
+        Optional<FunctionResolutionResult> sameKind = resolve(args, validator, args[1].getCategory());
+        // Branches of different scalar kinds -- a text in one, a number or NULL in another -- give a value of either
+        // kind: Analysis Services answers a text at the top of a hierarchy and a ratio below it from one CASE. Mondrian
+        // asked one kind of all branches.
+        return sameKind.isPresent() ? sameKind : resolve(args, validator, DataType.VALUE);
+    }
+
+    private static Optional<FunctionResolutionResult> resolve(Expression[] args, Validator validator,
+            DataType returnType) {
+        List<Conversion> conversions = new ArrayList<>();
         int j = 0;
         int clauseCount = args.length / 2;
         int mismatchingArgs = 0;
-        DataType returnType = args[1].getCategory();
         for (int i = 0; i < clauseCount; i++) {
             if (!validator.canConvert(j, args[j++], DataType.LOGICAL, conversions)) {
                 mismatchingArgs++;

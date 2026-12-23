@@ -16,6 +16,7 @@ package org.eclipse.daanse.olap.calc.base.util;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
@@ -48,9 +49,12 @@ public class DimensionUtil {
 	 */
 	public static Hierarchy getDimensionDefaultHierarchyOrThrow(Dimension dimension) throws RuntimeException {
 		return getDimensionDefaultHierarchy(dimension).orElseThrow(() -> {
-			String s = "Could not Calculate the default hierarchy of the given dimension '%s'. It may contains more than one hierarchy. Specify the hierarchy explicitly.";
-			s = s.formatted(dimension.getName());
-			return new RuntimeException(s);
+			// the words of SSAS, followed by the hierarchies one may name instead
+			String names = dimension.getHierarchies().stream().map(Hierarchy::getUniqueName)
+					.collect(Collectors.joining(", "));
+			String text = "The '%s' dimension contains more than one hierarchy, therefore the hierarchy must be explicitly specified."
+					.formatted(dimension.getName());
+			return new RuntimeException(names.isEmpty() ? text : text + " Its hierarchies: " + names + ".");
 
 		});
 	}

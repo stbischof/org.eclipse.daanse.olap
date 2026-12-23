@@ -33,6 +33,10 @@ public class StringLiteralImpl extends AbstractLiteralImpl<String> implements St
 	}
 
 	public static StringLiteralImpl create(String text) {
+		if (text == null) {
+			// Turned down at the door: a literal without a text fails at its first unparse.
+			throw new IllegalArgumentException("a string literal needs a text");
+		}
 		return ("".equals(text)) ? EMPTY_STRING_LITERAL : new StringLiteralImpl(text);
 	}
 

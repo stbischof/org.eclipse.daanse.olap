@@ -59,6 +59,7 @@ import org.eclipse.daanse.olap.core.AbstractBasicContext;
 import org.eclipse.daanse.olap.exceptions.MemoryLimitExceededException;
 import org.eclipse.daanse.olap.exceptions.QueryCanceledException;
 import org.eclipse.daanse.olap.exceptions.QueryTimeoutException;
+import org.slf4j.LoggerFactory;
 
 /**
  * Execution context.
@@ -388,6 +389,18 @@ public class ExecutionImpl implements Execution {
      * for this execution on segments form the index.
      */
     public void unregisterSegmentRequests() {
+        // The end of an execution is announced also when its sweep cannot run: a context that has ended or a
+        // segment-cache manager that was shut down refuses, and the refusal does not escape end() before
+        // fireExecutionEndEvent. There is nothing left to sweep in either case.
+        try {
+            sweepSegmentRequests();
+        } catch (RuntimeException ended) {
+            LoggerFactory.getLogger(ExecutionImpl.class)
+                    .debug("execution {}: no segment requests to unregister, the cache has ended", id, ended);
+        }
+    }
+
+    private void sweepSegmentRequests() {
         // We also have to cancel all requests for the current segments.
         final ExecutionContext currentContext = executionContext;
         AbstractBasicContext abc = (AbstractBasicContext) statement.getConnection().getContext();

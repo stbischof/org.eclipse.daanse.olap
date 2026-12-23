@@ -53,7 +53,9 @@ public class SetType implements Type {
      */
     public SetType(Type elementType) {
         if (elementType != null) {
-            assert elementType instanceof MemberType || elementType instanceof TupleType;
+            if (!(elementType instanceof MemberType || elementType instanceof TupleType)) {
+                throw new IllegalArgumentException("SetType: elementType instanceof MemberType || elementType instanceof TupleType does not hold");
+            }
         }
         this.elementType = elementType;
         this.digest = "SetType<" + elementType + ">";

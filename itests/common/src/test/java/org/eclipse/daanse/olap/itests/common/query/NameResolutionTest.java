@@ -583,8 +583,9 @@ class NameResolutionTest {
     void calculatedMembersOfTheSameNameInTwoHierarchiesAreToldApartByTheirPrefix(String form, String with) {
         try (World world = shop()) {
             // one hierarchy per set: the two are asked in two queries
-            assertThat(values(world.run(with + " " + onRows("{[Time].[Calendar].[C]}")))).containsExactly(1.0);
-            assertThat(values(world.run(with + " " + onRows("{[Time].[Fiscal].[C]}")))).containsExactly(2.0);
+            // an integer literal is a Short, as Analysis Services types it
+            assertThat(values(world.run(with + " " + onRows("{[Time].[Calendar].[C]}")))).containsExactly((short) 1);
+            assertThat(values(world.run(with + " " + onRows("{[Time].[Fiscal].[C]}")))).containsExactly((short) 2);
         }
     }
 
@@ -597,7 +598,7 @@ class NameResolutionTest {
             var outcome = world.run("WITH MEMBER [Channel].[Channel].[All Channel].[Extra] AS '7' " + onRows(set));
             // the unique name keeps the path it was defined with, the All member too
             assertThat(rows(outcome)).containsExactly("[Channel].[Channel].[All Channel].[Extra]");
-            assertThat(values(outcome)).containsExactly(7.0);
+            assertThat(values(outcome)).containsExactly((short) 7); // an integer literal is a Short, as Analysis Services types it
         }
     }
 

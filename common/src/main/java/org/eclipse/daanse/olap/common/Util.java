@@ -1129,7 +1129,8 @@ public class Util {
 
 
     /**
-     * Finds the zero based ordinal of a Member among its siblings.
+     * Finds the zero based ordinal of a Member among its siblings, or -1 when the reader does not list it among them:
+     * a hidden member of a ragged hierarchy stands under its parent but is no visible sibling.
  */
     public static int getMemberOrdinalInParent(
         CatalogReader reader,
@@ -1146,8 +1147,7 @@ public class Util {
                 return i;
             }
         }
-        throw Util.newInternal(
-            new StringBuilder("could not find member ").append(member).append(" amongst its siblings").toString());
+        return -1;
     }
 
     /**
@@ -1160,12 +1160,18 @@ public class Util {
         Member parent,
         Level level)
     {
-        Member m = parent;
-        while (m.getLevel() != level) {
-            List<Member> children = reader.getMemberChildren(m);
-            m = children.get(0);
+        // depth first, not along the first children: in a parent-child or ragged hierarchy the first child may be a
+        // leaf above the level (the chain read the children of a leaf); null when no descendant reaches the level
+        if (parent.getLevel() == level) {
+            return parent;
         }
-        return m;
+        for (Member child : reader.getMemberChildren(parent)) {
+            Member found = getFirstDescendantOnLevel(reader, child, level);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     /**

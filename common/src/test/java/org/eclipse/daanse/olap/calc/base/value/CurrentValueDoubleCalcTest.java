@@ -18,6 +18,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import org.eclipse.daanse.olap.api.calc.ResultStyle;
+import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.result.NotLoaded;
@@ -51,5 +53,17 @@ class CurrentValueDoubleCalcTest {
     void anythingElseIsADiagnosedError() {
         assertThatThrownBy(() -> evaluate("text")).isInstanceOf(OlapRuntimeException.class)
                 .hasMessageContaining("text");
+    }
+
+    @Test
+    void anErrorValueOfTheCellIsNoNumberAndSaysWhatItIs() {
+        assertThatThrownBy(() -> evaluate(new IllegalStateException("broken cell"))).isInstanceOf(OlapRuntimeException.class)
+                .hasMessageContaining("broken cell");
+    }
+
+    @Test
+    void itReadsTheCurrentCellSoItDependsOnEveryHierarchyAndIsAPlainValue() {
+        assertThat(calc.dependsOn(mock(Hierarchy.class))).isTrue();
+        assertThat(calc.getResultStyle()).isEqualTo(ResultStyle.VALUE);
     }
 }
