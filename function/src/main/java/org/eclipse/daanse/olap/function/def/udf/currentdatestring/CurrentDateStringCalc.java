@@ -34,8 +34,13 @@ public class CurrentDateStringCalc extends AbstractNestedStringCalc {
     public String evaluateInternal(Evaluator evaluator) {
         StringCalc stringCalc = getChildCalc(0, StringCalc.class);
 
-        final Locale locale = Locale.getDefault();
-        final Format format = new Format(stringCalc.evaluate(evaluator), locale);
+        String pattern = stringCalc.evaluate(evaluator);
+        if (pattern == null) {
+            return null;   // a NULL format is NULL, not an exception
+        }
+        // the locale of the connection, not the machine's
+        final Locale locale = evaluator.getConnectionLocale();
+        final Format format = new Format(pattern, locale);
         LocalDateTime currDate = evaluator.getQueryStartTime();
         // Convert LocalDateTime to Date for Format compatibility
         Date legacyDate = Date.from(currDate.atZone(ZoneId.systemDefault()).toInstant());

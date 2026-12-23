@@ -18,6 +18,7 @@ import org.eclipse.daanse.olap.api.calc.BooleanCalc;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
+import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
 
 public class PmtCalc extends AbstractNestedDoubleCalc {
 
@@ -33,11 +34,14 @@ public class PmtCalc extends AbstractNestedDoubleCalc {
         Double fv = getChildCalc(3, DoubleCalc.class).evaluate(evaluator);
         Boolean due = getChildCalc(4, BooleanCalc.class).evaluate(evaluator);
 
-        if (rate == null || nPer == null || pv == null || fv == null) {
+        if (rate == null || nPer == null || pv == null || fv == null || due == null) {
             // A NULL operand yields NULL; guard before unboxing.
             return null;
         }
-        
+        if (nPer <= 0) {
+            throw new InvalidArgumentException("Pmt needs more than zero payment periods");
+        }
+
         return pmt(rate, nPer, pv, fv, due);
     }
 

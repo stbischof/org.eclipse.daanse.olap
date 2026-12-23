@@ -31,9 +31,9 @@ public class NPerCalc extends AbstractNestedDoubleCalc {
         Double pmt = getChildCalc(1, DoubleCalc.class).evaluate(evaluator);
         Double pv = getChildCalc(2, DoubleCalc.class).evaluate(evaluator);
         Double fv = getChildCalc(3, DoubleCalc.class).evaluate(evaluator);
-        Boolean due = getChildCalc(3, BooleanCalc.class).evaluate(evaluator);
+        Boolean due = getChildCalc(4, BooleanCalc.class).evaluate(evaluator);
 
-        if (rate == null || pmt == null || pv == null || fv == null) {
+        if (rate == null || pmt == null || pv == null || fv == null || due == null) {
             // A NULL operand yields NULL; guard before unboxing.
             return null;
         }

@@ -18,6 +18,9 @@ import org.eclipse.daanse.olap.api.calc.BooleanCalc;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
+import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
+import org.eclipse.daanse.olap.function.def.vba.ipmt.IPmtCalc;
+import org.eclipse.daanse.olap.function.def.vba.pmt.PmtCalc;
 
 public class PPmtCalc extends AbstractNestedDoubleCalc {
     protected PPmtCalc(Type type, DoubleCalc rateCalc, DoubleCalc perCalc, DoubleCalc nPerCalc, DoubleCalc pvCalc, DoubleCalc fvCalc,
@@ -35,60 +38,16 @@ public class PPmtCalc extends AbstractNestedDoubleCalc {
         Double fv = getChildCalc(4, DoubleCalc.class).evaluate(evaluator);
         Boolean due = getChildCalc(5, BooleanCalc.class).evaluate(evaluator);
 
-        if (rate == null || per == null || nPer == null || pv == null || fv == null) {
+        if (rate == null || per == null || nPer == null || pv == null || fv == null || due == null) {
             // A NULL operand yields NULL; guard before unboxing.
             return null;
         }
+        if (per < 1 || per > nPer) {
+            throw new InvalidArgumentException(
+                "PPmt needs a period between 1 and the number of payment periods");
+        }
 
-        return pmt(rate, nPer, pv, fv, due)
-                - iPmt(rate, per, nPer, pv, fv, due);
+        return PmtCalc.pmt(rate, nPer, pv, fv, due)
+                - IPmtCalc.iPmt(rate, per, nPer, pv, fv, due);
     }
-
-    public static double iPmt(
-            double rate,
-            double per,
-            double nPer,
-            double pv,
-            double fv,
-            boolean due)
-        {
-            double pmtVal = pmt(rate, nPer, pv, fv, due);
-            double pValm1 = pv - pV(rate, per - 1, pmtVal, fv, due);
-            return - pValm1 * rate;
-        }
-    
-    public static double pmt(
-            double rate,
-            double nPer,
-            double pv,
-            double fv,
-            boolean due)
-        {
-            if (rate == 0) {
-                return -(fv + pv) / nPer;
-            } else {
-                double r1 = rate + 1;
-                return
-                    (fv + pv * Math.pow(r1, nPer))
-                    * rate
-                    / ((due ? r1 : 1) * (1 - Math.pow(r1, nPer)));
-            }
-        }
-    
-    public static double pV(
-            double rate,
-            double nper,
-            double pmt,
-            double fv,
-            boolean due)
-        {
-            if (rate == 0) {
-                return -((nper * pmt) + fv);
-            } else {
-                double r1 = rate + 1;
-                return
-                    (((1 - Math.pow(r1, nper)) / rate) * (due ? r1 : 1) * pmt - fv)
-                        / Math.pow(r1, nper);
-            }
-        }
 }

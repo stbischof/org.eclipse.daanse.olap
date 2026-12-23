@@ -13,7 +13,6 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.date;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
@@ -29,7 +28,7 @@ public class DateCalc extends AbstractNestedDateTimeCalc {
     @Override
     public LocalDateTime evaluateInternal(Evaluator evaluator) {
         // Returns current date at midnight
-        return LocalDate.now().atStartOfDay();
+        return evaluator.getQueryStartTime().toLocalDate().atStartOfDay();   // the query's start
     }
 
 }

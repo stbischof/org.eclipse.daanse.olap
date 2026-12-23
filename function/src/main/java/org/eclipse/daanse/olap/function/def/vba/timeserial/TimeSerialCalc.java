@@ -19,6 +19,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDateTimeCalc;
+import org.eclipse.daanse.olap.function.def.vba.VbaDates;
 
 public class TimeSerialCalc extends AbstractNestedDateTimeCalc {
 
@@ -32,7 +33,11 @@ public class TimeSerialCalc extends AbstractNestedDateTimeCalc {
         Integer minute = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
         Integer second = getChildCalc(2, IntegerCalc.class).evaluate(evaluator);
         // Use epoch date (1970-01-01) as base for time-only values
-        return LocalDateTime.of(1970, 1, 1, hour, minute, second);
+        if (hour == null || minute == null || second == null) {
+            return null;
+        }
+        // VBA: the parts carry over (90 minutes is 01:30, hour 25 is 01:00 of the next day)
+        return VbaDates.EPOCH.atStartOfDay().plusHours(hour).plusMinutes(minute).plusSeconds(second);
     }
 
 }

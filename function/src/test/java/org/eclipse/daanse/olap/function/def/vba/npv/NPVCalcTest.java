@@ -14,7 +14,6 @@
 package org.eclipse.daanse.olap.function.def.vba.npv;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -93,12 +92,12 @@ class NPVCalcTest {
     }
 
     @Test
-    @DisplayName("Should handle cash flows with null values")
+    @DisplayName("Should return null for cash flows with null values")
     void shouldHandleCashFlowsWithNullValues() {
         when(rateCalc.evaluate(evaluator)).thenReturn(0.10);
         when(cashFlowsCalc.evaluate(evaluator)).thenReturn(new Double[] { -1000.0, null, 400.0 });
 
-        assertThatThrownBy(() -> npvCalc.evaluate(evaluator)).isInstanceOf(NullPointerException.class);
+        assertThat(npvCalc.evaluate(evaluator)).isNull();
     }
 
     @Test

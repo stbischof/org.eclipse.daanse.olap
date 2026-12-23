@@ -13,28 +13,22 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.timer;
 
-import java.util.Calendar;
+import java.time.LocalTime;
 
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
-import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedFloatCalc;
+import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
 
-public class TimerCalc extends AbstractNestedFloatCalc {
+/** Timer(): the seconds since midnight of the query's start, read off the wall clock. */
+public class TimerCalc extends AbstractNestedDoubleCalc {
 
     protected TimerCalc(Type type) {
         super(type);
     }
 
     @Override
-    public Float evaluateInternal(Evaluator evaluator) {
-        final Calendar calendar = Calendar.getInstance();
-        final long now = calendar.getTimeInMillis();
-        calendar.set(Calendar.HOUR_OF_DAY, 0);
-        calendar.set(Calendar.MINUTE, 0);
-        calendar.set(Calendar.SECOND, 0);
-        calendar.set(Calendar.MILLISECOND, 0);
-        final long midnight = calendar.getTimeInMillis();
-        return ((float) (now - midnight)) / 1000f;
+    public Double evaluateInternal(Evaluator evaluator) {
+        LocalTime time = evaluator.getQueryStartTime().toLocalTime();
+        return time.toSecondOfDay() + time.getNano() / 1_000_000_000.0;
     }
-
 }

@@ -30,6 +30,9 @@ public class TimeValueCalc extends AbstractNestedDateTimeCalc {
     @Override
     public LocalDateTime evaluateInternal(Evaluator evaluator) {
         LocalDateTime dateTime = getChildCalc(0, DateTimeCalc.class).evaluate(evaluator);
+        if (dateTime == null) {
+            return null;
+        }
         // Return time portion only (with epoch date)
         return LocalDateTime.of(LocalDate.of(1970, 1, 1), dateTime.toLocalTime());
     }

@@ -18,6 +18,7 @@ import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
+import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
 
 public class NPVCalc extends AbstractNestedDoubleCalc {
 
@@ -28,11 +29,20 @@ public class NPVCalc extends AbstractNestedDoubleCalc {
     @Override
     public Double evaluateInternal(Evaluator evaluator) {
         Double r = getChildCalc(0, DoubleCalc.class).evaluate(evaluator);
-        Double[] cfs = (Double[]) getChildCalc(1).evaluate(evaluator);
+        Object cashFlows = getChildCalc(1).evaluate(evaluator);
 
-        if (r == null || cfs == null) {
+        if (r == null || cashFlows == null) {
             // A NULL operand yields NULL; guard before unboxing.
             return null;
+        }
+        if (!(cashFlows instanceof Double[] cfs)) {
+            throw new InvalidArgumentException("NPV needs a series of numbers as its cash flows");
+        }
+        for (Double cashFlow : cfs) {
+            if (cashFlow == null) {
+                // A NULL operand yields NULL; guard before unboxing.
+                return null;
+            }
         }
         return nPV(r, cfs);
     }

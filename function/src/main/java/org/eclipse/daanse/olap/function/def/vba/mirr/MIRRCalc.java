@@ -18,6 +18,7 @@ import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
+import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
 
 public class MIRRCalc extends AbstractNestedDoubleCalc {
 
@@ -43,23 +44,27 @@ public class MIRRCalc extends AbstractNestedDoubleCalc {
             Double financeRate,
             Double reinvestRate)
         {
-            // based on
-            // http://en.wikipedia.org/wiki/Modified_Internal_Rate_of_Return
-            double reNPV = 0.0;
-            double fiNPV = 0.0;
-            for (int j = 0; j < valueArray.length; j++) {
-                if (valueArray[j] > 0) {
-                    reNPV += valueArray[j] / Math.pow(1.0 + reinvestRate, j);
-                } else {
-                    fiNPV += valueArray[j] / Math.pow(1.0 + financeRate, j);
-                }
+            if (valueArray.length < 2) {
+                throw new InvalidArgumentException("MIRR needs more than one cash flow");
             }
 
-            double ratio = (fiNPV * (1 + financeRate)) == 0 ? 0 :
-                (- reNPV * Math.pow(1 + reinvestRate, valueArray.length))
-                / (fiNPV * (1 + financeRate));
+            double periods = valueArray.length - 1.0;
+            double reinvested = 0.0;
+            double financed = 0.0;
+            for (int index = 0; index < valueArray.length; index++) {
+                if (valueArray[index] > 0) {
+                    reinvested += valueArray[index] / Math.pow(1.0 + reinvestRate, index);
+                } else if (valueArray[index] < 0) {
+                    financed += valueArray[index] / Math.pow(1.0 + financeRate, index);
+                }
+            }
+            if (reinvested == 0.0 || financed == 0.0) {
+                throw new InvalidArgumentException("MIRR needs both a payment and a receipt");
+            }
 
-            return Math.pow(ratio, 1.0 / (valueArray.length - 1)) - 1.0;
+            double ratio = reinvested * Math.pow(1 + reinvestRate, periods) / -financed;
+
+            return Math.pow(ratio, 1.0 / periods) - 1.0;
         }
 
 }

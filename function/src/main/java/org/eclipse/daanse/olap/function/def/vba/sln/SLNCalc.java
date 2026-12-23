@@ -17,6 +17,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
+import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
 
 public class SLNCalc extends AbstractNestedDoubleCalc {
 
@@ -33,6 +34,9 @@ public class SLNCalc extends AbstractNestedDoubleCalc {
         if (cost == null || salvage == null || life == null) {
             // A NULL operand yields NULL; guard before unboxing.
             return null;
+        }
+        if (life <= 0) {
+            throw new InvalidArgumentException("SLN needs a life of more than zero periods");
         }
 
         return (cost - salvage) / life;

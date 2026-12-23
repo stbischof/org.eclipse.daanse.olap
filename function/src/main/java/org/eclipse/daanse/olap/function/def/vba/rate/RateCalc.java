@@ -22,9 +22,13 @@ import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
 import org.eclipse.daanse.olap.function.def.vba.fv.FVCalc;
 
 public class RateCalc extends AbstractNestedDoubleCalc {
+
+    private static final double LOWEST_RATE = -1.0;
+    private static final int SEARCH_STEPS = 100;
+
     protected RateCalc(Type type, DoubleCalc nPerCalc, DoubleCalc pmtCalc, DoubleCalc pvCalc, DoubleCalc fvCalc,
             BooleanCalc typeCalc, DoubleCalc guessCalc) {
-        super(type, nPerCalc, pmtCalc, pvCalc, fvCalc, typeCalc);
+        super(type, nPerCalc, pmtCalc, pvCalc, fvCalc, typeCalc, guessCalc);
     }
 
     @Override
@@ -36,7 +40,7 @@ public class RateCalc extends AbstractNestedDoubleCalc {
         Boolean type = getChildCalc(4, BooleanCalc.class).evaluate(evaluator);
         Double guess = getChildCalc(5, DoubleCalc.class).evaluate(evaluator);
 
-        if (nPer == null || pmt == null || pv == null || fv == null || guess == null) {
+        if (nPer == null || pmt == null || pv == null || fv == null || type == null || guess == null) {
             // A NULL operand yields NULL; guard before unboxing.
             return null;
         }
@@ -56,35 +60,47 @@ public class RateCalc extends AbstractNestedDoubleCalc {
                 throw new InvalidArgumentException(
                     "number of payment periods must be larger than 0");
             }
-            double minGuess = 0.0;
-            double maxGuess = 1.0;
 
-            // converge on the correct answer should use Newton's Method
-            // for now use a binary search
-            int r = 1;
-            if (pv < fv) {
-                r = -1;
+            double low = guess;
+            double high = guess;
+            double atLow = endValueGap(low, nPer, pmt, pv, fv, due);
+            double atHigh = atLow;
+            double step = 0.1;
+            for (int widening = 0; widening < SEARCH_STEPS && atLow * atHigh > 0; widening++) {
+                double nextLow = Math.max(low - step, LOWEST_RATE);
+                double nextHigh = high + step;
+                double atNextLow = endValueGap(nextLow, nPer, pmt, pv, fv, due);
+                double atNextHigh = endValueGap(nextHigh, nPer, pmt, pv, fv, due);
+                if (Double.isFinite(atNextLow)) {
+                    low = nextLow;
+                    atLow = atNextLow;
+                }
+                if (Double.isFinite(atNextHigh)) {
+                    high = nextHigh;
+                    atHigh = atNextHigh;
+                }
+                step *= 1.5;
+            }
+            if (atLow * atHigh > 0) {
+                throw new InvalidArgumentException(
+                    "Rate found no interest rate that settles this annuity");
             }
 
-            // the vb method uses 20 iterations, but they also probably use newton's
-            // method,
-            // so i've bumped it up to 30 iterations.
-            for (int n = 0; n < 30; n++) {
-                double gFV = FVCalc.fV(guess, nPer, pmt, pv, due);
-                double diff = gFV - fv;
-                if ((maxGuess - minGuess) < 0.0000001) {
-                    return guess;
+            for (int narrowing = 0; narrowing < SEARCH_STEPS && (high - low) > 1.0e-15; narrowing++) {
+                double middle = (low + high) / 2;
+                double atMiddle = endValueGap(middle, nPer, pmt, pv, fv, due);
+                if (atLow * atMiddle <= 0) {
+                    high = middle;
                 } else {
-                    if (diff * r < 0) {
-                        maxGuess = guess;
-                    } else {
-                        minGuess = guess;
-                    }
-                    guess = (maxGuess + minGuess) / 2;
+                    low = middle;
+                    atLow = atMiddle;
                 }
             }
-            // fail, not sure how VB fails
-            return -1;
+            return (low + high) / 2;
         }
+
+    private static double endValueGap(double rate, double nPer, double pmt, double pv, double fv, boolean due) {
+        return FVCalc.fV(rate, nPer, pmt, pv, due) - fv;
+    }
 
 }

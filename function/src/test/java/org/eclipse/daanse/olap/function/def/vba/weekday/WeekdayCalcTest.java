@@ -14,7 +14,6 @@
 package org.eclipse.daanse.olap.function.def.vba.weekday;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -128,7 +127,7 @@ class WeekdayCalcTest {
         when(dateTimeCalc.evaluate(evaluator)).thenReturn(null);
         when(firstDayOfWeekCalc.evaluate(evaluator)).thenReturn(Calendar.SUNDAY);
 
-        assertThatThrownBy(() -> weekdayCalc.evaluate(evaluator)).isInstanceOf(NullPointerException.class);
+        assertThat(weekdayCalc.evaluate(evaluator)).isNull();   // an empty cell in, an empty cell out
     }
 
     @Test
@@ -139,7 +138,7 @@ class WeekdayCalcTest {
         when(dateTimeCalc.evaluate(evaluator)).thenReturn(testDate);
         when(firstDayOfWeekCalc.evaluate(evaluator)).thenReturn(null);
 
-        assertThatThrownBy(() -> weekdayCalc.evaluate(evaluator)).isInstanceOf(NullPointerException.class);
+        assertThat(weekdayCalc.evaluate(evaluator)).isNull();   // an empty cell in, an empty cell out
     }
 
     @Test

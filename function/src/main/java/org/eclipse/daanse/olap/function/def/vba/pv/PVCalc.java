@@ -33,7 +33,7 @@ public class PVCalc extends AbstractNestedDoubleCalc {
         Double fv = getChildCalc(3, DoubleCalc.class).evaluate(evaluator);
         Boolean due = getChildCalc(4, BooleanCalc.class).evaluate(evaluator);
 
-        if (rate == null || nPer == null || pmt == null || fv == null) {
+        if (rate == null || nPer == null || pmt == null || fv == null || due == null) {
             // A NULL operand yields NULL; guard before unboxing.
             return null;
         }

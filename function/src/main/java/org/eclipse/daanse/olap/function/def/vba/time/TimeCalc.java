@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDateTimeCalc;
+import org.eclipse.daanse.olap.function.def.vba.VbaDates;
 
 public class TimeCalc extends AbstractNestedDateTimeCalc {
 
@@ -27,7 +28,8 @@ public class TimeCalc extends AbstractNestedDateTimeCalc {
 
     @Override
     public LocalDateTime evaluateInternal(Evaluator evaluator) {
-        return LocalDateTime.now();
+        // the time of day of the query's start on the origin day, as every time-only value
+        return evaluator.getQueryStartTime().toLocalTime().atDate(VbaDates.EPOCH);
     }
 
 }

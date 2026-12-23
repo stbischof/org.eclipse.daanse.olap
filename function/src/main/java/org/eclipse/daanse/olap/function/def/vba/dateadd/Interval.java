@@ -13,213 +13,107 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.dateadd;
 
-import java.util.Calendar;
+import java.time.DayOfWeek;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.time.temporal.IsoFields;
+import java.time.temporal.TemporalAdjusters;
+import java.time.temporal.WeekFields;
 
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
+
+/**
+ * The intervals of DateAdd, DateDiff and DatePart, with VBA's meaning: DateAdd moves by the interval and
+ * clamps a month's end, DateDiff counts the interval boundaries crossed (positive when the second date is
+ * later), DatePart reads the field. The names are read in any case; an unknown one is an error cell
+ * naming the function and the names.
+ */
 public enum Interval {
+    yyyy, q, m, y, d, w, ww, h, n, s;
 
-    yyyy("Year", Calendar.YEAR),
-    q("Quarter", -1),
-    m("Month", Calendar.MONTH),
-    y("Day of year", Calendar.DAY_OF_YEAR),
-    d("Day", Calendar.DAY_OF_MONTH),
-    w("Weekday", Calendar.DAY_OF_WEEK),
-    ww("Week", Calendar.WEEK_OF_YEAR),
-    h("Hour", Calendar.HOUR_OF_DAY),
-    n("Minute", Calendar.MINUTE),
-    s("Second", Calendar.SECOND);
-
-    private final int dateField;
-
-    Interval(String desc, int dateField) {
-//        discard(desc);
-        this.dateField = dateField;
-    }
-
-    void add(Calendar calendar, int amount) {
-        if (Interval.q.equals(this)) {
-            calendar.add(Calendar.MONTH, amount * 3);
-        } else {
-            calendar.add(dateField, amount);
-        }
-    }
-
-    Calendar floor(Calendar calendar) {
-        Calendar calendar2 = Calendar.getInstance();
-        calendar2.setTime(calendar.getTime());
-        floorInplace(calendar2);
-        return calendar2;
-    }
-
-    private void floorInplace(Calendar calendar) {
-        switch (this) {
-        case yyyy:
-            calendar.set(Calendar.DAY_OF_YEAR, 1);
-            d.floorInplace(calendar);
-            break;
-        case q:
-            int month = calendar.get(Calendar.MONTH);
-            month -= month % 3;
-            calendar.set(Calendar.MONTH, month);
-            calendar.set(Calendar.DAY_OF_MONTH, 1);
-            d.floorInplace(calendar);
-            break;
-        case m:
-            calendar.set(Calendar.DAY_OF_MONTH, 1);
-            d.floorInplace(calendar);
-            break;
-        case w:
-            final int dow = calendar.get(Calendar.DAY_OF_WEEK);
-            final int firstDayOfWeek = calendar.getFirstDayOfWeek();
-            if (dow == firstDayOfWeek) {
-                // nothing to do
-            } else if (dow > firstDayOfWeek) {
-                final int roll = firstDayOfWeek - dow;
-                assert roll < 0;
-                calendar.roll(Calendar.DAY_OF_WEEK, roll);
-            } else {
-                final int roll = firstDayOfWeek - dow - 7;
-                assert roll < 0;
-                calendar.roll(Calendar.DAY_OF_WEEK, roll);
+    public static Interval parse(String name, String function) {
+        if (name != null) {
+            for (Interval interval : values()) {
+                if (interval.name().equalsIgnoreCase(name.strip())) {
+                    return interval;
+                }
             }
-            d.floorInplace(calendar);
-            break;
-        case y, d:
-            calendar.set(Calendar.HOUR_OF_DAY, 0);
-            calendar.set(Calendar.MINUTE, 0);
-            calendar.set(Calendar.SECOND, 0);
-            calendar.set(Calendar.MILLISECOND, 0);
-            break;
-        case h:
-            calendar.set(Calendar.MINUTE, 0);
-            calendar.set(Calendar.SECOND, 0);
-            calendar.set(Calendar.MILLISECOND, 0);
-            break;
-        case n:
-            calendar.set(Calendar.SECOND, 0);
-            calendar.set(Calendar.MILLISECOND, 0);
-            break;
-        case s:
-            calendar.set(Calendar.MILLISECOND, 0);
-            break;
         }
+        throw new DaanseEvaluationException(function + ": unknown interval '" + name
+                + "'; one of yyyy, q, m, y, d, w, ww, h, n, s");
     }
 
-    public int diff(Calendar calendar1, Calendar calendar2, int firstDayOfWeek) {
-        switch (this) {
-        case q:
-            return m.diff(calendar1, calendar2, firstDayOfWeek) / 3;
-        case y:
-            return computeDiffInDays(calendar1, calendar2);
-        default:
-            return floor(calendar1).get(dateField)
-                    - floor(calendar2).get(dateField);
-        }
+    /** The date moved by a whole number of this interval. */
+    public LocalDateTime add(LocalDateTime date, long amount) {
+        return switch (this) {
+            case yyyy -> date.plusYears(amount);
+            case q -> date.plusMonths(3 * amount);
+            case m -> date.plusMonths(amount);
+            case y, d, w -> date.plusDays(amount);
+            case ww -> date.plusWeeks(amount);
+            case h -> date.plusHours(amount);
+            case n -> date.plusMinutes(amount);
+            case s -> date.plusSeconds(amount);
+        };
     }
 
-    public int datePart(Calendar calendar) {
-        switch (this) {
-        case q:
-            return (m.datePart(calendar) + 2) / 3;
-        case m:
-            return calendar.get(dateField) + 1;
-        case w:
-            int dayOfWeek = calendar.get(dateField);
-            dayOfWeek -= (calendar.getFirstDayOfWeek() - 1);
-            dayOfWeek = dayOfWeek % 7;
-            if (dayOfWeek <= 0) {
-                dayOfWeek += 7;
-            }
-            return dayOfWeek;
-        default:
-            return calendar.get(dateField);
+    /** The date moved by a number of this interval; a fraction interpolates (half a day is twelve hours). */
+    public LocalDateTime add(LocalDateTime date, double amount) {
+        long whole = (long) amount;
+        double fraction = amount - whole;
+        LocalDateTime moved = add(date, whole);
+        if (fraction == 0.0) {
+            return moved;
         }
+        LocalDateTime next = add(date, whole + (fraction > 0 ? 1 : -1));
+        Duration step = Duration.between(moved, next);
+        return moved.plusNanos(Math.round(step.toNanos() * Math.abs(fraction)));
     }
 
-    /**
-     * This function tries to emulate the behaviour of DateDiff function
-     * from VBA. See a table of its results
-     * <a href="http://jira.pentaho.com/browse/MONDRIAN-2319">here</a>.
-     * @param cal1  calendar, representing the first instant
-     * @param cal2  calendar, representing the second instant
-     * @return      difference in days with respect to the behaviour of
-     *              DateDiff function
-     */
-    static int computeDiffInDays(Calendar cal1, Calendar cal2) {
-        boolean inverse;
-        // first, put preceding instant to the second side
-        // so, that cal2 >= cal1
-        if (cal2.getTimeInMillis() >= cal1.getTimeInMillis()) {
-            inverse = false;
-        } else {
-            inverse = true;
-            Calendar tmp = cal1;
-            cal1 = cal2;
-            cal2 = tmp;
-        }
+    /** The boundaries of this interval crossed from the first date to the second; the week starts on the given day. */
+    public long diff(LocalDateTime from, LocalDateTime to, DayOfWeek firstDayOfWeek) {
+        return switch (this) {
+            case yyyy -> to.getYear() - (long) from.getYear();
+            case q -> (to.getYear() * 4L + to.get(IsoFields.QUARTER_OF_YEAR)) - (from.getYear() * 4L + from.get(IsoFields.QUARTER_OF_YEAR));
+            case m -> (to.getYear() * 12L + to.getMonthValue()) - (from.getYear() * 12L + from.getMonthValue());
+            case y, d -> to.toLocalDate().toEpochDay() - from.toLocalDate().toEpochDay();
+            case w -> (to.toLocalDate().toEpochDay() - from.toLocalDate().toEpochDay()) / 7;
+            case ww -> (weekStart(to.toLocalDate(), firstDayOfWeek).toEpochDay() - weekStart(from.toLocalDate(), firstDayOfWeek).toEpochDay()) / 7;
+            case h -> ChronoUnit.HOURS.between(from.truncatedTo(ChronoUnit.HOURS), to.truncatedTo(ChronoUnit.HOURS));
+            case n -> ChronoUnit.MINUTES.between(from.truncatedTo(ChronoUnit.MINUTES), to.truncatedTo(ChronoUnit.MINUTES));
+            case s -> ChronoUnit.SECONDS.between(from.truncatedTo(ChronoUnit.SECONDS), to.truncatedTo(ChronoUnit.SECONDS));
+        };
+    }
 
-        // compute the difference in days by normalising input values
-        // and calculate the difference between their Julian day numbers
-        Calendar floored2 = Interval.y.floor(cal2);
-        Calendar ceiled1 = Interval.y.floor(cal1);
-        if (ceiled1.getTimeInMillis() != cal1.getTimeInMillis()) {
-            ceiled1.add(Calendar.DATE, 1);
-        }
-        int delta = computeJdn(floored2) - computeJdn(ceiled1);
+    /** The part of the date this interval names. */
+    public int part(LocalDateTime date, DayOfWeek firstDayOfWeek, int minimalDaysInFirstWeek) {
+        return switch (this) {
+            case yyyy -> date.getYear();
+            case q -> date.get(IsoFields.QUARTER_OF_YEAR);
+            case m -> date.getMonthValue();
+            case y -> date.getDayOfYear();
+            case d -> date.getDayOfMonth();
+            case w -> (date.getDayOfWeek().getValue() - firstDayOfWeek.getValue() + 7) % 7 + 1;
+            case ww -> weekOfYear(date.toLocalDate(), firstDayOfWeek, minimalDaysInFirstWeek);
+            case h -> date.getHour();
+            case n -> date.getMinute();
+            case s -> date.getSecond();
+        };
+    }
 
-        // take care of the rest of data, as we get 5 p.m. for instance
-        int rest1 = computeDelta(cal2, floored2);
-        int rest2 = computeDelta(ceiled1, cal1);
-        if ((rest1 + rest2) / DateAddCalc.MILLIS_IN_A_DAY >= 1) {
-            delta++;
-        }
-
-        return inverse ? -delta : delta;
+    private static LocalDate weekStart(LocalDate date, DayOfWeek firstDayOfWeek) {
+        return date.with(TemporalAdjusters.previousOrSame(firstDayOfWeek));
     }
 
     /**
-     * Returns the Julian Day Number from a Gregorian day.
-     * The algorithm is taken from Wikipedia: <a
-     * href="http://en.wikipedia.org/wiki/Julian_day">Julian Day</a>
-     *
-     * @param calendar  calendar
-     * @return the Julian day number
+     * VBA's calendar week: with vbFirstJan1 the week of January 1st is week 1 and the year's last days are
+     * week 53; with four days or a full week required, the days before the first week belong to the last
+     * week of the year before, as in a week-based year.
      */
-    private static int computeJdn(Calendar calendar) {
-        final int year = calendar.get(Calendar.YEAR);
-        final int month = calendar.get(Calendar.MONTH) + 1;
-        final int day = calendar.get(Calendar.DAY_OF_MONTH);
-        int a = (14 - month) / 12;
-        int y = year + 4800 - a;
-        int m = month + 12 * a - 3;
-        return day + (153 * m + 2) / 5
-          + 365 * y + y / 4 - y / 100 + y / 400 - 32045;
+    private static int weekOfYear(LocalDate date, DayOfWeek firstDayOfWeek, int minimalDays) {
+        WeekFields fields = WeekFields.of(firstDayOfWeek, minimalDays);
+        return minimalDays == 1 ? date.get(fields.weekOfYear()) : date.get(fields.weekOfWeekBasedYear());
     }
-
-    /**
-     * Computes the difference in milliseconds between two instants, that
-     * have not more than 24 hours difference
-     * @param after         following instant
-     * @param before        preceding step
-     * @return  difference in milliseconds
-     */
-    private static int computeDelta(Calendar after, Calendar before) {
-        int hAfter = after.get(Calendar.HOUR_OF_DAY);
-        int hBefore = before.get(Calendar.HOUR_OF_DAY);
-        if (after.get(Calendar.DATE) > before.get(Calendar.DATE)) {
-            hAfter += 24;
-        }
-
-        long result = (1000L * 60 * 60) * (hAfter - hBefore);
-
-        result += (1000L * 60)
-            * (after.get(Calendar.MINUTE) - before.get(Calendar.MINUTE));
-        result += 1000L
-            * (after.get(Calendar.SECOND) - before.get(Calendar.SECOND));
-        result +=
-            after.get(Calendar.MILLISECOND) - before.get(Calendar.MILLISECOND);
-
-        assert (result <= DateAddCalc.MILLIS_IN_A_DAY);
-        return (int) result;
-    }
-
 }

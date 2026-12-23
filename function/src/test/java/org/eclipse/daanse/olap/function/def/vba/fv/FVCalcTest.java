@@ -25,7 +25,6 @@ import org.eclipse.daanse.olap.api.calc.BooleanCalc;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.NumericType;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -81,18 +80,16 @@ class FVCalcTest {
 
     @Test
     @DisplayName("Should test static fV method directly")
-    @Disabled
     void shouldTestStaticMethod() {
         Double result = FVCalc.fV(0.05, 10.0, -100.0, -1000.0, false);
-        assertThat(result).isCloseTo(2885.65, within(0.01));
+        assertThat(result).isCloseTo(2886.68, within(0.01));
     }
 
     @Test
     @DisplayName("Should handle zero rate scenario")
-    @Disabled
     void shouldHandleZeroRate() {
         Double result = FVCalc.fV(0.0, 10.0, -100.0, -1000.0, false);
-        assertThat(result).isCloseTo(0.0, within(0.01));
+        assertThat(result).isCloseTo(2000.0, within(0.01));
     }
 
     @Test

@@ -17,6 +17,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
+import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
 
 public class SYDCalc extends AbstractNestedDoubleCalc {
 
@@ -35,8 +36,18 @@ public class SYDCalc extends AbstractNestedDoubleCalc {
             // A NULL operand yields NULL; guard before unboxing.
             return null;
         }
+        if (life <= 0) {
+            throw new InvalidArgumentException("SYD needs a life of more than zero periods");
+        }
+        if (period < 1 || period > life) {
+            throw new InvalidArgumentException("SYD needs a period between 1 and the life of the asset");
+        }
 
-        return (cost - salvage) * (life / (period * (period + 1) / 2));
+        return sYD(cost, salvage, life, period);
+    }
+
+    public static double sYD(double cost, double salvage, double life, double period) {
+        return (cost - salvage) * (life - period + 1) / (life * (life + 1) / 2);
     }
 
 }

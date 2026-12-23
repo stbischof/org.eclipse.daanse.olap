@@ -13,16 +13,15 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.isdate;
 
-import java.text.DateFormat;
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
+
+import java.time.temporal.Temporal;
 import java.util.Date;
 
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedBooleanCalc;
-import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
+import org.eclipse.daanse.olap.calc.base.type.datetime.DateTexts;
 
 public class IsDateCalc extends AbstractNestedBooleanCalc {
 
@@ -30,50 +29,19 @@ public class IsDateCalc extends AbstractNestedBooleanCalc {
         super(type, doubleCalc);
     }
 
+    /**
+     * Whether CDate reads the value: a date value itself (Now(), a date cell), or a text naming an ISO date or
+     * date-time or a clock time (DateTexts, the one place every date function reads a text through keeps CDate to
+     * these forms, VBA's and Analysis Services' locale forms such as "03/01/2024" stay a deviation). The own lenient
+     * parser this replaces read "25:30:00" as a time and missed "2024-03-01" (Analysis Services the other way round).
+     */
     @Override
     public Boolean evaluateInternal(Evaluator evaluator) {
         Object expression = getChildCalc(0, Calc.class).evaluate(evaluator);
-        // IsDate returns True if Expression represents a valid date, a valid
-        // time, or a valid date and time.
-        try {
-            Date val = cDate(expression);
-            return (val != null);
-        } catch (InvalidArgumentException e) {
-            return false;
+        if (expression instanceof Date || expression instanceof Temporal) {
+            return true;
         }
-
-    }
-
-    private Date cDate(Object expression) {
-        String str = String.valueOf(expression);
-        SimpleDateFormat sdf = new SimpleDateFormat("HH:mm:ss");
-        if (expression instanceof Date date) {
-            return date;
-        } else if (expression == null) {
-            return null;
-        } else {
-            // note that this currently only supports a limited set of dates and
-            // times
-            // "October 19, 1962"
-            // "4:35:47 PM"
-            try {
-                return sdf.parse(str);
-            } catch (ParseException ex0) {
-                try {
-                    return DateFormat.getDateTimeInstance().parse(str);
-                } catch (ParseException ex1) {
-                    try {
-                        return DateFormat.getDateInstance().parse(str);
-                    } catch (ParseException ex2) {
-                        throw new InvalidArgumentException(
-                            new StringBuilder("Invalid parameter. ")
-                            .append("expression parameter of CDate function must be ")
-                            .append("formatted correctly (")
-                            .append(String.valueOf(expression)).append(")").toString());
-                    }
-                }
-            }
-        }
+        return expression instanceof CharSequence text && DateTexts.parse(text.toString()).isPresent();
     }
 
 }

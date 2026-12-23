@@ -13,31 +13,19 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.cdate;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.Date;
-import java.util.List;
-import java.util.Locale;
 
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDateTimeCalc;
-import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
+import org.eclipse.daanse.olap.calc.base.type.datetime.DateTexts;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 
 public class CDateCalc extends AbstractNestedDateTimeCalc {
 
-    private static final List<DateTimeFormatter> TIME_FORMATTERS = List.of(
-            DateTimeFormatter.ofPattern("HH:mm:ss"),
-            DateTimeFormatter.ofPattern("H:mm:ss"),
-            DateTimeFormatter.ofPattern("h:mm:ss a", Locale.ENGLISH),
-            DateTimeFormatter.ofPattern("hh:mm:ss a", Locale.ENGLISH),
-            DateTimeFormatter.ofPattern("h:mm:ss a"),
-            DateTimeFormatter.ofPattern("hh:mm:ss a"));
 
     protected CDateCalc(Type type, Calc<?> doubleCalc) {
         super(type, doubleCalc);
@@ -54,38 +42,12 @@ public class CDateCalc extends AbstractNestedDateTimeCalc {
         } else if (expression == null) {
             return null;
         } else {
-            // Try parsing as time with various formats
-            LocalTime time = parseTime(str);
-            if (time != null) {
-                return time.atDate(LocalDate.of(1970, 1, 1));
-            }
-            // Try parsing as ISO LocalDateTime
-            try {
-                return LocalDateTime.parse(str);
-            } catch (DateTimeParseException ex1) {
-                // Try parsing as ISO LocalDate
-                try {
-                    return LocalDate.parse(str).atStartOfDay();
-                } catch (DateTimeParseException ex2) {
-                    throw new InvalidArgumentException(
-                        new StringBuilder("Invalid parameter. ")
-                        .append("expression parameter of CDate function must be ")
-                        .append("formatted correctly (")
-                        .append(String.valueOf(expression)).append(")").toString());
-                }
-            }
+            // the one reader of date texts (ISO date, date-time, time of day); a text that names no date is
+            // an error cell, not a failed query
+            return DateTexts.parse(str).orElseThrow(
+                    () -> new DaanseEvaluationException("CDate: the text '" + str + "' is not a date; an ISO date or date-time, or a time of day such as 14:30:00 is"));
         }
     }
 
-    private LocalTime parseTime(String str) {
-        for (DateTimeFormatter formatter : TIME_FORMATTERS) {
-            try {
-                return LocalTime.parse(str, formatter);
-            } catch (DateTimeParseException e) {
-                // Try next formatter
-            }
-        }
-        return null;
-    }
 
 }

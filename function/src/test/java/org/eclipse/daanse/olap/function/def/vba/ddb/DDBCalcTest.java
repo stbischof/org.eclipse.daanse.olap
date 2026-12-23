@@ -14,6 +14,7 @@
 package org.eclipse.daanse.olap.function.def.vba.ddb;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -68,15 +69,14 @@ class DDBCalcTest {
     }
 
     static Stream<Arguments> ddbCalculationArguments() {
-        // Formula: ((cost - salvage) * factor) / life * period
-        return Stream.of(Arguments.of("standard depreciation", 10000.0, 1000.0, 5.0, 1.0, 2.0, 3600.0),
+        // The share factor divided by life, taken off the book value that is still left
+        return Stream.of(Arguments.of("standard depreciation", 10000.0, 1000.0, 5.0, 1.0, 2.0, 4000.0),
                 Arguments.of("zero salvage", 10000.0, 0.0, 5.0, 1.0, 2.0, 4000.0),
-                Arguments.of("half period", 10000.0, 1000.0, 5.0, 0.5, 2.0, 1800.0),
-                Arguments.of("double period", 10000.0, 1000.0, 5.0, 2.0, 2.0, 7200.0),
-                Arguments.of("factor of 1", 10000.0, 1000.0, 5.0, 1.0, 1.0, 1800.0),
-                Arguments.of("factor of 3", 10000.0, 1000.0, 5.0, 1.0, 3.0, 5400.0),
-                Arguments.of("high salvage", 10000.0, 9000.0, 5.0, 1.0, 2.0, 400.0),
-                Arguments.of("long life", 10000.0, 1000.0, 10.0, 1.0, 2.0, 1800.0));
+                Arguments.of("double period", 10000.0, 1000.0, 5.0, 2.0, 2.0, 2400.0),
+                Arguments.of("factor of 1", 10000.0, 1000.0, 5.0, 1.0, 1.0, 2000.0),
+                Arguments.of("factor of 3", 10000.0, 1000.0, 5.0, 1.0, 3.0, 6000.0),
+                Arguments.of("high salvage", 10000.0, 9000.0, 5.0, 1.0, 2.0, 1000.0),
+                Arguments.of("long life", 10000.0, 1000.0, 10.0, 1.0, 2.0, 2000.0));
     }
 
     @Test
@@ -94,17 +94,39 @@ class DDBCalcTest {
     }
 
     @Test
-    @DisplayName("Should handle zero period correctly")
-    void shouldHandleZeroPeriodCorrectly() {
+    @DisplayName("Should refuse a period before the first one")
+    void shouldRefuseAPeriodBeforeTheFirstOne() {
         when(costCalc.evaluate(evaluator)).thenReturn(10000.0);
         when(salvageCalc.evaluate(evaluator)).thenReturn(1000.0);
         when(lifeCalc.evaluate(evaluator)).thenReturn(5.0);
         when(periodCalc.evaluate(evaluator)).thenReturn(0.0);
         when(factorCalc.evaluate(evaluator)).thenReturn(2.0);
 
-        Double result = ddbCalc.evaluate(evaluator);
+        assertThatThrownBy(() -> ddbCalc.evaluate(evaluator)).hasMessageContaining("DDB");
+    }
 
-        assertThat(result).isEqualTo(0.0);
+    @Test
+    @DisplayName("Should refuse a period beyond the life of the asset")
+    void shouldRefuseAPeriodBeyondTheLifeOfTheAsset() {
+        when(costCalc.evaluate(evaluator)).thenReturn(1000.0);
+        when(salvageCalc.evaluate(evaluator)).thenReturn(100.0);
+        when(lifeCalc.evaluate(evaluator)).thenReturn(0.1);
+        when(periodCalc.evaluate(evaluator)).thenReturn(1.0);
+        when(factorCalc.evaluate(evaluator)).thenReturn(2.0);
+
+        assertThatThrownBy(() -> ddbCalc.evaluate(evaluator)).hasMessageContaining("DDB");
+    }
+
+    @Test
+    @DisplayName("Should refuse a life of no periods")
+    void shouldRefuseALifeOfNoPeriods() {
+        when(costCalc.evaluate(evaluator)).thenReturn(10000.0);
+        when(salvageCalc.evaluate(evaluator)).thenReturn(1000.0);
+        when(lifeCalc.evaluate(evaluator)).thenReturn(0.0);
+        when(periodCalc.evaluate(evaluator)).thenReturn(1.0);
+        when(factorCalc.evaluate(evaluator)).thenReturn(2.0);
+
+        assertThatThrownBy(() -> ddbCalc.evaluate(evaluator)).hasMessageContaining("DDB");
     }
 
     @Test
@@ -141,13 +163,13 @@ class DDBCalcTest {
         when(costCalc.evaluate(evaluator)).thenReturn(1000.5);
         when(salvageCalc.evaluate(evaluator)).thenReturn(100.5);
         when(lifeCalc.evaluate(evaluator)).thenReturn(4.5);
-        when(periodCalc.evaluate(evaluator)).thenReturn(0.5);
+        when(periodCalc.evaluate(evaluator)).thenReturn(1.0);
         when(factorCalc.evaluate(evaluator)).thenReturn(1.5);
 
         Double result = ddbCalc.evaluate(evaluator);
 
-        // ((1000.5 - 100.5) * 1.5) / 4.5 * 0.5 = 150.0
-        assertThat(result).isCloseTo(150.0, within(0.01));
+        // 1000.5 - 1000.5 * (1 - 1.5 / 4.5) = 333.5
+        assertThat(result).isCloseTo(333.5, within(0.01));
     }
 
     @Test
@@ -161,8 +183,8 @@ class DDBCalcTest {
 
         Double result = ddbCalc.evaluate(evaluator);
 
-        // ((1000000 - 100000) * 2) / 10 * 1 = 180000.0
-        assertThat(result).isCloseTo(180000.0, within(0.01));
+        // 1000000 - 1000000 * (1 - 2 / 10) = 200000.0
+        assertThat(result).isCloseTo(200000.0, within(0.01));
     }
 
     @Test
@@ -176,23 +198,8 @@ class DDBCalcTest {
 
         Double result = ddbCalc.evaluate(evaluator);
 
-        // ((10000 - (-1000)) * 2) / 5 * 1 = 4400.0
-        assertThat(result).isCloseTo(4400.0, within(0.01));
-    }
-
-    @Test
-    @DisplayName("Should handle very small life correctly")
-    void shouldHandleVerySmallLifeCorrectly() {
-        when(costCalc.evaluate(evaluator)).thenReturn(1000.0);
-        when(salvageCalc.evaluate(evaluator)).thenReturn(100.0);
-        when(lifeCalc.evaluate(evaluator)).thenReturn(0.1);
-        when(periodCalc.evaluate(evaluator)).thenReturn(1.0);
-        when(factorCalc.evaluate(evaluator)).thenReturn(2.0);
-
-        Double result = ddbCalc.evaluate(evaluator);
-
-        // ((1000 - 100) * 2) / 0.1 * 1 = 18000.0
-        assertThat(result).isCloseTo(18000.0, within(0.01));
+        // 10000 - 10000 * (1 - 2 / 5) = 4000.0
+        assertThat(result).isCloseTo(4000.0, within(0.01));
     }
 
     @Test
@@ -227,7 +234,7 @@ class DDBCalcTest {
 
         Double result = ddbCalc.evaluate(evaluator);
 
-        // ((10000 - 1000) * 2) / 5 * 3 = 10800.0
-        assertThat(result).isCloseTo(10800.0, within(0.01));
+        // 10000 * (1 - 2 / 5) ^ 2 - 10000 * (1 - 2 / 5) ^ 3 = 1440.0
+        assertThat(result).isCloseTo(1440.0, within(0.01));
     }
 }

@@ -14,7 +14,6 @@
 package org.eclipse.daanse.olap.function.def.vba.timeserial;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -81,7 +80,7 @@ class TimeSerialCalcTest {
         when(minuteCalc.evaluate(evaluator)).thenReturn(30);
         when(secondCalc.evaluate(evaluator)).thenReturn(0);
 
-        assertThatThrownBy(() -> timeSerialCalc.evaluate(evaluator)).isInstanceOf(NullPointerException.class);
+        assertThat(timeSerialCalc.evaluate(evaluator)).isNull();   // an empty cell in, an empty cell out
     }
 
     @Test
