@@ -13,8 +13,6 @@
  */
 package org.eclipse.daanse.olap.xmla.connector.execute;
 
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
@@ -38,6 +36,7 @@ import org.eclipse.daanse.olap.api.result.Position;
 import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.exceptions.CurrentMemberWithCompoundSlicerException;
+import org.eclipse.daanse.olap.xmla.connector.common.CatalogTimestamps;
 import org.eclipse.daanse.xmla.api.OptimizeResponse;
 import org.eclipse.daanse.xmla.model.io.ElementNames;
 import org.eclipse.daanse.xmla.model.io.NormalisedAxes;
@@ -180,13 +179,11 @@ public final class CellSetToMdDataset {
 
         OlapInfoCube infoCube = FACTORY.createOlapInfoCube();
         infoCube.setCubeName(cube.getName());
-        // The start of today in UTC, as MDSCHEMA_CUBES reports it, so a client sees the
-        // same cube timestamps from both. Formatted without a trailing Z or fractional
-        // digits, as SSAS writes it.
-        String startOfToday = XSD_DATE_TIME
-                .format(LocalDate.now(ZoneOffset.UTC).atStartOfDay());
-        infoCube.setLastDataUpdate(startOfToday);
-        infoCube.setLastSchemaUpdate(startOfToday);
+        // The time MDSCHEMA_CUBES reports, so a client sees the same cube timestamps from
+        // both. Formatted without a trailing Z or fractional digits, as SSAS writes it.
+        String servedSince = XSD_DATE_TIME.format(CatalogTimestamps.of(cube));
+        infoCube.setLastDataUpdate(servedSince);
+        infoCube.setLastSchemaUpdate(servedSince);
         CubeInfo cubeInfo = FACTORY.createCubeInfo();
         cubeInfo.getCube().add(infoCube);
 

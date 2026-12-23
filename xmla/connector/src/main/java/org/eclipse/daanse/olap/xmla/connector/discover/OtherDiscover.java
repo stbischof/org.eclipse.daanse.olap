@@ -17,7 +17,6 @@ import java.io.StringWriter;
 import java.math.BigInteger;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Consumer;
@@ -38,6 +37,7 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.StoredMeasure;
 import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.common.StandardProperty;
+import org.eclipse.daanse.olap.xmla.connector.common.CatalogTimestamps;
 import org.eclipse.daanse.olap.xmla.connector.discover.csdl.CsdlDocuments;
 import org.eclipse.daanse.olap.xmla.connector.discover.csdl.CsdlEmitterImpl;
 import org.eclipse.daanse.olap.xmla.connector.discover.csdl.CsdlRequest;
@@ -302,13 +302,12 @@ public class OtherDiscover {
         boolean withDatabases = !"ObjectProperties".equalsIgnoreCase(expansion);
         Shape shape = "ReferenceOnly".equalsIgnoreCase(expansion) ? Shape.REFERENCES
                 : "ExpandObject".equalsIgnoreCase(expansion) ? Shape.CONTAINED_AS_REFERENCES : Shape.FULL;
-        XMLGregorianCalendar date = timestampNow();
 
         List<EObject> result = new ArrayList<>();
         if (databaseId.isPresent()) {
             Optional<Catalog> catalog = contexts.tryGetFirstByName(databaseId.get(), caller);
             if (catalog.isPresent()) {
-                result.add(metadataRow(engineDocument(databaseOf(catalog.get(), date, shape), "Database")));
+                result.add(metadataRow(engineDocument(databaseOf(catalog.get(), servedSince(catalog.get()), shape), "Database")));
             }
             return result;
         }
@@ -323,8 +322,9 @@ public class OtherDiscover {
         String serverName = SupportedProperties.serverName();
         server.setName(serverName);
         server.setId(serverName);
-        server.setCreatedTimestamp(date);
-        server.setLastSchemaUpdate(date);
+        XMLGregorianCalendar started = timestamp(CatalogTimestamps.server());
+        server.setCreatedTimestamp(started);
+        server.setLastSchemaUpdate(started);
         // Every expansion states the version, ReferenceOnly too: AMO connects with a
         // ReferenceOnly request and takes Server.Version from it, and Power BI refuses
         // a live connection to a multidimensional model when the version is missing -
@@ -332,6 +332,7 @@ public class OtherDiscover {
         setProperties(server);
         if (withDatabases) {
             for (Catalog catalog : catalogs) {
+                XMLGregorianCalendar date = servedSince(catalog);
                 server.getDatabases().add(shape == Shape.CONTAINED_AS_REFERENCES ? databaseReference(catalog, date)
                         : databaseOf(catalog, date, shape));
             }
@@ -431,7 +432,7 @@ public class OtherDiscover {
 
     /**
      * A contained dimension as a reference. ReferenceOnly adds the state: processed
-     * as the catalog stands, at the time of the answer.
+     * as the catalog stands, since it is served.
      */
     private static Dimension reference(Dimension full, Shape shape) {
         Dimension dimension = ENGINE.createDimension();
@@ -757,12 +758,14 @@ public class OtherDiscover {
         }
     }
 
-    private static XMLGregorianCalendar timestampNow() {
+    private XMLGregorianCalendar servedSince(Catalog catalog) {
+        return timestamp(CatalogTimestamps.of(contexts, catalog.getName()));
+    }
+
+    private static XMLGregorianCalendar timestamp(LocalDateTime utc) {
         try {
-            // UTC, for the same reason as everywhere else a timestamp leaves this server:
-            // the client converts it to local time on arrival.
             return DatatypeFactory.newInstance()
-                    .newXMLGregorianCalendar(LocalDateTime.now(ZoneOffset.UTC).format(FORMATTER));
+                    .newXMLGregorianCalendar(utc.format(FORMATTER));
         } catch (DatatypeConfigurationException e) {
             throw new IllegalStateException(e);
         }

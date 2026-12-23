@@ -21,6 +21,8 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigInteger;
 import java.security.Principal;
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -219,6 +221,23 @@ class DbSchemaDiscoverTest {
                 .isEqualTo(1100);
         assertThat(row.getType()).as("no bit set means a multidimensional database").isEqualTo(0);
         assertThat(row.getDateModified()).isNotNull();
+    }
+
+    /**
+     * DATE_MODIFIED is since when the catalog is served, not the time of the answer:
+     * DAX Studio reloads the whole model whenever it is newer than the last one read.
+     */
+    @Test
+    void dbSchemaCatalogsTellsSinceWhenTheCatalogIsServed() {
+        when(contexts.getContexts()).thenAnswer(invocation -> List.of(context));
+        when(context.getName()).thenReturn("foo");
+        when(context.getDescription()).thenReturn(Optional.empty());
+        when(context.getAccessRoles()).thenReturn(List.of());
+        when(context.getServedSince()).thenReturn(Optional.of(Instant.parse("2026-03-04T05:06:07.890Z")));
+
+        DbschemaCatalogsRow row = (DbschemaCatalogsRow) discover("DBSCHEMA_CATALOGS", Map.of()).get(0);
+
+        assertThat(row.getDateModified()).isEqualTo(LocalDateTime.of(2026, 3, 4, 5, 6, 7));
     }
 
     @Test

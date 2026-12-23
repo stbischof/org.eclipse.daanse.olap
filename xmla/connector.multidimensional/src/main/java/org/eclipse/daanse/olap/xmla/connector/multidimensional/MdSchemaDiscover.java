@@ -14,7 +14,6 @@
 package org.eclipse.daanse.olap.xmla.connector.multidimensional;
 
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -63,6 +62,7 @@ import org.eclipse.daanse.xmla.api.RestrictionValues;
 import org.eclipse.emf.ecore.EObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.eclipse.daanse.olap.xmla.connector.common.CatalogTimestamps;
 import org.eclipse.daanse.olap.xmla.connector.common.DiscoverScope;
 import org.eclipse.daanse.olap.xmla.connector.common.OleDbType;
 import org.eclipse.daanse.olap.api.relational.RelationalContext;
@@ -122,13 +122,15 @@ public class MdSchemaDiscover {
             Connection connection = contexts.getConnection(caller, catalog.getName());
             List<Cube> cubes = connection.getCatalogReader().getCubes();
 
+            LocalDateTime servedSince = CatalogTimestamps.of(contexts, catalog.getName());
+
             int source = CUBE_SOURCE_CUBE;
             if (cubeSource.isPresent()) {
                 source = Integer.parseInt(cubeSource.get());
             }
             if ((source & CUBE_SOURCE_CUBE) != 0) {
                 for (Cube cube : filterByName(cubes, cubeName)) {
-                    EObject row = cubeRow(catalog.getName(), cube);
+                    EObject row = cubeRow(catalog.getName(), cube, servedSince);
                     if (row != null) {
                         result.add(row);
                     }
@@ -141,7 +143,7 @@ public class MdSchemaDiscover {
                     for (Dimension dimension : connection.getCatalogReader().getCubeDimensions(cube)) {
                         if (!dimension.isMeasures()
                                 && cubeName.map(name -> name.equals("$" + dimension.getName())).orElse(true)) {
-                            EObject row = dimensionAsCubeRow(catalog.getName(), dimension);
+                            EObject row = dimensionAsCubeRow(catalog.getName(), dimension, servedSince);
                             if (row != null) {
                                 result.add(row);
                             }
@@ -156,7 +158,7 @@ public class MdSchemaDiscover {
     /**
      * One MDSCHEMA_CUBES row for a real cube, or {@code null} for an invisible one.
      */
-    private static EObject cubeRow(String catalogName, Cube cube) {
+    private static EObject cubeRow(String catalogName, Cube cube, LocalDateTime servedSince) {
         if (cube == null || !cube.isVisible()) {
             return null;
         }
@@ -168,9 +170,9 @@ public class MdSchemaDiscover {
         row.setCatalogName(catalogName);
         row.setCubeName(cube.getName());
         row.setCubeType("CUBE");
-        row.setCreatedOn(startOfToday());
-        row.setLastSchemaUpdate(startOfToday());
-        row.setLastDataUpdate(startOfToday());
+        row.setCreatedOn(servedSince);
+        row.setLastSchemaUpdate(servedSince);
+        row.setLastDataUpdate(servedSince);
         row.setDescription(description);
         row.setIsDrillThroughEnabled(Boolean.TRUE);
         row.setIsLinkable(Boolean.TRUE);
@@ -188,7 +190,7 @@ public class MdSchemaDiscover {
      * convention by which dimensions appear as queryable cubes when CUBE_SOURCE
      * asks for them.
      */
-    private static EObject dimensionAsCubeRow(String catalogName, Dimension dimension) {
+    private static EObject dimensionAsCubeRow(String catalogName, Dimension dimension, LocalDateTime servedSince) {
         if (dimension == null || !dimension.isVisible()) {
             return null;
         }
@@ -200,8 +202,8 @@ public class MdSchemaDiscover {
         row.setCatalogName(catalogName);
         row.setCubeName("$" + dimension.getName());
         row.setCubeType("CUBE");
-        row.setCreatedOn(startOfToday());
-        row.setLastDataUpdate(startOfToday());
+        row.setCreatedOn(servedSince);
+        row.setLastDataUpdate(servedSince);
         row.setDescription(description);
         row.setIsDrillThroughEnabled(Boolean.TRUE);
         row.setIsLinkable(Boolean.TRUE);
@@ -1528,16 +1530,6 @@ public class MdSchemaDiscover {
             }
         }
         return filtered;
-    }
-
-    /**
-     * UTC, not the server's own zone. A client converts these timestamps to local
-     * time itself once it has seen a provider version of 9 or above — ADOMD does it
-     * for CREATED_ON, LAST_SCHEMA_UPDATE, LAST_DATA_UPDATE and DATE_MODIFIED — so a
-     * local time sent from here is shifted a second time and lands hours away.
-     */
-    private static LocalDateTime startOfToday() {
-        return LocalDateTime.now(ZoneOffset.UTC).toLocalDate().atStartOfDay();
     }
 
     // --- MDSCHEMA_INPUT_DATASOURCES ---

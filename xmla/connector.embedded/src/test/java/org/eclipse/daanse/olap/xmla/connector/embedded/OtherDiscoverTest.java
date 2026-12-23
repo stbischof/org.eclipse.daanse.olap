@@ -23,6 +23,7 @@ import static org.mockito.Mockito.when;
 
 import java.io.StringReader;
 import java.security.Principal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -429,6 +430,21 @@ class OtherDiscoverTest {
                 .isEmpty();
         assertThat(majorObjects(document)).containsExactly("Database Pegel Saale + Unstrut", "Dimension Messstelle",
                 "Cube Pegel _Saale_", "MeasureGroup Pegel _Saale_");
+    }
+
+    /** The times of a database are since when its catalog is served, not the time of the answer. */
+    @Test
+    void theTimesOfADatabaseAreSinceWhenItIsServed() throws Exception {
+        Catalog pegel = pegelCatalog();
+        when(contexts.get(any(XmlaRequest.class))).thenReturn(List.of(pegel));
+        when(contexts.getContext("Pegel Saale + Unstrut")).thenReturn(Optional.of(context1));
+        when(context1.getServedSince()).thenReturn(Optional.of(Instant.parse("2026-03-04T05:06:07.890Z")));
+
+        String document = documentOf(discover("DISCOVER_XML_METADATA", Map.of("ObjectExpansion", "ReferenceOnly")));
+
+        String databases = document.substring(document.indexOf("<Databases>"), document.indexOf("</Databases>"));
+        assertThat(Pattern.compile("<(?:CreatedTimestamp|LastSchemaUpdate|LastProcessed)>([^<]*)").matcher(databases)
+                .results().map(found -> found.group(1)).distinct()).containsExactly("2026-03-04T05:06:07");
     }
 
     /** ReferenceOnly on a Database, the request AMO refreshes its state and last processing with. */

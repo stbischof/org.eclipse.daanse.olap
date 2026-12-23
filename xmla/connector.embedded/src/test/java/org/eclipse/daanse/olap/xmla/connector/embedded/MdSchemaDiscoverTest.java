@@ -19,6 +19,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -157,6 +159,23 @@ class MdSchemaDiscoverTest {
         assertThat(row.getSchemaName()).isNull();
         assertThat(row.getDescription()).isEqualTo("schema2Name Schema - cube1Name Cube");
         assertThat(((MdschemaCubesRow) rows.get(1)).getDescription()).isEqualTo("cube2description");
+    }
+
+    /** The times of a cube are since when its catalog is served, the time DBSCHEMA_CATALOGS tells. */
+    @Test
+    void mdSchemaCubesTellsSinceWhenTheCatalogIsServed() {
+        twoCubes();
+        when(cube1.isVisible()).thenReturn(true);
+        Context<?> served = Mockito.mock(Context.class);
+        when(served.getServedSince()).thenReturn(Optional.of(Instant.parse("2026-03-04T05:06:07.890Z")));
+        when(contexts.getContext("schema2Name")).thenReturn(Optional.of(served));
+
+        MdschemaCubesRow row = (MdschemaCubesRow) discover("MDSCHEMA_CUBES", Map.of("CATALOG_NAME", "foo")).get(0);
+
+        LocalDateTime since = LocalDateTime.of(2026, 3, 4, 5, 6, 7);
+        assertThat(row.getCreatedOn()).isEqualTo(since);
+        assertThat(row.getLastSchemaUpdate()).isEqualTo(since);
+        assertThat(row.getLastDataUpdate()).isEqualTo(since);
     }
 
     /**

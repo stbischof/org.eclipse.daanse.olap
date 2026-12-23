@@ -14,6 +14,7 @@
 package org.eclipse.daanse.olap.api;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -109,6 +110,16 @@ public interface Context<C extends Connection> {
      */
     default Optional<String> getDescription(Locale language) {
         return getDescription();
+    }
+
+    /**
+     * Since when this Context serves its catalog. A changed catalog is served by a new Context, so a client may take
+     * this for the time the catalog was last modified.
+     *
+     * @return the time, or empty when the Context does not keep it
+     */
+    default Optional<Instant> getServedSince() {
+        return Optional.empty();
     }
 
     List<String> getAccessRoles();

@@ -14,8 +14,6 @@
 package org.eclipse.daanse.olap.xmla.connector.relational;
 
 import java.math.BigInteger;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -43,6 +41,7 @@ import org.eclipse.daanse.xmla.model.rowset.relational.DbschemaTablesRow;
 import org.eclipse.daanse.xmla.model.rowset.relational.RowsetRelationalFactory;
 import org.eclipse.daanse.xmla.api.RestrictionValues;
 import org.eclipse.emf.ecore.EObject;
+import org.eclipse.daanse.olap.xmla.connector.common.CatalogTimestamps;
 import org.eclipse.daanse.olap.xmla.connector.common.DiscoverScope;
 import org.eclipse.daanse.olap.xmla.connector.common.OleDbType;
 
@@ -312,9 +311,7 @@ public class DbSchemaDiscover {
         if (roles != null) {
             row.setRoles(String.join(",", roles));
         }
-        // UTC: a client converts DATE_MODIFIED to local time itself, so a local time
-        // written here would be shifted twice.
-        row.setDateModified(LocalDateTime.now(ZoneOffset.UTC));
+        row.setDateModified(CatalogTimestamps.of(context));
         // Both are numbers, and a number a client asks for must be there. A client
         // listing databases reads COMPATIBILITY_LEVEL into a value type, and a column
         // left out of the row arrives as null and throws before one catalog is shown.

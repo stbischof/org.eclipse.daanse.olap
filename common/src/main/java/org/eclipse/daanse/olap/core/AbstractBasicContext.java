@@ -13,9 +13,11 @@
  */
 package org.eclipse.daanse.olap.core;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -52,6 +54,8 @@ public abstract class AbstractBasicContext<C extends Connection> implements Cont
 	 * server within a lockbox.
 	 */
 	private final long id = ID_GENERATOR.incrementAndGet();
+
+	private final Instant servedSince = Instant.now();
 
 	protected ResultShepherd shepherd;
 
@@ -93,6 +97,11 @@ public abstract class AbstractBasicContext<C extends Connection> implements Cont
 	private static final java.lang.ref.Cleaner CLEANER = java.lang.ref.Cleaner.create();
 	private java.lang.ref.Cleaner.Cleanable cleanable;
 	private AtomicBoolean teardownDone;
+
+	@Override
+	public Optional<Instant> getServedSince() {
+		return Optional.of(servedSince);
+	}
 
 	/** The orphan teardown, deliberately without a reference to the context. */
 	private record OrphanAction(ResultShepherd shepherd, Runnable aggOrphanCleanup,
