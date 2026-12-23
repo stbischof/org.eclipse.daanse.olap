@@ -39,15 +39,18 @@ public class Rank3TupleCalc extends AbstractNestedIntegerCalc {
       evaluator.getTiming().markStart( RankFunDef.TIMING_NAME );
       try {
         Member[] members = getChildCalc(0, TupleCalc.class).evaluate( evaluator );
+        // The null member (or a tuple that holds it) stands nowhere in a set: 0, as Analysis Services answers in the
+        // two and three argument forms; Mondrian's empty cell is not
+        // what a client reads there
         if ( members == null ) {
-          return null;
+          return 0;
         }
         assert !NullSemantics.tupleContainsNullMember( members );
 
         // Evaluate the list (or retrieve from cache).
         // If there is an exception while calculating the
         // list, propagate it up.
-        final SortResult sortResult = (SortResult) evaluator.getCachedResult( cacheDescriptor );
+        final SortResult sortResult = SortResult.of( evaluator.getCachedResult( cacheDescriptor ) );
         if ( RankFunDef.DEBUG) {
           sortResult.log();
         }

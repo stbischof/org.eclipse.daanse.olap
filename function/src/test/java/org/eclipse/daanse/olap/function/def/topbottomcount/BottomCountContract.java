@@ -19,7 +19,15 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
-/** The contract of the MDX function {@code BottomCount}. */
+/**
+ * The contract of the MDX function {@code BottomCount(<Set>, <Count>[, <Numeric Expression>])}:
+ * the {@code Count} tuples with the smallest value of the expression, in ascending order.
+ * Without an expression the set keeps its natural order and its last {@code Count} tuples are
+ * taken. Shares {@code TopBottomCountFunDef} with {@link TopCountContract}.
+ *
+ * <p>A {@code NULL}, zero or negative count gives the empty set; a count beyond the end gives
+ * the whole set.
+ */
 public final class BottomCountContract {
 
     private BottomCountContract() {
@@ -32,45 +40,41 @@ public final class BottomCountContract {
 
             .resolvesTo(TopBottomCountFunDef.class, SET, NUMERIC)
             .resolvesTo(TopBottomCountFunDef.class, SET, NUMERIC, NUMERIC)
-            .resolvesTo(TopBottomCountFunDef.class, SET, INTEGER)
+            .resolvesTo(TopBottomCountFunDef.class, SET, INTEGER)   // Integer -> Numeric, free
             .resolvesWithCost(2, TopBottomCountFunDef.class, MEMBER, NUMERIC)   // Member -> Set
             .rejects(NUMERIC, SET)
             .rejects(SET)                          // count is required, not optional
             .rejects(SET, NUMERIC, NUMERIC, NUMERIC)   // arity 4
-            .rejects()
+            .rejects()                             // arity 0
 
             .autoEdgeCases()
             .edgeCaseMdx("empty set",              "BottomCount({}, 2)")
             .edgeCaseMdx("count zero",              "BottomCount([Geo].Members, 0)")
             .edgeCaseMdx("count one",               "BottomCount([Geo].Members, 1)")
-            // TopBottomCountCalc, unlike HeadCalc/TailCalc, does not clamp a negative count
-            // before calling TupleList.subList: for BottomCount([Geo].Members, -1) it computes
-            // list.subList(list.size() + 1, list.size()), a fromIndex past the list's size. That
-            // is an IndexOutOfBoundsException, not a diagnosed OlapRuntimeException.
             .edgeCaseMdx("count negative",          "BottomCount([Geo].Members, -1)")
             .edgeCaseMdx("count beyond end",        "BottomCount([Geo].Members, 1000)")
-            // Safe: "list instanceof AbstractList && list.size() <= n" is true here (2 <=
-            // MAX_VALUE), so it takes the early-return branch and never reaches subList.
+            // list.size() <= n returns the whole list before subList is reached
             .edgeCaseMdx("count MAX_VALUE",         "BottomCount([Geo].Members, 2147483647)")
-            // Worse than plain "count negative": list.size() - n with n = Integer.MIN_VALUE
-            // overflows int arithmetic (2 - (-2147483648) wraps around to a negative fromIndex)
-            // before subList even gets a chance to reject it cleanly.
             .edgeCaseMdx("count MIN_VALUE",         "BottomCount([Geo].Members, -2147483648)")
             .edgeCaseMdx("count NULL",              "BottomCount([Geo].Members, NULL)")
             .edgeCaseMdx("with order expression",   "BottomCount([Geo].Members, 1, [Measures].[Amount])")
 
-            // Without an order expression, BottomCount keeps the set's natural order and takes
-            // the tail — the mirror image of Head/Tail, whose order is already pinned down by
-            // HeadContract.
+            // without an order expression: the tail of the natural order
             .value("SetToStr(BottomCount([Geo].Members, 1))", "{[Geo].[Geo].[South].[E]}")
             .value("Count(BottomCount([Geo].Members, 0))",    "0")
             .value("Count(BottomCount({}, 5))",                  "0")
             .value("Count(BottomCount([Geo].Members, 1000))", "8")
             .value("Count(BottomCount([Geo].Members, 1, [Measures].[Amount]))", "1")
+            // NULL, zero and a negative count give the empty set
+            .value("Count(BottomCount([Geo].Members, NULL))", "0")
+            .value("Count(BottomCount([Geo].Members, 0))", "0")
+            .value("Count(BottomCount([Geo].Members, -1))", "0")
+            .value("Count(BottomCount([Geo].Members, -2147483648))", "0")
+
 
             .dependsOn("BottomCount([Geo].Members, 2)")
             .doesNotDependOn("BottomCount([Geo].Members, 1, [Measures].[Amount])",
-                       "[Geo].[Region]", "[Measures]")
+                       "[Geo].[Geo]", "[Measures]")
 
             .resultStyle("BottomCount([Geo].Members, 2)", ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST)
             .resultStyle("BottomCount([Geo].Members, 2)", ResultStyle.ITERABLE, ResultStyle.MUTABLE_LIST)

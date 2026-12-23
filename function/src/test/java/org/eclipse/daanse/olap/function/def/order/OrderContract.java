@@ -26,26 +26,14 @@ import static org.eclipse.daanse.olap.api.DataType.VALUE;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code Order(<Set>, <Value>[, <Symbol>]...)}. {@code
- * OrderResolver} is hand-written but, like {@link ExtractContract}'s fixed resolver, is a
- * pure predicate: it walks the arguments greedily — {@code args[0]} must convert to {@code
- * SET}; every subsequent argument must convert to {@code VALUE} (a sort key), optionally
- * followed by one that converts to {@code SYMBOL} (a sort flag — if the next argument does
- * not convert to {@code SYMBOL} it is simply left for the next key/flag pair, defaulting the
- * previous key to {@code ASC}) — returning {@code Optional.empty()} the moment any key
- * argument fails to convert to {@code VALUE}, never throwing.
+ * {@code Order(<Set>, <Value>[, <Symbol>]...)} sorts a set by one or more keys, each with an
+ * optional flag {@code ASC}, {@code DESC}, {@code BASC} or {@code BDESC} (default {@code ASC}).
  *
- * <p>{@code SYMBOL} only ever matches a bare reserved-word token (nothing else converts to
- * it, see {@code TypeUtil.canConvert}), so {@code Order}'s own reserved words ({@code ASC},
- * {@code DESC}, {@code BASC}, {@code BDESC}) are what let a flag parse as {@code SYMBOL} in
- * the first place — correctly declared via {@code OrderResolver.getReservedWords()} (compare
- * {@link HierarchizeContract}'s "PRE"/"POST", the only other contract so far with its own
- * correctly-declared reserved words rather than a borrowed cross-function one).
- *
- * <p>Because {@code VALUE} does not accept {@code SET}, {@code LEVEL}, {@code HIERARCHY} or
- * {@code DIMENSION} (only {@code MEMBER}/{@code TUPLE}, at cost 4, and any true scalar, for
- * free — see {@code TypeUtil.convertFromXxx}), a second {@code Set} argument — the shape
- * {@code NonEmpty}/{@code Crossjoin} accept — is rejected here, not coerced.
+ * <p>The resolver walks the arguments: the first must convert to {@code SET}, each key to
+ * {@code VALUE}, and an argument after a key is taken as its flag only if it is a
+ * {@code SYMBOL}. Only a reserved word parses as {@code SYMBOL}. {@code VALUE} accepts scalars
+ * for free and {@code MEMBER}/{@code TUPLE} at cost 4, but no set, level, hierarchy or dimension,
+ * so a second set argument is rejected.
  */
 public final class OrderContract {
 
@@ -80,34 +68,19 @@ public final class OrderContract {
             .edgeCaseMdx("break hierarchy (BASC)",  "Order([Geo].Members, [Geo].CurrentMember.Name, BASC)")
             .edgeCaseMdx("two sort keys",
                     "Order([Geo].Members, [Geo].CurrentMember.Name, ASC, [Measures].[Amount], DESC)")
-            // "ALL" is not one of Order's own ASC/DESC/BASC/BDESC words, but it is reserved
-            // globally (ExceptResolver registers it — see DescendantsContract's matching
-            // note), so it still parses as a SYMBOL literal here, consumed by the resolver as
-            // a sort flag. CallChecks.getLiteralArg then throws a diagnosed exception for the
-            // mismatch — but only inside compileCall (Stage B), never during resolve().
+            // ALL is a reserved word of another function, so it parses as SYMBOL and resolves
+            // as a sort flag; compileCall then rejects it with a diagnosed exception
             .edgeCaseMdx("symbol reserved by another function",
                     "Order([Geo].Members, [Geo].CurrentMember.Name, ALL)")
 
             .value("Count(Order([Geo].Members, [Geo].CurrentMember.Name))", "8")
-            .valueKnownDefect("Order([Geo].Members, [Geo].CurrentMember.Name).Item(0).Name", "All Gender",
-                            "a method call that takes an argument does not resolve: the"
-                            + " argument is lost and the receiver is typed as a numeric"
-                            + " expression. The no-argument forms work. The defect is in the MDX"
-                            + " parser, org.eclipse.daanse.mdx, not here")
-            .valueKnownDefect("Order([Geo].Members, [Geo].CurrentMember.Name, ASC).Item(0).Name", "All Gender",
-                            "a method call that takes an argument does not resolve: the"
-                            + " argument is lost and the receiver is typed as a numeric"
-                            + " expression. The no-argument forms work. The defect is in the MDX"
-                            + " parser, org.eclipse.daanse.mdx, not here")
-            .valueKnownDefect("Order([Geo].Members, [Geo].CurrentMember.Name, DESC).Item(0).Name", "All Gender",
-                            "a method call that takes an argument does not resolve: the"
-                            + " argument is lost and the receiver is typed as a numeric"
-                            + " expression. The no-argument forms work. The defect is in the MDX"
-                            + " parser, org.eclipse.daanse.mdx, not here")
+            .value("Order([Geo].Members, [Geo].CurrentMember.Name).Item(0).Name", "All Geo")
+            .value("Order([Geo].Members, [Geo].CurrentMember.Name, ASC).Item(0).Name", "All Geo")
+            .value("Order([Geo].Members, [Geo].CurrentMember.Name, DESC).Item(0).Name", "All Geo")
 
             .dependsOn("Order([Geo].Members, [Geo].CurrentMember.Name)")
             .doesNotDependOn("Order([Geo].Members, [Measures].[Amount], DESC)",
-                       "[Geo].[Region]", "[Measures]")
+                       "[Geo].[Geo]", "[Measures]")
 
             .resultStyle("Order([Geo].Members, [Geo].CurrentMember.Name)",
                          ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST)

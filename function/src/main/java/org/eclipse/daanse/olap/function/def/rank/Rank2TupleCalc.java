@@ -34,12 +34,12 @@ public class Rank2TupleCalc extends AbstractNestedIntegerCalc {
     public Integer evaluateInternal(Evaluator evaluator ) {
       evaluator.getTiming().markStart( RankFunDef.TIMING_NAME );
       try {
-        // Get member or tuple.
-        // If the member is null (or the tuple contains a null member)
-        // the result is null (even if the list is null).
+        // The null member (or a tuple that holds it) stands nowhere in a set: 0, as Analysis Services answers in the
+        // two and three argument forms; Mondrian's empty cell is not
+        // what a client reads there
         final Member[] members = getChildCalc(0, TupleCalc.class).evaluate( evaluator );
         if ( members == null ) {
-          return null;
+          return 0;
         }
         assert !NullSemantics.tupleContainsNullMember( members );
 

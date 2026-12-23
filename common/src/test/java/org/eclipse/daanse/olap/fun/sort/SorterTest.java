@@ -178,7 +178,8 @@ class SorterTest {
         Comparator tc0 = comparatorCaptor.getAllValues().get(0);
         assertThat(tc0).isInstanceOf(HierarchicalTupleKeyComparator.class);
         Comparator tc1 = comparatorCaptor.getAllValues().get(1);
-        assertThat(tc1.reversed()).isInstanceOf(HierarchicalTupleKeyComparator.class);
+        // DESC is the comparator's own, not a reversed() around it
+        assertThat(tc1).isInstanceOf(HierarchicalTupleKeyComparator.class);
 
 //    verify( comparatorChain ).addComparator( any( HierarchicalTupleKeyComparator.class ), eq( false ) );
 //    verify( comparatorChain ).addComparator( any( HierarchicalTupleKeyComparator.class ), eq( true ) );

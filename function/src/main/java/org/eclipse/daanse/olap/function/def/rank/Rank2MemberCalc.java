@@ -31,12 +31,12 @@ public class Rank2MemberCalc extends AbstractNestedIntegerCalc {
       evaluator.getTiming().markStart( RankFunDef.TIMING_NAME );
       try {
 
-        // Get member or tuple.
-        // If the member is null (or the tuple contains a null member)
-        // the result is null (even if the list is null).
+        // The null member (or a tuple that holds it) stands nowhere in a set: 0, as Analysis Services answers in the
+        // two and three argument forms; Mondrian's empty cell is not
+        // what a client reads there
         final Member member = getChildCalc(0, MemberCalc.class).evaluate( evaluator );
         if ( member == null || member.isNull() ) {
-          return null;
+          return 0;
         }
         // Get the set of members/tuples.
         // If the list is empty, MSAS cannot figure out the type of the

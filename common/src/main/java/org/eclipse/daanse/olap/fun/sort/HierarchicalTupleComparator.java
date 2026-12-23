@@ -33,14 +33,31 @@ import java.util.Objects;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
+import org.eclipse.daanse.olap.common.ExecutionConfig;
+import org.eclipse.daanse.olap.util.CancellationChecker;
 
 class HierarchicalTupleComparator extends TupleExpMemoComparator {
   private final boolean desc;
+  private int compared;
+  /** Read once for the sort, not for every comparison. */
+  private final boolean byOrderKey = ExecutionConfig.current().compareSiblingsByOrderKey();
 
   HierarchicalTupleComparator(
     Evaluator evaluator, Calc calc, int arity, boolean desc ) {
     super( evaluator, calc, arity );
     this.desc = desc;
+  }
+
+  /**
+   * The whole tuples, not only the positions the key depends on: without a break every position keeps the order of
+   * its hierarchy, whatever the key reads. Reduced to the dependent positions, a constant key left the set as written
+   * and a key of the second position left the first unordered; SSAS orders them by their hierarchies
+   *. Only the comparison by value alone (break) may leave positions out.
+   */
+  @Override
+  public int compare( List<Member> a1, List<Member> a2 ) {
+    CancellationChecker.checkCancelOrTimeout( compared++, CancellationChecker.executionOf( evaluator ) );
+    return Sorter.listEquals( a1, a2 ) ? 0 : nonEqualCompare( a1, a2 );
   }
 
   @Override public int nonEqualCompare( List<Member> a1, List<Member> a2 ) {
@@ -92,10 +109,12 @@ class HierarchicalTupleComparator extends TupleExpMemoComparator {
         if ( Objects.equals( m1, m2 ) ) {
           // including case where both parents are null
           int c = compareByValue( prev1, prev2 );
-          if ( c == 0 ) {
-            c = Sorter.compareSiblingMembers( prev1, prev2 );
+          if ( c != 0 ) {
+            return desc ? -c : c;
           }
-          return desc ? -c : c;
+          // a tie keeps the natural order, also descending: as the member comparator does, as Mondrian 4 and
+          // SSAS do; negating it reversed the tie among tuples only
+          return Sorter.compareSiblingMembers( prev1, prev2 );
         }
       }
     }

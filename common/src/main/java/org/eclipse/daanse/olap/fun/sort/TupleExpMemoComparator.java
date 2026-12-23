@@ -105,8 +105,7 @@ abstract class TupleExpMemoComparator extends TupleComparator.TupleExpComparator
 
   @Override
 public int compare( List<Member> a1, List<Member> a2 ) {
-    CancellationChecker.checkCancelOrTimeout( count++,
-      evaluator.getQuery().getStatement().getCurrentExecution() );
+    CancellationChecker.checkCancelOrTimeout( count++, CancellationChecker.executionOf( evaluator ) );
     List<Member> a1Members = dependentMembers( a1 );
     List<Member> a2Members = dependentMembers( a2 );
     // before doing any eval, first check whether the lists are equal.
