@@ -165,7 +165,7 @@ public class PropertiesResolver  implements FunctionResolver {
                 param(DataType.STRING, "Property_Name").describedAs("Property Name"),
                 new FunctionParameterR(DataType.SYMBOL, "Flag", Optional.of(PropertiesFunDef.RESERVED_WORDS))
                     .describedAs("TYPED"))
-                    .withTextKey("Member.Properties.Function").caption("Member.Properties Function"));
+                    .withTextKey("Member.Properties.Typed.Function").caption("Member.Properties Function"));
 
         @Override
         public List<FunctionMetaData> getRepresentativeFunctionMetaDatas() {

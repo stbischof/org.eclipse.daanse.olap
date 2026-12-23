@@ -20,13 +20,10 @@ import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.common.ValidatorImpl;
 
 /**
- * A {@link org.eclipse.daanse.olap.api.query.Validator} that can resolve function calls
- * and nothing else: no query, no cube, no catalog reader.
- *
- * <p>{@code ValidatorImpl} implements seven of the nine {@code Validator} methods and
- * leaves {@code getQuery()} and {@code getCatalogReader()} open, plus its own abstract
- * {@code defineParameter}. All three are unreachable from
- * {@code ValidatorImpl.explainDef}, which is what this class exists to drive.
+ * A {@link org.eclipse.daanse.olap.api.query.Validator} that resolves function calls and
+ * nothing else: it has no query, no cube and no catalog reader. {@code getQuery()},
+ * {@code getCatalogReader()} and {@code defineParameter} throw; function resolution with
+ * stub arguments does not call them.
  */
 public final class ResolutionOnlyValidator extends ValidatorImpl {
 
@@ -37,12 +34,12 @@ public final class ResolutionOnlyValidator extends ValidatorImpl {
         this.requiresExpression = requiresExpression;
     }
 
-    /** Set context: a bare {@code *} may resolve to CrossJoin. The normal case. */
+    /** Set context: a bare {@code *} may resolve to CrossJoin. */
     public static ResolutionOnlyValidator inSetContext(FunctionService functionService) {
         return new ResolutionOnlyValidator(functionService, false);
     }
 
-    /** Scalar context: a bare {@code *} must resolve to multiplication. */
+    /** Scalar context: a bare {@code *} resolves to multiplication. */
     public static ResolutionOnlyValidator inScalarContext(FunctionService functionService) {
         return new ResolutionOnlyValidator(functionService, true);
     }
@@ -75,9 +72,9 @@ public final class ResolutionOnlyValidator extends ValidatorImpl {
 
                 It exists to drive FunctionResolver.resolve(...) and ValidatorImpl.explainDef(...)
                 with TypedExpressionStub arguments. The resolver under test needs cube metadata,
-                so it cannot be covered by the cube-free stage.
+                so it cannot be covered by stage A.
 
-                Either move this assertion to the evaluating stage (CalcAssertions),
+                Either move this assertion to stage B (CalcAssertions),
                 or record it as a waiver:
                     .waive(Promise.RESOLUTION, "needs Query.getCube().getTimeHierarchy()")
                 """.formatted(member));

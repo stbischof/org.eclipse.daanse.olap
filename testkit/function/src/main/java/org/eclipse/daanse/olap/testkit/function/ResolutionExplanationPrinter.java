@@ -25,6 +25,7 @@ public final class ResolutionExplanationPrinter {
     private ResolutionExplanationPrinter() {
     }
 
+    /** All candidates with their match or rejection reason, followed by the best matches. */
     public static String render(ResolutionExplanation explanation) {
         StringBuilder buf = new StringBuilder();
         buf.append("Resolution of ").append(explanation.signature()).append(NL);
@@ -60,9 +61,8 @@ public final class ResolutionExplanationPrinter {
     }
 
     /**
-     * One line per argument binding. Empty for hand-written resolvers that build their
-     * result without {@code FunctionMetaDataMatcher} — the caller is told so explicitly
-     * rather than being shown an empty block.
+     * One line per argument binding. A result without bindings, from a resolver that does
+     * not use {@code FunctionMetaDataMatcher}, renders as a line that says so.
      */
     public static String renderBindings(FunctionResolutionResult result) {
         if (result.bindings().isEmpty()) {

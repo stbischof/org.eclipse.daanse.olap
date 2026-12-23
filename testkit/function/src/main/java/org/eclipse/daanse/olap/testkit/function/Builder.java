@@ -30,6 +30,19 @@ import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.function.FunctionDefinition;
 
+/**
+ * Fluent builder of a {@link FunctionContract}; start with {@link FunctionContract#of(String)}.
+ *
+ * <p>Methods are grouped by {@link Promise}. {@link #build()} fails when one of
+ * {@code SIGNATURE}, {@code RESOLUTION}, {@code EDGE}, {@code RESULT}, {@code DEPENDENCIES}
+ * or {@code RESULT_SHAPE} has neither cases nor a {@link #waive waiver}.
+ *
+ * <p>A {@code ...KnownDefect} or {@code ...KnownToCrash} case records a failing case with a
+ * reason. It still runs, and the test fails once the case passes, so the record is removed
+ * when the defect is fixed. Prefer it over waiving the whole promise. State the correct
+ * expectation, not the value observed today. Any failure, a parse error included, counts as
+ * the recorded defect, so check the MDX by hand.
+ */
 public final class Builder {
 
     private final String name;
@@ -51,150 +64,185 @@ public final class Builder {
         this.name = name;
     }
 
-    // ---- promise 1 and 2 ---------------------------------------------------
+    // ---- REGISTRATION and SIGNATURE ----------------------------------------
 
+    /** The atom class the function is registered under; default {@code FunctionOperationAtom}. */
     public Builder atom(Class<? extends OperationAtom> value) { this.atomClass = value; return this; }
+    /**
+     * All signatures the resolvers of the atom declare, each in the form
+     * {@code <Set> Head(<Set>, <Numeric Expression>)}; order does not matter. A mismatch prints
+     * the declared list.
+     */
     public Builder signatures(String... declared) { declaredSignatures.addAll(List.of(declared)); return this; }
+    /** Every declared overload returns this category. */
     public Builder returns(DataType category) { returnCategory = Optional.of(category); return this; }
+    /**
+     * The smallest and the largest parameter count over all declared overloads; pass
+     * {@code Integer.MAX_VALUE} as {@code max} for a repeatable parameter.
+     */
     public Builder arity(int min, int max) { minArity = OptionalInt.of(min); maxArity = OptionalInt.of(max); return this; }
+    /** Exactly the reserved words of all resolvers of the atom, ignoring case and order. */
     public Builder reservedWords(String... words) { reservedWords.addAll(List.of(words)); return this; }
 
-    // ---- promise 3 and 4 ---------------------------------------------------
+    // ---- RESOLUTION --------------------------------------------------------
 
+    /** A call with these argument categories resolves uniquely to {@code definition}. */
     public Builder resolvesTo(Class<? extends FunctionDefinition> definition, DataType... args) {
         calls.add(new CallCase(List.of(args), false, Optional.of(definition), Optional.empty(),
                 Optional.empty(), OptionalInt.empty(), false, Optional.empty()));
         return this;
     }
 
+    /** Like {@link #resolvesTo}, and the resolved call returns {@code returnCategory}. */
+    public Builder resolvesToReturning(DataType returnCategory,
+            Class<? extends FunctionDefinition> definition, DataType... args) {
+        calls.add(new CallCase(List.of(args), false, Optional.of(definition), Optional.empty(),
+                Optional.of(returnCategory), OptionalInt.empty(), false, Optional.empty()));
+        return this;
+    }
+
+    /** Like {@link #resolvesTo}, with the call validated in scalar context. */
     public Builder resolvesToInScalarContext(Class<? extends FunctionDefinition> definition, DataType... args) {
         calls.add(new CallCase(List.of(args), true, Optional.of(definition), Optional.empty(),
                 Optional.empty(), OptionalInt.empty(), false, Optional.empty()));
         return this;
     }
 
+    /** A call with these argument categories resolves to the overload with this signature. */
     public Builder resolvesToOverload(String declaredSignature, DataType... args) {
         calls.add(new CallCase(List.of(args), false, Optional.empty(), Optional.of(declaredSignature),
                 Optional.empty(), OptionalInt.empty(), false, Optional.empty()));
         return this;
     }
 
+    /**
+     * Like {@link #resolvesTo}, and the conversion costs of all arguments add up to
+     * {@code cost}. The cost of one conversion is set in {@code TypeUtil.canConvert}; 0 means
+     * no conversion.
+     */
     public Builder resolvesWithCost(int cost, Class<? extends FunctionDefinition> definition, DataType... args) {
         calls.add(new CallCase(List.of(args), false, Optional.of(definition), Optional.empty(),
                 Optional.empty(), OptionalInt.of(cost), false, Optional.empty()));
         return this;
     }
 
+    /** No overload accepts a call with these argument categories. */
     public Builder rejects(DataType... args) {
         calls.add(new CallCase(List.of(args), false, Optional.empty(), Optional.empty(),
                 Optional.empty(), OptionalInt.empty(), true, Optional.empty()));
         return this;
     }
 
+    /** Like {@link #rejects}, and the rejection message contains {@code messageSubstring}. */
     public Builder rejectsWith(String messageSubstring, DataType... args) {
         calls.add(new CallCase(List.of(args), false, Optional.empty(), Optional.empty(),
                 Optional.empty(), OptionalInt.empty(), true, Optional.of(messageSubstring)));
         return this;
     }
 
-    /** For {@code NonFunctionResolver} entries that exist only for MDSCHEMA_FUNCTIONS. */
+    /** Waives {@code RESOLUTION} for a {@code NonFunctionResolver} entry, which is listed only. */
     public Builder neverResolves() {
         return waive(Promise.RESOLUTION, "NonFunctionResolver: catalogue entry only, resolves via another atom");
     }
 
-    // ---- promise 6 ---------------------------------------------------------
+    // ---- EDGE --------------------------------------------------------------
 
-    /** Derive edge cases from the declared parameters. Recommended for every contract. */
+    /**
+     * Names the generated stage A probes of {@code EdgeCaseBattery} as the edge cases of this
+     * contract, so that {@code EDGE} needs no MDX case. The probes run for every contract that
+     * does not waive {@code EDGE}, with or without this call.
+     */
     public Builder autoEdgeCases() { this.autoEdgeCases = true; return this; }
 
+    /** A labelled stage A edge case: resolving a call with these categories does not throw. */
     public Builder edgeCase(String label, DataType... args) {
         edgeCases.add(new EdgeCase(label, List.of(args), Optional.empty()));
         return this;
     }
 
+    /** A stage B edge case: the MDX yields a value, MDX NULL included, or a diagnosed exception. */
     public Builder edgeCaseMdx(String label, String mdx) {
         edgeCases.add(new EdgeCase(label, List.of(), Optional.of(mdx)));
         return this;
     }
 
     /**
-     * An edge case that is known to crash undiagnosed today.
+     * An MDX edge case that crashes with an undiagnosed exception.
      *
-     * <p>Use this rather than waiving the whole promise: the other edge cases of the
-     * function keep being checked, the defect is written down where the function lives,
-     * and the day it is fixed the test says so instead of quietly passing.
-     *
-     * @param reason why it is open, in a sentence a reader can act on
+     * @param reason why the defect is open
      */
     public Builder edgeCaseMdxKnownToCrash(String label, String mdx, String reason) {
         edgeCases.add(new EdgeCase(label, List.of(), Optional.of(mdx), Optional.of(reason)));
         return this;
     }
 
-    // ---- promise 5 ---------------------------------------------------------
+    // ---- RESULT ------------------------------------------------------------
 
+    /**
+     * The MDX expression evaluates to this formatted value. The expression is the formula of a
+     * calculated member {@code [Measures].[Foo]}, the only cell of the query, so every other
+     * hierarchy is on its default member.
+     */
     public Builder value(String mdx, String expectedFormattedValue) {
         values.add(new ValueCase(mdx, expectedFormattedValue, Optional.empty()));
         return this;
     }
 
     /**
-     * Like {@link #value(String, String)}, but probes with an explicit {@code FORMAT_STRING}
-     * — needed whenever the expected value has decimal places, since the harness's default
-     * cell format has none and would otherwise round the result away.
+     * Like {@link #value(String, String)}, with an explicit {@code FORMAT_STRING} on the
+     * probing calculated member. The in-memory provider of module function ignores the format
+     * string and prints a number in plain notation without trailing zeros ({@code 2.5},
+     * {@code 120}); use this form only for a provider that formats cells.
      */
     public Builder value(String mdx, String formatString, String expectedFormattedValue) {
         values.add(new ValueCase(mdx, expectedFormattedValue, Optional.of(formatString)));
         return this;
     }
 
-    /** A value case that is known to fail today. See {@link #dependsOnKnownDefect}. */
+    /** A value case that fails for the given reason. */
     public Builder valueKnownDefect(String mdx, String expectedFormattedValue, String reason) {
         values.add(new ValueCase(mdx, expectedFormattedValue, Optional.empty(),
                 Optional.of(reason)));
         return this;
     }
 
-    /** MDX NULL formats as the empty string. */
+    /** The MDX expression evaluates to MDX NULL, which formats as the empty string. */
     public Builder valueIsNull(String mdx) { return value(mdx, ""); }
 
-    // ---- promise 7 ---------------------------------------------------------
+    // ---- DEPENDENCIES ------------------------------------------------------
 
+    /** The set expression depends on exactly these hierarchies, given by unique name. */
     public Builder dependsOn(String mdx, String... hierarchyUniqueNames) {
         dependencies.add(new DependencyCase(mdx, false, List.of(hierarchyUniqueNames), List.of()));
         return this;
     }
 
+    /** The scalar expression depends on exactly these hierarchies. */
     public Builder scalarDependsOn(String mdx, String... hierarchyUniqueNames) {
         dependencies.add(new DependencyCase(mdx, true, List.of(hierarchyUniqueNames), List.of()));
         return this;
     }
 
-    /** The interesting direction for context-setting functions. */
+    /**
+     * The scalar expression does not depend on these hierarchies; other dependencies are not
+     * checked. Use it for functions that bind the hierarchies of a set argument.
+     */
     public Builder scalarDoesNotDependOn(String mdx, String... hierarchyUniqueNames) {
         dependencies.add(new DependencyCase(mdx, true, List.of(), List.of(hierarchyUniqueNames)));
         return this;
     }
 
     /**
-     * Set-expression counterpart of {@link #scalarDoesNotDependOn}: asserts that the compiled
-     * set does not depend on the given hierarchies, without pinning down the full dependency
-     * set the way {@link #dependsOn} does. Needed whenever a Set-returning call embeds a
-     * literal-member argument that gets coerced to a scalar (the {@code MemberValueCalc}-style
-     * wrapper fixes its own hierarchy but depends on every other one) — pinning the full
-     * hierarchy list would make the assertion brittle against unrelated schema changes.
+     * Set-expression counterpart of {@link #scalarDoesNotDependOn}. Use it when a member
+     * argument is coerced to a scalar, which depends on every hierarchy except its own, so
+     * that the exact list of {@link #dependsOn} would change with the cube.
      */
     public Builder doesNotDependOn(String mdx, String... hierarchyUniqueNames) {
         dependencies.add(new DependencyCase(mdx, false, List.of(), List.of(hierarchyUniqueNames)));
         return this;
     }
 
-    /**
-     * A dependency case that is known to fail today.
-     *
-     * <p>Same bargain as {@link #edgeCaseMdxKnownToCrash}: the case runs, the defect is
-     * written down beside the function, and the test speaks up the day it is fixed.
-     */
+    /** A {@link #dependsOn} case that fails for the given reason. */
     public Builder dependsOnKnownDefect(String mdx, String reason, String... hierarchyUniqueNames) {
         dependencies.add(new DependencyCase(mdx, false, List.of(hierarchyUniqueNames), List.of(),
                 Optional.of(reason)));
@@ -209,14 +257,18 @@ public final class Builder {
         return this;
     }
 
-    // ---- promise 8 ---------------------------------------------------------
+    // ---- RESULT_SHAPE ------------------------------------------------------
 
+    /**
+     * The set expression, compiled with {@code requested}, reports exactly {@code expected},
+     * which must be at least as strong as {@code requested}.
+     */
     public Builder resultStyle(String mdx, ResultStyle requested, ResultStyle expected) {
         resultStyles.add(new ResultStyleCase(mdx, requested, expected, false));
         return this;
     }
 
-    /** A result-shape case that is known to fail today. See {@link #dependsOnKnownDefect}. */
+    /** A {@link #resultStyle} case that fails for the given reason. */
     public Builder resultStyleKnownDefect(String mdx, ResultStyle requested, ResultStyle expected,
             String reason) {
         resultStyles.add(new ResultStyleCase(mdx, requested, expected, false, Optional.of(reason)));
@@ -224,12 +276,8 @@ public final class Builder {
     }
 
     /**
-     * A scalar expression answers {@code VALUE}.
-     *
-     * <p>For a function that returns a number, a string or a single member there is no set
-     * to shape, and the shape promise used to be waived with the words "VALUE by
-     * construction". That is true, and it was never checked. A function that one day
-     * handed back a list where a scalar was asked for would have gone unnoticed.
+     * The scalar expression compiles to a call, not a constant, that reports {@code VALUE}
+     * or {@code VALUE_NOT_NULL}. Use it for functions that return no set.
      */
     public Builder scalarResultStyle(String mdx) {
         resultStyles.add(new ResultStyleCase(mdx, ResultStyle.VALUE, ResultStyle.VALUE, false,
@@ -237,13 +285,17 @@ public final class Builder {
         return this;
     }
 
-    /** See {@link #dependsOnKnownDefect}. */
+    /** An {@link #independentMutableList} case that fails for the given reason. */
     public Builder independentMutableListKnownDefect(String mdx, String reason) {
         resultStyles.add(new ResultStyleCase(mdx, ResultStyle.MUTABLE_LIST,
                 ResultStyle.MUTABLE_LIST, true, Optional.of(reason)));
         return this;
     }
 
+    /**
+     * The set expression reports {@code MUTABLE_LIST}, the list accepts modification, and
+     * modifying it does not change the next evaluation.
+     */
     public Builder independentMutableList(String mdx) {
         resultStyles.add(new ResultStyleCase(mdx, ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST, true));
         return this;
@@ -251,6 +303,7 @@ public final class Builder {
 
     // ---- waivers -----------------------------------------------------------
 
+    /** Skips the checks of {@code promise}; the reason must not be blank. */
     public Builder waive(Promise promise, String reason) {
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("a waiver needs a reason: " + name + " / " + promise);
@@ -259,6 +312,11 @@ public final class Builder {
         return this;
     }
 
+    /**
+     * Builds the contract.
+     *
+     * @throws IllegalStateException when a promise has neither cases nor a waiver
+     */
     public FunctionContract build() {
         List<EdgeCase> allEdgeCases = new ArrayList<>(edgeCases);
         if (autoEdgeCases) {
@@ -272,7 +330,7 @@ public final class Builder {
         return contract;
     }
 
-    /** A promise with neither cases nor a waiver would pass silently. Refuse to build it. */
+    /** Rejects a contract in which a promise has neither cases nor a waiver. */
     private static void validate(FunctionContract contract) {
         List<String> problems = new ArrayList<>();
         checkPromise(contract, Promise.SIGNATURE, !contract.declaredSignatures().isEmpty(), problems,
@@ -297,6 +355,11 @@ public final class Builder {
 
     private static void checkPromise(FunctionContract contract, Promise promise, boolean hasCases,
             List<String> problems, String how) {
+        if (hasCases && contract.isWaived(promise) && promise != Promise.SIGNATURE) {
+            // a waiver beside cases would let the cases go unrun without a word;
+            // SIGNATURE differs: its declarations are still checked, only the probe is waived (/003)
+            problems.add("  Promise " + promise + " is waived and has cases; keep one of the two.");
+        }
         if (!hasCases && !contract.isWaived(promise)) {
             problems.add("  Promise " + promise + " has neither cases nor a waiver."
                     + System.lineSeparator() + "    Add " + how

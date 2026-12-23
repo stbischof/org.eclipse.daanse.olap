@@ -37,7 +37,11 @@ import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.testkit.assertions.AssertionMessages;
 
-/** Assertions about a compiled expression: type, dependencies and result shape. */
+/**
+ * Assertions about a compiled MDX expression: type, hierarchy dependencies and result style.
+ * Each factory method wraps the expression in a query on {@code cubeName} and compiles it on
+ * first use.
+ */
 public final class CalcAssertions {
 
     private CalcAssertions() {
@@ -48,21 +52,31 @@ public final class CalcAssertions {
         return new CalcAssert(connection, cubeName, mdx, true, null);
     }
 
-    /** Compiles {@code mdx} as a set on the columns axis. */
+    /**
+     * Compiles {@code {mdx}} as the set on the columns axis, requesting {@code MUTABLE_LIST}.
+     * Braces around a single set compile to the calc of that set, so a set function is
+     * measured itself.
+     */
     public static CalcAssert assertThatSetExpr(Connection connection, String cubeName, String mdx) {
         return assertThatSetExpr(connection, cubeName, mdx, ResultStyle.MUTABLE_LIST);
     }
 
+    /**
+     * Compiles {@code {mdx}} as the set on the columns axis, requesting the given result style.
+     * Braces around a single set compile to the calc of that set, so a set function is
+     * measured itself.
+     */
     public static CalcAssert assertThatSetExpr(Connection connection, String cubeName, String mdx,
             ResultStyle requested) {
         return new CalcAssert(connection, cubeName, mdx, false, requested);
     }
 
-    /** Compiles {@code {mdx}} — the singleton set around a member expression. */
+    /** Compiles {@code {mdx}}, the singleton set around a member expression. */
     public static CalcAssert assertThatMemberExpr(Connection connection, String cubeName, String mdx) {
         return assertThatSetExpr(connection, cubeName, "{" + mdx + "}");
     }
 
+    /** Fluent assertions on one compiled expression. Hierarchies are given by unique name. */
     public static final class CalcAssert {
 
         private static final String NL = System.lineSeparator();
@@ -85,8 +99,9 @@ public final class CalcAssertions {
             this.requested = requested;
         }
 
-        // ============ Promise 7: dependencies ==============================
+        // ---- dependencies --------------------------------------------------
 
+        /** The expression depends on exactly these hierarchies of the cube. */
         public CalcAssert dependsOnExactly(String... hierarchyUniqueNames) {
             Set<String> expected = new LinkedHashSet<>(List.of(hierarchyUniqueNames));
             Set<String> actual = actualDependencies();
@@ -101,7 +116,7 @@ public final class CalcAssertions {
             return dependsOnExactly();
         }
 
-        /** Subset check: these hierarchies must be among the dependencies. */
+        /** These hierarchies are among the dependencies; others are allowed. */
         public CalcAssert dependsOn(String... hierarchyUniqueNames) {
             Set<String> actual = actualDependencies();
             Set<String> missing = new LinkedHashSet<>(List.of(hierarchyUniqueNames));
@@ -115,9 +130,8 @@ public final class CalcAssertions {
         }
 
         /**
-         * These hierarchies must <em>not</em> be reported. This is the interesting direction:
-         * a context-setting function binds the hierarchies of its set argument, and an
-         * over-reported dependency silently disables expression caching.
+         * These hierarchies are not among the dependencies. A function that iterates over a
+         * set binds the hierarchies of that set; reporting them disables expression caching.
          */
         public CalcAssert doesNotDependOn(String... hierarchyUniqueNames) {
             Set<String> actual = actualDependencies();
@@ -137,16 +151,12 @@ public final class CalcAssertions {
             return this;
         }
 
-        // ============ Promise 8: result shape ==============================
+        // ---- result style --------------------------------------------------
 
         /**
-         * The expression really was compiled, and did not fold into a constant.
-         *
-         * <p>A formula the MDX parser cannot read is taken as a string literal rather than
-         * refused, and then compiles to a constant calc. Every shape it reports is the
-         * constant's, not the function's, so a shape case would pass while measuring
-         * nothing. This is the same trap the value promise guards against by comparing the
-         * cell with the text of the expression.
+         * The expression did not compile to a {@code ConstantCalc}. A formula the parser
+         * cannot read is taken as a string literal and compiles to a constant, so the
+         * reported style would be the constant's and not the function's.
          */
         public CalcAssert isNotACompiledConstant() {
             Calc<?> compiled = calc();
@@ -163,17 +173,13 @@ public final class CalcAssertions {
             return this;
         }
 
-        /** The style the compiled expression reports, for a caller that wants to look. */
         public ResultStyle resultStyle() {
             return calc().getResultStyle();
         }
 
         /**
-         * The reported style is exactly the one the contract names.
-         *
-         * <p>This is the regression guard: it says what the function does today, so that a
-         * change to it is noticed. It is not the safety rule. What actually has to hold is
-         * {@link #satisfiesRequestedStyle()}, and the two are checked together.
+         * The reported style is exactly {@code expected}. This pins the current behaviour;
+         * the rule that has to hold is {@link #satisfiesRequestedStyle()}.
          */
         public CalcAssert hasResultStyle(ResultStyle expected) {
             ResultStyle actual = calc().getResultStyle();
@@ -194,13 +200,9 @@ public final class CalcAssertions {
         }
 
         /**
-         * The reported style is at least as strong as the one asked for.
-         *
-         * <p>Answering with a stronger style is allowed and common: a caller who asks for
-         * something merely iterable can be handed a list it may even modify, and nothing
-         * it does with that breaks. The dangerous direction is the other one. A caller who
-         * asked for a mutable list and is handed an unmodifiable one has no way of knowing
-         * before it writes, and finds out as an exception in the middle of evaluation.
+         * The reported style is at least as strong as the requested one: {@code LIST} and
+         * {@code MUTABLE_LIST} satisfy {@code ITERABLE}, {@code MUTABLE_LIST} satisfies
+         * {@code LIST}. A weaker style fails.
          */
         public CalcAssert satisfiesRequestedStyle() {
             ResultStyle actual = calc().getResultStyle();
@@ -223,7 +225,6 @@ public final class CalcAssertions {
                 return true;
             }
             return switch (wanted) {
-                // A list may be iterated; a mutable list may be iterated and read.
                 case ITERABLE -> actual == ResultStyle.LIST || actual == ResultStyle.MUTABLE_LIST;
                 case LIST -> actual == ResultStyle.MUTABLE_LIST;
                 default -> false;
@@ -240,17 +241,9 @@ public final class CalcAssertions {
         }
 
         /**
-         * A list promised as {@code MUTABLE_LIST} must be the caller's to keep: mutating it
-         * must not change what the expression evaluates to. This is the {@code F-37} probe.
-         */
-        /**
-         * Evaluates inside an execution scope.
-         *
-         * <p>Some functions ask for the current execution context while they run, to read
-         * a deadline or to check for cancellation. Outside a query nothing binds one, and
-         * the function fails on the lookup rather than on anything to do with its result.
-         * A throwaway scope with no timeout puts the assertion back on the promise it is
-         * about.
+         * Runs {@code body} inside an execution context, creating one without timeout when
+         * none is bound. Some functions read the current context for deadline or
+         * cancellation and fail outside a query.
          */
         private static <T> T inExecutionScope(Supplier<T> body) {
             if (ExecutionContext.currentOrNull() != null) {
@@ -266,6 +259,10 @@ public final class CalcAssertions {
             return result.get();
         }
 
+        /**
+         * The style is {@code MUTABLE_LIST}, the evaluated list accepts modification, and a
+         * second evaluation after clearing the first result returns the same tuples.
+         */
         public CalcAssert producesIndependentMutableList() {
             hasResultStyle(ResultStyle.MUTABLE_LIST);
             TupleListCalc listCalc = (TupleListCalc) calc();
@@ -301,7 +298,7 @@ public final class CalcAssertions {
 
                         ResultStyle.MUTABLE_LIST promises a list the caller owns. Return a copy,
                         TupleCollections.createList(arity, size) filled from the child, or construct
-                        the Calc with mutable = false so the compiler inserts CopyingListCalc.
+                        the Calc with mutable = false so the compiler inserts CopyOfTupleListCalc.
                         """);
             }
             return this;
@@ -316,8 +313,9 @@ public final class CalcAssertions {
             return this;
         }
 
-        // ============ Promise 4: actual type ===============================
+        // ---- type ----------------------------------------------------------
 
+        /** The type of the compiled call, not the category declared on the overload. */
         public CalcAssert hasType(Class<? extends Type> expected) {
             Type actual = calc().getType();
             if (!expected.isInstance(actual)) {

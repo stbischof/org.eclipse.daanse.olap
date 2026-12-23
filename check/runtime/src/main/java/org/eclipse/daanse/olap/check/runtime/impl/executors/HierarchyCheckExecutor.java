@@ -20,6 +20,7 @@ import java.util.Optional;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Cube;
+import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Member;
@@ -197,5 +198,36 @@ public class HierarchyCheckExecutor {
         case CARDINALITY -> 0; // Would need to calculate
         default -> null;
         };
+    }
+
+    /**
+     * The members the connection's role sees on all levels, as MDSCHEMA_HIERARCHIES counts them.
+     */
+    private int cardinalityOf(Hierarchy hierarchy) {
+        int cardinality = 0;
+        if (hierarchy.getLevels() != null) {
+            for (Level level : hierarchy.getLevels()) {
+                cardinality += catalogReader.getLevelCardinality(level, true, true);
+            }
+        }
+        return cardinality;
+    }
+
+    /** The HIERARCHY_ORIGIN bitmask as MDSCHEMA_HIERARCHIES gives it: 6 for measures, else the declared one or 1. */
+    private static int originOf(Hierarchy hierarchy) {
+        if (Dimension.MEASURES_UNIQUE_NAME
+                .equals(hierarchy.getDimension().getUniqueName())) {
+            return 6;
+        }
+        return originBitmask(hierarchy.origin());
+    }
+
+    /** The declared bitmask, or 1 (user defined) where the catalog declares none or no number. */
+    private static int originBitmask(String declared) {
+        try {
+            return declared == null ? 1 : Integer.parseInt(declared.strip());
+        } catch (NumberFormatException notANumber) {
+            return 1;
+        }
     }
 }

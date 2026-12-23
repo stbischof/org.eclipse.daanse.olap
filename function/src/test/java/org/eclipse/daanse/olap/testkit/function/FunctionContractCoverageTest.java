@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 class FunctionContractCoverageTest {
 
     @Test
-    @Disabled("disabled ubtil testkit implementation finished")
+    @Disabled("until the test kit implementation is finished")
     void everyRegisteredFunctionHasAContract() {
         assertThatFunctions(StandardFunctions.standard())
                 .coversAllContracts(FunctionContracts.all(), KnownGaps.ALLOWED);
@@ -29,8 +29,8 @@ class FunctionContractCoverageTest {
     @Test
     void registryIsSelfConsistent() {
         assertThatFunctions(StandardFunctions.standard())
-                .hasNoDuplicateResolverClasses()     // finds F-20 (Cosh twice)
-                .hasNoCollidingSignatures()          // finds F-30 (two Val)
+                .hasNoDuplicateResolverClasses()
+                .hasNoCollidingSignatures()
                 .hasNoBlankDescriptions();
     }
 }

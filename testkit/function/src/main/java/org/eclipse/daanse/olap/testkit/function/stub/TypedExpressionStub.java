@@ -42,12 +42,9 @@ import org.eclipse.daanse.olap.query.component.expression.AbstractExpression;
 import org.eclipse.daanse.olap.util.type.TypeUtil;
 
 /**
- * An {@link Expression} that carries a {@link Type} and nothing else.
- *
- * <p>Function resolution only ever asks an argument for its type and category, so a stub
- * is enough to drive {@code ValidatorImpl.explainDef} and every
- * {@code FunctionResolver.resolve} that follows the declarative path. A stub has no
- * value and cannot be compiled; see {@code CalcAssertions} for the evaluating stage.
+ * An {@link Expression} that carries a {@link Type} and nothing else. Function resolution
+ * asks an argument only for its type and category, so a stub serves as argument in stage A.
+ * A stub has no value and cannot be compiled; use {@code CalcAssertions} to evaluate MDX.
  */
 public final class TypedExpressionStub extends AbstractExpression {
 
@@ -61,15 +58,21 @@ public final class TypedExpressionStub extends AbstractExpression {
 
     // ---- generic factories -------------------------------------------------
 
+    /** A stub of this type, labelled with the pretty name of its category. */
     public static TypedExpressionStub ofType(Type type) {
         return ofType(type, "<" + TypeUtil.typeToCategory(type).getPrettyName() + ">");
     }
 
+    /** A stub of this type; {@code label} is its text in messages. */
     public static TypedExpressionStub ofType(Type type, String label) {
         return new TypedExpressionStub(type, label);
     }
 
-    /** The canonical stub for a category, matching {@code TypeUtil.castType}. */
+    /**
+     * The canonical stub for a category, matching {@code TypeUtil.castType}.
+     *
+     * @throws IllegalArgumentException for {@code CUBE}, {@code ARRAY} and {@code UNKNOWN}
+     */
     public static TypedExpressionStub ofCategory(DataType category) {
         return ofType(canonicalTypeOf(category));
     }
@@ -122,7 +125,7 @@ public final class TypedExpressionStub extends AbstractExpression {
 
     @Override
     public Expression accept(Validator validator) {
-        return this;   // already "validated": the type is given, not derived
+        return this;   // the type is given, not derived
     }
 
     @Override
@@ -182,8 +185,8 @@ public final class TypedExpressionStub extends AbstractExpression {
                   SET, TUPLE, MEMBER, LEVEL, HIERARCHY, DIMENSION, NUMERIC, INTEGER,
                   STRING, LOGICAL, DATE_TIME, SYMBOL, VALUE, NULL, EMPTY
 
-                A %s argument needs real cube metadata. Move the assertion to the
-                evaluating stage (CalcAssertions), or record a waiver:
+                A %s argument needs real cube metadata. Move the assertion to
+                stage B (CalcAssertions), or record a waiver:
                     .waive(Promise.RESOLUTION, "needs a real %s argument")
                 """.formatted(category, category, category));
     }

@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.osgi.test.common.annotation.InjectService;
 
-@Disabled("disabled ubtil testkit implementation finished")
+@Disabled("disabled until testkit implementation finished")
 class RegistryDriftTest {
 
     @Test

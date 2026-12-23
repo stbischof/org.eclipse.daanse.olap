@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.OperationAtom;
@@ -27,25 +26,25 @@ import org.eclipse.daanse.olap.api.function.FunctionService;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.testkit.function.stub.TypedExpressionStub;
 
-/** Generates edge cases from a function's declared parameters. */
+/**
+ * Generates stage A edge cases from the declared parameters of a function: each parameter
+ * position is replaced in turn by NULL and by categories it does not declare, and the call is
+ * made with one argument too few and one too many.
+ */
 public final class EdgeCaseBattery {
 
-    /** One probe: a label, stage-A arguments, and optionally a stage-B MDX fragment. */
-    public record Probe(String label, Expression[] args, Optional<String> mdxFragment) {
+    /** One probe: a label and the stage A arguments. */
+    public record Probe(String label, Expression[] args) {
 
         public static Probe of(String label, Expression... args) {
-            return new Probe(label, args, Optional.empty());
-        }
-
-        public static Probe mdx(String label, String mdxFragment) {
-            return new Probe(label, new Expression[0], Optional.of(mdxFragment));
+            return new Probe(label, args);
         }
     }
 
     private EdgeCaseBattery() {
     }
 
-    /** Probes derived from one declared overload. */
+    /** Probes for one declared overload. */
     public static List<Probe> forMetaData(FunctionMetaData metaData) {
         List<Probe> probes = new ArrayList<>();
         FunctionParameter[] parameters = metaData.parameters();
@@ -67,7 +66,7 @@ public final class EdgeCaseBattery {
         return probes;
     }
 
-    /** Probes over all overloads of a function, de-duplicated by call signature. */
+    /** Probes for all overloads of a function, without duplicate call signatures. */
     public static List<Probe> forFunction(FunctionService functionService, OperationAtom atom) {
         Set<String> seen = new LinkedHashSet<>();
         List<Probe> probes = new ArrayList<>();
@@ -83,7 +82,7 @@ public final class EdgeCaseBattery {
         return probes;
     }
 
-    /** One argument too few and one too many. */
+    /** One argument below {@code minArity} and, when bounded, one above {@code maxArity}. */
     public static List<Probe> arityViolations(FunctionMetaData metaData) {
         List<Probe> probes = new ArrayList<>();
         int min = metaData.minArity();
@@ -106,9 +105,8 @@ public final class EdgeCaseBattery {
     // ---- internals ---------------------------------------------------------
 
     /**
-     * Categories worth substituting at a parameter of this type. NULL is always included:
-     * NULL converts to every scalar at zero cost, so it reaches almost every function and
-     * is the trigger of the whole F-36 family.
+     * Categories to substitute at a parameter of this type. NULL is always included because
+     * it converts to every scalar at zero cost and so reaches almost every function.
      */
     private static List<DataType> edgeCategoriesFor(FunctionParameter parameter) {
         List<DataType> edges = new ArrayList<>();

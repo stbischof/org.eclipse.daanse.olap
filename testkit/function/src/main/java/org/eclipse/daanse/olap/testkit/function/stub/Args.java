@@ -24,7 +24,7 @@ import org.eclipse.daanse.olap.query.component.NumericLiteralImpl;
 import org.eclipse.daanse.olap.query.component.StringLiteralImpl;
 import org.eclipse.daanse.olap.query.component.SymbolLiteralImpl;
 
-/** Argument lists for resolution assertions. */
+/** Argument lists for {@code FunctionAssert.calledWith(Expression...)}. */
 public final class Args {
 
     private Args() {
@@ -34,6 +34,7 @@ public final class Args {
         return args;
     }
 
+    /** One {@link TypedExpressionStub} per category. */
     public static Expression[] of(DataType... categories) {
         return TypedExpressionStub.ofCategories(categories);
     }
@@ -42,7 +43,7 @@ public final class Args {
         return new Expression[0];
     }
 
-    // ---- real literals, for resolvers that test `instanceof Literal` --------
+    // ---- literals, for resolvers that test `instanceof Literal` -------------
 
     public static Expression numericLiteral(int value) {
         return NumericLiteralImpl.create(BigDecimal.valueOf(value));
@@ -64,7 +65,7 @@ public final class Args {
         return NullLiteralImpl.nullValue;
     }
 
-    // ---- real element expressions, for resolvers that test the node type ----
+    // ---- element expressions, for resolvers that test the node type ---------
 
     public static Expression hierarchyExpression(Hierarchy hierarchy) {
         return new HierarchyExpressionImpl(hierarchy);

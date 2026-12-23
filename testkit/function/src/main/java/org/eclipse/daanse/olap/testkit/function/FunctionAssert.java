@@ -26,7 +26,10 @@ import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.testkit.assertions.AssertionMessages;
 import org.eclipse.daanse.olap.testkit.function.stub.TypedExpressionStub;
 
-/** Assertions about a function's registration and declared signature. */
+/**
+ * Assertions about the registration and the declared signatures of one function. Obtain it
+ * from {@link FunctionAssertions}; {@link #calledWith(DataType...)} moves on to one call.
+ */
 public final class FunctionAssert {
 
     private static final String NL = System.lineSeparator();
@@ -39,6 +42,7 @@ public final class FunctionAssert {
         this.atom = atom;
     }
 
+    /** At least one resolver is registered under the atom. */
     public FunctionAssert isRegistered() {
         List<FunctionResolver> resolvers = functionService.getResolvers(atom);
         if (resolvers.isEmpty()) {
@@ -75,10 +79,7 @@ public final class FunctionAssert {
         return this;
     }
 
-    /**
-     * The OSGi/hand-registry cross check: a function must be reachable from both the
-     * {@code @Component}-driven service and {@code StandardFunctions.standard()}.
-     */
+    /** The function is registered in both services or in neither of them. */
     public FunctionAssert isAlsoRegisteredIn(FunctionService other) {
         boolean here = !functionService.getResolvers(atom).isEmpty();
         boolean there = !other.getResolvers(atom).isEmpty();
@@ -88,7 +89,7 @@ public final class FunctionAssert {
                     """
                     A function registered via @Component(service = FunctionResolver.class) but missing
                     from StandardFunctions.standard() works under OSGi and silently disappears in every
-                    embedded runtime — and in every test, because the test path uses the hand registry.
+                    embedded runtime, and in every test, because the test path uses the hand registry.
                     The reverse (in StandardFunctions but no @Component) is worse: the test is green and
                     the product does not have the function.
 
@@ -99,6 +100,7 @@ public final class FunctionAssert {
         return this;
     }
 
+    /** The resolvers declare exactly these reserved words, ignoring case and order. */
     public FunctionAssert declaresReservedWords(String... words) {
         List<String> expected = List.of(words);
         List<String> actual = new ArrayList<>();
@@ -113,6 +115,7 @@ public final class FunctionAssert {
         return this;
     }
 
+    /** The declared signatures are exactly these, in the text form of {@link SignatureText}. */
     public FunctionAssert hasSignatures(String... declaredSignatures) {
         String expected = SignatureText.lines(List.of(declaredSignatures));
         String actual = SignatureText.ofDeclarations(declaredMetaData());
@@ -128,10 +131,12 @@ public final class FunctionAssert {
         return this;
     }
 
+    /** The function declares exactly this one signature. */
     public FunctionAssert hasSignature(String declaredSignature) {
         return hasSignatures(declaredSignature);
     }
 
+    /** Every declared overload returns this category. */
     public FunctionAssert hasReturnCategory(DataType expected) {
         for (FunctionMetaData metaData : declaredMetaData()) {
             if (metaData.returnCategory() != expected) {
@@ -143,6 +148,10 @@ public final class FunctionAssert {
         return this;
     }
 
+    /**
+     * The smallest {@code minArity} and the largest {@code maxArity} over all declared
+     * overloads; {@code Integer.MAX_VALUE} stands for a repeatable parameter.
+     */
     public FunctionAssert hasArity(int expectedMin, int expectedMax) {
         int actualMin = declaredMetaData().stream().mapToInt(FunctionMetaData::minArity).min().orElse(-1);
         int actualMax = declaredMetaData().stream().mapToInt(FunctionMetaData::maxArity).max().orElse(-1);
@@ -161,6 +170,7 @@ public final class FunctionAssert {
         return this;
     }
 
+    /** Every declared overload has a description. */
     public FunctionAssert hasNonBlankDescription() {
         for (FunctionMetaData metaData : declaredMetaData()) {
             if (metaData.description() == null || metaData.description().isBlank()) {
@@ -174,6 +184,7 @@ public final class FunctionAssert {
         return this;
     }
 
+    /** Every declared overload has this origin. */
     public FunctionAssert hasOrigin(FunctionOrigin expected) {
         for (FunctionMetaData metaData : declaredMetaData()) {
             if (metaData.origin() != expected) {
@@ -187,11 +198,8 @@ public final class FunctionAssert {
     }
 
     /**
-     * Which argument positions force a scalar expression.
-     *
-     * <p>This is a disjunction over <em>all</em> resolvers of the atom: as soon as one of
-     * them accepts a set at position k, no scalar is required. A newly registered resolver
-     * can therefore change how an existing expression parses.
+     * Of the positions up to the largest one given, exactly these require a scalar
+     * expression. A position requires one only when every resolver of the atom requires it.
      */
     public FunctionAssert requiresScalarExpressionOn(int... argumentPositions) {
         int width = 1 + Arrays.stream(argumentPositions).max().orElse(0);
@@ -220,30 +228,34 @@ public final class FunctionAssert {
         return this;
     }
 
-    // ================= transitions =========================================
+    // ---- transitions -------------------------------------------------------
 
+    /** Assertions about a call with these argument expressions. */
     public CallAssert calledWith(Expression... args) {
         return new CallAssert(functionService, atom, args, false);
     }
 
+    /** Assertions about a call with one stub argument per category. */
     public CallAssert calledWith(DataType... argumentCategories) {
         return calledWith(TypedExpressionStub.ofCategories(argumentCategories));
     }
 
+    /** Assertions about a call without arguments. */
     public CallAssert calledWithNothing() {
         return calledWith(new Expression[0]);
     }
 
+    /** Compares the declared signatures with the calls the resolvers accept. */
     public SignatureProbeAssert probeSignature() {
         return new SignatureProbeAssert(functionService, atom);
     }
-
-    // ================= internals ===========================================
 
     /** The subject description, for use in custom assertions. */
     public String describe() {
         return subject();
     }
+
+    // ---- internals ---------------------------------------------------------
 
     List<FunctionMetaData> declaredMetaData() {
         List<FunctionMetaData> all = new ArrayList<>();

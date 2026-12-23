@@ -9,6 +9,7 @@
  */
 package org.eclipse.daanse.olap.testkit.core;
 
+import java.util.Locale;
 import java.util.Map;
 
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
@@ -27,5 +28,14 @@ public final class Evaluators {
      */
     public static Evaluator token() {
         return Refusing.proxy(Evaluator.class, "Evaluators.token(), which is only passed through", Map.of());
+    }
+
+    /**
+     * @return as {@link #token()}, but answering the locale of the connection: for a calc that reads a text in the
+     *         signs of the client's language (VBA's number rule)
+     */
+    public static Evaluator inLocale(Locale locale) {
+        return Refusing.proxy(Evaluator.class, "Evaluators.inLocale(" + locale + "), which is only passed through",
+                Map.of("getQuery", args -> null, "getConnectionLocale", args -> locale));
     }
 }

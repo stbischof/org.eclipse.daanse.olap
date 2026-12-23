@@ -10,7 +10,7 @@
  * Contributors:
  *   SmartCity Jena, Stefan Bischof - initial
  */
-package org.eclipse.daanse.olap.testkit.core;
+package org.eclipse.daanse.olap.check.runtime.api;
 
 import java.util.List;
 
@@ -20,12 +20,12 @@ import org.eclipse.daanse.olap.check.model.check.OlapCheckSuite;
 import org.eclipse.daanse.olap.check.runtime.impl.CheckExecutorImpl;
 
 /**
- * Thin wrapper around {@link CheckExecutorImpl}. Exists so the rolap
- * harness doesn't have to depend on the runtime impl package directly,
- * and so callers from outside the rolap testkit (e.g., bespoke OLAP-only
- * tests) can drive an {@link OlapCheckSuite} against a populated
- * {@link Context} without pulling in DataSource provisioning or CWM
- * concerns.
+ * Runs an {@link OlapCheckSuite} against a populated {@link Context} without depending on the runtime
+ * implementation package.
+ *
+ * <pre>{@code
+ * List<CheckExecutionResult> results = OlapCheckSuiteRunner.run(suite, context);
+ * }</pre>
  */
 public final class OlapCheckSuiteRunner {
 

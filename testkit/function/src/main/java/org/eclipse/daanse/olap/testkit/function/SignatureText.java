@@ -21,27 +21,31 @@ import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.function.core.FunctionPrinter;
 import org.eclipse.daanse.olap.query.base.Expressions;
 
-/** Renders operation atoms, calls and declarations exactly as the engine does. */
+/**
+ * Renders operation atoms, calls and declarations as the engine does. Contracts write
+ * signatures in the form of {@link #ofDeclaration}.
+ */
 public final class SignatureText {
 
     private SignatureText() {
     }
 
-    /** {@code Head(<Set>, <Numeric Expression>)} — how the call looks. */
+    /** A call, for example {@code Head(<Set>, <Numeric Expression>)}. */
     public static String ofCall(OperationAtom atom, Expression[] args) {
         return FunctionPrinter.getSignature(atom, DataType.UNKNOWN, Expressions.categoriesOf(args));
     }
 
+    /** A call with arguments of these categories. */
     public static String ofCall(OperationAtom atom, DataType[] argumentCategories) {
         return FunctionPrinter.getSignature(atom, DataType.UNKNOWN, argumentCategories);
     }
 
-    /** {@code <Set> Head(<Set>, <Numeric Expression>)} — how the overload is declared. */
+    /** A declared overload, for example {@code <Set> Head(<Set>, <Numeric Expression>)}. */
     public static String ofDeclaration(FunctionMetaData functionMetaData) {
         return FunctionPrinter.getSignature(functionMetaData);
     }
 
-    /** Declarations, sorted, one per line — ready for TextGridDiff. */
+    /** Declarations, sorted, one per line. */
     public static String ofDeclarations(Collection<FunctionMetaData> functionMetaDatas) {
         return functionMetaDatas.stream()
                 .map(SignatureText::ofDeclaration)
@@ -50,11 +54,12 @@ public final class SignatureText {
                 .orElse("");
     }
 
-    /** {@code Head (FunctionOperationAtom)} — the subject header of every message. */
+    /** An atom, for example {@code Head (FunctionOperationAtom)}. */
     public static String ofAtom(OperationAtom atom) {
         return atom.name() + " (" + atom.getClass().getSimpleName() + ")";
     }
 
+    /** The values, sorted, one per line. */
     public static String lines(List<String> values) {
         return values.stream().sorted().reduce((a, b) -> a + System.lineSeparator() + b).orElse("");
     }

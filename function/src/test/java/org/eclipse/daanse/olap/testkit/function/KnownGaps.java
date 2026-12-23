@@ -14,15 +14,15 @@ package org.eclipse.daanse.olap.testkit.function;
 import java.util.Set;
 
 /**
- * Functions that have no contract yet. The set may only shrink: the coverage meta test
- * fails both when a registered function is missing from it and when an entry here already
- * has a contract.
+ * Registered functions that are allowed to have no contract. The coverage meta test fails
+ * when a registered function has neither a contract nor an entry here, and when an entry
+ * here has a contract. That test is disabled at present, so neither is reported.
  */
 public final class KnownGaps {
 
-    /** Key format is {@code "Name (AtomClassSimpleName)"} — see {@code FunctionContract.key()}. */
+    /** Keys in the form of {@code FunctionContract.key()}: {@code "Name (AtomClassSimpleName)"}. */
     public static final Set<String> ALLOWED = Set.of(
-            // ... shrinking from 241 to 0
+            // no entries
     );
 
     private KnownGaps() {

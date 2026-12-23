@@ -46,7 +46,9 @@ public class PropertiesFunDef extends AbstractFunctionDefinition {
     /** With {@code typed} the call is Properties(name, TYPED); this engine answers a property in its type either way. */
     public PropertiesFunDef(DataType returnType, boolean typed) {
         super(new FunctionMetaDataR(functionAtom, "Returns the value of a member property.",
-                returnType, typed ? TYPED_PARAMETER_TYPES : PARAMETER_TYPES).withTextKey("Member.Properties.Function").caption("Member.Properties Function"));
+                returnType, typed ? TYPED_PARAMETER_TYPES : PARAMETER_TYPES)
+                .withTextKey(typed ? "Member.Properties.Typed.Function" : "Member.Properties.Function")
+                .caption("Member.Properties Function"));
     }
 
     @Override

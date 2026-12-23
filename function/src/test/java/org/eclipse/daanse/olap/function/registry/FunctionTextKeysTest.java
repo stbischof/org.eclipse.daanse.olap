@@ -10,7 +10,7 @@
  * Contributors:
  *   SmartCity Jena - initial
  */
-package org.eclipse.daanse.olap.function.integration;
+package org.eclipse.daanse.olap.function.registry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,7 +25,9 @@ import org.eclipse.daanse.olap.function.services.standard.StandardFunctions;
 import org.eclipse.daanse.olap.testkit.function.SignatureText;
 import org.junit.jupiter.api.Test;
 
-public class ParameterTest {
+// outside the integration package, which the parent POM keeps out of surefire (OSGi-run tests): here
+// it runs in every build, and the DrilldownLevel keys it found had drifted since 03.10. unnoticed
+public class FunctionTextKeysTest {
 
 	@Test
 	void parameterNamesAreUniqueWithinAnOverload() {

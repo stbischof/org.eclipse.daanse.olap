@@ -20,12 +20,9 @@ import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.function.FunctionParameter;
 
 /**
- * Builds an example call for a declared overload — the seed of a minimal contract.
- *
- * <p>The call is syntactically valid, not semantically sensible: for
- * {@code ParallelPeriod([Dim].[Level], 2, [Dim].[Level].[A])} on a non-time hierarchy the
- * generator happily emits nonsense. That is enough for promise 3 ("it resolves") and not
- * enough for promise 5 ("it returns the right value").
+ * Builds an example call for a declared overload, as seed of a minimal contract. The call is
+ * syntactically valid but not necessarily meaningful: it serves a {@code RESOLUTION} case,
+ * not a {@code RESULT} case.
  */
 public final class ExampleCallGenerator {
 
@@ -37,17 +34,22 @@ public final class ExampleCallGenerator {
         List<DataType> args = new ArrayList<>();
         int emitted = 0;
         int minArity = metaData.minArity();
-        int countedGroup = -1;
-
-        for (FunctionParameter parameter : metaData.parameters()) {
+        FunctionParameter[] parameters = metaData.parameters();
+        for (int i = 0; i < parameters.length; i++) {
+            FunctionParameter parameter = parameters[i];
             if (parameter.repeatGroup() > 0) {
-                // emit a repeat group exactly twice, so the group logic is exercised
-                if (parameter.repeatGroup() != countedGroup) {
-                    countedGroup = parameter.repeatGroup();
-                    args.add(parameter.dataType());
-                    args.add(parameter.dataType());
-                    emitted += 2;
+                // a repeat group appears whole, twice: CASE WHEN c THEN v gives [c, v, c, v]; emitting only its
+                // first parameter twice gave [c, c]
+                int group = parameter.repeatGroup();
+                List<DataType> unit = new ArrayList<>();
+                while (i < parameters.length && parameters[i].repeatGroup() == group) {
+                    unit.add(parameters[i].dataType());
+                    i++;
                 }
+                i--;
+                args.addAll(unit);
+                args.addAll(unit);
+                emitted += 2 * unit.size();
                 continue;
             }
             if ((parameter.optional() || parameter.skippable()) && emitted >= minArity) {
@@ -75,7 +77,7 @@ public final class ExampleCallGenerator {
         case ParenthesesOperationAtom ignored   -> "(" + String.join(", ", a) + ")";
         default -> throw new IllegalArgumentException(
                 "no example shape for " + atom.getClass().getSimpleName()
-                        + " — Cast, Case and Empty need a hand-written contract");
+                        + "; Cast, Case and Empty need a hand-written contract");
         };
     }
 }
