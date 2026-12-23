@@ -11,7 +11,7 @@
  *   SmartCity Jena - initial
  *   Stefan Bischof (bipolis.org) - initial
  */
-package org.eclipse.daanse.olap.function.def.udf.val;
+package org.eclipse.daanse.olap.function.def.vba.val;
 
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
@@ -19,9 +19,9 @@ import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
 
-public class ValCalc extends AbstractNestedDoubleCalc {
+public class ValNumberCalc extends AbstractNestedDoubleCalc {
 
-    protected ValCalc(Type type, final DoubleCalc doubleCalc) {
+    protected ValNumberCalc(Type type, final DoubleCalc doubleCalc) {
         super(type, doubleCalc);
     }
 

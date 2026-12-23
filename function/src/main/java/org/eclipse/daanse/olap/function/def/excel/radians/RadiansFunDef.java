@@ -30,7 +30,7 @@ public class RadiansFunDef  extends AbstractFunctionDefinition {
     static String description = """
         Converts degrees to radians.""";
     static FunctionMetaData functionMetaData = new FunctionMetaDataR(atom, description,
-            DataType.NUMERIC, new FunctionParameterR[] { FunctionParameterR.param(DataType.NUMERIC, "Radians").describedAs("Radians") }).withTextKey("Radians").caption("Radians Function");
+            DataType.NUMERIC, new FunctionParameterR[] { FunctionParameterR.param(DataType.NUMERIC, "Degrees").describedAs("Angle in degrees") }).withTextKey("Radians").caption("Radians Function");
 
     public RadiansFunDef() {
         super(functionMetaData);

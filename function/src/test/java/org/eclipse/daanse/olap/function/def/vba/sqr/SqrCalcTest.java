@@ -19,15 +19,19 @@ import static org.mockito.Mockito.when;
 
 import java.util.stream.Stream;
 
+import org.assertj.core.api.Assertions;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.NumericType;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
 
 class SqrCalcTest {
 
@@ -60,8 +64,6 @@ class SqrCalcTest {
                 Arguments.of("small decimal", 0.0001, 0.01), Arguments.of("large number", 10000.0, 100.0),
                 Arguments.of("very small positive", Double.MIN_VALUE, Math.sqrt(Double.MIN_VALUE)),
                 Arguments.of("positive infinity", Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY),
-                Arguments.of("negative number", -1.0, Double.NaN),
-                Arguments.of("negative infinity", Double.NEGATIVE_INFINITY, Double.NaN),
                 Arguments.of("not a number", Double.NaN, Double.NaN));
     }
 
@@ -69,5 +71,16 @@ class SqrCalcTest {
     @DisplayName("Should preserve type information")
     void shouldPreserveTypeInformation() {
         assertThat(sqrCalc.getType()).isEqualTo(NumericType.INSTANCE);
+    }
+
+    /** VBA: the square root of a negative number is an error, not NaN (rule 2). */
+    @Test
+    void aNegativeNumberIsAnError() {
+        DoubleCalc numberCalc = Mockito.mock(DoubleCalc.class);
+        Mockito.when(numberCalc.evaluate(ArgumentMatchers.any())).thenReturn(-1.0);
+        SqrCalc calc = new SqrCalc(NumericType.INSTANCE, numberCalc);
+
+        Assertions.assertThatThrownBy(() -> calc.evaluate(Mockito.mock(Evaluator.class)))
+                .isInstanceOf(DaanseEvaluationException.class).hasMessageContaining("Sqr");
     }
 }

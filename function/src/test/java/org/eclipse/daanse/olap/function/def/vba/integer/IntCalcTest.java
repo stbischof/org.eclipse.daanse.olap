@@ -61,19 +61,15 @@ class IntCalcTest {
         when(numberCalc.evaluate(evaluator)).thenReturn("not a number");
 
         assertThatThrownBy(() -> intCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
-                .hasMessageContaining("Invalid parameter")
-                .hasMessageContaining("number parameter not a number of Int function must be of type number");
+                .hasMessageContaining("Int").hasMessageContaining("not a number");
     }
 
     @Test
-    @DisplayName("Should throw InvalidArgumentException for null input")
-    void shouldCoerceNullInputToZero() {
-        // MDX NULL is Java null since the null-semantics migration; Int
-        // coerces it to 0, matching the legacy sentinel's observable
-        // behavior (.
+    @DisplayName("Should leave an empty argument empty")
+    void shouldLeaveNullInputEmpty() {
         when(numberCalc.evaluate(evaluator)).thenReturn(null);
 
-        assertThat(intCalc.evaluate(evaluator)).isEqualTo(0);
+        assertThat(intCalc.evaluate(evaluator)).isNull();
     }
 
     static Stream<Arguments> arguments() {

@@ -13,6 +13,9 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.round;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
@@ -34,13 +37,9 @@ public class RoundCalc extends AbstractNestedDoubleCalc {
             return null;
         }
 
-        if (numDigitsAfterDecimal == 0) {
-            return (double) Math.round(number);
-        }
-        final double shift = Math.pow(10d, numDigitsAfterDecimal);
-        double numberScaled = number * shift;
-        double resultScaled = Math.round(numberScaled);
-        return resultScaled / shift;
+        // VBA rounds a half to the even number (2.5 -> 2, 3.5 -> 4); Math.round rounded it up
+        return new BigDecimal(Double.toString(number))
+                .setScale(numDigitsAfterDecimal, RoundingMode.HALF_EVEN).doubleValue();
     }
 
 }

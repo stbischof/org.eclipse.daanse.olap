@@ -49,6 +49,7 @@ import org.eclipse.daanse.olap.function.def.drilldownmember.DrilldownMemberResol
 import org.eclipse.daanse.olap.function.def.empty.EmptyExpressionResolver;
 import org.eclipse.daanse.olap.function.def.excel.acos.AcoshResolver;
 import org.eclipse.daanse.olap.function.def.excel.acos.AcosResolver;
+import org.eclipse.daanse.olap.function.def.excel.asin.AsinResolver;
 import org.eclipse.daanse.olap.function.def.excel.asin.AsinhResolver;
 import org.eclipse.daanse.olap.function.def.excel.atan2.Atan2Resolver;
 import org.eclipse.daanse.olap.function.def.excel.atan2.AtanhResolver;
@@ -210,10 +211,11 @@ import org.eclipse.daanse.olap.function.def.udf.in.InResolver;
 import org.eclipse.daanse.olap.function.def.udf.lastnonempty.LastNonEmptyResolver;
 import org.eclipse.daanse.olap.function.def.udf.matches.MatchesResolver;
 import org.eclipse.daanse.olap.function.def.udf.nullvalue.NullValueResolver;
-import org.eclipse.daanse.olap.function.def.udf.val.ValResolver;
 import org.eclipse.daanse.olap.function.def.union.UnionResolver;
 import org.eclipse.daanse.olap.function.def.uniquename.dimension.UniqueNameResolver;
 import org.eclipse.daanse.olap.function.def.uniquename.member.Unique_NameResolver;
+import org.eclipse.daanse.olap.function.def.vba.oct.OctResolver;
+import org.eclipse.daanse.olap.function.def.vba.val.ValResolver;
 import org.eclipse.daanse.olap.function.def.visualtotals.VisualTotalsResolver;
 import org.eclipse.daanse.olap.function.def.unorder.UnorderResolver;
 import org.eclipse.daanse.olap.function.def.var.VariancePResolver;
@@ -233,6 +235,8 @@ import org.eclipse.daanse.olap.function.def.vba.chr.ChrBResolver;
 import org.eclipse.daanse.olap.function.def.vba.chr.ChrResolver;
 import org.eclipse.daanse.olap.function.def.vba.chr.ChrWResolver;
 import org.eclipse.daanse.olap.function.def.vba.cint.CIntResolver;
+import org.eclipse.daanse.olap.function.def.vba.clng.CLngResolver;
+import org.eclipse.daanse.olap.function.def.vba.cstr.CStrResolver;
 import org.eclipse.daanse.olap.function.def.vba.cos.CosResolver;
 import org.eclipse.daanse.olap.function.def.vba.dateadd.DateAddResolver;
 import org.eclipse.daanse.olap.function.def.vba.date.DateResolver;
@@ -541,6 +545,7 @@ public final class StandardFunctions {
         svc.addResolver(new AcoshResolver());
         svc.addResolver(new AcosResolver());
         svc.addResolver(new AsinhResolver());
+        svc.addResolver(new AsinResolver());   // was missing from the standard catalog
         svc.addResolver(new Atan2Resolver());
         svc.addResolver(new AtanhResolver());
         svc.addResolver(new CoshResolver());
@@ -561,9 +566,14 @@ public final class StandardFunctions {
         svc.addResolver(new CDateResolver());
         svc.addResolver(new IsDateResolver());
         svc.addResolver(new CIntResolver());
+        svc.addResolver(new CLngResolver());
+        svc.addResolver(new CStrResolver());
         svc.addResolver(new FixResolver());
         svc.addResolver(new HexResolver());
+        // Oct was registered as an OSGi component only; the standard catalog did not know it
+        svc.addResolver(new OctResolver());
         svc.addResolver(new IntResolver());
+        svc.addResolver(new ValResolver());
 
         svc.addResolver(new DateAddResolver());
         svc.addResolver(new DateDiffResolver());
@@ -649,7 +659,6 @@ public final class StandardFunctions {
         svc.addResolver(new MatchesResolver());
         svc.addResolver(new LastNonEmptyResolver());
         svc.addResolver(new NullValueResolver());
-        svc.addResolver(new ValResolver());
         svc.addResolver(new CurrentDateStringResolver());
         svc.addResolver(new CurrentDateMemberResolver());
         return svc;

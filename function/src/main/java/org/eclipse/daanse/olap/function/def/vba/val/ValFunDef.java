@@ -37,7 +37,7 @@ public class ValFunDef  extends AbstractFunctionDefinition {
 
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
-        final Calc<?> calc = compiler.compile(call.getArg(0));
+        final Calc<?> calc = compiler.compileString(call.getArg(0));
         return new ValCalc(call.getType(), calc);
     }
 

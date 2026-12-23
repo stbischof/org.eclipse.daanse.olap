@@ -24,7 +24,7 @@ import java.util.stream.Stream;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.StringType;
-import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -140,7 +140,7 @@ class OctCalcTest {
     void shouldThrowExceptionForNonNumericInput() {
         when(calc.evaluate(evaluator)).thenReturn("not a number");
 
-        assertThatThrownBy(() -> octCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
+        assertThatThrownBy(() -> octCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class)
                 .hasMessageContaining("Invalid parameter").hasMessageContaining("number parameter not a number")
                 .hasMessageContaining("Oct function must be of type number");
     }
@@ -150,9 +150,8 @@ class OctCalcTest {
     void shouldThrowExceptionForNullInput() {
         when(calc.evaluate(evaluator)).thenReturn(null);
 
-        assertThatThrownBy(() -> octCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
-                .hasMessageContaining("Invalid parameter").hasMessageContaining("number parameter null")
-                .hasMessageContaining("Oct function must be of type number");
+        // NULL in, NULL out
+        assertThat(octCalc.evaluate(evaluator)).isNull();
     }
 
     @Test
@@ -160,7 +159,7 @@ class OctCalcTest {
     void shouldThrowExceptionForBooleanInput() {
         when(calc.evaluate(evaluator)).thenReturn(true);
 
-        assertThatThrownBy(() -> octCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
+        assertThatThrownBy(() -> octCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class)
                 .hasMessageContaining("Invalid parameter").hasMessageContaining("Oct function must be of type number");
     }
 
@@ -169,7 +168,7 @@ class OctCalcTest {
     void shouldThrowExceptionForDateInput() {
         when(calc.evaluate(evaluator)).thenReturn(new Date());
 
-        assertThatThrownBy(() -> octCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
+        assertThatThrownBy(() -> octCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class)
                 .hasMessageContaining("Invalid parameter").hasMessageContaining("Oct function must be of type number");
     }
 

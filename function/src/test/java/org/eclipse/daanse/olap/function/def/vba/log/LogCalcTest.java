@@ -20,15 +20,20 @@ import static org.mockito.Mockito.when;
 import java.util.stream.Stream;
 
 import org.assertj.core.data.Offset;
+import org.assertj.core.api.Assertions;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.NumericType;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
 
 class LogCalcTest {
 
@@ -86,11 +91,8 @@ class LogCalcTest {
                 .of(Arguments.of("zero for one", 1.0, "exact", 0.0), Arguments.of("one for E", Math.E, "close", 1.0),
                         Arguments.of("negative value for value between zero and one", 0.5, "negative", Math.log(0.5)),
                         Arguments.of("positive value for value greater than one", 10.0, "positive", Math.log(10.0)),
-                        Arguments.of("negative infinity for zero", 0.0, "negative_infinity", null),
-                        Arguments.of("NaN for negative value", -1.0, "nan", null),
                         Arguments.of("infinity for infinity", Double.POSITIVE_INFINITY, "infinity",
                                 Double.POSITIVE_INFINITY),
-                        Arguments.of("NaN for NaN", Double.NaN, "nan", null),
                         Arguments.of("very small positive value", Double.MIN_VALUE, "very_negative", null));
     }
 
@@ -98,5 +100,17 @@ class LogCalcTest {
     @DisplayName("Should preserve type information")
     void shouldPreserveTypeInformation() {
         assertThat(logCalc.getType()).isEqualTo(NumericType.INSTANCE);
+    }
+
+    /** VBA: Log of nought or of a negative number is an error, not minus infinity or NaN (rule 2). */
+    @ParameterizedTest
+    @ValueSource(doubles = { 0.0, -1.0 })
+    void noughtOrANegativeNumberIsAnError(double number) {
+        DoubleCalc numberCalc = Mockito.mock(DoubleCalc.class);
+        Mockito.when(numberCalc.evaluate(ArgumentMatchers.any())).thenReturn(number);
+        LogCalc calc = new LogCalc(NumericType.INSTANCE, numberCalc);
+
+        Assertions.assertThatThrownBy(() -> calc.evaluate(Mockito.mock(Evaluator.class)))
+                .isInstanceOf(DaanseEvaluationException.class).hasMessageContaining("Log");
     }
 }

@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
@@ -43,6 +44,8 @@ class IsNumericCalcTest {
     void setUp() {
         varNameCalc = mock(Calc.class);
         evaluator = mock(Evaluator.class);
+        // the signs of a number are the connection's: English, as the servers the expectations come from
+        when(evaluator.getConnectionLocale()).thenReturn(Locale.US);
         isNumericCalc = new IsNumericCalc(BooleanType.INSTANCE, varNameCalc);
     }
 
@@ -65,8 +68,14 @@ class IsNumericCalcTest {
                 Arguments.of("big integer", new BigInteger("123"), true),
                 Arguments.of("atomic integer", new AtomicInteger(123), true),
                 Arguments.of("atomic long", new AtomicLong(123L), true), Arguments.of("string value", "test", false),
-                Arguments.of("numeric string", "123", false), // String representation of number is not Number
-                Arguments.of("boolean value", true, false), Arguments.of("null value", null, false),
+                // VBA's rule, as Analysis Services answers: a text
+                // that reads as a number is one, a truth value and an empty value are too
+                Arguments.of("numeric string", "123", true), Arguments.of("blanks around", " 12 ", true),
+                Arguments.of("fraction", "1.5", true), Arguments.of("negative", "-3", true),
+                Arguments.of("grouped", "1,234", true), Arguments.of("exponent", "1e3", true),
+                Arguments.of("currency", "$12", true), Arguments.of("hexadecimal", "&H10", true),
+                Arguments.of("trailing letters", "12abc", false), Arguments.of("two points", "1.2.3", false),
+                Arguments.of("boolean value", true, true), Arguments.of("null value", null, true),
                 Arguments.of("empty string", "", false), Arguments.of("object value", new Object(), false));
     }
 
@@ -93,15 +102,22 @@ class IsNumericCalcTest {
     }
 
     @Test
-    @DisplayName("Should return false for string representations of numbers")
-    void shouldReturnFalseForStringNumbers() {
+    @DisplayName("Should read a text that is a number, in the signs of the connection's locale")
+    void shouldReadTextsThatAreNumbers() {
         when(varNameCalc.evaluate(evaluator)).thenReturn("42");
-        assertThat(isNumericCalc.evaluate(evaluator)).isFalse();
+        assertThat(isNumericCalc.evaluate(evaluator)).isTrue();
 
         when(varNameCalc.evaluate(evaluator)).thenReturn("3.14159");
-        assertThat(isNumericCalc.evaluate(evaluator)).isFalse();
+        assertThat(isNumericCalc.evaluate(evaluator)).isTrue();
 
         when(varNameCalc.evaluate(evaluator)).thenReturn("-123");
+        assertThat(isNumericCalc.evaluate(evaluator)).isTrue();
+
+        // German signs: a point groups, a comma starts the fraction, the euro stands after the number
+        when(evaluator.getConnectionLocale()).thenReturn(Locale.GERMANY);
+        when(varNameCalc.evaluate(evaluator)).thenReturn("1.234,5 €");
+        assertThat(isNumericCalc.evaluate(evaluator)).isTrue();
+        when(varNameCalc.evaluate(evaluator)).thenReturn("1,2,3");
         assertThat(isNumericCalc.evaluate(evaluator)).isFalse();
     }
 

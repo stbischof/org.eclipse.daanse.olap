@@ -30,7 +30,7 @@ public class CIntFunDef  extends AbstractFunctionDefinition {
         Returns an expression that has been converted to a Variant of subtype
         Integer.""";
     static FunctionMetaData functionMetaData = new FunctionMetaDataR(atom, description,
-            DataType.INTEGER, new FunctionParameterR[] { FunctionParameterR.param(DataType.NUMERIC, "Expression").describedAs("Expression") }).withTextKey("CInt").caption("CInt Function");
+            DataType.INTEGER, new FunctionParameterR[] { FunctionParameterR.param(DataType.VALUE, "Expression").describedAs("Expression") }).withTextKey("CInt").caption("CInt Function");
 
     public CIntFunDef() {
         super(functionMetaData);
@@ -38,7 +38,7 @@ public class CIntFunDef  extends AbstractFunctionDefinition {
 
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
-        final Calc<?> calc = compiler.compileDouble(call.getArg(0));
+        final Calc<?> calc = compiler.compileScalar(call.getArg(0));
         return new CIntCalc(call.getType(), calc);
     }
 

@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.NumericType;
+import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -60,16 +61,17 @@ class CIntCalcTest {
                 Arguments.of("double round down", 42.3, 42), Arguments.of("double zero", 0.0, 0),
                 Arguments.of("negative double", -42.7, -43), Arguments.of("half to even 2.5", 2.5, 2),
                 Arguments.of("half to even 3.5", 3.5, 4), Arguments.of("string integer", "42", 42),
-                Arguments.of("string double", "42.7", 42), Arguments.of("string negative", "-42", -42),
+                Arguments.of("string double", "42.7", 43), Arguments.of("string negative", "-42", -42),
                 Arguments.of("float type", 42.7f, 43), Arguments.of("long type", 42L, 42));
     }
 
     @Test
-    @DisplayName("Should throw exception for invalid string")
-    void shouldThrowExceptionForInvalidString() {
+    @DisplayName("Should refuse an invalid string in the name of CInt")
+    void shouldRefuseInvalidString() {
         when(calc.evaluate(evaluator)).thenReturn("not a number");
 
-        assertThatThrownBy(() -> cIntCalc.evaluate(evaluator)).isInstanceOf(NumberFormatException.class);
+        assertThatThrownBy(() -> cIntCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
+                .hasMessageContaining("CInt");
     }
 
     @Test

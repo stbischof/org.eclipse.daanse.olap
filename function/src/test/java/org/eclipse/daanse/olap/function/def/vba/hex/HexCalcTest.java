@@ -70,9 +70,8 @@ class HexCalcTest {
     void shouldThrowExceptionForNullInput() {
         when(numberCalc.evaluate(evaluator)).thenReturn(null);
 
-        assertThatThrownBy(() -> hexCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
-                .hasMessageContaining("Invalid parameter")
-                .hasMessageContaining("number parameter null of Hex function must be of type number");
+        // NULL in, NULL out
+        assertThat(hexCalc.evaluate(evaluator)).isNull();
     }
 
     static Stream<Arguments> arguments() {

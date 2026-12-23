@@ -39,7 +39,7 @@ public class IsNumericFunDef  extends AbstractFunctionDefinition {
 
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
-        final Calc<?> varName = compiler.compile(call.getArg(0));
+        final Calc<?> varName = compiler.compileExactScalar(call.getArg(0));
         return new IsNumericCalc(call.getType(), varName);
     }
 

@@ -27,7 +27,7 @@ public class CByteFunDef  extends AbstractFunctionDefinition {
 
     static FunctionOperationAtom atom = new FunctionOperationAtom("CByte");
     static String description = """
-        Returns an expression that has been converted to a Variant of subtype Boolean.""";
+        Returns an expression that has been converted to a Variant of subtype Byte.""";
     static FunctionMetaData functionMetaData = new FunctionMetaDataR(atom, description,
             DataType.INTEGER, new FunctionParameterR[] { FunctionParameterR.param(DataType.VALUE, "Expression").describedAs("Expression") }).withTextKey("CByte").caption("CByte Function");
 
@@ -37,7 +37,7 @@ public class CByteFunDef  extends AbstractFunctionDefinition {
 
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
-        final Calc<?> calc = compiler.compile(call.getArg(0));
+        final Calc<?> calc = compiler.compileScalar(call.getArg(0));
         return new CByteCalc(call.getType(), calc);
     }
 

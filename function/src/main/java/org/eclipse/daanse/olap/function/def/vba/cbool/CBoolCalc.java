@@ -13,11 +13,12 @@
  */
 package org.eclipse.daanse.olap.function.def.vba.cbool;
 
-import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
+import org.eclipse.daanse.olap.api.evaluator.Evaluator;
+import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedBooleanCalc;
-import org.eclipse.daanse.olap.function.def.vba.cint.CIntCalc;
+import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
 
 public class CBoolCalc extends AbstractNestedBooleanCalc {
 
@@ -28,11 +29,33 @@ public class CBoolCalc extends AbstractNestedBooleanCalc {
     @Override
     public Boolean evaluateInternal(Evaluator evaluator) {
         Object expression = getChildCalc(0, Calc.class).evaluate(evaluator);
+        if (expression == null) {
+            return null;
+        }
+        if (expression == NotLoaded.INSTANCE) {
+            // the marker of the dirty evaluation pass, whose results are discarded
+            return Boolean.FALSE;
+        }
         if (expression instanceof Boolean bool) {
             return bool;
-        } else {
-            int i = CIntCalc.cInt(expression);
-            return i != 0;
+        }
+        if (expression instanceof Number number) {
+            return number.doubleValue() != 0;
+        }
+        return truthValueOf(String.valueOf(expression));
+    }
+
+    private static Boolean truthValueOf(String text) {
+        if (Boolean.TRUE.toString().equalsIgnoreCase(text)) {
+            return Boolean.TRUE;
+        }
+        if (Boolean.FALSE.toString().equalsIgnoreCase(text)) {
+            return Boolean.FALSE;
+        }
+        try {
+            return Double.parseDouble(text) != 0;
+        } catch (NumberFormatException e) {
+            throw new InvalidArgumentException("CBool reads no truth value from '" + text + "'");
         }
     }
 

@@ -37,8 +37,9 @@ public class ModFunDef  extends AbstractFunctionDefinition {
 
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
-        final Calc<?> calc0 = compiler.compile(call.getArg(0));
-        final Calc<?> calc1 = compiler.compile(call.getArg(1));
+        // scalars: a measure goes in as its value, not as the member
+        final Calc<?> calc0 = compiler.compileExactScalar(call.getArg(0));
+        final Calc<?> calc1 = compiler.compileExactScalar(call.getArg(1));
         return new ModCalc(call.getType(), calc0, calc1);
     }
 

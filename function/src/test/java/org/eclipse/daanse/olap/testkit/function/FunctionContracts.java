@@ -15,6 +15,8 @@ import org.eclipse.daanse.olap.function.def.vba.abs.AbsContract;
 import org.eclipse.daanse.olap.function.def.set.addcalculatedmembers.AddCalculatedMembersContract;
 import org.eclipse.daanse.olap.function.def.set.hierarchy.AllMembersContract;
 import org.eclipse.daanse.olap.function.def.ancestor.AncestorContract;
+import org.eclipse.daanse.olap.function.def.vba.clng.CLngContract;
+import org.eclipse.daanse.olap.function.def.vba.cstr.CStrContract;
 import org.eclipse.daanse.olap.function.def.member.AncestorsContract;
 import org.eclipse.daanse.olap.function.def.as.AsContract;
 import org.eclipse.daanse.olap.function.def.set.ascendants.AscendantsContract;
@@ -115,6 +117,8 @@ public final class FunctionContracts {
                 AddCalculatedMembersContract.CONTRACT,
                 AllMembersContract.CONTRACT,
                 AncestorContract.CONTRACT,
+                CLngContract.CONTRACT,
+                CStrContract.CONTRACT,
                 AncestorsContract.CONTRACT,
                 AsContract.CONTRACT,
                 AscendantsContract.CONTRACT,
