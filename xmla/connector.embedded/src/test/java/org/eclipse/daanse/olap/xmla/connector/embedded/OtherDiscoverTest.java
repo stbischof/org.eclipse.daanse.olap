@@ -410,6 +410,21 @@ class OtherDiscoverTest {
     }
 
     /**
+     * The mode is not told: for a server of the mode Multidimensional DAX Studio
+     * replaces its connections and leaves the one for queries closed.
+     */
+    @Test
+    void noDescriptionOfTheServerNamesItsMode() throws Exception {
+        Catalog pegel = pegelCatalog();
+        when(contexts.get(any(XmlaRequest.class))).thenReturn(List.of(pegel));
+
+        for (String expansion : List.of("ReferenceOnly", "ObjectProperties", "ExpandObject", "ExpandFull")) {
+            assertThat(documentOf(discover("DISCOVER_XML_METADATA", Map.of("ObjectExpansion", expansion))))
+                    .as(expansion).contains("<Version>13.0.4001.0</Version>").doesNotContain("ServerMode");
+        }
+    }
+
+    /**
      * ReferenceOnly on the Server: [MS-SSAS] gives "the name/ID/timestamp/state
      * ... for the requested objects and all descendant major objects
      * recursively" - the databases, their dimensions and cubes, and the measure

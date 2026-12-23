@@ -342,10 +342,10 @@ public class OtherDiscover {
     }
 
     private static void setProperties(Server server) {
-        // Exactly the seven elements a recorded Analysis Services writes here, and in
-        // its order: Name, ID, CreatedTimestamp, LastSchemaUpdate, Version, Edition,
-        // EditionID. An element more is not free - a reader takes this sequence in
-        // order and an unexpected one arrives in the wrong place.
+        // Version, Edition and EditionID, beside the name, ID and timestamps. ServerMode
+        // is left out on purpose, although Analysis Services writes it: told the mode
+        // Multidimensional, DAX Studio 3.6.2 replaces both its connections to add the
+        // chosen cube, does not open the one for queries, and lets no query run.
         server.setVersion("13.0.4001.0");
         server.setEdition(EditionEnum.ENTERPRISE64);
         server.setEditionID(1804890536L);
