@@ -14,6 +14,7 @@
 package org.eclipse.daanse.olap.function.def.vba.irr;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -25,7 +26,6 @@ import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.NumericType;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -106,14 +106,11 @@ class IRRCalcTest {
 
     @Test
     @DisplayName("Should handle no solution case")
-    @Disabled
     void shouldHandleNoSolutionCase() {
         // All positive cash flows - no valid IRR
         Double[] cashFlow = new Double[] { 1000.0, 1000.0, 1000.0 };
-        Double result = IRRCalc.irr(cashFlow, 0.1);
 
-        // Should return -1 when no solution found
-        assertThat(result).isEqualTo(-1.0);
+        assertThatThrownBy(() -> IRRCalc.irr(cashFlow, 0.1)).hasMessageContaining("IRR");
     }
 
     @Test
@@ -138,12 +135,9 @@ class IRRCalcTest {
 
     @Test
     @DisplayName("Should handle single cash flow")
-    @Disabled
     void shouldHandleSingleCashFlow() {
         Double[] cashFlow = new Double[] { -1000.0 };
-        Double result = IRRCalc.irr(cashFlow, 0.1);
 
-        // Single negative cash flow has no meaningful IRR
-        assertThat(result).isEqualTo(-1.0);
+        assertThatThrownBy(() -> IRRCalc.irr(cashFlow, 0.1)).hasMessageContaining("IRR");
     }
 }

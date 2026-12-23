@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Contributors to the Eclipse Foundation.
+ * Copyright (c) 2024 Contributors to the Eclipse Foundation.
  *
  * This program and the accompanying materials are made
  * available under the terms of the Eclipse Public License 2.0
@@ -21,18 +21,26 @@ import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.function.FunctionMetaData;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
+import org.eclipse.daanse.olap.api.type.BooleanType;
+import org.eclipse.daanse.olap.api.type.DecimalType;
+import org.eclipse.daanse.olap.calc.base.constant.ConstantBooleanCalc;
+import org.eclipse.daanse.olap.calc.base.constant.ConstantIntegerCalc;
 import org.eclipse.daanse.olap.function.core.FunctionMetaDataR;
 import org.eclipse.daanse.olap.function.core.FunctionParameterR;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 
+/** WeekdayName(weekday[, abbreviate[, firstDayOfWeek]]): the two optional arguments as in VBA. */
 public class WeekdayNameFunDef  extends AbstractFunctionDefinition {
 
     static FunctionOperationAtom atom = new FunctionOperationAtom("WeekdayName");
     static String description = """
         Returns a string indicating the specified day of the week.""";
     static FunctionMetaData functionMetaData = new FunctionMetaDataR(atom, description,
-            DataType.STRING, new FunctionParameterR[] { FunctionParameterR.param(DataType.INTEGER, "Weekday").describedAs("Weekday"),
-                    FunctionParameterR.param(DataType.LOGICAL, "abbreviate").describedAs("Abbreviate"), FunctionParameterR.param(DataType.INTEGER, "First_day_of_week").describedAs("First day of week")}).withTextKey("WeekdayName").caption("WeekdayName Function");
+            DataType.STRING, new FunctionParameterR[] {
+                    FunctionParameterR.param(DataType.INTEGER, "Weekday").describedAs("Weekday"),
+                    FunctionParameterR.param(DataType.LOGICAL, "abbreviate").describedAs("Abbreviate").asOptional(),
+                    FunctionParameterR.param(DataType.INTEGER, "First_day_of_week").describedAs("First day of week").asOptional() })
+            .withTextKey("WeekdayName").caption("WeekdayName Function");
 
     public WeekdayNameFunDef() {
         super(functionMetaData);
@@ -41,9 +49,10 @@ public class WeekdayNameFunDef  extends AbstractFunctionDefinition {
     @Override
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
         final IntegerCalc weekdayCalc = compiler.compileInteger(call.getArg(0));
-        final BooleanCalc abbreviateCalc = compiler.compileBoolean(call.getArg(1));
-        final IntegerCalc firstDayOfWeekCalc = compiler.compileInteger(call.getArg(2));
+        final BooleanCalc abbreviateCalc = call.getArgCount() > 1 ? compiler.compileBoolean(call.getArg(1))
+                : new ConstantBooleanCalc(BooleanType.INSTANCE, false);
+        final IntegerCalc firstDayOfWeekCalc = call.getArgCount() > 2 ? compiler.compileInteger(call.getArg(2))
+                : new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), 1);
         return new WeekdayNameCalc(call.getType(), weekdayCalc, abbreviateCalc, firstDayOfWeekCalc);
     }
-
 }

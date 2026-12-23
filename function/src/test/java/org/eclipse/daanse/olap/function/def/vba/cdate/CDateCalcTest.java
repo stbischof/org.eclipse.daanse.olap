@@ -24,7 +24,7 @@ import java.util.stream.Stream;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.type.DateTimeType;
-import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -94,9 +94,10 @@ class CDateCalcTest {
     void shouldThrowInvalidArgumentExceptionForInvalidDateStrings(String testName, String invalidDateString) {
         when(calc.evaluate(evaluator)).thenReturn(invalidDateString);
 
-        assertThatThrownBy(() -> cDateCalc.evaluate(evaluator)).isInstanceOf(InvalidArgumentException.class)
-                .hasMessageContaining("Invalid parameter")
-                .hasMessageContaining("expression parameter of CDate function must be formatted correctly");
+        // a text that names no date is an error cell, not a failed query
+        assertThatThrownBy(() -> cDateCalc.evaluate(evaluator)).isInstanceOf(DaanseEvaluationException.class)
+                .hasMessageContaining("CDate")
+                .hasMessageContaining(invalidDateString);
     }
 
     static Stream<Arguments> validDateArguments() {

@@ -23,6 +23,8 @@
  */
 package org.eclipse.daanse.olap.evaluator;
 
+import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
+import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
@@ -145,7 +147,7 @@ public EvaluatorRoot( Statement statement ) {
                 .toUpperCase(),
             SolveOrderMode.ABSOLUTE );
     this.schemaReader = query.getCatalogReader( true );
-    this.queryStartTime = LocalDateTime.now();
+    this.queryStartTime = LocalDateTime.now( connection.getContext().clock() );
     this.attributeOverwrite = connection.getContext().getConfig().attributeOverwrite();
     List<CalculableMember> list = new ArrayList<>();
     nonAllPositions = new int[cube.getHierarchies().size()];
@@ -303,7 +305,7 @@ public EvaluatorRoot( Statement statement ) {
    * Evaluates a named set.
    *
    *
-   * The default implementation throws {@link UnsupportedOperationException}.
+   * The default implementation refuses with an {@link OlapRuntimeException}.
    *
    * @param namedSet
    *          Named set
@@ -311,7 +313,7 @@ public EvaluatorRoot( Statement statement ) {
    *          Whether to create named set evaluator if not found
    */
   protected Evaluator.NamedSetEvaluator evaluateNamedSet( NamedSet namedSet, boolean create ) {
-    throw new UnsupportedOperationException();
+    throw new OlapRuntimeException( "Named sets are not supported by this provider: " + namedSet.getName() );
   }
 
   /**
@@ -495,4 +497,15 @@ public EvaluatorRoot( Statement statement ) {
   public abstract Object evaluateExpression( Calc<?> calc,
       EvaluatorImpl slicerEvaluator, Evaluator contextEvaluator );
 
+
+    /**
+     * The tuples of axis n of the running query, for {@code Axis(n)}; only an evaluation inside a result has axes.
+     *
+     * @param n the axis, 0 for COLUMNS
+     * @param evaluator the evaluator that asks
+     * @return the tuples of that axis
+     */
+    public TupleList axis(int n, Evaluator evaluator) {
+        throw new OlapRuntimeException("Axis(" + n + ") is used outside a query that has axes");
+    }
 }

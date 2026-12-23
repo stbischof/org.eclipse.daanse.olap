@@ -50,7 +50,7 @@ public class PVFunDef  extends AbstractFunctionDefinition {
         final DoubleCalc nPerCalc = compiler.compileDouble(call.getArg(1));
         final DoubleCalc pmtCalc = compiler.compileDouble(call.getArg(2));
         final DoubleCalc fvCalc = compiler.compileDouble(call.getArg(3));
-        final BooleanCalc dueCalc = compiler.compileBoolean(call.getArg(3));
+        final BooleanCalc dueCalc = compiler.compileBoolean(call.getArg(4));
         return new PVCalc(call.getType(), rateCalc, nPerCalc, pmtCalc, fvCalc, dueCalc);
     }
 

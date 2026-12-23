@@ -27,7 +27,8 @@ public class NowCalc extends AbstractNestedDateTimeCalc {
 
     @Override
     public LocalDateTime evaluateInternal(Evaluator evaluator) {
-        return LocalDateTime.now();
+        // the query's start, read off the context's clock, so a test can stand it still
+        return evaluator.getQueryStartTime();
     }
 
 }

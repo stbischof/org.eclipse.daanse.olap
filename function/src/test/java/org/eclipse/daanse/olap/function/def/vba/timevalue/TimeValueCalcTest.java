@@ -14,7 +14,6 @@
 package org.eclipse.daanse.olap.function.def.vba.timevalue;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -77,7 +76,7 @@ class TimeValueCalcTest {
     void shouldHandleNullInputDate() {
         when(dateTimeCalc.evaluate(evaluator)).thenReturn(null);
 
-        assertThatThrownBy(() -> timeValueCalc.evaluate(evaluator)).isInstanceOf(NullPointerException.class);
+        assertThat(timeValueCalc.evaluate(evaluator)).isNull();   // an empty cell in, an empty cell out
     }
 
     @Test

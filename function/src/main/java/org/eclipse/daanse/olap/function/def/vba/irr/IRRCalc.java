@@ -18,8 +18,13 @@ import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
+import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
 
 public class IRRCalc extends AbstractNestedDoubleCalc {
+
+    private static final double LOWEST_RATE = -1.0 + 1.0e-9;
+    private static final int SEARCH_STEPS = 200;
+
     protected IRRCalc(Type type, Calc<?> valueArray, DoubleCalc guess) {
         super(type, valueArray, guess);
     }
@@ -33,39 +38,70 @@ public class IRRCalc extends AbstractNestedDoubleCalc {
             // A NULL operand yields NULL; guard before unboxing.
             return null;
         }
-        
 
         return irr(valueArray, guess);
     }
 
     public static double irr(Double[] valueArray, double guess) {
-        // calc pV of stream (sum of pV's for valueArray) ((1 + guess) ^ index)
-        double minGuess = 0.0;
-        double maxGuess = 1.0;
-
-        // i'm not certain
-        int r = 1;
-        if (valueArray[0] > 0) {
-            r = -1;
+        if (valueArray.length < 2) {
+            throw new InvalidArgumentException("IRR needs more than one cash flow");
+        }
+        if (!hasAPaymentAndAReceipt(valueArray)) {
+            throw new InvalidArgumentException("IRR needs both a payment and a receipt");
         }
 
-        for (int i = 0; i < 30; i++) {
-            // first calculate overall return based on guess
-            double totalPv = 0;
-            for (int j = 0; j < valueArray.length; j++) {
-                totalPv += valueArray[j] / Math.pow(1.0 + guess, j);
+        double low = guess;
+        double high = guess;
+        double atLow = presentValueAt(valueArray, low);
+        double atHigh = atLow;
+        double step = 0.1;
+        for (int widening = 0; widening < SEARCH_STEPS && atLow * atHigh > 0; widening++) {
+            double nextLow = Math.max(low - step, LOWEST_RATE);
+            double nextHigh = high + step;
+            double atNextLow = presentValueAt(valueArray, nextLow);
+            double atNextHigh = presentValueAt(valueArray, nextHigh);
+            if (Double.isFinite(atNextLow)) {
+                low = nextLow;
+                atLow = atNextLow;
             }
-            if ((maxGuess - minGuess) < 0.0000001) {
-                return guess;
-            } else if (totalPv * r < 0) {
-                maxGuess = guess;
+            if (Double.isFinite(atNextHigh)) {
+                high = nextHigh;
+                atHigh = atNextHigh;
+            }
+            step *= 1.5;
+        }
+        if (atLow * atHigh > 0) {
+            throw new InvalidArgumentException("IRR found no rate at which these cash flows are worth nothing");
+        }
+
+        for (int narrowing = 0; narrowing < SEARCH_STEPS && (high - low) > 1.0e-15; narrowing++) {
+            double middle = (low + high) / 2;
+            double atMiddle = presentValueAt(valueArray, middle);
+            if (atLow * atMiddle <= 0) {
+                high = middle;
             } else {
-                minGuess = guess;
+                low = middle;
+                atLow = atMiddle;
             }
-            // avg max min to determine next step
-            guess = (maxGuess + minGuess) / 2;
         }
-        // unable to find a match
-        return -1;
+        return (low + high) / 2;
+    }
+
+    private static boolean hasAPaymentAndAReceipt(Double[] valueArray) {
+        boolean payment = false;
+        boolean receipt = false;
+        for (Double value : valueArray) {
+            payment = payment || value < 0;
+            receipt = receipt || value > 0;
+        }
+        return payment && receipt;
+    }
+
+    private static double presentValueAt(Double[] valueArray, double rate) {
+        double presentValue = 0;
+        for (int index = 0; index < valueArray.length; index++) {
+            presentValue += valueArray[index] / Math.pow(1.0 + rate, index);
+        }
+        return presentValue;
     }
 }

@@ -17,6 +17,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedDoubleCalc;
+import org.eclipse.daanse.olap.exceptions.InvalidArgumentException;
 
 public class DDBCalc extends AbstractNestedDoubleCalc {
     protected DDBCalc(Type type, DoubleCalc costCalc, DoubleCalc salvageCalc, DoubleCalc lifeCalc, DoubleCalc periodCalc, DoubleCalc factorCalc ) {
@@ -35,7 +36,21 @@ public class DDBCalc extends AbstractNestedDoubleCalc {
             // A NULL operand yields NULL; guard before unboxing.
             return null;
         }
-        return (((cost - salvage) * factor) / life) * period;
+        if (life <= 0) {
+            throw new InvalidArgumentException("DDB needs a life of more than zero periods");
+        }
+        if (period < 1 || period > life) {
+            throw new InvalidArgumentException("DDB needs a period between 1 and the life of the asset");
+        }
+
+        return dDB(cost, salvage, life, period, factor);
+    }
+
+    public static double dDB(double cost, double salvage, double life, double period, double factor) {
+        double keptShare = Math.max(1 - factor / life, 0.0);
+        double atStart = Math.max(cost * Math.pow(keptShare, period - 1), salvage);
+        double atEnd = Math.max(cost * Math.pow(keptShare, period), salvage);
+        return atStart - atEnd;
     }
 
 }

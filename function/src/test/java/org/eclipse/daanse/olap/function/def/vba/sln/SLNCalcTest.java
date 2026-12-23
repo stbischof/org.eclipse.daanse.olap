@@ -14,6 +14,7 @@
 package org.eclipse.daanse.olap.function.def.vba.sln;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -96,17 +97,23 @@ class SLNCalcTest {
     }
 
     @Test
-    @DisplayName("Should handle negative life")
+    @DisplayName("Should refuse negative life")
     void shouldHandleNegativeLife() {
         when(costCalc.evaluate(evaluator)).thenReturn(10000.0);
         when(salvageCalc.evaluate(evaluator)).thenReturn(1000.0);
         when(lifeCalc.evaluate(evaluator)).thenReturn(-5.0);
 
-        Double result = slnCalc.evaluate(evaluator);
+        assertThatThrownBy(() -> slnCalc.evaluate(evaluator)).hasMessageContaining("SLN");
+    }
 
-        // With negative life, result will be negative
-        assertThat(result).isNegative();
-        assertThat(result).isCloseTo(-1800.0, within(0.001));
+    @Test
+    @DisplayName("Should refuse a life of no periods")
+    void shouldRefuseALifeOfNoPeriods() {
+        when(costCalc.evaluate(evaluator)).thenReturn(10000.0);
+        when(salvageCalc.evaluate(evaluator)).thenReturn(1000.0);
+        when(lifeCalc.evaluate(evaluator)).thenReturn(0.0);
+
+        assertThatThrownBy(() -> slnCalc.evaluate(evaluator)).hasMessageContaining("SLN");
     }
 
     @Test

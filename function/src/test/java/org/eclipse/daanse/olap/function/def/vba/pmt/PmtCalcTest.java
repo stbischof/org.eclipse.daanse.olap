@@ -26,7 +26,6 @@ import org.eclipse.daanse.olap.api.calc.BooleanCalc;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.NumericType;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -84,8 +83,7 @@ class PmtCalcTest {
     }
 
     @Test
-    @DisplayName("Should handle zero periods")
-    @Disabled
+    @DisplayName("Should refuse zero periods")
     void shouldHandleZeroPeriods() {
         when(rateCalc.evaluate(evaluator)).thenReturn(0.10);
         when(nPerCalc.evaluate(evaluator)).thenReturn(0.0);
@@ -93,11 +91,11 @@ class PmtCalcTest {
         when(fvCalc.evaluate(evaluator)).thenReturn(0.0);
         when(dueCalc.evaluate(evaluator)).thenReturn(false);
 
-        assertThatThrownBy(() -> pmtCalc.evaluate(evaluator)).isInstanceOf(ArithmeticException.class);
+        assertThatThrownBy(() -> pmtCalc.evaluate(evaluator)).hasMessageContaining("Pmt");
     }
 
     @Test
-    @DisplayName("Should handle negative periods")
+    @DisplayName("Should refuse negative periods")
     void shouldHandleNegativePeriods() {
         when(rateCalc.evaluate(evaluator)).thenReturn(0.10);
         when(nPerCalc.evaluate(evaluator)).thenReturn(-5.0);
@@ -105,11 +103,7 @@ class PmtCalcTest {
         when(fvCalc.evaluate(evaluator)).thenReturn(0.0);
         when(dueCalc.evaluate(evaluator)).thenReturn(false);
 
-        Double result = pmtCalc.evaluate(evaluator);
-
-        // Should still calculate, though the result may not be meaningful
-        assertThat(result).isNotNull();
-        assertThat(result).isFinite();
+        assertThatThrownBy(() -> pmtCalc.evaluate(evaluator)).hasMessageContaining("Pmt");
     }
 
     @Test

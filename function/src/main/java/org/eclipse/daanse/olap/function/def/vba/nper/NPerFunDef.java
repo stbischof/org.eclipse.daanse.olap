@@ -49,7 +49,7 @@ public class NPerFunDef  extends AbstractFunctionDefinition {
         final DoubleCalc pmtCalc = compiler.compileDouble(call.getArg(1));
         final DoubleCalc pvCalc = compiler.compileDouble(call.getArg(2));
         final DoubleCalc fvCalc = compiler.compileDouble(call.getArg(3));
-        final BooleanCalc dueCalc = compiler.compileBoolean(call.getArg(3));
+        final BooleanCalc dueCalc = compiler.compileBoolean(call.getArg(4));
         return new NPerCalc(call.getType(), rateCalc, pmtCalc, pvCalc, fvCalc, dueCalc);
     }
 

@@ -29,6 +29,9 @@ public class DayCalc extends AbstractNestedIntegerCalc {
     @Override
     public Integer evaluateInternal(Evaluator evaluator) {
         LocalDateTime dateTime = getChildCalc(0, DateTimeCalc.class).evaluate(evaluator);
+        if (dateTime == null) {
+            return null;   // an empty cell in, an empty cell out
+        }
         return dateTime.getDayOfMonth();
     }
 

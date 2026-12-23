@@ -24,11 +24,13 @@ import org.eclipse.daanse.olap.api.calc.HierarchyCalc;
 import org.eclipse.daanse.olap.api.calc.StringCalc;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.MatchType;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.AbstractNestedCalc;
 import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.eclipse.daanse.olap.util.format.Format;
 
 public class CurrentDateMemberCalc extends AbstractNestedCalc<Object> {
@@ -45,44 +47,38 @@ public class CurrentDateMemberCalc extends AbstractNestedCalc<Object> {
         this.matchType = matchType;
     }
 
+    /**
+     * The start time of the query, written with the format in the locale of the connection, is the
+     * unique name looked up -- in the hierarchy given only: a name that exists in another hierarchy is no
+     * hit here. Looked up once per query. A format whose text is no member name fails naming the format.
+     */
     @Override
     public Object evaluateInternal(Evaluator evaluator) {
-        
-        
         if (resultDateMember != null) {
             return resultDateMember;
         }
-
-        // determine the current date
+        Object arg0 = hierarchyCalc.evaluate(evaluator);
+        final Hierarchy hierarchy = arg0 instanceof Hierarchy hier ? hier
+                : arg0 instanceof Dimension dim ? dim.getHierarchy() : null;
         String formatArg = formatCalc.evaluate(evaluator);
-
-        final Locale locale = Locale.getDefault();
+        final Locale locale = evaluator.getConnectionLocale();
         final Format format = new Format((String) formatArg, locale);
         String currDateStr = format.format(getDate(evaluator));
-
-        List<Segment> uniqueNames = Util.parseIdentifier(currDateStr);
-        resultDateMember =
-            evaluator.getCatalogReader().getMemberByUniqueName(
-                uniqueNames, false, matchType);
-        if (resultDateMember != null) {
-            return resultDateMember;
+        List<Segment> uniqueNames;
+        try {
+            uniqueNames = Util.parseIdentifier(currDateStr);
+        } catch (RuntimeException e) {
+            throw new DaanseEvaluationException("CurrentDateMember: the format '" + formatArg + "' gives '" + currDateStr
+                    + "', which is no member name");
         }
-
-        // if there is no matching member, return the null member for
-        // the specified dimension/hierarchy
-        Object arg0 = hierarchyCalc.evaluate(evaluator);
-        if (arg0 instanceof Hierarchy hier) {
-            resultDateMember = hier.getNullMember();
-        } else if (arg0 instanceof Dimension dim) {
-            resultDateMember = dim.getHierarchy().getNullMember();
+        Member found = evaluator.getCatalogReader().getMemberByUniqueName(uniqueNames, false, matchType);
+        if (found != null && hierarchy != null && found.getHierarchy() != hierarchy) {
+            found = null;
         }
+        resultDateMember = found != null ? found : hierarchy != null ? hierarchy.getNullMember() : null;
         return resultDateMember;
     }
-    
-    /*
-     * Package private function created for proper testing.
-     * Returns Date for Format compatibility.
-     */
+
     Date getDate(Evaluator evaluator) {
         LocalDateTime ldt = evaluator.getQueryStartTime();
         return Date.from(ldt.atZone(ZoneId.systemDefault()).toInstant());

@@ -40,7 +40,7 @@ public class WeekdayFunDef  extends AbstractFunctionDefinition {
             firstDayOfWeek = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), Calendar.SUNDAY);
         }
         if (call.getArgCount() == 2) {
-            firstDayOfWeek = compiler.compileInteger(call.getArg(3));
+            firstDayOfWeek = compiler.compileInteger(call.getArg(1));   // the second argument; getArg(3) failed every two-argument call
         }
         return new WeekdayCalc(call.getType(), dateTimeCalc, firstDayOfWeek);
     }

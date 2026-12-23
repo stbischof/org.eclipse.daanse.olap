@@ -24,6 +24,8 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.BooleanCalc;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
 import org.eclipse.daanse.olap.api.type.NumericType;
+import org.eclipse.daanse.olap.function.def.vba.pmt.PmtCalc;
+import org.eclipse.daanse.olap.function.def.vba.pv.PVCalc;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -80,7 +82,7 @@ class IPmtCalcTest {
                 Arguments.of("middle payment", 0.06 / 12, 180.0, 360.0, 100000.0, 0.0, false),
                 Arguments.of("last payment", 0.06 / 12, 360.0, 360.0, 100000.0, 0.0, false),
                 Arguments.of("annual payment", 0.08, 1.0, 10.0, 10000.0, 0.0, false),
-                Arguments.of("payment due beginning", 0.05 / 12, 1.0, 60.0, 20000.0, 0.0, true));
+                Arguments.of("payment due beginning", 0.05 / 12, 2.0, 60.0, 20000.0, 0.0, true));
     }
 
     @Test
@@ -94,7 +96,7 @@ class IPmtCalcTest {
     @Test
     @DisplayName("Should test helper pmt method")
     void shouldTestPmtMethod() {
-        Double pmt = IPmtCalc.pmt(0.06 / 12, 360.0, 100000.0, 0.0, false);
+        Double pmt = PmtCalc.pmt(0.06 / 12, 360.0, 100000.0, 0.0, false);
         assertThat(pmt).isNotNull();
         assertThat(pmt).isLessThan(0); // Payment should be negative for a loan
     }
@@ -102,7 +104,7 @@ class IPmtCalcTest {
     @Test
     @DisplayName("Should test helper pV method")
     void shouldTestPVMethod() {
-        Double pv = IPmtCalc.pV(0.06 / 12, 360.0, -599.55, 0.0, false);
+        Double pv = PVCalc.pV(0.06 / 12, 360.0, -599.55, 0.0, false);
         assertThat(pv).isNotNull();
         assertThat(pv).isCloseTo(100000.0, within(1.0)); // Should be close to loan amount
     }
@@ -110,15 +112,15 @@ class IPmtCalcTest {
     @Test
     @DisplayName("Should handle zero rate")
     void shouldHandleZeroRate() {
-        Double pmt = IPmtCalc.pmt(0.0, 12.0, 12000.0, 0.0, false);
+        Double pmt = PmtCalc.pmt(0.0, 12.0, 12000.0, 0.0, false);
         assertThat(pmt).isCloseTo(-1000.0, within(0.01)); // Simple division
     }
 
     @Test
     @DisplayName("Should handle payments due at beginning")
     void shouldHandlePaymentsDueAtBeginning() {
-        Double pmtEnd = IPmtCalc.pmt(0.05, 10.0, 1000.0, 0.0, false);
-        Double pmtBegin = IPmtCalc.pmt(0.05, 10.0, 1000.0, 0.0, true);
+        Double pmtEnd = PmtCalc.pmt(0.05, 10.0, 1000.0, 0.0, false);
+        Double pmtBegin = PmtCalc.pmt(0.05, 10.0, 1000.0, 0.0, true);
 
         // Payments due at beginning should be smaller in absolute value
         assertThat(Math.abs(pmtBegin)).isLessThan(Math.abs(pmtEnd));

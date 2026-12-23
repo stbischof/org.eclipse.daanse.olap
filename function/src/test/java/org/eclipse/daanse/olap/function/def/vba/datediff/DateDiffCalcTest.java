@@ -76,17 +76,19 @@ class DateDiffCalcTest {
         assertThat(result).isEqualTo(expectedDiff);
     }
 
+    // VBA: the interval boundaries crossed from the first date to the second, positive when the second is
+    // later (the old pins were field differences with the sign reversed)
     static Stream<Arguments> dateDiffArguments() {
         return Stream.of(Arguments.of("same year", "yyyy", 0L),
-//                Arguments.of("different months", "m", 1L),
-                Arguments.of("different quarters", "q", 0L), Arguments.of("different hours", "h", -4L), // Feb 20 14:45
+                Arguments.of("different months", "m", 1L),
+                Arguments.of("different quarters", "q", 0L), Arguments.of("different hours", "h", 868L), // Feb 20 14:45
                                                                                                         // - Jan 15
                                                                                                         // 10:30 =
                                                                                                         // different
                                                                                                         // hour
                                                                                                         // calculation
-                Arguments.of("different minutes", "n", -15L), // Minute difference calculation
-                Arguments.of("different seconds", "s", -30L) // Second difference calculation
+                Arguments.of("different minutes", "n", 52095L), // Minute difference calculation
+                Arguments.of("different seconds", "s", 3125730L) // Second difference calculation
         );
     }
 
