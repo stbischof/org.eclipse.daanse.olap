@@ -21,14 +21,11 @@ import static org.eclipse.daanse.olap.api.DataType.SYMBOL;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code DrilldownMember}. One overload, three parameters —
- * {@code (Set1, Set2, Recursive)} — with the third, optional and {@code RECURSIVE}-only,
- * still printed in the declared signature (parameter optionality does not change how
- * {@code FunctionPrinter} renders the overload text). Unlike
- * {@link DrilldownLevelBottomContract}/{@link DrilldownLevelTopContract}, {@code
- * DrilldownMemberCalc} does not override {@code dependsOn}: the generic child-calc walk
- * applies. Both arguments here are constant (see {@link ExceptContract}), so the whole call
- * depends on nothing (verified against a real connection).
+ * {@code DrilldownMember(<Set1>, <Set2>[, RECURSIVE])} drills the members of {@code Set1} that
+ * also occur in {@code Set2} down to their children.
+ *
+ * <p>One overload; the declared signature prints the optional symbol as well. The calc depends on
+ * what its arguments depend on; constant sets make the call depend on nothing.
  */
 public final class DrilldownMemberContract {
 
@@ -58,17 +55,11 @@ public final class DrilldownMemberContract {
             .edgeCaseMdx("member present in Set2",    "DrilldownMember([Geo].Members, {[Geo].[All Geo].[North]})")
             .edgeCaseMdx("RECURSIVE flag",            "DrilldownMember([Geo].Members, {[Geo].[All Geo].[North]}, RECURSIVE)")
             .edgeCaseMdx("Set2 from another hierarchy", "DrilldownMember([Geo].Members, {[Measures].[Amount]})")
-            // "ALL" is not DrilldownMember's own reserved word, but reserved-word recognition
-            // is global (see DescendantsContract's matching case): Except registers it, so it
-            // still parses as a SYMBOL literal here. DrilldownMemberFunDef.compileCall then
-            // calls CallChecks.getLiteralArg(call, 2, "", List.of("RECURSIVE")), which throws a
-            // diagnosed DaanseEvaluationException("Allowed values are: {RECURSIVE}") for the
-            // mismatch.
+            // ALL is reserved by Except and reserved words are global, so it parses as a symbol.
             .edgeCaseMdx("symbol reserved by another function",
                          "DrilldownMember([Geo].Members, {[Geo].[All Geo].[North]}, ALL)")
 
-            // [Geo] members are leaves (one real level beneath (All)): whether or not a
-            // member is present in Set2, there are no children to drill down to.
+            // North is in Set2, so its children follow it: 8 members + 2 children
             .value("Count(DrilldownMember([Geo].Members, {[Geo].[All Geo].[North]}))", "10")
             .value("SetToStr(DrilldownMember([Geo].Members, {[Geo].[All Geo].[North]}))", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], "
                             + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B], "

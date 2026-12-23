@@ -23,21 +23,16 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code DrilldownLevelBottom}. Four overloads share the
- * atom: {@code (Set, Count)}, {@code (Set, Count, Level)}, {@code (Set, Count, Level, Order)}
- * and — using the "double comma" elided-Level form, like {@link DrilldownLevelContract} —
- * {@code (Set, Count, <Empty>, Order)}.
+ * {@code DrilldownLevelBottom(<Set>, <Count>[, <Level>|<Empty>[, <Order>]])} drills the members
+ * of a set down to their bottom {@code Count} children by an order expression.
  *
- * <p>{@code DrilldownLevelTopBottomCalc.dependsOn(Hierarchy)} is overridden to
- * {@code HierarchyDependsChecker.checkAnyDependsButFirst(getChildCalcs(), hierarchy)}: the
- * Set argument's own hierarchy is deliberately excluded from the reported dependencies (only
- * the Count and Order calcs count) — the function iterates the set argument internally and
- * does not need re-evaluating for a different current member of its hierarchy. When no Order
- * argument is given, {@code DrilldownLevelTopBottomFunDef.compileCall} defaults it to a
- * {@code CurrentValueUnknownCalc}, whose {@code dependsOn} unconditionally answers {@code
- * true} (it stands for "the current cell value", which genuinely varies with every
- * hierarchy) — so even the plain {@code (Set, Count)} overload ends up depending on every
- * hierarchy except the Set argument's own (verified against a real connection).
+ * <p>Four overloads; one uses an {@code <Empty>} parameter for the elided Level of the
+ * double-comma syntax. {@link DrilldownLevelTopContract} covers the sibling on the same
+ * {@code DrilldownLevelTopBottomFunDef}.
+ *
+ * <p>The call depends on what the set expression depends on, and on whatever Count and Order
+ * depend on except the hierarchy of the set. A missing Order defaults to the current cell value,
+ * which depends on every hierarchy.
  */
 public final class DrilldownLevelBottomContract {
 
@@ -57,9 +52,10 @@ public final class DrilldownLevelBottomContract {
             .resolvesTo(DrilldownLevelTopBottomFunDef.class, SET, NUMERIC, LEVEL)
             .resolvesTo(DrilldownLevelTopBottomFunDef.class, SET, NUMERIC, LEVEL, NUMERIC)
             .resolvesTo(DrilldownLevelTopBottomFunDef.class, SET, NUMERIC, EMPTY, NUMERIC)
-            .resolvesWithCost(2, DrilldownLevelTopBottomFunDef.class, MEMBER, NUMERIC)         // Member -> Set
-            .resolvesWithCost(1, DrilldownLevelTopBottomFunDef.class, LEVEL, NUMERIC)          // Level -> Set
-            .resolvesWithCost(3, DrilldownLevelTopBottomFunDef.class, SET, NUMERIC, DIMENSION) // Dimension -> Level
+            .resolvesWithCost(2, DrilldownLevelTopBottomFunDef.class, MEMBER, NUMERIC)   // Member -> Set
+            .resolvesWithCost(1, DrilldownLevelTopBottomFunDef.class, LEVEL, NUMERIC)   // Level -> Set
+            // Dimension -> Level
+            .resolvesWithCost(3, DrilldownLevelTopBottomFunDef.class, SET, NUMERIC, DIMENSION)
             .rejects(SET)                          // arity 1, Count is required
             .rejects()                             // arity 0
             .rejects(SET, STRING)                  // String does not convert to Numeric
@@ -80,8 +76,8 @@ public final class DrilldownLevelBottomContract {
             .edgeCaseMdx("elided level with order",     "DrilldownLevelBottom([Geo].Members, 5, , [Measures].[Amount])")
             .edgeCaseMdx("empty set",                   "DrilldownLevelBottom({}, 5)")
 
-            // [Geo] has one real level beneath (All); its members are leaves, so there are
-            // no children to drill down to and the set comes back unchanged either way.
+            // every member is followed by its (at most 5) children, ascending by the current
+            // value: 8 members + 7 children
             .value("Count(DrilldownLevelBottom([Geo].Members, 5))", "15")
             .value("SetToStr(DrilldownLevelBottom([Geo].Members, 5))",
                     "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], [Geo].[Geo].[South], "
@@ -94,11 +90,8 @@ public final class DrilldownLevelBottomContract {
             .value("Count(DrilldownLevelBottom([Geo].Members, 0))", "8")   // n <= 0 short-circuits
             .value("Count(DrilldownLevelBottom({}, 5))", "0")
 
-            // No order expression: DrilldownLevelTopBottomFunDef defaults it to
-            // CurrentValueUnknownCalc, whose dependsOn always reports true — so the call
-            // depends on every hierarchy except the Set argument's own (Gender), which
-            // checkAnyDependsButFirst always excludes.
-            .doesNotDependOn("DrilldownLevelBottom([Geo].Members, 5)", "[Geo].[Region]")
+            // no Order: the current cell value depends on every hierarchy, the set's own excluded
+            .doesNotDependOn("DrilldownLevelBottom([Geo].Members, 5)", "[Geo].[Geo]")
             .doesNotDependOn("DrilldownLevelBottom([Geo].Members, 5, , [Measures].[Amount])",
                        "[Measures]")
 

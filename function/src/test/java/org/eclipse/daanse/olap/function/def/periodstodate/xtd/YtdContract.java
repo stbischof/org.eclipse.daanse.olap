@@ -23,20 +23,12 @@ import static org.eclipse.daanse.olap.api.calc.ResultStyle.MUTABLE_LIST;
 
 
 /**
- * The contract of the MDX function {@code Ytd(<Member>)} — a shortcut for {@code
- * PeriodsToDate(<Level Year>, <Member>)}: {@code YtdMultiResolver} wraps a single {@code
- * XtdFunDef} bound to {@code LevelType.TIME_YEARS}, the same shape {@link MtdContract}
- * documents in full for {@code LevelType.TIME_MONTHS} — see that contract's Javadoc for the
- * resolver-safety and Stage-A/B reasoning shared by the whole {@code Mtd}/{@code Qtd}/
- * {@code Wtd}/{@code Ytd} family.
+ * The contract of the MDX function {@code Ytd(<Member>)}, a shortcut for
+ * {@code PeriodsToDate(<Year level>, <Member>)}: the {@code XtdFunDef} of {@link MtdContract},
+ * bound to {@code LevelType.TIME_YEARS}.
  *
- * <p>Year is the top level of this test kit's {@code [Time]} fixture (Year &gt; Quarter &gt;
- * Month), so — exactly like {@link MtdContract}'s Month-level argument and {@link
- * QtdContract}'s Quarter-level one — a Year-level argument is already at {@code Ytd}'s own
- * target level: {@code MemberNavigation.periodsToDate}'s climb/descend/range degenerates to the
- * single-element list {@code [member]}, regardless of whether {@code [Time]} even has a
- * parent above Year (an {@code All} member or none) — nothing above the target level is ever
- * consulted in this trace.
+ * <p>The value case passes a Year member, which is already at the target level and yields the
+ * single-element list {@code [member]}; nothing above the Year level is consulted.
  */
 public final class YtdContract {
 
@@ -64,6 +56,7 @@ public final class YtdContract {
 
             .value("Count(Ytd([Time].[All Time].[2023]))", "1")
 
+            // a fixed member: no dependency; without argument: the current member of every Time hierarchy
             .dependsOn("Ytd([Time].[All Time].[2023])")
             .dependsOn("Ytd()", "[Time].[Time]")
 

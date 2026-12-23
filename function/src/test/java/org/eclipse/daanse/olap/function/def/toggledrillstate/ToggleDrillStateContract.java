@@ -22,29 +22,15 @@ import static org.eclipse.daanse.olap.api.DataType.SYMBOL;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code ToggleDrillState(<Set1>, <Set2>[, RECURSIVE])}.
- * {@code ToggleDrillStateResolver} is an {@code AbstractFunctionDefinitionMultiResolver} over
- * one declared overload with an optional {@code RECURSIVE} symbol and its own correctly
- * declared reserved word (compare {@link HierarchizeContract}'s "PRE"/"POST") — {@code
- * resolve()} delegates to the generic {@code FunctionMetaDataMatcher.match}, so there is no
- * hand-written resolver code that could diverge from the declared signature or throw instead
- * of returning empty.
+ * The contract of the MDX function {@code ToggleDrillState(<Set1>, <Set2>[, RECURSIVE])}:
+ * toggles the drill state of every member of {@code Set1} that is also in {@code Set2}.
  *
- * <p>{@code ToggleDrillStateFunDef.compileCall} unconditionally throws a diagnosed {@code
- * OlapRuntimeException} ("'RECURSIVE' is not supported") for any 3-argument call — the
- * declared signature advertises the {@code RECURSIVE} overload as accepted, but it can never
- * actually be used. That throw is in {@code compileCall} (Stage B), never {@code resolve()}
- * (Stage A), so — like {@code XtdFunDef}'s cube-touching {@code getResultType} — it is inert
- * in this test kit regardless of the (cube-free) stub category probed; documented as an edge
- * case below rather than a promise waiver.
+ * <p>Each tuple of {@code Set1} is kept. For a tuple whose member is in {@code Set2}, the next
+ * tuple of {@code Set1} decides: if it is a descendant, the member counts as drilled down and its
+ * descendants are skipped (collapse); otherwise its children are appended (expand).
  *
- * <p>{@code ToggleDrillStateCalc} always keeps each processed tuple from {@code Set1} first,
- * then — for a tuple whose relevant member is in {@code Set2} — either skips its already-drilled
- * descendants (collapse) or appends its children (expand), decided by whether the *next* tuple
- * in {@code Set1} is a descendant of that member. The two value assertions below build both
- * states directly from {@code [Geo]}'s flat, {@code hasAll=true} shape via {@code .Parent}
- * (same technique {@link HierarchizeContract} uses to reach the All member without depending
- * on its schema-specific name).
+ * <p>The signature declares the {@code RECURSIVE} overload, but {@code compileCall} rejects every
+ * 3-argument call with an {@code OlapRuntimeException} ("'RECURSIVE' is not supported").
  */
 public final class ToggleDrillStateContract {
 
@@ -71,14 +57,11 @@ public final class ToggleDrillStateContract {
             .edgeCaseMdx("both sets empty",   "ToggleDrillState({}, {})")
             .edgeCaseMdx("first set empty",   "ToggleDrillState({}, [Geo].Members)")
             .edgeCaseMdx("second set empty",  "ToggleDrillState([Geo].Members, {})")
-            // Documented, currently-inert (see the class Javadoc): compileCall rejects any
-            // 3-argument call outright, regardless of which reserved symbol is used.
-            .edgeCaseMdx("with RECURSIVE (documented gap)",
+            .edgeCaseMdx("with RECURSIVE",
                     "ToggleDrillState([Geo].Members, [Geo].Members, RECURSIVE)")
-            // "ALL" is not RECURSIVE, but it is reserved globally (ExceptResolver registers
-            // it — see DescendantsContract's matching note), so it still parses as a SYMBOL
-            // literal here — hitting the very same argCount > 2 rejection either way.
-            .edgeCaseMdx("symbol reserved by another function (documented gap)",
+            // the parser cannot read ALL as an argument, so the formula is taken as a string literal and
+            // ToggleDrillState is never called
+            .edgeCaseMdx("ALL is not readable by the parser",
                     "ToggleDrillState([Geo].Members, [Geo].Members, ALL)")
 
             .value("Count(ToggleDrillState([Geo].Members, {}))", "8")
@@ -87,13 +70,9 @@ public final class ToggleDrillStateContract {
                             + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B], "
                             + "[Geo].[Geo].[South], [Geo].[Geo].[South].[C], "
                             + "[Geo].[Geo].[South].[D], [Geo].[Geo].[South].[E]}")
-            // Expand: Set1 is just [All], Set2 = {All} — All is found but has no next tuple to
-            // test as its descendant, so isDrilledDown stays false and All's children (F, M)
-            // are appended after it.
+            // expand: All has no following descendant, so its two children are appended
             .value("Count(ToggleDrillState({[Geo].[All Geo].[North].Parent}, {[Geo].[All Geo].[North].Parent}))", "3")
-            // Collapse: Set1 is [All, F, M] (already "drilled down"), Set2 = {All} — All is
-            // found, its next tuple F is its descendant (isDrilledDown = true), so F and M are
-            // both skipped, leaving only All.
+            // collapse: North follows All as its descendant, so North and South are skipped
             .value("Count(ToggleDrillState({[Geo].[All Geo].[North].Parent, [Geo].[All Geo].[North], [Geo].[All Geo].[South]}, "
                     + "{[Geo].[All Geo].[North].Parent}))", "1")
 

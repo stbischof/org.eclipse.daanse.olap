@@ -24,13 +24,12 @@ import static org.eclipse.daanse.olap.api.DataType.SYMBOL;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code DrilldownLevel}. Five overloads share the atom:
- * {@code (Set)}, {@code (Set, Level)}, and three that use an {@code <Empty>}-typed parameter
- * to mark an elided position — {@code (Set, , Index)}, {@code (Set, , Index, Symbol)} and
- * {@code (Set, , , Symbol)} — the classic "double comma" MDX syntax for skipping the Level
- * argument while still supplying an Index and/or the {@code INCLUDE_CALC_MEMBERS} flag. An
- * {@code <Empty>}-typed argument only ever matches an {@code <Empty>} parameter: unlike every
- * other category, {@code TypeUtil.canConvert} never coerces it to anything else.
+ * {@code DrilldownLevel(<Set>[, <Level>])} and {@code DrilldownLevel(<Set>, , <Index>[, <Symbol>])}
+ * drill the members of a set at a level, or at the deepest level present, down to their children.
+ *
+ * <p>Five overloads. Three use an {@code <Empty>} parameter for the elided Level of the
+ * double-comma syntax, combined with an Index and/or the flag {@code INCLUDE_CALC_MEMBERS}. An
+ * {@code <Empty>} argument matches only an {@code <Empty>} parameter; it converts to nothing.
  */
 public final class DrilldownLevelContract {
 
@@ -43,7 +42,11 @@ public final class DrilldownLevelContract {
                     "<Set> DrilldownLevel(<Set>, <Level>)",
                     "<Set> DrilldownLevel(<Set>, <Empty>, <Numeric Expression>)",
                     "<Set> DrilldownLevel(<Set>, <Empty>, <Numeric Expression>, <Symbol>)",
-                    "<Set> DrilldownLevel(<Set>, <Empty>, <Empty>, <Symbol>)")
+                    "<Set> DrilldownLevel(<Set>, <Empty>, <Empty>, <Symbol>)",
+                    // the symbol alone, after the level and after an omitted level, as SSAS takes it
+                    "<Set> DrilldownLevel(<Set>, <Symbol>)",
+                    "<Set> DrilldownLevel(<Set>, <Level>, <Symbol>)",
+                    "<Set> DrilldownLevel(<Set>, <Empty>, <Symbol>)")
             .returns(SET)
             .arity(1, 4)
             .reservedWords("INCLUDE_CALC_MEMBERS")
@@ -71,26 +74,19 @@ public final class DrilldownLevelContract {
             .edgeCaseMdx("negative index",                        "DrilldownLevel([Geo].Members, , -1)")
             .edgeCaseMdx("index MAX_VALUE",                        "DrilldownLevel([Geo].Members, , 2147483647)")
             .edgeCaseMdx("index MIN_VALUE",                        "DrilldownLevel([Geo].Members, , -2147483648)")
-            // A null Index is treated as out of range (set returned unchanged) —
-            // DrilldownLevelWithIndexCalc checks "index == null || index < 0 || index >= arity"
-            // before ever unboxing index.
+            // a NULL index counts as out of range: the set is returned unchanged
             .edgeCaseMdx("index NULL",                             "DrilldownLevel([Geo].Members, , NULL)")
             .edgeCaseMdx("with index and INCLUDE_CALC_MEMBERS",   "DrilldownLevel([Geo].Members, , 0, INCLUDE_CALC_MEMBERS)")
             .edgeCaseMdx("INCLUDE_CALC_MEMBERS only",              "DrilldownLevel([Geo].Members, , , INCLUDE_CALC_MEMBERS)")
-            // "RECURSIVE" is not DrilldownLevel's own reserved word, but reserved-word
-            // recognition is global (see DescendantsContract's matching case): DrilldownMember
-            // registers it, so it still parses as a SYMBOL literal here. Unlike Descendants/
-            // DrilldownMember, this neither crashes nor is validated: DrilldownLevelFunDef
-            // checks "INCLUDE_CALC_MEMBERS.equals(literal.getValue())" directly (no
-            // CallChecks.getLiteralArg call), so any other symbol just silently means
-            // includeCalcMembers = false — a wrong flag is misread, not rejected.
+            // RECURSIVE is reserved by DrilldownMember and reserved words are global, so it
+            // parses as a symbol. DrilldownLevelFunDef only compares the symbol with
+            // INCLUDE_CALC_MEMBERS, so any other symbol silently means "no calculated members".
             .edgeCaseMdx("symbol reserved by another function",
                          "DrilldownLevel([Geo].Members, , 0, RECURSIVE)")
             .edgeCaseMdx("empty set",                              "DrilldownLevel({})")
 
-            // [Geo] has one real level beneath (All); its members are leaves, so drilling
-            // down without a Level argument (which searches the deepest depth already present)
-            // finds no children to add and returns the set unchanged.
+            // without a Level the deepest level present is drilled; its members are leaves,
+            // so the set is unchanged
             .value("Count(DrilldownLevel([Geo].Members))", "8")
             .value("SetToStr(DrilldownLevel([Geo].Members))", "{[Geo].[Geo].[All Geo], [Geo].[Geo].[North], "
                             + "[Geo].[Geo].[North].[A], [Geo].[Geo].[North].[B], "

@@ -23,11 +23,11 @@ import static org.eclipse.daanse.olap.api.DataType.STRING;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code DrilldownLevelTop} — the {@code top=true} sibling
- * of {@link DrilldownLevelBottomContract}, sharing the same {@code DrilldownLevelTopBottomFunDef}
- * and overload shapes under a different atom. See {@code DrilldownLevelBottomContract} for the
- * "double comma" elided-Level overload and the {@code checkAnyDependsButFirst} dependency
- * behavior, both identical here.
+ * {@code DrilldownLevelTop(<Set>, <Count>[, <Level>|<Empty>[, <Order>]])} drills the members of a
+ * set down to their top {@code Count} children by an order expression.
+ *
+ * <p>Overloads and dependencies are those of {@link DrilldownLevelBottomContract}; both share
+ * {@code DrilldownLevelTopBottomFunDef}.
  */
 public final class DrilldownLevelTopContract {
 
@@ -47,9 +47,10 @@ public final class DrilldownLevelTopContract {
             .resolvesTo(DrilldownLevelTopBottomFunDef.class, SET, NUMERIC, LEVEL)
             .resolvesTo(DrilldownLevelTopBottomFunDef.class, SET, NUMERIC, LEVEL, NUMERIC)
             .resolvesTo(DrilldownLevelTopBottomFunDef.class, SET, NUMERIC, EMPTY, NUMERIC)
-            .resolvesWithCost(2, DrilldownLevelTopBottomFunDef.class, MEMBER, NUMERIC)         // Member -> Set
-            .resolvesWithCost(1, DrilldownLevelTopBottomFunDef.class, LEVEL, NUMERIC)          // Level -> Set
-            .resolvesWithCost(3, DrilldownLevelTopBottomFunDef.class, SET, NUMERIC, DIMENSION) // Dimension -> Level
+            .resolvesWithCost(2, DrilldownLevelTopBottomFunDef.class, MEMBER, NUMERIC)   // Member -> Set
+            .resolvesWithCost(1, DrilldownLevelTopBottomFunDef.class, LEVEL, NUMERIC)   // Level -> Set
+            // Dimension -> Level
+            .resolvesWithCost(3, DrilldownLevelTopBottomFunDef.class, SET, NUMERIC, DIMENSION)
             .rejects(SET)                          // arity 1, Count is required
             .rejects()                             // arity 0
             .rejects(SET, STRING)                  // String does not convert to Numeric
@@ -70,8 +71,8 @@ public final class DrilldownLevelTopContract {
             .edgeCaseMdx("elided level with order",     "DrilldownLevelTop([Geo].Members, 5, , [Measures].[Amount])")
             .edgeCaseMdx("empty set",                   "DrilldownLevelTop({}, 5)")
 
-            // [Geo] has one real level beneath (All); its members are leaves, so there are
-            // no children to drill down to and the set comes back unchanged either way.
+            // every member is followed by its (at most 5) children, descending by the current
+            // value: 8 members + 7 children
             .value("Count(DrilldownLevelTop([Geo].Members, 5))", "15")
             .value("SetToStr(DrilldownLevelTop([Geo].Members, 5))",
                     "{[Geo].[Geo].[All Geo], [Geo].[Geo].[South], [Geo].[Geo].[North], "
@@ -84,7 +85,7 @@ public final class DrilldownLevelTopContract {
             .value("Count(DrilldownLevelTop([Geo].Members, 0))", "8")   // n <= 0 short-circuits
             .value("Count(DrilldownLevelTop({}, 5))", "0")
 
-            .doesNotDependOn("DrilldownLevelTop([Geo].Members, 5)", "[Geo].[Region]")
+            .doesNotDependOn("DrilldownLevelTop([Geo].Members, 5)", "[Geo].[Geo]")
             .doesNotDependOn("DrilldownLevelTop([Geo].Members, 5, , [Measures].[Amount])",
                        "[Measures]")
 

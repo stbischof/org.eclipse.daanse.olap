@@ -33,9 +33,11 @@ import org.eclipse.daanse.olap.api.query.Validator;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.type.MemberType;
+import org.eclipse.daanse.olap.api.type.NullType;
 import org.eclipse.daanse.olap.api.type.SetType;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.common.Util;
+import org.eclipse.daanse.olap.exceptions.FunctionMbrAndLevelHierarchyMismatchException;
 import org.eclipse.daanse.olap.function.core.AbstractFunctionDefinition;
 
 
@@ -61,6 +63,9 @@ public class PeriodsToDateFunDef extends AbstractFunctionDefinition {
             return new SetType(MemberType.forHierarchy(defaultTimeHierarchy));
         }
 
+        if (args.length >= 2 && args[1].getType() instanceof NullType) {
+            throw Util.newError("PeriodsToDate: Function does not support NULL member parameter");
+        }
         if (args.length >= 2) {
             Type hierarchyType = args[0].getType();
             // A NULL literal is a NullType, not a MemberType, and the cast used to end
@@ -73,8 +78,11 @@ public class PeriodsToDateFunDef extends AbstractFunctionDefinition {
             MemberType memberType = (MemberType) args[1].getType();
             if (memberType.getHierarchy() != null && hierarchyType.getHierarchy() != null
                     && memberType.getHierarchy() != hierarchyType.getHierarchy()) {
-                throw Util.newError("Type mismatch: member must belong to hierarchy "
-                        + hierarchyType.getHierarchy().getUniqueName());
+                // names the function and both hierarchies, as ParallelPeriod and OpeningPeriod do; this used
+                // to be an "Internal error: Type mismatch" naming the level's hierarchy only
+                throw new FunctionMbrAndLevelHierarchyMismatchException(
+                        getFunctionMetaData().operationAtom().name(), hierarchyType.getHierarchy().getUniqueName(),
+                        memberType.getHierarchy().getUniqueName());
             }
         }
 

@@ -23,35 +23,15 @@ import static org.eclipse.daanse.olap.api.calc.ResultStyle.MUTABLE_LIST;
 
 
 /**
- * The contract of the MDX function {@code Mtd(<Member>)} — a shortcut for {@code
- * PeriodsToDate(<Level Month>, <Member>)}: {@code MtdMultiResolver} wraps a single {@code
- * XtdFunDef} bound to {@code LevelType.TIME_MONTHS}, exactly like {@code Qtd}/{@code Wtd}/
- * {@code Ytd} bind the Quarter/Week/Year level types instead.
+ * The contract of the MDX function {@code Mtd(<Member>)}, a shortcut for
+ * {@code PeriodsToDate(<Month level>, <Member>)}. {@code XtdFunDef} is bound to
+ * {@code LevelType.TIME_MONTHS}; {@code Qtd}, {@code Wtd} and {@code Ytd} bind the other level types.
  *
- * <p>{@code MtdMultiResolver} is an {@code AbstractFunctionDefinitionMultiResolver} over one
- * declared overload with an optional {@code Member} parameter — {@code resolve()} delegates
- * to the generic {@code FunctionMetaDataMatcher.match}, so there is no hand-written resolver
- * code that could diverge from the declared signature or throw instead of returning empty.
- *
- * <p>{@code XtdFunDef.getResultType} and {@code compileCall} both touch {@code
- * evaluator.getCube()} — for a zero-argument call, {@code getResultType} calls {@code
- * validator.getQuery().getCube()} to guess the default Time hierarchy, and for any argument
- * whose dimension is not {@code TIME_DIMENSION} it throws a diagnosed {@code
- * OlapRuntimeException}. Neither of those runs during {@code resolve()} (Stage A) — this test
- * kit's {@code CallAssert} only ever calls {@code resolve()}, never {@code getResultType} —
- * so both are inert here regardless of the (cube-free) stub category probed, the same
- * treatment as {@code XtdFunDef.getFirstTimeLevel}'s cube walk in {@code compileCall}.
- *
- * <p>{@code XtdWithMemberCalc} evaluates via {@code MemberNavigation.periodsToDate(evaluator, level,
- * member)} with {@code level} fixed to the cube's Month level: it climbs {@code member} up to
- * its Month-level ancestor, descends back down to {@code member}'s own original level, then
- * ranges from the first such descendant to {@code member}. When the argument is itself a
- * Month-level member (as it always is for this test kit's Time fixture, which has no level
- * below Month) that range degenerates to the single-element list {@code [member]} — {@code
- * Count(Mtd(<a Month member>))} is always {@code 1} here, not the usual multi-day range a
- * finer-grained Time hierarchy would produce. {@code XtdWithoutMemberCalc.dependsOn} is
- * overridden to report a dependency on every Time-typed hierarchy, not just the one the
- * implicit current member comes from.
+ * <p>Without an argument the current member of the default Time hierarchy is used, and the call
+ * depends on every Time hierarchy. An argument outside a Time dimension is refused when the call is
+ * typed, not at resolution. The range runs from the first descendant, at the member's own level, of
+ * the member's Month ancestor to the member. Month is the finest level of the {@code [Time]}
+ * fixture, so a Month member yields the single-element list {@code [member]}.
  */
 public final class MtdContract {
 
@@ -79,6 +59,7 @@ public final class MtdContract {
 
             .value("Count(Mtd([Time].[All Time].[2023].[Q1].[Feb]))", "1")
 
+            // a fixed member: no dependency; without argument: the current member of every Time hierarchy
             .dependsOn("Mtd([Time].[All Time].[2023].[Q1].[Feb])")
             .dependsOn("Mtd()", "[Time].[Time]")
 
