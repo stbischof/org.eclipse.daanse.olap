@@ -32,7 +32,7 @@ public class MedianResolver extends AbstractFunctionDefinitionMultiResolver {
 
     private static FunctionMetaData functionMetaData = new FunctionMetaDataR(atom, DESCRIPTION,
             DataType.NUMERIC, new FunctionParameterR[] { FunctionParameterR.param(DataType.SET).describedAs("Set"),
-                    FunctionParameterR.param(DataType.NUMERIC, "Percentile").describedAs("Percentile").asOptional() }).interfaceName(FunctionInterface.STATISTICAL).withTextKey("Median").caption("Median Function");
+                    FunctionParameterR.param(DataType.NUMERIC, "Numeric Expression").describedAs("Numeric Expression").asOptional() }).interfaceName(FunctionInterface.STATISTICAL).withTextKey("Median").caption("Median Function");
 
     public MedianResolver() {
         super(List.of(new MedianFunDef(functionMetaData)));

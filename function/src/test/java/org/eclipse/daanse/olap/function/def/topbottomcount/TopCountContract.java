@@ -20,19 +20,13 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code TopCount}, the mirror image of {@link
- * BottomCountContract} — both share {@code TopBottomCountFunDef}/{@code TopBottomCountCalc},
- * distinguished only by the {@code top} constructor flag ({@code true} here).
+ * The contract of the MDX function {@code TopCount(<Set>, <Count>[, <Numeric Expression>])}:
+ * the {@code Count} tuples with the largest value of the expression, in descending order.
+ * Without an expression the set keeps its natural order and its first {@code Count} tuples are
+ * taken. Shares {@code TopBottomCountFunDef} with {@link BottomCountContract}.
  *
- * <p>Without an order expression, {@code TopBottomCountCalc} takes the set's natural-order
- * <em>head</em> for {@code top=true} ({@code list.subList(0, n)}) instead of {@link
- * BottomCountContract}'s tail ({@code list.subList(list.size() - n, list.size())}). {@code n}
- * itself is null-safe ({@code n == 0 || n == null} returns empty first), but a negative
- * {@code n} still reaches {@code subList} un-clamped — here as a directly negative
- * {@code toIndex} ({@code list.subList(0, n)} with {@code n < 0}), throwing {@code
- * IndexOutOfBoundsException} immediately rather than via {@code BottomCount}'s {@code
- * list.size() - n} arithmetic overflow. Same class of documented-but-unfixed gap, left as an
- * edge case rather than a promise waiver, matching {@code BottomCountContract}'s precedent.
+ * <p>A {@code NULL}, zero or negative count gives the empty set; a count beyond the end gives
+ * the whole set.
  */
 public final class TopCountContract {
 
@@ -46,40 +40,41 @@ public final class TopCountContract {
 
             .resolvesTo(TopBottomCountFunDef.class, SET, NUMERIC)
             .resolvesTo(TopBottomCountFunDef.class, SET, NUMERIC, NUMERIC)
-            .resolvesTo(TopBottomCountFunDef.class, SET, INTEGER)
+            .resolvesTo(TopBottomCountFunDef.class, SET, INTEGER)   // Integer -> Numeric, free
             .resolvesWithCost(2, TopBottomCountFunDef.class, MEMBER, NUMERIC)   // Member -> Set
             .rejects(NUMERIC, SET)
             .rejects(SET)                          // count is required, not optional
             .rejects(SET, NUMERIC, NUMERIC, NUMERIC)   // arity 4
-            .rejects()
+            .rejects()                             // arity 0
 
             .autoEdgeCases()
             .edgeCaseMdx("empty set",              "TopCount({}, 2)")
             .edgeCaseMdx("count zero",              "TopCount([Geo].Members, 0)")
             .edgeCaseMdx("count one",               "TopCount([Geo].Members, 1)")
-            // Documented, currently-inert (see the class Javadoc): list.subList(0, n) with a
-            // negative n throws IndexOutOfBoundsException immediately.
             .edgeCaseMdx("count negative",          "TopCount([Geo].Members, -1)")
             .edgeCaseMdx("count beyond end",        "TopCount([Geo].Members, 1000)")
-            // Safe: "list instanceof AbstractList && list.size() <= n" is true here (2 <=
-            // MAX_VALUE), so it takes the early-return branch and never reaches subList.
+            // list.size() <= n returns the whole list before subList is reached
             .edgeCaseMdx("count MAX_VALUE",         "TopCount([Geo].Members, 2147483647)")
             .edgeCaseMdx("count MIN_VALUE",         "TopCount([Geo].Members, -2147483648)")
             .edgeCaseMdx("count NULL",              "TopCount([Geo].Members, NULL)")
             .edgeCaseMdx("with order expression",   "TopCount([Geo].Members, 1, [Measures].[Amount])")
 
-            // Without an order expression, TopCount keeps the set's natural order and takes
-            // the head — matching HeadContract's established [Geo].Members ordering (F at
-            // index 0, M at index 1).
+            // without an order expression: the head of the natural order
             .value("SetToStr(TopCount([Geo].Members, 1))", "{[Geo].[Geo].[All Geo]}")
             .value("Count(TopCount([Geo].Members, 0))",    "0")
             .value("Count(TopCount({}, 5))",                  "0")
             .value("Count(TopCount([Geo].Members, 1000))", "8")
             .value("Count(TopCount([Geo].Members, 1, [Measures].[Amount]))", "1")
+            // NULL, zero and a negative count give the empty set
+            .value("Count(TopCount([Geo].Members, NULL))", "0")
+            .value("Count(TopCount([Geo].Members, 0))", "0")
+            .value("Count(TopCount([Geo].Members, -1))", "0")
+            .value("Count(TopCount([Geo].Members, -2147483648))", "0")
+
 
             .dependsOn("TopCount([Geo].Members, 2)")
             .doesNotDependOn("TopCount([Geo].Members, 1, [Measures].[Amount])",
-                       "[Geo].[Region]", "[Measures]")
+                       "[Geo].[Geo]", "[Measures]")
 
             .resultStyle("TopCount([Geo].Members, 2)", ResultStyle.MUTABLE_LIST, ResultStyle.MUTABLE_LIST)
             .resultStyle("TopCount([Geo].Members, 2)", ResultStyle.ITERABLE, ResultStyle.MUTABLE_LIST)

@@ -79,7 +79,7 @@ public class OrderResolver  extends NoExpressionRequiredFunctionResolver {
         }
       }
 
-      return Optional.of(FunctionResolutionResultR.of(new OrderFunDef( argTypes ), conversions));
+      return Optional.of(FunctionResolutionResultR.of(new OrderFunDef( argTypes ), conversions).boundTo(args));
     }
 
     @Override

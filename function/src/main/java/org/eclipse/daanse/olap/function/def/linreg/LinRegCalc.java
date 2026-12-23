@@ -82,13 +82,16 @@ public class LinRegCalc extends AbstractNestedDoubleCalc {
             } finally {
                 evaluator.restore(savepoint);
             }
+            // a savepoint of its own: the first restore already popped the stack to the first one, and a
+            // second restore to the same depth is a no-op, which left the context at the last element read
+            final int pairs = evaluator.savepoint();
             SetValues[] sws;
             try {
                 sws =
                     SetAggregates.evaluateSet(
                         evaluator, members, new DoubleCalc[] {yCalc, xCalc});
             } finally {
-                evaluator.restore(savepoint);
+                evaluator.restore(pairs);
             }
             SetValues swY = sws[0];
             SetValues swX = sws[1];
@@ -138,8 +141,17 @@ public class LinRegCalc extends AbstractNestedDoubleCalc {
             sumXY += x * y;
         }
 
-        double xMean = n == 0 ? 0 : sumX / n;
-        double yMean = n == 0 ? 0 : sumY / n;
+        if (n == 0) {
+
+            // only incomplete pairs: no line, so an empty cell, not a line through the origin
+
+            return null;
+
+        }
+
+        double xMean = sumX / n;
+
+        double yMean = sumY / n;
 
         debug("LinReg.linearReg", "yMean=" + yMean);
         debug(
@@ -152,6 +164,43 @@ public class LinRegCalc extends AbstractNestedDoubleCalc {
         double intercept = yMean - slope * xMean;
 
         Value value = new Value(intercept, slope, xlist, ylist);
+
+        // R2 = 1 - SSres / SStot, and the variance of the residuals over n - 2 degrees of freedom (the two
+
+        // the line uses up); an exact line has R2 = 1 and variance 0.
+
+        double ssRes = 0.0;
+
+        double ssTot = 0.0;
+
+        for (int i = 0; i < size; i++) {
+
+            Object yo = ylist.get(i);
+
+            Object xo = xlist.get(i);
+
+            if ((yo == null) || (xo == null)) {
+
+                continue;
+
+            }
+
+            double y = ((Double) yo).doubleValue();
+
+            double x = ((Double) xo).doubleValue();
+
+            double residual = y - (intercept + slope * x);
+
+            ssRes += residual * residual;
+
+            ssTot += (y - yMean) * (y - yMean);
+
+        }
+
+        value.setRSquared(ssTot == 0 ? 1.0 : 1.0 - ssRes / ssTot);
+
+        value.setVariance(n > 2 ? ssRes / (n - 2) : 0.0);
+
         debug("LinReg.linearReg", "value=" + value);
 
         return value;

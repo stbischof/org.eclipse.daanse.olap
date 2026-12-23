@@ -26,6 +26,21 @@ public abstract class SortResult {
       this.values = values;
     }
 
+    /**
+     * What the sorted set handed back: a result, or the exception it met while working out a key.
+     * The sorted set hands such an exception on as its answer, so whoever reads the answer has to
+     * hand it on too - reading it as a result loses both the failing element and the message.
+     *
+     * @param handedBack what the sorted set answered
+     * @return the answer as a result
+     */
+    static SortResult of( Object handedBack ) {
+      if ( handedBack instanceof RuntimeException exception ) {
+        throw exception;
+      }
+      return (SortResult) handedBack;
+    }
+
     public boolean isEmpty() {
       return values == null;
     }

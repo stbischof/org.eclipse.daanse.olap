@@ -27,8 +27,8 @@ class SumContractTest extends AbstractFunctionTest {
     }
 
     /**
-     * The binding promise, stated negatively - the very property that makes
-     * expression caching possible in the first place.
+     * Sum binds the hierarchies of its set argument, and the explicit measure fixes
+     * {@code [Measures]}, so it depends on neither.
      */
     @Test
     void bindsTheHierarchiesOfItsSetArgument() {
@@ -38,8 +38,7 @@ class SumContractTest extends AbstractFunctionTest {
         assertThatScalarExpr(connection, cubeName(), "Sum([Geo].Members, [Measures].[Amount])")
                 .doesNotDependOn("[Geo].[Geo]", "[Measures]");
 
-        // Unlike ".Members" (a constant enumeration), a literal CurrentMember set argument
-        // genuinely varies with the outer [Geo] context, so it is not excluded here.
+        // A set built from CurrentMember varies with the outer [Geo] context.
         assertThatScalarExpr(connection, cubeName(), "Sum({[Geo].CurrentMember}, [Measures].[Amount])")
                 .dependsOn("[Geo].[Geo]");
     }

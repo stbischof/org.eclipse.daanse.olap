@@ -19,7 +19,16 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
-/** The contract of the MDX function {@code BottomPercent}. */
+/**
+ * The contract of the MDX function {@code BottomPercent(<Set>, <Percentage>, <Numeric
+ * Expression>)}: sorts the set ascending by the expression and keeps the first tuples whose
+ * cumulative share of the total reaches the percentage. The value expression is required.
+ * Shares {@code TopBottomPercentSumFunDef} with {@code TopPercent}, {@code TopSum} and {@code
+ * BottomSum}.
+ *
+ * <p>A target of {@code 0} or below, or {@code NULL}, gives the empty set. An unreachable target
+ * keeps every member.
+ */
 public final class BottomPercentContract {
 
     private BottomPercentContract() {
@@ -31,12 +40,12 @@ public final class BottomPercentContract {
             .arity(3, 3)                          // unlike BottomCount, the value expression is required
 
             .resolvesTo(TopBottomPercentSumFunDef.class, SET, NUMERIC, NUMERIC)
-            .resolvesTo(TopBottomPercentSumFunDef.class, SET, INTEGER, NUMERIC)
+            .resolvesTo(TopBottomPercentSumFunDef.class, SET, INTEGER, NUMERIC)   // Integer -> Numeric, free
             .resolvesWithCost(2, TopBottomPercentSumFunDef.class, MEMBER, NUMERIC, NUMERIC)   // Member -> Set
             .rejects(NUMERIC, SET, NUMERIC)
             .rejects(SET, NUMERIC)                 // the value expression is required, not optional
             .rejects(SET, NUMERIC, NUMERIC, NUMERIC)   // arity 4
-            .rejects()
+            .rejects()                             // arity 0
 
             .autoEdgeCases()
             .edgeCaseMdx("empty set",              "BottomPercent({}, 50, [Measures].[Amount])")
@@ -53,21 +62,20 @@ public final class BottomPercentContract {
             .edgeCaseMdx("value expression 1E308",      "BottomPercent([Geo].Members, 50, 1E308)")
             .edgeCaseMdx("value expression NULL",   "BottomPercent([Geo].Members, 50, NULL)")
 
-            // TopBottomPercentSumCalc starts runningTotal at 0 and stops as soon as
-            // runningTotal >= target, checked *before* the first member is added: a target of
-            // 0 (or a NULL target, treated as 0) or below therefore yields the empty set before
-            // any member is examined, regardless of the cube's data.
+            // the running total starts at 0 and is compared with the target before each member is
+            // added, so a target <= 0 (NULL counts as 0) gives the empty set whatever the data
             .value("Count(BottomPercent([Geo].Members, 0, [Measures].[Amount]))",    "0")
             .value("Count(BottomPercent([Geo].Members, -1, [Measures].[Amount]))",   "0")
             .value("Count(BottomPercent([Geo].Members, -10, [Measures].[Amount]))",  "0")
             .value("Count(BottomPercent([Geo].Members, NULL, [Measures].[Amount]))", "0")
             .value("Count(BottomPercent({}, 50, [Measures].[Amount]))",                 "0")
-            // Cumulative percentages of a set never exceed ~100: a target of 1000 is
-            // unreachable, so the loop runs to completion and keeps every member.
+            // every value NULL: the last member of the set, as SSAS answers
+            .value("Generate(BottomPercent({[Geo].[All Geo].[North].[B], [Geo].[All Geo].[South].[C], [Geo].[All Geo].[South].[E]}, 50, [Measures].[Gaps]), [Geo].CurrentMember.Name, \",\")", "E")
+            // a cumulative percentage never exceeds 100, so every member is kept
             .value("Count(BottomPercent([Geo].Members, 1000, [Measures].[Amount]))", "8")
 
             .doesNotDependOn("BottomPercent([Geo].Members, 50, [Measures].[Amount])",
-                       "[Geo].[Region]", "[Measures]")
+                       "[Geo].[Geo]", "[Measures]")
             .dependsOn("BottomPercent([Geo].Members, 50, 1)")
 
             .resultStyle("BottomPercent([Geo].Members, 50, [Measures].[Amount])",

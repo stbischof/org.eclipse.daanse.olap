@@ -38,8 +38,20 @@ import org.eclipse.daanse.olap.calc.base.NullSemantics;
 
 class HierarchicalTupleKeyComparator extends TupleExpMemoComparator {
 
+  /** Whether siblings are in descending order; an ancestor stays before its descendants either way. */
+  private final boolean desc;
+
   HierarchicalTupleKeyComparator( Evaluator e, Calc calc, int arity ) {
+    this( e, calc, arity, false );
+  }
+
+  /**
+   * DESC turns the order of siblings around and nothing else: the whole comparison turned would put every
+   * descendant before its ancestor.
+   */
+  HierarchicalTupleKeyComparator( Evaluator e, Calc calc, int arity, boolean desc ) {
     super( e, calc, arity );
+    this.desc = desc;
   }
 
   @Override protected int nonEqualCompare( List<Member> a1, List<Member> a2 ) {
@@ -50,12 +62,12 @@ class HierarchicalTupleKeyComparator extends TupleExpMemoComparator {
 
   private int compareMemberOrderKeysHierarchically(
     OrderKey k1, OrderKey k2 ) {
-    // null is less than anything else
+    // null is less than anything else; a null key is a sibling's, so DESC turns it too
     if ( NullSemantics.isNull(k1) ) {
-      return -1;
+      return desc ? 1 : -1;
     }
     if ( NullSemantics.isNull(k2) ) {
-      return 1;
+      return desc ? -1 : 1;
     }
     Member m1 = k1.member;
     Member m2 = k2.member;
@@ -83,7 +95,8 @@ class HierarchicalTupleKeyComparator extends TupleExpMemoComparator {
         if ( Objects.equals( m1, m2 ) ) {
           OrderKey pk1 = new OrderKey( prev1 );
           OrderKey pk2 = new OrderKey( prev2 );
-          return Sorter.compareValues( pk1, pk2 );
+          int c = Sorter.compareValues( pk1, pk2 );
+          return desc ? -c : c;
         }
       }
     }

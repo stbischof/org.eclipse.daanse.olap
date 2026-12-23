@@ -150,8 +150,10 @@ public class SortedListCalc extends AbstractNestedCalc {
       // And update the counter to the rank
       int currentOrdinal = 0;
       // noinspection unchecked
+      // the same order as the counter map: values of different number classes (an integer literal beside a
+      // Double) compare by their value; the natural order cast one to the other and failed
       final Map<Object, Integer> uniqueValueRankMap =
-          new TreeMap<>( Collections.<Object>reverseOrder() );
+          new TreeMap<>( ValueOrder.DescendingValueComparator.instance );
 
       for ( Map.Entry<Object, Integer> entry : uniqueValueCounterMap.entrySet() ) {
         Object keyValue = entry.getKey();

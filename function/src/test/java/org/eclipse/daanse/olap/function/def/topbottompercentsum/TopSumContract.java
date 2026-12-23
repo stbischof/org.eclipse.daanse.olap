@@ -20,17 +20,13 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 
 /**
- * The contract of the MDX function {@code TopSum} — the mirror image of {@link
- * BottomSumContract}, sharing {@code TopBottomPercentSumFunDef}/{@code
- * TopBottomPercentSumCalc} (constructed with {@code top=true, percent=false}).
+ * The contract of the MDX function {@code TopSum(<Set>, <Value>, <Numeric Expression>)}: sorts
+ * the set descending by the expression and keeps the first tuples whose cumulative sum reaches
+ * the value. The value expression is required.
  *
- * <p>The target/running-total stopping logic ({@code runningTotal >= target} checked before
- * each member is added, a {@code NULL} target treated as {@code 0}) does not depend on the
- * {@code top} flag at all — only which end of the sorted list {@code Sorter.sortTuples} sorts
- * toward does — so every count-based finding {@link BottomSumContract} establishes (target ≤
- * 0 or {@code NULL} ⇒ empty; {@code SumContract}'s established {@code 266,773} total for
- * {@code [Measures].[Amount]} over {@code [Geo].Members} means a target well beyond
- * that is unreachable and keeps every member) applies identically here.
+ * <p>The mirror image of {@link BottomSumContract}; only the sort direction differs. A target of
+ * {@code 0} or below, or {@code NULL}, gives the empty set. A target beyond the total of the
+ * expression keeps every member.
  */
 public final class TopSumContract {
 
@@ -43,12 +39,12 @@ public final class TopSumContract {
             .arity(3, 3)                          // unlike TopCount, the value expression is required
 
             .resolvesTo(TopBottomPercentSumFunDef.class, SET, NUMERIC, NUMERIC)
-            .resolvesTo(TopBottomPercentSumFunDef.class, SET, INTEGER, NUMERIC)
+            .resolvesTo(TopBottomPercentSumFunDef.class, SET, INTEGER, NUMERIC)   // Integer -> Numeric, free
             .resolvesWithCost(2, TopBottomPercentSumFunDef.class, MEMBER, NUMERIC, NUMERIC)   // Member -> Set
             .rejects(NUMERIC, SET, NUMERIC)
             .rejects(SET, NUMERIC)                 // the value expression is required, not optional
             .rejects(SET, NUMERIC, NUMERIC, NUMERIC)   // arity 4
-            .rejects()
+            .rejects()                             // arity 0
 
             .autoEdgeCases()
             .edgeCaseMdx("empty set",              "TopSum({}, 50, [Measures].[Amount])")
@@ -65,15 +61,22 @@ public final class TopSumContract {
             .edgeCaseMdx("value expression 1E308",      "TopSum([Geo].Members, 50, 1E308)")
             .edgeCaseMdx("value expression NULL",   "TopSum([Geo].Members, 50, NULL)")
 
+            // the running total starts at 0 and is compared with the target before each member is
+            // added, so a target <= 0 (NULL counts as 0) gives the empty set whatever the data
             .value("Count(TopSum([Geo].Members, 0, [Measures].[Amount]))",    "0")
             .value("Count(TopSum([Geo].Members, -1, [Measures].[Amount]))",   "0")
             .value("Count(TopSum([Geo].Members, -10, [Measures].[Amount]))",  "0")
             .value("Count(TopSum([Geo].Members, NULL, [Measures].[Amount]))", "0")
             .value("Count(TopSum({}, 50, [Measures].[Amount]))",                 "0")
+            // reaching the target exactly ends the set there; one more takes the next (SSAS)
+            .value("Generate(TopSum(Descendants([Geo].[All Geo], 2), 90, [Measures].[Amount]), [Geo].CurrentMember.Name, \",\")", "E,D")
+            .value("Generate(TopSum(Descendants([Geo].[All Geo], 2), 91, [Measures].[Amount]), [Geo].CurrentMember.Name, \",\")", "E,D,C")
+            // [Geo].Members holds all three levels, so [Measures].[Amount] totals 450 over it; a larger
+            // target keeps every member
             .value("Count(TopSum([Geo].Members, 1000000, [Measures].[Amount]))", "8")
 
             .doesNotDependOn("TopSum([Geo].Members, 50, [Measures].[Amount])",
-                       "[Geo].[Region]", "[Measures]")
+                       "[Geo].[Geo]", "[Measures]")
             .dependsOn("TopSum([Geo].Members, 50, 1)")
 
             .resultStyle("TopSum([Geo].Members, 50, [Measures].[Amount])",

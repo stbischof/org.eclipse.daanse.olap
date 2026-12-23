@@ -33,4 +33,19 @@ public class TupleSortResult extends SortResult {
     public Integer rankOf( Member[] tuple ) {
       return rankMap.get( Arrays.asList( tuple ) );
     }
+
+    /**
+     * The rank of a single member over a set of tuples: the best rank of a tuple that begins with it, as the
+     * two-argument form finds a member in a set of tuples by the first column.
+     */
+    public Integer rankOfFirst( Member member ) {
+      Integer best = null;
+      for ( Map.Entry<List<Member>, Integer> entry : rankMap.entrySet() ) {
+        if ( !entry.getKey().isEmpty() && entry.getKey().get( 0 ).equals( member )
+            && ( best == null || entry.getValue() < best ) ) {
+          best = entry.getValue();
+        }
+      }
+      return best;
+    }
   }

@@ -54,10 +54,17 @@ public class OrderKey implements Comparable<OrderKey> {
         }
         final Comparable thisKey = this.member.getOrderKey();
         final Comparable otherKey = otherMember.getOrderKey();
-        if ((thisKey != null) && (otherKey != null)) {
+        // Keys of different classes (a number and a text, an int and a long) do not compare with each
+        // other; they take the same fallback as a missing key instead of a ClassCastException
+        //.
+        if (thisKey != null && otherKey != null && comparable(thisKey, otherKey)) {
             return thisKey.compareTo(otherKey);
         } else {
             return this.member.compareTo(otherMember);
         }
+    }
+
+    private static boolean comparable(Object a, Object b) {
+        return a.getClass().isInstance(b) || b.getClass().isInstance(a);
     }
 }

@@ -32,6 +32,7 @@ import org.eclipse.daanse.olap.common.ExecutionConfig;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -45,7 +46,6 @@ import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleCursor;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleIterable;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
-import org.eclipse.daanse.olap.api.element.LimitedMember;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.execution.Execution;
@@ -173,6 +173,13 @@ public class Sorter {
     boolean brk ) {
     if ( ( memberList != null ) && ( memberList.size() <= 1 ) ) {
       return memberList;
+    }
+    if ( memberList == null && memberIter instanceof Collection<Member> known && known.size() <= 1 ) {
+      // one member or none is in order without its key: SSAS does not evaluate it -- Order({one member},
+      // [Gender].CurrentMember.Name) answers under a slicer of two genders, where the key would fail. Only a
+      // collection is asked its size: a set walked once (a named set whose CurrentOrdinal the key reads) is
+      // evaluated while it is walked, as before
+      return new ArrayList<>( known );
     }
 
     evaluator.getTiming().markStart( SORT_EVAL_TIMING_NAME );
@@ -350,7 +357,7 @@ public class Sorter {
   private static TupleList iterableToList( Evaluator evaluator, TupleCursor cursor ) {
     TupleList tupleArrayList = TupleCollections.createList( cursor.getArity() );
     int currentIteration = 0;
-    Execution execution = evaluator.getQuery().getStatement().getCurrentExecution();
+    Execution execution = CancellationChecker.executionOf( evaluator );
     while ( cursor.forward() ) {
       CancellationChecker.checkCancelOrTimeout( currentIteration++, execution );
       tupleArrayList.addCurrent( cursor );
@@ -447,11 +454,9 @@ public class Sorter {
 		}
      return chain.thenComparing(comp);
     } else if ( orderByKey ) {
+    	// DESC is the comparator's own: reversed() put descendants before ancestors
     	Comparator<List<Member>>  comp =
-        new HierarchicalTupleKeyComparator( evaluator, key.getKey(), arity );
-		if (direction) {
-			comp =  comp.reversed();
-		}
+        new HierarchicalTupleKeyComparator( evaluator, key.getKey(), arity, direction );
 		return chain.thenComparing(comp);
     } else {
     	Comparator<List<Member>>  comp =
@@ -599,11 +604,12 @@ public class Sorter {
     Member m1,
     Member m2,
     boolean post ) {
-    // Strip away the LimitedRollupMember wrapper, if it exists. The
-    // wrapper does not implement equals and comparisons correctly. This
-    // is safe this method has no side-effects: it just returns an int.
-    m1 = unwrapLimitedRollupMember( m1 );
-    m2 = unwrapLimitedRollupMember( m2 );
+    // A member a role rolls up or a visual total shows a member of its own with a value of its own,
+    // and does not implement equals and comparisons correctly against the one it shows. Comparing what
+    // the two positions show, not the members that stand at them, is safe: this method has no
+    // side-effects, it just returns an int.
+    m1 = shownMember( m1 );
+    m2 = shownMember( m2 );
 
     if ( Objects.equals( m1, m2 ) ) {
       return 0;
@@ -632,8 +638,8 @@ public class Sorter {
       } else {
         Member prev1 = m1;
         Member prev2 = m2;
-        m1 = unwrapLimitedRollupMember( m1.getParentMember() );
-        m2 = unwrapLimitedRollupMember( m2.getParentMember() );
+        m1 = shownMember( m1.getParentMember() );
+        m2 = shownMember( m2.getParentMember() );
         if ( Objects.equals( m1, m2 ) ) {
           final int c = compareSiblingMembers( prev1, prev2 );
           // compareHierarchically needs to impose a total order
@@ -647,11 +653,9 @@ public class Sorter {
     }
   }
 
-  private static Member unwrapLimitedRollupMember( Member m ) {
-    if ( m instanceof LimitedMember lm) {
-      return lm.getMember();
-    }
-    return m;
+  /** The member a position shows: itself, unless it is a rolled up member or a visual total. */
+  private static Member shownMember( Member m ) {
+    return m == null ? null : m.shows();
   }
 
   /**
@@ -668,6 +672,15 @@ public class Sorter {
    * @return -1 if m1 collates less than m2, 1 if m1 collates after m2, 0 if m1 == m2.
  */
   public static int compareSiblingMembers( Member m1, Member m2 ) {
+    return compareSiblingMembers( m1, m2, ExecutionConfig.current().compareSiblingsByOrderKey() );
+  }
+
+  /**
+   * As {@link #compareSiblingMembers(Member, Member)}, with the switch compareSiblingsByOrderKey given instead of
+   * read from the execution. The one comparison of siblings: {@code MemberNavigation.compareSiblingMembers}
+   * delegates here.
+   */
+  public static int compareSiblingMembers( Member m1, Member m2, boolean byOrderKey ) {
     // calculated members collate after non-calculated
     final boolean calculated1 = m1.isCalculatedInQuery();
     final boolean calculated2 = m2.isCalculatedInQuery();
@@ -680,30 +693,42 @@ public class Sorter {
         return -1;
       }
     }
-    if(
-        ExecutionConfig.current().compareSiblingsByOrderKey()
-        &&
-        m1.getLevel().hasOrderKey()
-    ) {
+    if ( byOrderKey && m1.getLevel().hasOrderKey() ) {
       final Comparable k1 = m1.getOrderKey();
       final Comparable k2 = m2.getOrderKey();
       if ( ( k1 != null ) && ( k2 != null ) && ( k1.getClass() == k2.getClass() ) ) {
-        return k1.compareTo( k2 );
+        final int byKey = k1.compareTo( k2 );
+        // Two siblings with the same order key keep the order they were placed in, which the loader takes
+        // from the member key at a tie. Returning 0 here broke the total order
+        // compareHierarchically needs; the original has the same gap behind the same assertion.
+        if ( byKey != 0 ) {
+          return byKey;
+        }
+        return byOrdinal( m1, m2 );
       } else {
+        // keys of two classes or a missing one: the captions decide, a missing caption first
         final String caption1 = m1.getCaption();
         final String caption2 = m2.getCaption();
+        if ( caption1 == null || caption2 == null ) {
+          return caption1 == null ? ( caption2 == null ? 0 : -1 ) : 1;
+        }
         return caption1.compareTo( caption2 );
       }
     }
     else {
-      final int ordinal1 = m1.getOrdinal();
-      final int ordinal2 = m2.getOrdinal();
-      return ( ordinal1 == ordinal2 )
-        ? m1.compareTo( m2 )
-        : ( ordinal1 < ordinal2 )
-        ? -1
-        : 1;
+      return byOrdinal( m1, m2 );
     }
+  }
+
+  /** Siblings by the place they were given, and by the members themselves where that is the same. */
+  private static int byOrdinal( Member m1, Member m2 ) {
+    final int ordinal1 = m1.getOrdinal();
+    final int ordinal2 = m2.getOrdinal();
+    return ( ordinal1 == ordinal2 )
+      ? m1.compareTo( m2 )
+      : ( ordinal1 < ordinal2 )
+      ? -1
+      : 1;
   }
 
 
