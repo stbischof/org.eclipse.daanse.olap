@@ -14,6 +14,7 @@
 package org.eclipse.daanse.olap.util.format.internal;
 
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -50,13 +51,19 @@ public enum MacroToken {
      * macro token without iterating.
      */
     private static final Map<String, MacroToken> MAP = Arrays.stream(values())
-            .collect(Collectors.toUnmodifiableMap(m -> m.token, m -> m));
+            .collect(Collectors.toUnmodifiableMap(m -> key(m.token), m -> m));
+
+    // A named format is found whatever the case of its letters, as VB's Format does ("currency" is Currency).
+    // Mondrian looked the name up as written, so any other spelling stayed a literal format string.
+    private static String key(String name) {
+        return name.toLowerCase(Locale.ROOT);
+    }
 
     MacroToken(String token, String translation, String description) {
         this.token = token;
         this.translation = translation;
         this.description = description;
-        assert name().equals(token.replace(',', '_').replace(' ', '_').replace('/', '_').toUpperCase());
+        assert name().equals(token.replace(',', '_').replace(' ', '_').replace('/', '_').toUpperCase(Locale.ROOT));
         assert (translation == null) == name().equals("CURRENCY");
     }
 
@@ -65,7 +72,7 @@ public enum MacroToken {
     final String description;
 
     public static String expand(FormatLocale locale, String formatString) {
-        final MacroToken macroToken = MAP.get(formatString);
+        final MacroToken macroToken = formatString == null ? null : MAP.get(key(formatString));
         if (macroToken == null) {
             return formatString;
         }

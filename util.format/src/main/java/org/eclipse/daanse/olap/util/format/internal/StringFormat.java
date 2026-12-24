@@ -35,8 +35,9 @@ public final class StringFormat extends BasicFormat {
     @Override
     public void format(String s, StringBuilder sb) {
         s = switch (stringCase) {
-        case UPPER -> s.toUpperCase();
-        case LOWER -> s.toLowerCase();
+        // the same text whatever the default locale of the JVM: i stays I, not İ under tr-TR
+        case UPPER -> s.toUpperCase(Locale.ROOT);
+        case LOWER -> s.toLowerCase(Locale.ROOT);
         };
         sb.append(s);
     }

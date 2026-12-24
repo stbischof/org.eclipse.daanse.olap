@@ -15,7 +15,9 @@ package org.eclipse.daanse.olap.util.format.internal;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 /**
  * AlternateFormat is an implementation of {@link BasicFormat} which allows a
@@ -96,46 +98,47 @@ public final class AlternateFormat extends BasicFormat {
         positiveFormat.format(n, sb);
     }
 
+    /** A long chooses its section without a double and without negating Long.MIN_VALUE. */
     @Override
     public void format(long n, StringBuilder sb) {
+        format(BigDecimal.valueOf(n), sb);
+    }
+
+    /**
+     * A decimal or wide integer chooses its section by its sign and is negated as a BigDecimal, so Long.MIN_VALUE
+     * keeps one minus sign and every digit.
+     */
+    @Override
+    public void format(BigDecimal n, StringBuilder sb) {
         BasicFormat positiveFormat = alternates.positiveFormat();
 
-        if (n == 0 && alternates.zeroFormat().isPresent()) {
+        if (n.signum() == 0 && alternates.zeroFormat().isPresent()) {
             alternates.zeroFormat().get().format(n, sb);
             return;
         }
 
-        if (n < 0) {
+        if (n.signum() < 0) {
             if (alternates.negativeFormat().isPresent()) {
                 BasicFormat negativeFormat = alternates.negativeFormat().get();
-                if (negativeFormat.isApplicableTo(n)) {
-                    negativeFormat.format(-n, sb);
+                if (negativeFormat.isApplicableTo(n.doubleValue())) {
+                    negativeFormat.format(n.negate(), sb);
                 } else {
-                    // Does not fit into the negative mask, so use the
-                    // zero mask, if there is one. For example,
-                    // "#.0;(#.0);Nil" formats -0.0001 as "Nil".
+                    // Does not fit into the negative mask, so use the zero mask, if there is one.
                     BasicFormat fallback = alternates.zeroFormat().orElse(positiveFormat);
                     fallback.format(n, sb);
                 }
             } else {
-                if (positiveFormat.isApplicableTo(n)) {
-                    // Special case for format strings with style,
-                    // like "|#|style='red'". JPivot expects the
-                    // '-' to immediately precede the digits, viz
-                    // "|-6|style='red'|", not "-|6|style='red'|".
-                    //
-                    // But for other formats, we want '-' to precede
-                    // literals, viz '-$6' not '$-6'. This is SSAS
-                    // 2005's behavior too.
+                if (positiveFormat.isApplicableTo(n.doubleValue())) {
+                    // '-' before literals, but right before the digits of a style format ("|-6|style='red'|")
                     final int size = sb.length();
                     sb.append('-');
-                    positiveFormat.format(-n, sb);
+                    positiveFormat.format(n.negate(), sb);
                     if (sb.substring(size, size + 2).equals("-|")) {
                         sb.setCharAt(size, '|');
                         sb.setCharAt(size + 1, '-');
                     }
                 } else {
-                    positiveFormat.format(0L, sb);
+                    positiveFormat.format(BigDecimal.ZERO, sb);
                 }
             }
             return;
@@ -158,15 +161,15 @@ public final class AlternateFormat extends BasicFormat {
         format(bigDecimal.doubleValue(), sb);
     }
 
+    /**
+     * The serial day of VB and OLE automation: 1899-12-30 is 0, 1900-03-01 is 61, noon adds .5; before 1900 the
+     * days count on below 1 and further back negative. It agrees with Excel from 1900-03-01 on;
+     * Excel alone counts a 29 February 1900. The hand-written leap-day count it replaces counted 29 February twice
+     * from March on in a leap year (2024-03-15 was 45367 instead of 45366).
+     */
     static BigDecimal daysSince1900(LocalDateTime ldt) {
-        final long dayOfYear = ldt.getDayOfYear();
-        final long year = ldt.getYear();
-        long yearForLeap = year;
-        if (ldt.getMonthValue() < 3) {
-            --yearForLeap;
-        }
-        final long leapDays = (yearForLeap - 1900) / 4 - (yearForLeap - 1900) / 100 + (yearForLeap - 2000) / 400;
-        final long days = (year - 1900) * 365 + leapDays + dayOfYear + 2; // kludge factor to agree with Excel
+        final long days = ChronoUnit.DAYS.between(LocalDate.of(1899, 12, 30),
+                ldt.toLocalDate());
         final long millis = ldt.getHour() * 3600000L + ldt.getMinute() * 60000 + ldt.getSecond() * 1000
                 + ldt.getNano() / 1_000_000;
         return BigDecimal.valueOf(days)

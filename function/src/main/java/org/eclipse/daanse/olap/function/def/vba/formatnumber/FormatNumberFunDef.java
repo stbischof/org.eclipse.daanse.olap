@@ -33,6 +33,7 @@ public class FormatNumberFunDef  extends AbstractFunctionDefinition {
     public Calc<?> compileCall(ResolvedFunCall call, ExpressionCompiler compiler) {
         final Calc<?> expressionCalc = compiler.compileDouble(call.getArg(0));
 
+        // omitted options are vbUseDefault (-2), the digit count -1, as VBA declares them
         IntegerCalc numDigitsAfterDecimalCalc = null;
         IntegerCalc includeLeadingDigitCalc = null;
         IntegerCalc useParensForNegativeNumbersCalc = null;
@@ -40,28 +41,28 @@ public class FormatNumberFunDef  extends AbstractFunctionDefinition {
 
         if (call.getArgCount() == 1) {
             numDigitsAfterDecimalCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -1);
-            includeLeadingDigitCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -1);
-            useParensForNegativeNumbersCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -1);
-            groupDigitsCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -1);
+            includeLeadingDigitCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -2);
+            useParensForNegativeNumbersCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -2);
+            groupDigitsCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -2);
         }
         if (call.getArgCount() == 2) {
             numDigitsAfterDecimalCalc = compiler.compileInteger(call.getArg(1));
-            includeLeadingDigitCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -1);
-            useParensForNegativeNumbersCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -1);
-            groupDigitsCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -1);
+            includeLeadingDigitCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -2);
+            useParensForNegativeNumbersCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -2);
+            groupDigitsCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -2);
         }
         if (call.getArgCount() == 3) {
             numDigitsAfterDecimalCalc = compiler.compileInteger(call.getArg(1));
             includeLeadingDigitCalc = compiler.compileInteger(call.getArg(2));
-            useParensForNegativeNumbersCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -1);
-            groupDigitsCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -1);
+            useParensForNegativeNumbersCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -2);
+            groupDigitsCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -2);
         }
 
         if (call.getArgCount() == 4) {
             numDigitsAfterDecimalCalc = compiler.compileInteger(call.getArg(1));
             includeLeadingDigitCalc = compiler.compileInteger(call.getArg(2));
             useParensForNegativeNumbersCalc = compiler.compileInteger(call.getArg(3));
-            groupDigitsCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -1);
+            groupDigitsCalc = new ConstantIntegerCalc(new DecimalType(Integer.MAX_VALUE, 0), -2);
         }
 
         if (call.getArgCount() == 5) {

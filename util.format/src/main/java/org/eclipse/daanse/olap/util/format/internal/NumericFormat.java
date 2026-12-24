@@ -21,13 +21,16 @@ import static org.eclipse.daanse.olap.util.format.internal.FormatConstants.FORMA
 import static org.eclipse.daanse.olap.util.format.internal.FormatConstants.FORMAT_SEMI;
 import static org.eclipse.daanse.olap.util.format.internal.FormatConstants.FORMAT_THOUSEP;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.StringTokenizer;
-import java.util.concurrent.ConcurrentHashMap;
 
+import org.eclipse.daanse.olap.util.format.Format;
 import org.eclipse.daanse.olap.util.format.FormatLocale;
 
 /**
@@ -62,7 +65,18 @@ public final class NumericFormat extends JavaFormat {
      * Cache of parsed format strings and their thousand separator tokens length.
      * Used so we don't have to tokenize a format string over and over again.
      */
-    private static final Map<String, ArrayList<Integer>> thousandSeparatorTokenMap = new ConcurrentHashMap<>();
+    /**
+     * The group lengths per format string, bounded and least recently used first out like the cache of parsed
+     * formats; unbounded it kept one entry per format string, also one built from a member name, for the lifetime
+     * of the process.
+     */
+    private static final Map<String, ArrayList<Integer>> thousandSeparatorTokenMap = Collections
+            .synchronizedMap(new LinkedHashMap<>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, ArrayList<Integer>> eldest) {
+                    return size() > Format.CACHE_LIMIT;
+                }
+            });
 
     /**
      * Returns the format token as a string representation which corresponds to a
@@ -200,13 +214,25 @@ public final class NumericFormat extends JavaFormat {
         return fd.digits[0] >= '5';
     }
 
+    /** A long keeps every digit: as a double, 9007199254740993 became...992. */
     @Override
     public void format(long n, StringBuilder sb) {
+        format(BigDecimal.valueOf(n), sb);
+    }
+
+    /** A decimal or wide integer with every digit, not through a double. */
+    @Override
+    public void format(BigDecimal n, StringBuilder sb) {
         DaanseFloatingDecimal fd = new DaanseFloatingDecimal(n);
         shift(fd, decimalShift);
-        formatFd0(fd, sb, zeroesLeftOfPoint, locale.decimalPlaceholder(), zeroesRightOfPoint,
-                zeroesRightOfPoint + digitsRightOfPoint, expChar, expSign, zeroesRightOfExp,
-                useThouSep ? locale.thousandSeparator() : '\0', useDecimal, getThousandSeparatorPositions());
+        final int formatDigitsRightOfPoint = zeroesRightOfPoint + digitsRightOfPoint;
+        if (n.signum() < 0 && !shows(fd, formatDigitsRightOfPoint)) {
+            // Underflow of negative number. Make it zero, so there is no '-' sign.
+            fd = new DaanseFloatingDecimal(0);
+        }
+        formatFd0(fd, sb, zeroesLeftOfPoint, locale.decimalPlaceholder(), zeroesRightOfPoint, formatDigitsRightOfPoint,
+                expChar, expSign, zeroesRightOfExp, useThouSep ? locale.thousandSeparator() : '\0', useDecimal,
+                getThousandSeparatorPositions());
     }
 
     static void shift(DaanseFloatingDecimal fd, int i) {

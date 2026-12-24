@@ -13,6 +13,7 @@
 package org.eclipse.daanse.olap.odc.simple.impl;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -27,6 +28,7 @@ import org.eclipse.daanse.olap.odc.api.OdcCreator;
 import org.eclipse.daanse.olap.odc.simple.api.Constants;
 import org.osgi.service.component.annotations.Activate;
 import org.osgi.service.component.annotations.Component;
+import org.osgi.service.component.annotations.Deactivate;
 import org.osgi.service.component.annotations.Reference;
 import org.osgi.service.component.annotations.ReferenceCardinality;
 import org.osgi.service.component.annotations.ReferencePolicy;
@@ -54,34 +56,67 @@ public class AutoOdc {
 
     @Reference(cardinality = ReferenceCardinality.MULTIPLE, policy = ReferencePolicy.DYNAMIC)
     public void bindContext(Context<?> context) throws Exception {
-
-        Path path = outputBasePath.resolve(context.getName());
+        // a name never leaves the base directory: path separators, colons and.. become _
+        Path path = outputBasePath.resolve(fileSafe(context.getName()));
         Files.createDirectories(path);
 
-        newVirtualThreadPerTaskExecutor.execute(() -> {
+        newVirtualThreadPerTaskExecutor.execute(() -> write(context, path));
+    }
 
-            try {
+    /**
+     * Writes the catalog's files over a connection with the default role, which is closed afterwards. A cube
+     * whose file fails is logged by name, and the next cube is still written; the text is UTF-8 whatever the
+     * platform's charset.
+     */
+    private void write(Context<?> context, Path path) {
+        Connection connection;
+        try {
+            connection = context.getConnectionWithDefaultRole();
+        } catch (RuntimeException failed) {
+            LOGGER.error("Auto ODC generation for {} failed: no connection", context.getName(), failed);
+            return;
+        }
+        try {
+            Catalog catalog = connection.getCatalog();
+            writeFile(path.resolve("catalog.odc"), odcCreator.createCatalogOdc(catalog), "catalog " + catalog.getName());
 
-                Connection connection = context.getConnectionWithDefaultRole();
-                Catalog catalog = connection.getCatalog();
-                String out = odcCreator.createCatalogOdc(catalog);
-
-                Files.write(path.resolve("catalog.odc"), out.getBytes());
-
-                for (Cube cube : catalog.getCubes()) {
-
-                    out = odcCreator.createCubeOdc(cube);
-                    Files.write(path.resolve("cube_plain_" + cube.getName() + ".odc"), out.getBytes());
-
-                    out = odcCreator.createMdxOdcWithAllMeasures(cube);
-                    Files.write(path.resolve("cube_measures_" + cube.getName() + ".odc"), out.getBytes());
+            for (Cube cube : catalog.getCubes()) {
+                String cubeFile = fileSafe(cube.getName());
+                try {
+                    writeFile(path.resolve("cube_plain_" + cubeFile + ".odc"), odcCreator.createCubeOdc(cube),
+                            "cube " + cube.getName());
+                    writeFile(path.resolve("cube_measures_" + cubeFile + ".odc"),
+                            odcCreator.createMdxOdcWithAllMeasures(cube), "cube " + cube.getName());
+                } catch (RuntimeException failed) {
+                    LOGGER.error("Auto ODC generation failed for cube {}", cube.getName(), failed);
                 }
-
-            } catch (IOException e) {
-            	LOGGER.error("Auto ODC generation failed", e);
             }
+        } catch (RuntimeException failed) {
+            LOGGER.error("Auto ODC generation failed for {}", context.getName(), failed);
+        } finally {
+            connection.close();
+        }
+    }
 
-        });
+    private static void writeFile(Path file, String text, String what) {
+        try {
+            Files.writeString(file, text, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            LOGGER.error("Auto ODC generation failed for {}: {}", what, file, e);
+        }
+    }
+
+    /** A name as a file name inside the base directory. */
+    static String fileSafe(String name) {
+        String safe = name == null ? "_" : name.replace("..", "_").replace('/', '_').replace('\\', '_')
+                .replace(':', '_');
+        return safe.isBlank() ? "_" : safe;
+    }
+
+    /** Ends the background writer; files written so far stay. */
+    @Deactivate
+    public void deactivate() {
+        newVirtualThreadPerTaskExecutor.shutdownNow();
     }
 
     public void unbindContext(Context<?> context, Map<String, Object> props) throws Exception {

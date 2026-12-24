@@ -52,6 +52,7 @@ import static org.eclipse.daanse.olap.util.format.internal.FormatConstants.FORMA
 
 import java.time.LocalDateTime;
 import java.time.temporal.WeekFields;
+import java.util.Locale;
 
 import org.eclipse.daanse.olap.util.format.FormatLocale;
 
@@ -105,7 +106,13 @@ public final class VbDateFormat extends FallbackFormat {
     }
 
     private int hour(LocalDateTime ldt) {
-        return twelveHourClock ? ldt.getHour() % 12 : ldt.getHour();
+        if (!twelveHourClock) {
+            return ldt.getHour();
+        }
+        // a 12-hour clock reads 12 for the hour after midnight and after noon, as VB and SSAS do (12:05 AM,
+        // 12:30 PM); Mondrian's hour % 12 wrote 0 there
+        int hour = ldt.getHour() % 12;
+        return hour == 0 ? 12 : hour;
     }
 
     private static boolean isAm(LocalDateTime ldt) {
@@ -165,7 +172,8 @@ public final class VbDateFormat extends FallbackFormat {
         case FORMAT_Q -> sb.append((ldt.getMonthValue() - 1) / 3 + 1);
         case FORMAT_Y -> sb.append(ldt.getDayOfYear());
         case FORMAT_YY -> appendPadded(sb, ldt.getYear() % 100);
-        case FORMAT_YYYY -> sb.append(ldt.getYear());
+        // four digits with leading zeros also before the year 1000, as VB shows 0999
+        case FORMAT_YYYY -> sb.append(String.format(Locale.ROOT, "%04d", ldt.getYear()));
         case FORMAT_H -> sb.append(hour(ldt));
         case FORMAT_HH, FORMAT_HH_UPPER -> appendPadded(sb, hour(ldt));
         case FORMAT_N -> sb.append(ldt.getMinute());

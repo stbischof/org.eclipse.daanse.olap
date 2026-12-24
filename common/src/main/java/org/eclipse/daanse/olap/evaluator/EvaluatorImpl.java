@@ -1205,7 +1205,7 @@ public final String format( Object o ) {
       return "#ERR: " + o.toString();
     }
     Format format = getFormat();
-    return format.format( o );
+    return format.formatCell( o );
   }
 
   @Override
@@ -1214,7 +1214,7 @@ public final String format( Object o, String formatString ) {
       return "#ERR: " + o.toString();
     }
     Format format = getFormat( formatString );
-    return format.format( o );
+    return format.formatCell( o );
   }
 
   /**

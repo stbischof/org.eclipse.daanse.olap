@@ -20,29 +20,13 @@ import static org.eclipse.daanse.olap.api.DataType.SET;
 import static org.eclipse.daanse.olap.api.DataType.STRING;
 
 /**
- * The contract of the MDX function {@code Format}. Three overloads share the atom, all
- * {@code (Value, Format)} pairs distinguished only by the Value category — Member, Numeric or
- * DateTime — and all returning String. {@code org.eclipse.daanse.olap.util.format.Format}
- * (the VB-{@code Format()}-compatible mask engine) is explicitly null-safe: its constructor
- * does {@code if (formatString == null) formatString = ""}, and an empty mask falls back to a
- * locale-default {@code JavaFormat} — so a literal NULL Format argument behaves exactly like
- * an empty one, not a crash.
+ * The contract of the MDX function {@code Format}: {@code Format(<Value>, <String>)} renders a Member,
+ * Numeric or DateTime value through a VB-style format mask and returns a String.
  *
- * <p>{@code FormatFunDef.compileCall} takes two different paths depending on whether the
- * Format argument is a literal: a constant mask compiles once into a {@code
- * FormatLiteralCalc} whose only child is the Value calc, while a variable (computed) mask
- * compiles into a {@code FormatCalc} with a second child for the mask itself — so a
- * non-literal Format expression's own hierarchy dependencies are reported too, not just the
- * Value's.
- *
- * <p>Neither {@code FormatLiteralCalc} nor {@code FormatCalc} overrides {@code dependsOn}; both
- * use the generic "depends on hierarchy if any child calc does" walk. A literal member Value
- * argument like {@code [Measures].[Amount]} is coerced to a scalar via an implicit {@code
- * MemberValueCalc}-style wrapper, which — the same "depends on everything except the hierarchy
- * it fixes" shape {@link ValueContract}/{@link MinusContract} document — therefore does
- * <em>not</em> depend on {@code Measures} itself, but does depend on every other hierarchy in
- * the cube. A dynamic reference like {@code [Geo].CurrentMember.Name} has no such fixed
- * hierarchy and genuinely does depend on {@code Gender}, asserted below unchanged.
+ * <p>A NULL mask behaves like an empty one: the format engine falls back to a locale default.
+ * A literal mask compiles into a calc whose only child is the value; a computed mask is a second
+ * child, so its hierarchy dependencies are reported too. A literal member value is read through a
+ * wrapper that fixes the member's hierarchy and depends on every other one.
  */
 public final class FormatContract {
 
@@ -75,21 +59,15 @@ public final class FormatContract {
             .edgeCaseMdx("date value",                           "Format(Now(), \"yyyy\")")
             .edgeCaseMdx("variable (non-literal) format string", "Format(1234, [Geo].CurrentMember.Name)")
 
-            // "#,##0" and "0.00" are the two most standard VB-Format masks — thousands
-            // grouping and fixed decimal padding — documented by name in Format's own class
-            // Javadoc example.
+            // thousands grouping and fixed decimal padding
             .value("Format(1234, \"#,##0\")", "1,234")
             .value("Format(3, \"0.00\")", "3.00")
-            // Reuses the fact established by SumContract: Unit Sales summed over [Geo] is
-            // 266,773; a Member value formats its current cell value, same as a plain scalar
-            // reference to it would.
+            // a member value formats its current cell value
             .value("Format([Measures].[Amount], \"#,##0\")", "150")
 
             .scalarDoesNotDependOn("Format([Measures].[Amount], \"#,##0\")", "[Measures]")
             .scalarDependsOn("Format(1234, [Geo].CurrentMember.Name)", "[Geo].[Geo]")
 
-            // A scalar call has no set to shape. That it answers VALUE was asserted in
-            // prose here and never checked, so it is a case now.
             .scalarResultStyle("Format(1234, \"#,##0\")")
             .build();
 }

@@ -14,35 +14,23 @@
 package org.eclipse.daanse.olap.format;
 
 import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.formatter.MemberFormatter;
 
 public class TimeMemberFormatter implements MemberFormatter {
 
-    private final DateTimeFormatter inFormatter;
-    private final DateTimeFormatter outFormatter;
-    private final ZoneId zone;
+    // HH, the hour of the day: hh (1 to 12) refused the names of members at 00:00 and 15:00 with a
+    // DateTimeParseException
+    private final DateTimeFormatter inFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.S");
 
-    public TimeMemberFormatter() {
-
-        inFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd hh:mm:ss.S");
-        outFormatter = DateTimeFormatter.ofPattern("dd-MMM-yyyy");
-
-        zone = ZoneId.of("Europe/Berlin");
-    }
+    // the month in English whatever the default locale of the JVM: 15-Jan-2020, not 15-Jan.-2020 under de-DE
+    private final DateTimeFormatter outFormatter = DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH);
 
     public String format(Member member) {
-
-        String value = member.getName();
-
-        LocalDateTime local = LocalDateTime.parse(value, inFormatter);
-        ZonedDateTime zoned = local.atZone(zone);
-        return zoned.format(outFormatter);
-
+        return LocalDateTime.parse(member.getName(), inFormatter).format(outFormatter);
     }
 
 }

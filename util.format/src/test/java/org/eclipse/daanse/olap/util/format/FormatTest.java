@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
 
+import org.assertj.core.api.Assertions;
 import org.eclipse.daanse.olap.util.format.internal.BasicFormat;
 import org.eclipse.daanse.olap.util.format.internal.FormatConstants;
 import org.eclipse.daanse.olap.util.format.internal.JavaFormat;
@@ -379,6 +380,33 @@ class FormatTest {
             checkFormat(localeDe, date, format, de);
         }
 
+        /**
+         * Each token of day, weekday and month on its own, on a Tuesday 7 September 2010 so that day and month
+         * have one digit; ddddd is the short date of the locale and dddddd its long date.
+         */
+        @Test
+        void eachDayWeekdayAndMonthTokenOnItsOwn() {
+            String[][] english = { { "d", "7" }, { "dd", "07" }, { "ddd", "Tue" }, { "dddd", "Tuesday" },
+                    { "m", "9" }, { "mm", "09" }, { "mmm", "Sep" }, { "mmmm", "September" } };
+            for (String[] row : english) {
+                Assertions.assertThat(new Format(row[0], (FormatLocale) null).format(date2))
+                        .as("en " + row[0]).isEqualTo(row[1]);
+            }
+            String[][] german = { { "d", "7" }, { "dd", "07" }, { "m", "9" }, { "mm", "09" } };
+            for (String[] row : german) {
+                Assertions.assertThat(new Format(row[0], localeDe).format(date2))
+                        .as("de " + row[0]).isEqualTo(row[1]);
+            }
+            for (FormatLocale locale : new FormatLocale[] { null, localeDe }) {
+                Assertions.assertThat(new Format("ddddd", locale).format(date2))
+                        .isEqualTo(new Format("Short Date", locale).format(date2));
+                // the long date of the locale; the named format Long Date is a fixed pattern with the weekday
+                // ("dddd, mmmm dd, yyyy", as in Mondrian), so the two differ
+                Assertions.assertThat(new Format("dddddd", locale).format(date2))
+                        .contains("2010").containsAnyOf("September", "Sep");
+            }
+        }
+
         @Test
         void trickyDates() {
             // All examples have been checked with Excel2003 and AS2005.
@@ -441,7 +469,9 @@ class FormatTest {
             checkFormat(null, integer, "@", "@");
             checkFormat(null, string, "@", string);
 
-            checkFormat(null, string, "<@", "foo bar@");
+            // VB fills the placeholder with the last character and puts the rest before it; Mondrian wrote
+            // the @ as a literal ("foo bar@")
+            checkFormat(null, string, "<@", "foo bar");
             checkFormat(null, string, "<>", "foo barFOO BAR");
             checkFormat(null, string, "E", string);
             checkFormat(null, decimal, "E", "E");
@@ -459,8 +489,9 @@ class FormatTest {
             checkFormat(null, "foo Bar", "#,#;[#];NULL", "foo Bar");
             checkFormat(null, "foo Bar", "#,#;[#];NULL;NIL", "foo Bar");
 
-            // date value printed using a numeric format
-            checkFormat(null, date, "#,#;[#];NULL;NIL", "25,324");
+            // date value printed using a numeric format: the serial day of VB and Excel, 25322.84 for
+            // 1969-04-29 20:09 (1970-01-01 is 25569); the hand-written leap-day count gave 25323.84
+            checkFormat(null, date, "#,#;[#];NULL;NIL", "25,323");
             checkFormat(null, date2, "#,#;[#];NULL;NIL", "40,428");
 
             // date with numeric converted to julian date (days since 1900)

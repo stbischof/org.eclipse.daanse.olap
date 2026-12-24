@@ -52,7 +52,7 @@ public class LocaleCellFormatter implements FormatStringCellFormatter {
             return "#ERR: " + value.toString();
         }
         Format format = getFormat(formatString);
-        return format.format(value);
+        return format.formatCell(value);
     }
 
     private Format getFormat(String formatString) {
