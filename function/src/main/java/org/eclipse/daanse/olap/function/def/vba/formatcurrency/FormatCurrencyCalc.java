@@ -15,6 +15,10 @@ package org.eclipse.daanse.olap.function.def.vba.formatcurrency;
 
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
+import java.util.Locale;
+import java.util.Objects;
+
+import org.eclipse.daanse.olap.function.def.vba.formatnumber.VbaNumberOptions;
 
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
@@ -32,41 +36,28 @@ public class FormatCurrencyCalc extends AbstractNestedStringCalc {
 
     @Override
     public String evaluateInternal(Evaluator evaluator) {
+        // each option from its own argument (all four were read from argument 1 in FormatNumber and
+        // FormatPercent) and the locale of the connection
         Object expression = getChildCalc(0, Calc.class).evaluate(evaluator);
         Integer numDigitsAfterDecimal = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
         Integer includeLeadingDigit = getChildCalc(2, IntegerCalc.class).evaluate(evaluator);
         Integer useParensForNegativeNumbers = getChildCalc(3, IntegerCalc.class).evaluate(evaluator);
         Integer groupDigits = getChildCalc(4, IntegerCalc.class).evaluate(evaluator);
-
         return formatCurrency(expression, numDigitsAfterDecimal, includeLeadingDigit, useParensForNegativeNumbers,
-                groupDigits);
+                groupDigits, Objects.requireNonNullElse(evaluator.getConnectionLocale(), Locale.getDefault()));
     }
 
     public static String formatCurrency(Object expression, int numDigitsAfterDecimal, int includeLeadingDigit,
             int useParensForNegativeNumbers, int groupDigits) {
-        DecimalFormat format = (DecimalFormat) NumberFormat.getCurrencyInstance();
-        if (numDigitsAfterDecimal != -1) {
-            format.setMaximumFractionDigits(numDigitsAfterDecimal);
-            format.setMinimumFractionDigits(numDigitsAfterDecimal);
-        }
-        if (includeLeadingDigit != -2) {
-            if (includeLeadingDigit != 0) {
-                format.setMinimumIntegerDigits(1);
-            } else {
-                format.setMinimumIntegerDigits(0);
-            }
-        }
-        if (useParensForNegativeNumbers != -2) {
-            // todo: implement.
-            // This will require tweaking of the currency expression
-        }
-
-        if (groupDigits != -2 && groupDigits != 0) {
-            format.setGroupingUsed(false);
-        } else {
-            format.setGroupingUsed(true);
-        }
-        return format.format(expression);
+        return formatCurrency(expression, numDigitsAfterDecimal, includeLeadingDigit, useParensForNegativeNumbers,
+                groupDigits, Locale.getDefault());
     }
 
+    /** The tristates and the locale as for {@code FormatNumberCalc.formatNumber}. */
+    public static String formatCurrency(Object expression, int numDigitsAfterDecimal, int includeLeadingDigit,
+            int useParensForNegativeNumbers, int groupDigits, Locale locale) {
+        DecimalFormat format = (DecimalFormat) NumberFormat.getCurrencyInstance(locale);
+        return VbaNumberOptions.apply(format, format.getPositivePrefix(), format.getPositiveSuffix(),
+                numDigitsAfterDecimal, includeLeadingDigit, useParensForNegativeNumbers, groupDigits).format(expression);
+    }
 }

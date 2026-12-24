@@ -15,6 +15,10 @@ package org.eclipse.daanse.olap.function.def.vba.formatpercent;
 
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
+import java.util.Locale;
+import java.util.Objects;
+
+import org.eclipse.daanse.olap.function.def.vba.formatnumber.VbaNumberOptions;
 
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
@@ -31,56 +35,28 @@ super(type, expressionCalc, numDigitsAfterDecimalCalc, includeLeadingDigitCalc, 
 
     @Override
     public String evaluateInternal(Evaluator evaluator) {
+        // each option from its own argument (all four were read from argument 1 in FormatNumber and
+        // FormatPercent) and the locale of the connection
         Object expression = getChildCalc(0, Calc.class).evaluate(evaluator);
         Integer numDigitsAfterDecimal = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
-        Integer includeLeadingDigit = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
-        Integer useParensForNegativeNumbers = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
-        Integer groupDigits = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
-        return formatPercent(expression, numDigitsAfterDecimal, includeLeadingDigit, useParensForNegativeNumbers, groupDigits );
+        Integer includeLeadingDigit = getChildCalc(2, IntegerCalc.class).evaluate(evaluator);
+        Integer useParensForNegativeNumbers = getChildCalc(3, IntegerCalc.class).evaluate(evaluator);
+        Integer groupDigits = getChildCalc(4, IntegerCalc.class).evaluate(evaluator);
+        return formatPercent(expression, numDigitsAfterDecimal, includeLeadingDigit, useParensForNegativeNumbers,
+                groupDigits, Objects.requireNonNullElse(evaluator.getConnectionLocale(), Locale.getDefault()));
     }
 
-    public static String formatPercent(
-            Object expression,
-            int numDigitsAfterDecimal /* default -1 */,
-            int includeLeadingDigit /* default UseDefault */,
-            int useParensForNegativeNumbers /* default UseDefault */,
-            int groupDigits /* default UseDefault */)
-        {
-            NumberFormat format = NumberFormat.getPercentInstance();
-            if (numDigitsAfterDecimal != -1) {
-                format.setMaximumFractionDigits(numDigitsAfterDecimal);
-                format.setMinimumFractionDigits(numDigitsAfterDecimal);
-            }
+    public static String formatPercent(Object expression, int numDigitsAfterDecimal, int includeLeadingDigit,
+            int useParensForNegativeNumbers, int groupDigits) {
+        return formatPercent(expression, numDigitsAfterDecimal, includeLeadingDigit, useParensForNegativeNumbers,
+                groupDigits, Locale.getDefault());
+    }
 
-            if (includeLeadingDigit != -1) {
-                if (includeLeadingDigit != 0) {
-                    // true
-                    format.setMinimumIntegerDigits(1);
-                } else {
-                    format.setMinimumIntegerDigits(0);
-                }
-            }
-
-            if (useParensForNegativeNumbers != -1) {
-                if (useParensForNegativeNumbers != 0) {
-                    DecimalFormat dformat = (DecimalFormat)format;
-                    dformat.setNegativePrefix("(");
-                    dformat.setNegativeSuffix(
-                        "" + dformat.getDecimalFormatSymbols().getPercent() +  ")");
-                } else {
-                    DecimalFormat dformat = (DecimalFormat)format;
-                    dformat.setNegativePrefix(
-                        "" + dformat.getDecimalFormatSymbols().getMinusSign());
-                    dformat.setNegativeSuffix(
-                        "" + dformat.getDecimalFormatSymbols().getPercent());
-                }
-            }
-
-            if (groupDigits != -1) {
-                format.setGroupingUsed(groupDigits != 0);
-            }
-
-            return format.format(expression);
-        }
-
+    /** The tristates and the locale as for {@code FormatNumberCalc.formatNumber}. */
+    public static String formatPercent(Object expression, int numDigitsAfterDecimal, int includeLeadingDigit,
+            int useParensForNegativeNumbers, int groupDigits, Locale locale) {
+        DecimalFormat format = (DecimalFormat) NumberFormat.getPercentInstance(locale);
+        return VbaNumberOptions.apply(format, format.getPositivePrefix(), format.getPositiveSuffix(),
+                numDigitsAfterDecimal, includeLeadingDigit, useParensForNegativeNumbers, groupDigits).format(expression);
+    }
 }

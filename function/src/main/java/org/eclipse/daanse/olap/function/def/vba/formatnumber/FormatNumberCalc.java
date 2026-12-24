@@ -15,6 +15,8 @@ package org.eclipse.daanse.olap.function.def.vba.formatnumber;
 
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
+import java.util.Locale;
+import java.util.Objects;
 
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.Calc;
@@ -31,59 +33,31 @@ public class FormatNumberCalc extends AbstractNestedStringCalc {
 
     @Override
     public String evaluateInternal(Evaluator evaluator) {
+        // each option from its own argument (all four were read from argument 1 in FormatNumber and
+        // FormatPercent) and the locale of the connection
         Object expression = getChildCalc(0, Calc.class).evaluate(evaluator);
         Integer numDigitsAfterDecimal = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
-        Integer includeLeadingDigit = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
-        Integer useParensForNegativeNumbers = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
-        Integer groupDigits = getChildCalc(1, IntegerCalc.class).evaluate(evaluator);
-        return formatNumber(
-                expression,
-                numDigitsAfterDecimal,
-                includeLeadingDigit /* default usedefault */,
-                useParensForNegativeNumbers /* default UseDefault */,
-                groupDigits);
+        Integer includeLeadingDigit = getChildCalc(2, IntegerCalc.class).evaluate(evaluator);
+        Integer useParensForNegativeNumbers = getChildCalc(3, IntegerCalc.class).evaluate(evaluator);
+        Integer groupDigits = getChildCalc(4, IntegerCalc.class).evaluate(evaluator);
+        return formatNumber(expression, numDigitsAfterDecimal, includeLeadingDigit, useParensForNegativeNumbers,
+                groupDigits, Objects.requireNonNullElse(evaluator.getConnectionLocale(), Locale.getDefault()));
     }
 
-    public static String formatNumber(
-            Object expression,
-            int numDigitsAfterDecimal /* default -1 */,
-            int includeLeadingDigit /* default usedefault */,
-            int useParensForNegativeNumbers /* default UseDefault */,
-            int groupDigits /* default UseDefault */)
-        {
-            NumberFormat format = NumberFormat.getNumberInstance();
-            if (numDigitsAfterDecimal != -1) {
-                format.setMaximumFractionDigits(numDigitsAfterDecimal);
-                format.setMinimumFractionDigits(numDigitsAfterDecimal);
-            }
+    public static String formatNumber(Object expression, int numDigitsAfterDecimal, int includeLeadingDigit,
+            int useParensForNegativeNumbers, int groupDigits) {
+        return formatNumber(expression, numDigitsAfterDecimal, includeLeadingDigit, useParensForNegativeNumbers,
+                groupDigits, Locale.getDefault());
+    }
 
-            if (includeLeadingDigit != -1) {
-                if (includeLeadingDigit != 0) {
-                    // true
-                    format.setMinimumIntegerDigits(1);
-                } else {
-                    format.setMinimumIntegerDigits(0);
-                }
-            }
-
-            if (useParensForNegativeNumbers != -1) {
-                if (useParensForNegativeNumbers != 0) {
-                    DecimalFormat dformat = (DecimalFormat)format;
-                    dformat.setNegativePrefix("(");
-                    dformat.setNegativeSuffix(")");
-                } else {
-                    DecimalFormat dformat = (DecimalFormat)format;
-                    dformat.setNegativePrefix(
-                        "" + dformat.getDecimalFormatSymbols().getMinusSign());
-                    dformat.setNegativeSuffix("");
-                }
-            }
-
-            if (groupDigits != -1) {
-                format.setGroupingUsed(groupDigits != 0);
-            }
-
-            return format.format(expression);
-        }
-
+    /**
+     * As VBA: the tristates are vbUseDefault (-2), vbTrue (-1) and vbFalse (0); the form follows the locale
+     * of the connection.
+     */
+    public static String formatNumber(Object expression, int numDigitsAfterDecimal, int includeLeadingDigit,
+            int useParensForNegativeNumbers, int groupDigits, Locale locale) {
+        DecimalFormat format = (DecimalFormat) NumberFormat.getNumberInstance(locale);
+        return VbaNumberOptions.apply(format, "", "", numDigitsAfterDecimal, includeLeadingDigit,
+                useParensForNegativeNumbers, groupDigits).format(expression);
+    }
 }

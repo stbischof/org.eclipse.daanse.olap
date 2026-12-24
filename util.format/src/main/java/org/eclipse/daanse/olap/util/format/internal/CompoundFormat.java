@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.util.format.internal;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -40,6 +41,13 @@ public final class CompoundFormat extends BasicFormat {
 
     @Override
     public void format(long v, StringBuilder sb) {
+        for (BasicFormat format : formats) {
+            format.format(v, sb);
+        }
+    }
+
+    @Override
+    public void format(BigDecimal v, StringBuilder sb) {
         for (BasicFormat format : formats) {
             format.format(v, sb);
         }

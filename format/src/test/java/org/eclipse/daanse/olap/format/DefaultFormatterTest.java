@@ -27,6 +27,8 @@ package org.eclipse.daanse.olap.format;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -81,6 +83,22 @@ class DefaultFormatterTest {
                 put(1.2E21, "1200000000000000000000");
                 put(1.2E-20, "0.000000000000000000012");
                 put(-1.2E-20, "-0.000000000000000000012");
+
+                // a float shows its own digits, not those of the double next to it
+                put(0.1f, "0.1");
+                put(3.3f, "3.3");
+
+                // big decimal, a negative scale written out
+                put(new BigDecimal("1.50"), "1.5");
+                put(new BigDecimal("1.2E+3"), "1200");
+                put(new BigDecimal(BigInteger.valueOf(12), -20), "1200000000000000000000");
+                put(new BigInteger("123456789012345678901234567890"), "123456789012345678901234567890");
+
+                // what no big decimal can hold is shown as text
+                put(Double.NaN, "NaN");
+                put(Double.POSITIVE_INFINITY, "Infinity");
+                put(Double.NEGATIVE_INFINITY, "-Infinity");
+                put(Float.NaN, "NaN");
             }};
 
     private DefaultFormatter formatter = new DefaultFormatter();
@@ -93,6 +111,11 @@ class DefaultFormatterTest {
      * any unwanted decimal digits due to floating point representation,
      * as well as scientific notations.
      */
+    @Test
+    void nullStaysNull() {
+        assertThat(formatter.format(null)).isNull();
+    }
+
     @Test
     void numberFormatting() {
         for (Map.Entry<Object, String> entry : VALUES.entrySet()) {

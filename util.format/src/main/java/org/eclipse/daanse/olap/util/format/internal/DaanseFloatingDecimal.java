@@ -31,6 +31,8 @@
 
 package org.eclipse.daanse.olap.util.format.internal;
 
+import java.math.BigDecimal;
+
 /**
  * Representation of a number as a list of digits.
  *
@@ -54,16 +56,41 @@ public class DaanseFloatingDecimal {
         } else {
             isNegative = false;
         }
-        digitList.set(d, MAX_SIGNIFICANT_DIGITS, true);
-        nDigits = 0;
-        for (int i = 0; i < digitList.digits.length; i++) {
-            if (digitList.digits[i] != 0) {
-                nDigits++;
-            }
-        }
+        // All significant digits of the shortest form, as the JDK FloatingDecimal gave them to Mondrian: limited as
+        // significant digits, not as digits behind the point, which kept only 15 of 1.2345678901234568E-5.
+        digitList.set(d, MAX_SIGNIFICANT_DIGITS, false);
+        // The digits are the first count of the buffer; digits behind it are left over from before a rounding and
+        // were printed as if they still belonged to the value.
+        nDigits = digitList.count;
         digits = toCharArray(digitList.digits);
-        isExceptional = Double.isInfinite(d);
+        // NaN is a name like the infinities: it has no digit places for a mask to fill, so 0.00 does not pad it to
+        // NaN.00
+        isExceptional = Double.isInfinite(d) || Double.isNaN(d);
         decExponent = digitList.decimalAt;
+    }
+
+    /**
+     * A decimal with all its digits, for integers and decimals beyond the precision of a double: a long, a
+     * BigInteger and a BigDecimal keep every digit and their sign.
+     */
+    public DaanseFloatingDecimal(BigDecimal d) {
+        BigDecimal abs = d.abs().stripTrailingZeros();
+        if (abs.signum() == 0) {
+            DaanseFloatingDecimal zero = new DaanseFloatingDecimal(0.0);
+            isExceptional = zero.isExceptional;
+            isNegative = false;
+            decExponent = zero.decExponent;
+            digits = zero.digits;
+            nDigits = zero.nDigits;
+            return;
+        }
+        String unscaled = abs.unscaledValue().toString();
+        isExceptional = false;
+        isNegative = d.signum() < 0;
+        digits = unscaled.toCharArray();
+        nDigits = digits.length;
+        // the value is 0.d1d2... times ten to the power of decExponent
+        decExponent = nDigits - abs.scale();
     }
 
     @Override

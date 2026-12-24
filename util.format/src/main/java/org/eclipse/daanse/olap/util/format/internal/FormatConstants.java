@@ -114,11 +114,13 @@ public class FormatConstants {
     public static final Map<Integer, String> formatTokenToFormatString;
 
     private static FormatToken nfe(int code, int flags, String token, String purpose, String description) {
-        tempMap.put(code, token);
+        // the first token of a code names it: FORMAT_LITERAL is "-", not the last literal " "
+        tempMap.putIfAbsent(code, token);
         return new FormatToken(code, flags, token);
     }
 
-    public static final FormatToken[] tokens = {
+    // not changeable from outside: the parser searches it, getTokenList hands out an immutable view
+    private static final FormatToken[] tokens = {
             nfe(FORMAT_NULL, NUMERIC, null, "No formatting", "Display the number with no formatting."),
             nfe(FORMAT_C, DATE, "C", null,
                     "Display the date as ddddd and display the time as t t t t t, in "
@@ -128,6 +130,9 @@ public class FormatConstants {
             nfe(FORMAT_D, DATE, "d", null, "Display the day as a number without a leading zero (1 - 31)."),
             nfe(FORMAT_DD, DATE, "dd", null, "Display the day as a number with a leading zero (01 - 31)."),
             nfe(FORMAT_DDD, DATE, "Ddd", null, "Display the day as an abbreviation (Sun - Sat)."),
+            // VB and SSAS write the abbreviated weekday in small letters; Mondrian knew only "Ddd", so "ddd" read
+            // as dd followed by d ("077") - searched from the back, this entry wins before "dd"
+            nfe(FORMAT_DDD, DATE, "ddd", null, "Display the day as an abbreviation (Sun - Sat)."),
             nfe(FORMAT_DDDD, DATE, "dddd", null, "Display the day as a full name (Sunday - Saturday)."),
             nfe(FORMAT_DDDDD, DATE, "ddddd", null,
                     "Display the date as a complete date (including day, month, and "
@@ -326,8 +331,10 @@ public class FormatConstants {
         formatTokenToFormatString = Collections.unmodifiableMap(tempMap);
     }
 
+    private static final List<FormatToken> TOKEN_LIST = List.of(tokens);
+
     public static List<FormatToken> getTokenList() {
-        return List.of(tokens);
+        return TOKEN_LIST;
     }
 
     /**

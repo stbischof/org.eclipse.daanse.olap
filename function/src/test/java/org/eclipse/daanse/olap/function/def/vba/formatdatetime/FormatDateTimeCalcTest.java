@@ -18,14 +18,16 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 import java.util.stream.Stream;
 
+import org.assertj.core.api.Assertions;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DateTimeCalc;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.type.StringType;
+import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -75,14 +77,13 @@ class FormatDateTimeCalcTest {
 
     static Stream<Arguments> formatArguments() {
         return Stream.of(Arguments.of("general date", 0), Arguments.of("long date", 1), Arguments.of("short date", 2),
-                Arguments.of("long time", 3), Arguments.of("short time", 4),
-                Arguments.of("invalid format uses default", 99));
+                Arguments.of("long time", 3), Arguments.of("short time", 4));
     }
 
     @Test
     @DisplayName("Should test static formatDateTime method directly")
     void shouldTestStaticMethod() {
-        String result = FormatDateTimeCalc.formatDateTime(testDate, 0);
+        String result = FormatDateTimeCalc.formatDateTime(testDate, 0, Locale.US);
         assertThat(result).isNotNull();
         assertThat(result).isNotEmpty();
     }
@@ -91,19 +92,19 @@ class FormatDateTimeCalcTest {
     @DisplayName("Should handle different date formats")
     void shouldHandleDifferentFormats() {
         // Test long date format
-        String longDate = FormatDateTimeCalc.formatDateTime(testDate, 1);
+        String longDate = FormatDateTimeCalc.formatDateTime(testDate, 1, Locale.US);
         assertThat(longDate).isNotNull();
 
         // Test short date format
-        String shortDate = FormatDateTimeCalc.formatDateTime(testDate, 2);
+        String shortDate = FormatDateTimeCalc.formatDateTime(testDate, 2, Locale.US);
         assertThat(shortDate).isNotNull();
 
         // Test long time format
-        String longTime = FormatDateTimeCalc.formatDateTime(testDate, 3);
+        String longTime = FormatDateTimeCalc.formatDateTime(testDate, 3, Locale.US);
         assertThat(longTime).isNotNull();
 
         // Test short time format
-        String shortTime = FormatDateTimeCalc.formatDateTime(testDate, 4);
+        String shortTime = FormatDateTimeCalc.formatDateTime(testDate, 4, Locale.US);
         assertThat(shortTime).isNotNull();
 
         // Different formats should produce different results
@@ -118,15 +119,23 @@ class FormatDateTimeCalcTest {
     }
 
     @Test
-    @DisplayName("Should handle null date")
-    @Disabled
+    @DisplayName("an empty date gives an empty cell")
     void shouldHandleNullDate() {
         when(dateCalc.evaluate(evaluator)).thenReturn(null);
         when(namedFormatCalc.evaluate(evaluator)).thenReturn(0);
 
-        String result = formatDateTimeCalc.evaluate(evaluator);
+        assertThat(formatDateTimeCalc.evaluate(evaluator)).isNull();
+    }
 
-        assertThat(result).isEqualTo("null");
+    @Test
+    @DisplayName("a named format outside 0..4 is an error cell naming the function")
+    void anUnknownNamedFormatIsAnErrorCell() {
+        when(dateCalc.evaluate(evaluator)).thenReturn(testDate);
+        when(namedFormatCalc.evaluate(evaluator)).thenReturn(99);
+
+        Assertions.assertThatThrownBy(() -> formatDateTimeCalc.evaluate(evaluator))
+                .isInstanceOf(DaanseEvaluationException.class)
+                .hasMessageContaining("FormatDateTime");
     }
 
     @Test
@@ -134,12 +143,12 @@ class FormatDateTimeCalcTest {
     void shouldHandleEdgeDates() {
         // Test with epoch date
         LocalDateTime epochDate = LocalDateTime.of(1970, 1, 1, 0, 0, 0);
-        String result = FormatDateTimeCalc.formatDateTime(epochDate, 0);
+        String result = FormatDateTimeCalc.formatDateTime(epochDate, 0, Locale.US);
         assertThat(result).isNotNull();
 
         // Test with current date
         LocalDateTime currentDate = LocalDateTime.now();
-        result = FormatDateTimeCalc.formatDateTime(currentDate, 0);
+        result = FormatDateTimeCalc.formatDateTime(currentDate, 0, Locale.US);
         assertThat(result).isNotNull();
     }
 }

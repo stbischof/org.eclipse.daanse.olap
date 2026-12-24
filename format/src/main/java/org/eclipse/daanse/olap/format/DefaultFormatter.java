@@ -42,6 +42,11 @@ public class DefaultFormatter {
      */
     public String format(Object value) {
         if (value != null) {
+            // NaN and the infinities have no big decimal; they show as their text
+            if (value instanceof Double d && (d.isNaN() || d.isInfinite())
+                    || value instanceof Float f && (f.isNaN() || f.isInfinite())) {
+                return value.toString();
+            }
             if (value instanceof Number) {
                 BigDecimal numberValue =
                         new BigDecimal(value.toString()).stripTrailingZeros();

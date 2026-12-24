@@ -52,6 +52,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.text.DateFormat;
 import java.text.DateFormatSymbols;
+import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
@@ -59,11 +60,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.eclipse.daanse.olap.util.format.internal.AlternateFormat;
@@ -116,6 +119,8 @@ public class Format {
     private String formatString;
     private BasicFormat formatValue;
     private FormatLocale locale;
+    /** Whether the format string is a date format, so that {@link #formatCell} reads a number as a serial date. */
+    private boolean dateFormat;
 
     /**
      * Maximum number of entries in the format cache used by
@@ -128,7 +133,21 @@ public class Format {
      * objects. When the cache exceeds {@link #CACHE_LIMIT} entries, the least
      * recently used entry is evicted automatically.
      */
-    private record CacheKey(String formatString, Locale locale) {
+    // The FormatLocale belongs to the key: a FormatLocale registered for the locale after a get gives new
+    // formats, not the ones built with the old one. It is compared by identity: a
+    // registration replaces the instance, and hashing a record of five lists on every formatted cell is not
+    // what the hot path of the formatter should pay.
+    private record CacheKey(String formatString, FormatLocale formatLocale) {
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof CacheKey that && Objects.equals(formatString, that.formatString)
+                    && formatLocale == that.formatLocale;
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hashCode(formatString) + System.identityHashCode(formatLocale);
+        }
     }
 
     private static final LruCache<CacheKey, Format> cache = new LruCache<>(CACHE_LIMIT);
@@ -193,6 +212,7 @@ public class Format {
         // If the format string is empty, use a Java format.
         // Later entries in the formats list default to the first (e.g.
         // "#.00;;Nil"), but the first entry must be set.
+        dateFormat = formatType[0] == FormatType.DATE;
         if (alternateFormatList.isEmpty() || alternateFormatList.getFirst() == null) {
             formatValue = new JavaFormat(locale.locale());
         } else if (alternateFormatList.size() == 1
@@ -218,8 +238,9 @@ public class Format {
      * @return format for given format string in given locale
      */
     public static Format get(String formatString, Locale locale) {
-        CacheKey key = new CacheKey(formatString, locale);
-        return cache.getOrCompute(key, _ -> new Format(formatString, locale));
+        FormatLocale formatLocale = getBestFormatLocale(locale);
+        CacheKey key = new CacheKey(formatString, formatLocale);
+        return cache.getOrCompute(key, _ -> new Format(formatString, formatLocale));
     }
 
     /**
@@ -313,9 +334,18 @@ public class Format {
         // Deduce the locale's currency format.
         // For example, US is "$#,###.00"; France is "#,###-00FF".
         final NumberFormat currencyFormatObj = NumberFormat.getCurrencyInstance(locale);
-        final String currencyValue = currencyFormatObj.format(123456.78);
-        String currencyLeft = currencyValue.substring(0, currencyValue.indexOf("1"));
-        String currencyRight = currencyValue.substring(currencyValue.indexOf("8") + 1);
+        // The text around the digits comes from the pattern: cutting a formatted sample at its first 1 and last 8
+        // failed for a locale whose digits are not Latin (ar-EG, fa-IR) and mixed the digits into the symbol for a
+        // currency without decimals (ja-JP, where 123456.78 is shown without an 8) (004).
+        String currencyLeft;
+        String currencyRight;
+        if (currencyFormatObj instanceof DecimalFormat decimalFormat) {
+            currencyLeft = decimalFormat.getPositivePrefix();
+            currencyRight = decimalFormat.getPositiveSuffix();
+        } else {
+            currencyLeft = String.valueOf(decimalSymbols.getCurrencySymbol());
+            currencyRight = "";
+        }
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < currencyLeft.length(); i++) {
             sb.append("\\");
@@ -503,6 +533,124 @@ public class Format {
     }
 
     /**
+     * Formats a cell value under its FORMAT_STRING, as SSAS does: under a date format a number is VB's serial date
+     * (the days since 1899-12-30, the fraction the time of day; 38001 with {@code mmm} is "Jan"), and a text stays as
+     * it is under any format. The function {@code Format()} goes through {@link #format(Object)} instead, where a number under a date
+     * pattern gives the pattern back — SSAS answers both ways.
+     *
+     * @param o the cell value
+     * @return the formatted string
+     */
+    public String formatCell(Object o) {
+        // SSAS shows a text cell as it is under any FORMAT_STRING: "abc" under "!@@@@@", "@ x" or "0.00" stays
+        // "abc"; only the VBA function Format() reads the placeholders
+        if (o instanceof String text) {
+            return text;
+        }
+        if (dateFormat && o instanceof Number n && !(o instanceof BigInteger)) {
+            return format(serialDate(n.doubleValue()));
+        }
+        return format(o);
+    }
+
+    /**
+     * The text placeholders of VB's Format: {@code @} is a character or a space, {@code &} a character or
+     * nothing; they are filled from the right, from the left after {@code !}; characters the placeholders do not
+     * hold stand before them (after them with {@code !}); {@code <} and {@code >} turn the text to lower and upper case;
+     * literals, quoted or escaped, stand where they are written. Only the first section of the format is read.
+     *
+     * @return whether the format had placeholders, and the text was written
+     */
+    static boolean textPlaceholders(String format, String text, StringBuilder sb) {
+        if (format == null) {
+            return false;
+        }
+        // the first section, with its literals marked
+        List<Character> parts = new ArrayList<>();
+        List<Boolean> literal = new ArrayList<>();
+        boolean leftToRight = false;
+        int caseMode = 0;
+        int places = 0;
+        for (int i = 0; i < format.length(); i++) {
+            char c = format.charAt(i);
+            if (c == ';') {
+                break;
+            }
+            if (c == '"') {
+                int end = format.indexOf('"', i + 1);
+                end = end < 0 ? format.length() : end;
+                for (int j = i + 1; j < end; j++) {
+                    parts.add(format.charAt(j));
+                    literal.add(true);
+                }
+                i = end;
+            } else if (c == '\\' && i + 1 < format.length()) {
+                parts.add(format.charAt(++i));
+                literal.add(true);
+            } else if (c == '!') {
+                leftToRight = true;
+            } else if (c == '<') {
+                caseMode = -1;
+            } else if (c == '>') {
+                caseMode = 1;
+            } else {
+                parts.add(c);
+                boolean place = c == '@' || c == '&';
+                literal.add(!place);
+                if (place) {
+                    places++;
+                }
+            }
+        }
+        if (places == 0) {
+            return false;
+        }
+        if (caseMode < 0) {
+            text = text.toLowerCase(Locale.ROOT);
+        } else if (caseMode > 0) {
+            text = text.toUpperCase(Locale.ROOT);
+        }
+        char[] chars = text.toCharArray();
+        String[] filled = new String[parts.size()];
+        String extra;
+        if (leftToRight) {
+            int next = 0;
+            for (int p = 0; p < parts.size(); p++) {
+                if (!literal.get(p)) {
+                    filled[p] = next < chars.length ? String.valueOf(chars[next++])
+                            : parts.get(p) == '@' ? " " : "";
+                }
+            }
+            extra = next < chars.length ? text.substring(next) : "";
+        } else {
+            int next = chars.length - 1;
+            for (int p = parts.size() - 1; p >= 0; p--) {
+                if (!literal.get(p)) {
+                    filled[p] = next >= 0 ? String.valueOf(chars[next--]) : parts.get(p) == '@' ? " " : "";
+                }
+            }
+            extra = next >= 0 ? text.substring(0, next + 1) : "";
+        }
+        if (!leftToRight) {
+            sb.append(extra);
+        }
+        for (int p = 0; p < parts.size(); p++) {
+            sb.append(literal.get(p) ? String.valueOf(parts.get(p)) : filled[p]);
+        }
+        if (leftToRight) {
+            sb.append(extra);
+        }
+        return true;
+    }
+
+    /** VB's serial date: the whole part counts days from 1899-12-30, the fraction (also of a negative day) is the time. */
+    static LocalDateTime serialDate(double serial) {
+        long days = (long) serial;
+        long millis = Math.round(Math.abs(serial - days) * 86_400_000d);
+        return LocalDateTime.of(1899, 12, 30, 0, 0).plusDays(days).plus(millis, ChronoUnit.MILLIS);
+    }
+
+    /**
      * Returns the format string.
      *
      * @return the format string
@@ -524,8 +672,13 @@ public class Format {
         case Short s -> formatValue.format(s.longValue(), sb);
         case Byte b -> formatValue.format(b.longValue(), sb);
         case BigDecimal bd -> formatValue.format(bd, sb);
-        case BigInteger bi -> formatValue.format(bi.longValue(), sb);
-        case String str -> formatValue.format(str, sb);
+        // every digit of a wide integer, not its low 64 bits
+        case BigInteger bi -> formatValue.format(new BigDecimal(bi), sb);
+        case String str -> {
+            if (!textPlaceholders(formatString, str, sb)) {
+                formatValue.format(str, sb);
+            }
+        }
         case LocalDateTime ldt -> formatValue.format(ldt, sb);
         case LocalDate ld -> formatValue.format(ld, sb);
         case Instant instant -> formatValue.format(instant, sb);
@@ -842,18 +995,17 @@ public class Format {
         boolean twelveHourClock = false;
         // User 24 hour format if HH is used in the format String. This follows
         // Java's date format convention.
-        boolean isFormatHH = false;
+        // HH anywhere in the string decides, before or after the AM/PM token; Mondrian looked only at the tokens
+        // before it, so "AM/PM HH:mm" showed 01:05 and "HH:mm AM/PM" 13:05.
+        final boolean isFormatHH = formatList.stream().anyMatch(format -> format.code == FORMAT_HH_UPPER);
         for (int i = 0; i < formatList.size(); i++) {
             switch (formatList.get(i).code) {
-            case FORMAT_HH_UPPER:
-                isFormatHH = true;
-                break;
             case FORMAT_UPPER_AM_SOLIDUS_PM:
             case FORMAT_LOWER_AM_SOLIDUS_PM:
             case FORMAT_UPPER_A_SOLIDUS_P:
             case FORMAT_LOWER_A_SOLIDUS_P:
             case FORMAT_AMPM:
-                twelveHourClock = true && !isFormatHH;
+                twelveHourClock = !isFormatHH;
                 break;
 
             case FORMAT_PERCENT:
@@ -947,14 +1099,36 @@ public class Format {
     }
 
     private FormatToken findToken(String formatString, FormatType formatType) {
-        FormatToken[] tokens = FormatConstants.tokens;
-        for (int i = tokens.length - 1; i > 0; i--) {
-            final FormatToken token = tokens[i];
-            if (formatString.startsWith(token.tokenValue()) && token.compatibleWith(formatType)) {
+        // from the back the first prefix wins; the entry without text at index 0 is skipped
+        final List<FormatToken> tokens = FormatConstants.getTokenList();
+        for (int i = tokens.size() - 1; i > 0; i--) {
+            final FormatToken token = tokens.get(i);
+            if ((formatString.startsWith(token.tokenValue()) || readsInAnyCase(token, formatString))
+                    && token.compatibleWith(formatType)) {
                 return token;
             }
         }
         return null;
+    }
+
+    /**
+     * A date token written in small letters reads as VB reads it, also where the table knows it only in capitals: c as
+     * C. Capitals stay as they were -- a letter Mondrian did not know as a token is a literal
+     * there, and formats such as CurrentDateMember's "[Ti\me]\.[Year\s]" rely on it.
+     * Months and minutes keep their case, and so do AM/PM and the literals.
+     */
+    private static boolean readsInAnyCase(FormatToken token, String formatString) {
+        String value = token.tokenValue();
+        if (!token.isDate() || value.isEmpty() || formatString.length() < value.length()) {
+            return false;
+        }
+        for (int c = 0; c < value.length(); c++) {
+            char written = formatString.charAt(c);
+            if ("dywqhnsct".indexOf(written) < 0 || Character.toLowerCase(value.charAt(c)) != written) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private int fixThousands(List<Integer> thousands, String formatString, int shift) {

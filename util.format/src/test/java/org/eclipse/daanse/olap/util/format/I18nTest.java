@@ -110,5 +110,13 @@ class I18nTest {
             LocalDateTime ldt = LocalDateTime.of(2005, 1, 22, hour, 30, 0);
             assertThat(f.format(ldt)).endsWith(expected);
         }
+
+        /** On a 12-hour clock the hour after midnight and after noon is 12, as in VB and SSAS, not 0. */
+        @ParameterizedTest(name = "{0}:{1} is {2}")
+        @CsvSource({ "0, 5, 12:05 AM", "12, 30, 12:30 PM", "1, 5, 1:05 AM", "13, 30, 1:30 PM", "23, 59, 11:59 PM" })
+        void midnightAndNoonReadTwelve(int hour, int minute, String expected) {
+            Format f = new Format("h:nn AM/PM", Locale.US);
+            assertThat(f.format(LocalDateTime.of(2005, 1, 22, hour, minute, 0))).isEqualTo(expected);
+        }
     }
 }
