@@ -29,6 +29,6 @@ public class AvgAggregator extends AbstractAggregator {
 
     @Override
     public Object aggregate(Evaluator evaluator, TupleList members, Calc<?> exp) {
-        return SetAggregates.avg(evaluator, members, exp);
+        return SetAggregates.rollUp(evaluator, members, exp, SetAggregates::avgOf);
     }
 }

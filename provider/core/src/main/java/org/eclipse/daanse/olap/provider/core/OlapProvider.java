@@ -12,6 +12,8 @@
 package org.eclipse.daanse.olap.provider.core;
 import org.eclipse.daanse.olap.common.MapContextConfig;
 import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
+
+import org.eclipse.daanse.olap.runtime.CubeCachePolicies;
 import org.eclipse.daanse.olap.runtime.RuntimeBinder;
 import org.eclipse.daanse.olap.runtime.RuntimeCatalog;
 import org.eclipse.daanse.olap.runtime.RuntimeCellCache;
@@ -31,11 +33,8 @@ import org.eclipse.daanse.olap.api.execution.Execution;
 import org.eclipse.daanse.olap.api.execution.ExecutionContext;
 import org.eclipse.daanse.olap.api.function.FunctionService;
 import org.eclipse.daanse.olap.api.monitor.EventBus;
-import org.eclipse.daanse.olap.cache.CachePolicy;
 import org.eclipse.daanse.olap.evaluator.NativeEvaluatorFactory;
-import org.eclipse.daanse.olap.metadata.model.CachePolicyDef;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
-import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.provider.api.spi.AccessSource;
 import org.eclipse.daanse.olap.provider.api.spi.CellSource;
 import org.eclipse.daanse.olap.provider.api.spi.DrillThroughSource;
@@ -256,33 +255,12 @@ public final class OlapProvider {
                     own.loaded();
                 }
             }
-            resolveCachePolicies(bound, context);
+            CubeCachePolicies.resolve(bound, context.getConfig());
             if (access != null) {
                 AccessSource source = access;
                 bound.roleSource(name -> source.role(name).map(def -> binder.role(bound, def)).orElse(null));
             }
             return context;
-        }
-
-        /**
-         * What a cube keeps: the description says it at the cube, the catalog may say it again as a tag,
-         * and whoever says off wins - the same direction the kill switch of the configuration takes.
-         */
-        private static void resolveCachePolicies(RuntimeCatalog catalog, ProviderContext context) {
-            for (Cube cube : catalog.getCubes()) {
-                if (!(cube instanceof RuntimeCube own)) {
-                    continue;
-                }
-                CachePolicy tagged = CachePolicy
-                        .resolve(catalog.getMetaData(), own.getMetaData(), context.getConfig());
-                CachePolicyDef declared =
-                        own.binding() instanceof PhysicalCubeDef def
-                                ? def.cachePolicy()
-                                : CachePolicyDef.DEFAULT;
-                own.cachePolicy(new CachePolicy(
-                        tagged.members() && declared.members(), tagged.cells() && declared.cells(),
-                        tagged.nativeSets(), tagged.levelPreCacheThreshold()));
-            }
         }
     }
 }

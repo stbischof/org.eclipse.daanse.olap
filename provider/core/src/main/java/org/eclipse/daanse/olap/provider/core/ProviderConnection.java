@@ -12,9 +12,9 @@
 package org.eclipse.daanse.olap.provider.core;
 import org.eclipse.daanse.olap.result.NonEmptyResult;
 import org.eclipse.daanse.olap.runtime.MemberBudget;
+
+import org.eclipse.daanse.olap.runtime.CubeCachePolicies;
 import org.eclipse.daanse.olap.runtime.RuntimeCatalogReader;
-import org.eclipse.daanse.olap.runtime.RuntimeCube;
-import org.eclipse.daanse.olap.runtime.RuntimeHierarchy;
 import org.eclipse.daanse.olap.runtime.RuntimeResult;
 import org.eclipse.daanse.olap.util.MemoryWatch;
 
@@ -31,7 +31,6 @@ import org.eclipse.daanse.olap.api.access.Role;
 import org.eclipse.daanse.olap.api.cache.CacheControl;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Catalog;
-import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.execution.Execution;
 import org.eclipse.daanse.olap.api.execution.ExecutionContext;
@@ -42,7 +41,6 @@ import org.eclipse.daanse.olap.api.query.component.QueryAxis;
 import org.eclipse.daanse.olap.api.query.component.QueryComponent;
 import org.eclipse.daanse.olap.api.result.Result;
 import org.eclipse.daanse.olap.api.result.Scenario;
-import org.eclipse.daanse.olap.cache.CachePolicy;
 import org.eclipse.daanse.olap.connection.ConnectionBase;
 import org.eclipse.daanse.olap.exceptions.FailedToParseQueryException;
 import org.eclipse.daanse.olap.execution.ExecutionImpl;
@@ -230,26 +228,9 @@ public class ProviderConnection extends ConnectionBase {
                     }
                 }
             }
-            forgetMembersNotToBeKept(statement.getQuery());
+            // a cube whose policy keeps no members reads them again in the next query
+            CubeCachePolicies.forgetMembersNotKept(statement.getQuery());
             MemberBudget.enforceAfter(statement.getQuery());
-        }
-    }
-
-    /**
-     * A cube whose policy says members are not kept ({@code CachePolicyDef.members == false}, or the {@code
-     * daanse:cache.members} tag) reads its members from the source again for every query: the loader forgets
-     * them when the query ends. Within one query they stay, so a query sees one consistent set.
-     */
-    private static void forgetMembersNotToBeKept(Query query) {
-        if (query == null || !(query.getCube() instanceof RuntimeCube cube)) {
-            return;
-        }
-        CachePolicy policy = cube.cachePolicy();
-        for (Hierarchy hierarchy : cube.getHierarchies()) {
-            if (hierarchy instanceof RuntimeHierarchy own && own.loader() != null
-                    && !CachePolicy.membersFor(own.getMetaData(), policy)) {
-                own.loader().forget();
-            }
         }
     }
 

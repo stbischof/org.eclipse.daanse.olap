@@ -32,7 +32,7 @@ public class MaxAggregator extends AbstractAggregator {
 
     @Override
     public Object aggregate(Evaluator evaluator, TupleList members, Calc<?> exp) {
-        return SetAggregates.max(evaluator, members, exp);
+        return SetAggregates.rollUp(evaluator, members, exp, SetAggregates::maxOf);
     }
 
     @Override
@@ -45,21 +45,28 @@ public class MaxAggregator extends AbstractAggregator {
         assert !rawData.isEmpty();
         switch (datatype) {
         case INTEGER:
+            // Whether a value was seen is its own question: a value that happens to equal the bound the walk
+            // starts from is a value, not the absence of one.
+            boolean anyInt = false;
             int resultInt = Integer.MIN_VALUE;
             for (Object data : rawData) {
                 if (data != null) {
-                    resultInt = Math.max(resultInt, (Integer) data);
+                    resultInt = anyInt ? Math.max(resultInt, (Integer) data) : (Integer) data;
+                    anyInt = true;
                 }
             }
-            return resultInt == Integer.MIN_VALUE ? null : resultInt;
+            return anyInt ? resultInt : null;
         case NUMERIC:
+            boolean anyDouble = false;
             double resultDouble = Double.NEGATIVE_INFINITY;
             for (Object data : rawData) {
                 if (data != null) {
-                    resultDouble = Math.max(resultDouble, ((Number) data).doubleValue());
+                    double value = ((Number) data).doubleValue();
+                    resultDouble = anyDouble ? Math.max(resultDouble, value) : value;
+                    anyDouble = true;
                 }
             }
-            return resultDouble == Double.NEGATIVE_INFINITY ? null : resultDouble;
+            return anyDouble ? resultDouble : null;
         default:
             throw unsupportedDatatype(datatype);
         }

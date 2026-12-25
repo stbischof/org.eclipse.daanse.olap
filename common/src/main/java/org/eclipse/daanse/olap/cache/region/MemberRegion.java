@@ -68,6 +68,19 @@ public class MemberRegion implements CellRegionShape {
         return false;
     }
 
+    @Override
+    public boolean touches( List<? extends Member> coordinate ) {
+        for ( Member at : coordinate ) {
+            for ( Member named : members ) {
+                // Either way round: the cell lies in the region, or it sums facts the region names.
+                if ( at.equals( named ) || ( descendants && isBelow( at, named ) ) || isBelow( named, at ) ) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private static boolean isBelow( Member candidate, Member ancestor ) {
         for ( Member parent = candidate.getParentMember(); parent != null; parent = parent.getParentMember() ) {
             if ( parent.equals( ancestor ) ) {
@@ -85,18 +98,5 @@ public class MemberRegion implements CellRegionShape {
     @Override
     public String toString() {
         return members.stream().map( String::valueOf ).collect( Collectors.joining( ", ", "Member(", ")" ) );
-    }
-
-    @Override
-    public boolean touches( List<? extends Member> coordinate ) {
-        for ( Member at : coordinate ) {
-            for ( Member named : members ) {
-                // Either way round: the cell lies in the region, or it sums facts the region names.
-                if ( at.equals( named ) || ( descendants && isBelow( at, named ) ) || isBelow( named, at ) ) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 }

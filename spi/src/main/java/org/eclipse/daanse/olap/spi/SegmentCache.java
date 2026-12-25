@@ -128,24 +128,40 @@ public interface SegmentCache {
     /**
      * Moves a segment to a new header carrying the identical body — the
      * flush-constrain path shrinks a header without touching the cells.
-     * The default copies through get/remove/put; stores with key-level
+     * The default copies through get/put/remove; stores with key-level
      * rename skip the body transfer.
      *
      * @param oldHeader the header the body is stored under
      * @param newHeader the header it moves to
      * @return whether the body actually moved - false when the store held
-     *         no body under the old header, or the target was already taken
+     *         no body under the old header, the target was already taken,
+     *         or the write was refused
      */
     default boolean rename(SegmentHeader oldHeader, SegmentHeader newHeader) {
         final SegmentBody body = get(oldHeader);
-        final boolean existed = remove(oldHeader);
-        if (body != null) {
-            put(newHeader, body);
+        if (body == null) {
+            // a mapping without a body (evicted under us): drop it, but
+            // report no move - publishing the birth of a header no store
+            // holds left a phantom in every index
+            remove(oldHeader);
+            return false;
         }
-        // success means the body MOVED. Reporting a bodiless removal (the
-        // body was evicted between get and remove) as true made the caller
-        // publish the birth of a header no store holds.
-        return existed && body != null;
+        if (get(newHeader) != null) {
+            // two segments must never be merged into one
+            return false;
+        }
+        // write before removing: a refused write must leave the caller a
+        // body to keep serving
+        if (!put(newHeader, body)) {
+            return false;
+        }
+        if (!remove(oldHeader)) {
+            // the body went away between the read and the removal: take
+            // the copy back, nothing moved
+            remove(newHeader);
+            return false;
+        }
+        return true;
     }
 
     /**

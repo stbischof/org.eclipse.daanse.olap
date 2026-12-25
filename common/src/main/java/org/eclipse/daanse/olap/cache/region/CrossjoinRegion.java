@@ -76,6 +76,16 @@ public class CrossjoinRegion implements CellRegionShape {
     }
 
     @Override
+    public boolean touches( List<? extends Member> coordinate ) {
+        for ( CellRegionShape component : components ) {
+            if ( !component.touches( coordinate ) ) {
+                return false;
+            }
+        }
+        return !components.isEmpty();
+    }
+
+    @Override
     public void accept( CellRegionVisitor visitor ) {
         visitor.visit( this );
         for ( CellRegionShape component : components ) {
@@ -87,15 +97,5 @@ public class CrossjoinRegion implements CellRegionShape {
     public String toString() {
         return components.stream().map( String::valueOf )
                 .collect( Collectors.joining( ", ", "Crossjoin(", ")" ) );
-    }
-
-    @Override
-    public boolean touches( List<? extends Member> coordinate ) {
-        for ( CellRegionShape component : components ) {
-            if ( !component.touches( coordinate ) ) {
-                return false;
-            }
-        }
-        return !components.isEmpty();
     }
 }

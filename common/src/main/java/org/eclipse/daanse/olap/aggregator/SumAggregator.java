@@ -33,7 +33,7 @@ public class SumAggregator extends AbstractAggregator {
 
     @Override
     public Object aggregate(Evaluator evaluator, TupleList members, Calc<?> exp) {
-        return SetAggregates.sum(evaluator, members, exp);
+        return SetAggregates.rollUp(evaluator, members, exp, SetAggregates::sumOf);
     }
 
     @Override
