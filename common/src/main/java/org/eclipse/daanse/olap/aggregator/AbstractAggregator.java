@@ -73,7 +73,7 @@ public abstract class AbstractAggregator implements Aggregator {
 
     protected OlapRuntimeException unsupportedDatatype(DataTypeJdbc datatype) {
         return new OlapRuntimeException(new StringBuilder("Aggregator ").append(name)
-                .append(" does not support datatype").append(datatype.getValue()).toString());
+                .append(" does not support datatype ").append(datatype.getValue()).toString());
     }
 
     @Override

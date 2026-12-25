@@ -31,6 +31,11 @@ public class EmptyRegion implements CellRegionShape {
     }
 
     @Override
+    public boolean touches( List<? extends Member> coordinate ) {
+        return false;
+    }
+
+    @Override
     public void accept( CellRegionVisitor visitor ) {
         visitor.visit( this );
     }
@@ -38,10 +43,5 @@ public class EmptyRegion implements CellRegionShape {
     @Override
     public String toString() {
         return "Empty()";
-    }
-
-    @Override
-    public boolean touches( List<? extends Member> coordinate ) {
-        return false;
     }
 }

@@ -70,4 +70,72 @@ class StandardAggregatorsTest {
         assertThat(DistinctCountAggregator.INSTANCE.getNonDistinctAggregator()).isSameAs(CountAggregator.INSTANCE);
         assertThat(DistinctCountAggregator.INSTANCE.supportsFastAggregates(DataTypeJdbc.INTEGER)).isFalse();
     }
+
+    /**
+     * A value that happens to equal the bound a comparison starts from is a value, not the absence of one.
+     * Min begins its walk at the largest number it can hold and Max at the smallest, so a cell whose only
+     * fact carries exactly that number must still read as that number.
+     */
+    @Test
+    void aValueAtTheBoundIsAValue() {
+        assertThat(MinAggregator.INSTANCE.aggregate(List.of(Integer.MAX_VALUE), DataTypeJdbc.INTEGER))
+                .isEqualTo(Integer.MAX_VALUE);
+        assertThat(MaxAggregator.INSTANCE.aggregate(List.of(Integer.MIN_VALUE), DataTypeJdbc.INTEGER))
+                .isEqualTo(Integer.MIN_VALUE);
+        assertThat(MinAggregator.INSTANCE.aggregate(List.of(Double.MAX_VALUE), DataTypeJdbc.NUMERIC))
+                .isEqualTo(Double.MAX_VALUE);
+        assertThat(MaxAggregator.INSTANCE.aggregate(List.of(Double.NEGATIVE_INFINITY), DataTypeJdbc.NUMERIC))
+                .isEqualTo(Double.NEGATIVE_INFINITY);
+    }
+
+    /** The bound a comparison starts from is also reachable from the other side, where it is unremarkable. */
+    @Test
+    void theOtherBoundIsOrdinary() {
+        assertThat(MaxAggregator.INSTANCE.aggregate(List.of(Integer.MAX_VALUE), DataTypeJdbc.INTEGER))
+                .isEqualTo(Integer.MAX_VALUE);
+        assertThat(MinAggregator.INSTANCE.aggregate(List.of(Integer.MIN_VALUE), DataTypeJdbc.INTEGER))
+                .isEqualTo(Integer.MIN_VALUE);
+        assertThat(MaxAggregator.INSTANCE.aggregate(List.of(Double.POSITIVE_INFINITY), DataTypeJdbc.NUMERIC))
+                .isEqualTo(Double.POSITIVE_INFINITY);
+    }
+
+    /** Zero is a value like any other, and it is not the absence of one. */
+    @Test
+    void zeroIsAValue() {
+        List<Object> withZero = Arrays.asList(0, 4);
+
+        assertThat(SumAggregator.INSTANCE.aggregate(withZero, DataTypeJdbc.INTEGER)).isEqualTo(4);
+        assertThat(MinAggregator.INSTANCE.aggregate(withZero, DataTypeJdbc.INTEGER)).isEqualTo(0);
+        assertThat(MaxAggregator.INSTANCE.aggregate(withZero, DataTypeJdbc.INTEGER)).isEqualTo(4);
+    }
+
+    /** All values negative: the answer is among them, and Max picks the largest negative one. */
+    @Test
+    void onlyNegativeValuesStillHaveAMaximum() {
+        List<Object> negatives = Arrays.asList(-3, -1);
+
+        assertThat(MaxAggregator.INSTANCE.aggregate(negatives, DataTypeJdbc.INTEGER)).isEqualTo(-1);
+        assertThat(MinAggregator.INSTANCE.aggregate(negatives, DataTypeJdbc.INTEGER)).isEqualTo(-3);
+        assertThat(SumAggregator.INSTANCE.aggregate(negatives, DataTypeJdbc.INTEGER)).isEqualTo(-4);
+    }
+
+    /** A list with no values at all breaks the precondition: there is nothing to roll up. */
+    @Test
+    void anEmptyListBreaksThePrecondition() {
+        assertThatThrownBy(() -> SumAggregator.INSTANCE.aggregate(List.of(), DataTypeJdbc.INTEGER))
+                .isInstanceOf(AssertionError.class);
+        assertThatThrownBy(() -> MinAggregator.INSTANCE.aggregate(List.of(), DataTypeJdbc.NUMERIC))
+                .isInstanceOf(AssertionError.class);
+        assertThatThrownBy(() -> MaxAggregator.INSTANCE.aggregate(List.of(), DataTypeJdbc.NUMERIC))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    /** A refusal names the aggregator and the datatype as two things, so a reader can tell them apart. */
+    @Test
+    void aRefusalNamesTheAggregatorAndTheTypeApart() {
+        assertThatThrownBy(() -> MinAggregator.INSTANCE.aggregate(INTS, DataTypeJdbc.VARCHAR))
+                .isInstanceOf(OlapRuntimeException.class)
+                .hasMessageContaining("min")
+                .hasMessageContaining("datatype " + DataTypeJdbc.VARCHAR.getValue());
+    }
 }

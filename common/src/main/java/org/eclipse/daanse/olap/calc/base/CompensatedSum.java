@@ -33,19 +33,35 @@ public final class CompensatedSum {
 
     private double sum;
     private double compensation;
+    private boolean any;
 
     public void add(double value) {
+        if (!any) {
+            // The first addend is the total. Adding it to zero would be the same answer for every finite
+            // value, but it would lose the sign of a negative zero.
+            any = true;
+            sum = value;
+            return;
+        }
         double t = sum + value;
-        if (Math.abs(sum) >= Math.abs(value)) {
-            compensation += (sum - t) + value;
+        if (Double.isFinite(t)) {
+            if (Math.abs(sum) >= Math.abs(value)) {
+                compensation += (sum - t) + value;
+            } else {
+                compensation += (value - t) + sum;
+            }
         } else {
-            compensation += (value - t) + sum;
+            // The total is infinite or not a number. The correction term would be infinity minus infinity,
+            // which is not a number, and it has nothing left to correct: the plain total already carries
+            // the answer.
+            compensation = 0.0;
         }
         sum = t;
     }
 
     /** The compensated total. */
     public double value() {
-        return sum + compensation;
+        // Adding a correction of zero would turn a total of negative zero into a positive one.
+        return compensation == 0.0 ? sum : sum + compensation;
     }
 }

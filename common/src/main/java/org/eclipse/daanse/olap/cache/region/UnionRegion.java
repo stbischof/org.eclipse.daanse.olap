@@ -36,10 +36,18 @@ public class UnionRegion implements CellRegionShape {
         List<Dimension> first = regions.getFirst().getDimensionality();
         for ( CellRegionShape region : regions ) {
             if ( !region.getDimensionality().equals( first ) ) {
-                throw new IllegalArgumentException( "A union unites regions of the same dimensions" );
+                // Both sides are named, because a caller holding several regions cannot tell from the
+                // refusal alone which two of them do not fit.
+                throw new IllegalArgumentException( "A union unites regions of the same dimensions, and these "
+                    + "are over " + namesOf( first ) + " and over " + namesOf( region.getDimensionality() ) );
             }
         }
         this.regions = List.copyOf( regions );
+    }
+
+    /** The names of these dimensions, for a refusal that has to say which they were. */
+    private static String namesOf( List<Dimension> dimensions ) {
+        return dimensions.stream().map( Dimension::getName ).collect( Collectors.joining( ", " ) );
     }
 
     /** The regions this union is made of. */
@@ -63,6 +71,16 @@ public class UnionRegion implements CellRegionShape {
     }
 
     @Override
+    public boolean touches( List<? extends Member> coordinate ) {
+        for ( CellRegionShape region : regions ) {
+            if ( region.touches( coordinate ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
     public void accept( CellRegionVisitor visitor ) {
         visitor.visit( this );
         for ( CellRegionShape region : regions ) {
@@ -73,15 +91,5 @@ public class UnionRegion implements CellRegionShape {
     @Override
     public String toString() {
         return regions.stream().map( String::valueOf ).collect( Collectors.joining( ", ", "Union(", ")" ) );
-    }
-
-    @Override
-    public boolean touches( List<? extends Member> coordinate ) {
-        for ( CellRegionShape region : regions ) {
-            if ( region.touches( coordinate ) ) {
-                return true;
-            }
-        }
-        return false;
     }
 }

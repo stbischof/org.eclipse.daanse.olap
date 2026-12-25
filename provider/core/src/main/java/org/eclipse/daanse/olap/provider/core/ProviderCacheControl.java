@@ -11,6 +11,8 @@
  */
 package org.eclipse.daanse.olap.provider.core;
 
+import org.eclipse.daanse.olap.metadata.model.VirtualCubeDef;
+import org.eclipse.daanse.olap.runtime.RuntimeCacheControl;
 import org.eclipse.daanse.olap.runtime.RuntimeCellCache;
 import org.eclipse.daanse.olap.runtime.RuntimeCube;
 import org.eclipse.daanse.olap.runtime.RuntimeHierarchy;
@@ -21,12 +23,9 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
-import org.eclipse.daanse.olap.api.cache.CacheControl;
 import org.eclipse.daanse.olap.api.element.Cube;
-import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.cache.region.CellRegionShape;
 import org.eclipse.daanse.olap.cache.region.CellRegionVisitor;
@@ -42,11 +41,7 @@ import org.eclipse.daanse.olap.cache.region.UnionRegion;
  * offered; members change in their source, which says so through
  * {@link org.eclipse.daanse.olap.provider.api.spi.Invalidation}.
  */
-public class ProviderCacheControl implements CacheControl {
-
-    /** The hierarchies whose members a flush reaches. */
-    private record Members(Set<RuntimeHierarchy> hierarchies) implements MemberSet {
-    }
+public class ProviderCacheControl extends RuntimeCacheControl {
 
     private final ProviderContext context;
     private final PrintWriter trace;
@@ -150,6 +145,16 @@ public class ProviderCacheControl implements CacheControl {
             // worked out from anything the region names. A cell above the region sums facts inside it, and
             // keeping it would leave a total standing on numbers that are gone.
             cache.invalidate(cube, (measure, coordinate) -> shape.touches(withMeasure(coordinate, measure)));
+            // a virtual cube keeps the cells of its base cubes under its own key and its own measures, which the
+            // region does not name: it forgets its cells, the safe superset, as a source's cellsChanged does
+            //
+            for (Cube other : cube.getCatalog().getCubes()) {
+                if (other instanceof RuntimeCube virtual
+                        && virtual.binding() instanceof VirtualCubeDef def
+                        && def.cubes().stream().anyMatch(u -> u.cube().name().equals(cube.getName()))) {
+                    cache.invalidate(virtual);
+                }
+            }
         }
     }
 
@@ -208,100 +213,10 @@ public class ProviderCacheControl implements CacheControl {
                 : cache.size() + " cells kept, " + cache.hits() + " hits, " + cache.misses() + " misses");
     }
 
+    /** The provider's sources say their members changed; the loader forgets and the next question reads again. */
     @Override
-    public MemberSet createMemberSet(Member member, boolean descendants) {
-        return new Members(member.getHierarchy() instanceof RuntimeHierarchy h ? Set.of(h) : Set.of());
-    }
-
-    @Override
-    public MemberSet createMemberSet(boolean lowerInclusive, Member lowerMember, boolean upperInclusive,
-            Member upperMember, boolean descendants) {
-        return createMemberSet(lowerMember != null ? lowerMember : upperMember, descendants);
-    }
-
-    @Override
-    public MemberSet createUnionSet(MemberSet... sets) {
-        Set<RuntimeHierarchy> hierarchies = new LinkedHashSet<>();
-        for (MemberSet set : sets) {
-            hierarchies.addAll(members(set).hierarchies());
-        }
-        return new Members(hierarchies);
-    }
-
-    @Override
-    public MemberSet filter(Level level, MemberSet baseSet) {
-        // A set of this provider names the hierarchies whose members are forgotten, not the members
-        // themselves -- forgetting is per hierarchy. There is nothing a level could narrow, so the set
-        // stands as it is. The check is still made, so a set built elsewhere is refused here too.
-        return members(baseSet);
-    }
-
-    /** A set of members of this provider, as the provider builds them and not as something else does. */
-    private static Members members(MemberSet set) {
-        if (set instanceof Members ours) {
-            return ours;
-        }
-        throw new IllegalArgumentException("A set of members of this provider is built by this provider, not "
-                + set);
-    }
-
-    @Override
-    public void flush(MemberSet set) {
-        for (RuntimeHierarchy hierarchy : members(set).hierarchies()) {
-            if (hierarchy.loader() != null) {
-                context.invalidation().membersChanged(hierarchy.loader().ref());
-            }
-        }
-    }
-
-    @Override
-    public void execute(MemberEditCommand cmd) {
-        throw editing();
-    }
-
-    @Override
-    public MemberEditCommand createCompoundCommand(List<MemberEditCommand> cmds) {
-        throw editing();
-    }
-
-    @Override
-    public MemberEditCommand createCompoundCommand(MemberEditCommand... cmds) {
-        throw editing();
-    }
-
-    @Override
-    public MemberEditCommand createDeleteCommand(Member member) {
-        throw editing();
-    }
-
-    @Override
-    public MemberEditCommand createDeleteCommand(MemberSet memberSet) {
-        throw editing();
-    }
-
-    @Override
-    public MemberEditCommand createAddCommand(Member member) {
-        throw editing();
-    }
-
-    @Override
-    public MemberEditCommand createMoveCommand(Member member, Member loc) {
-        throw editing();
-    }
-
-    @Override
-    public MemberEditCommand createSetPropertyCommand(Member member, String name, Object value) {
-        throw editing();
-    }
-
-    @Override
-    public MemberEditCommand createSetPropertyCommand(MemberSet set, Map<String, Object> propertyValues) {
-        throw editing();
-    }
-
-    private static UnsupportedOperationException editing() {
-        return new UnsupportedOperationException("Members of a provider change in their source, which invalidates"
-                + " them; they are not edited in the cache");
+    protected void forgetMembersOf(RuntimeHierarchy hierarchy) {
+        context.invalidation().membersChanged(hierarchy.loader().ref());
     }
 
     @Override

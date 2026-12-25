@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.DoubleCalc;
@@ -34,7 +35,8 @@ import org.eclipse.daanse.olap.util.CancellationChecker;
 
 /**
  * The aggregates of a set of tuples: sum, count, average, the extremes, variance and deviation, covariance and
- * correlation, percentile and quartile, and the share of each tuple in the total.
+ * correlation, percentile and quartile, the share of each tuple in the total, and the roll-up a calculated
+ * member asks of its children.
  *
  * <p>An error in the set -- a cell not yet loaded, read in the first pass of a query -- makes the aggregate NaN: the
  * pass that loads the cells evaluates it again, and a function over the aggregate must let NaN through.
@@ -162,21 +164,24 @@ public final class SetAggregates {
     SetValues sw = evaluateSet( evaluator, members, calc );
     if ( sw.errorCount > 0 ) {
       return Double.NaN;
-    } else {
-      final int size = sw.v.size();
-      if ( size == 0 ) {
-        return null;
-      } else {
-        Double min = ( (Number) sw.v.get( 0 ) ).doubleValue();
-        for ( int i = 1; i < size; i++ ) {
-          Double iValue = ( (Number) sw.v.get( i ) ).doubleValue();
-          if ( iValue < min ) {
-            min = iValue;
-          }
-        }
-        return min;
+    }
+    return minOf( sw );
+  }
+
+  /** The least value a set wrapper holds; {@code null} where it holds none. */
+  public static Double minOf( SetValues sw ) {
+    final int size = sw.v.size();
+    if ( size == 0 ) {
+      return null;
+    }
+    Double min = ( (Number) sw.v.get( 0 ) ).doubleValue();
+    for ( int i = 1; i < size; i++ ) {
+      Double iValue = ( (Number) sw.v.get( i ) ).doubleValue();
+      if ( iValue < min ) {
+        min = iValue;
       }
     }
+    return min;
   }
 
   public static Object max(
@@ -186,21 +191,53 @@ public final class SetAggregates {
     SetValues sw = evaluateSet( evaluator, members, exp );
     if ( sw.errorCount > 0 ) {
       return Double.NaN;
-    } else {
-      final int size = sw.v.size();
-      if ( size == 0 ) {
-        return null;
-      } else {
-        Double max = ( (Number) sw.v.get( 0 ) ).doubleValue();
-        for ( int i = 1; i < size; i++ ) {
-          Double iValue = ( (Number) sw.v.get( i ) ).doubleValue();
-          if ( iValue > max ) {
-            max = iValue;
-          }
-        }
-        return max;
+    }
+    return maxOf( sw );
+  }
+
+  /** The greatest value a set wrapper holds; {@code null} where it holds none. */
+  public static Double maxOf( SetValues sw ) {
+    final int size = sw.v.size();
+    if ( size == 0 ) {
+      return null;
+    }
+    Double max = ( (Number) sw.v.get( 0 ) ).doubleValue();
+    for ( int i = 1; i < size; i++ ) {
+      Double iValue = ( (Number) sw.v.get( i ) ).doubleValue();
+      if ( iValue > max ) {
+        max = iValue;
       }
     }
+    return max;
+  }
+
+  /**
+   * A roll-up of a measure's cells over tuples as an aggregator gives it (Aggregate, a slicer that stands for a set):
+   * {@code of} the values, or {@link NotLoaded} where a cell is not loaded yet. The functions answer NaN there, a number
+   * a check of emptiness takes for a value: NonEmptyCrossJoin read no further measure of the tuple in that pass, and a
+   * query under a slicer standing for a set loaded one measure per pass until it gave up after ten.
+   */
+  public static Object rollUp( Evaluator evaluator, TupleList members, Calc calc,
+      Function<SetValues, Object> of ) {
+    SetValues sw = evaluateSet( evaluator, members, calc );
+    return sw.errorCount > 0 ? NotLoaded.INSTANCE : of.apply( sw );
+  }
+
+  /** The sum of the values a set wrapper holds; {@code null} where it holds none. */
+  public static Double sumOf( SetValues sw ) {
+    if ( sw.v.isEmpty() ) {
+      return null;
+    }
+    CompensatedSum sum = new CompensatedSum();
+    for ( int i = 0; i < sw.v.size(); i++ ) {
+      sum.add( ( (Number) sw.v.get( i ) ).doubleValue() );
+    }
+    return sum.value();
+  }
+
+  /** The mean of the values a set wrapper holds; {@code null} where it holds none. */
+  public static Double avgOf( SetValues sw ) {
+    return sw.v.isEmpty() ? null : Double.valueOf( avg( sw ) );
   }
 
   public static Object var(

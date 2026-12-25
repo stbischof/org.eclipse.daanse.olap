@@ -130,6 +130,20 @@ class WhatARegionOfCellsNamesTest {
         }
     }
 
+    /** Two regions over different dimensions cannot be united, and the refusal names both sides. */
+    @Test
+    void twoRegionsOverDifferentDimensionsCannotBeUnited() {
+        try (ProviderProbe probe = probe()) {
+            CacheControl control = probe.cacheControl();
+            CellRegion geo = control.createMemberRegion(probe.member("[Geo].[Geo].[A]"), true);
+            CellRegion time = control.createMemberRegion(probe.member("[Time].[Time].[2024]"), true);
+
+            assertThatThrownBy(() -> control.createUnionRegion(geo, time))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("Geo").hasMessageContaining("Time");
+        }
+    }
+
     /** A region united with itself is that region, and crossing two dimensions is allowed. */
     @Test
     void whatIsAllowedStaysAllowed() {
