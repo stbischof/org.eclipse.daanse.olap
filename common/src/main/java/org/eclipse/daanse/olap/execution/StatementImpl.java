@@ -183,10 +183,17 @@ public class StatementImpl extends AbstractStatement implements Statement {
         // opportunity to call cancel.
         try {
             openCellSet.execute();
-        } catch (QueryCanceledException e) {
+        } catch (QueryCanceledException | org.eclipse.daanse.olap.exceptions.QueryCanceledException e) {
+            // both kinds of cancel end as one; the common one fell to the general message
             throw new RuntimeException(
                 "Query canceled", e);
         } catch (QueryTimeoutException e) {
+            throw new RuntimeException(
+                e.getMessage(), e);
+        } catch (org.eclipse.daanse.olap.exceptions.QueryTimeoutException e) {
+            // The engine throws this one -- the one that names the time that ran out -- and only the
+            // other class was caught here, so a query that timed out reported "gave exception while
+            // executing query" and the time was gone from the message a client reads.
             throw new RuntimeException(
                 e.getMessage(), e);
         } catch (OlapRuntimeException e) {

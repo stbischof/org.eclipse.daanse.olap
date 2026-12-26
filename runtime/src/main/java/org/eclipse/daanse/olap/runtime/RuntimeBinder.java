@@ -495,6 +495,9 @@ public class RuntimeBinder {
         case NEVER -> HideMemberCondition.NEVER;
         case IF_BLANK_NAME -> HideMemberCondition.IF_BLANK_NAME;
         case IF_PARENTS_NAME -> HideMemberCondition.IF_PARENTS_NAME;
+        case ONLY_CHILD_WITH_NO_NAME -> HideMemberCondition.ONLY_CHILD_WITH_NO_NAME;
+        case ONLY_CHILD_WITH_PARENT_NAME ->
+            HideMemberCondition.ONLY_CHILD_WITH_PARENT_NAME;
         };
     }
 

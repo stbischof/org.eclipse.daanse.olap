@@ -143,7 +143,7 @@ public abstract class DimensionBase
     {
         OlapElement oe = null;
         if (s instanceof NameSegment nameSegment) {
-            oe = lookupHierarchy(nameSegment);
+            oe = lookupHierarchy(schemaReader, nameSegment);
         }
 
         // Original mondrian behavior:
@@ -169,8 +169,13 @@ public abstract class DimensionBase
     }
 
 
-    private Hierarchy lookupHierarchy(NameSegment s) {
-        for (Hierarchy hierarchy : hierarchies) {
+    /**
+     * A hierarchy by its name among those the reader's role may see: a hierarchy the role hides cannot be
+     * named, on no path, and answers no empty axis.
+     */
+    private Hierarchy lookupHierarchy(CatalogReader schemaReader, NameSegment s) {
+        for (Hierarchy hierarchy : schemaReader == null ? hierarchies
+                : schemaReader.getDimensionHierarchies(this)) {
             if (Util.equalName(hierarchy.getName(), s.getName())) {
                 return hierarchy;
             }

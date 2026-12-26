@@ -160,6 +160,17 @@ public class RuntimeMember extends CalculableMemberBase {
     }
 
     /**
+     * {@inheritDoc}
+     *
+     * <p>From the children its parent holds, as the member source handed them over -- not as a reader shows them,
+     * which asks this very rule. A member without a parent is no only child.
+     */
+    @Override
+    protected boolean isOnlyChild() {
+        return parent != null && parent.ownChildren().size() == 1;
+    }
+
+    /**
      * The children, in insertion order; with visible data members ({@code NonLeafDataVisible}) the parent's data
      * member first.
      */

@@ -318,6 +318,14 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
                 if (policy == RollupPolicy.PARTIAL) {
                     return false;
                 }
+                // Under a role that limits the hierarchy the children are counted as the role sees them: a role that
+                // hides Jena sees two children of DE, and naming those two must not become DE, whose total holds Jena.
+                // Counting without the role would need a reader outside the statement, which the relational art cannot
+                // give, so the list stays as named.
+                if (evaluator.getCatalogReader().getRole().getAccess(member.getHierarchy())
+                        == AccessHierarchy.CUSTOM) {
+                    return false;
+                }
             }
         }
         return true;
