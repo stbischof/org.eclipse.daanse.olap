@@ -15,13 +15,18 @@ package org.eclipse.daanse.olap.api.access;
 import java.util.EnumSet;
 import java.util.Set;
 
+/**
+ * What a role grants on a member.
+ *
+ * <p>The constants are declared from least to most generous, and that order is load-bearing: a union of
+ * roles takes, for each member, the most generous answer any of its roles gives, and it finds that answer
+ * by comparing where the constants stand. A constant in the wrong place makes a union answer less than one
+ * of its roles, and answer differently depending on which role was named first.
+ */
 public enum AccessMember {
 
     /** No access to an object and its children. */
     NONE,
-
-    /** All access to an object and its children. */
-    ALL,
 
     /**
      * A grant that covers none of the children unless explicitly granted.
@@ -31,7 +36,10 @@ public enum AccessMember {
     /**
      * Grant that covers all children except those denied. (internal use only)
      */
-    RESTRICTED;
+    RESTRICTED,
+
+    /** All access to an object and its children. */
+    ALL;
 
     @Override
     public String toString() {

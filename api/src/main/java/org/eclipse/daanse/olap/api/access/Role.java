@@ -32,6 +32,8 @@
 
 package org.eclipse.daanse.olap.api.access;
 
+import java.util.Optional;
+
 import org.eclipse.daanse.olap.api.access.db.AccessDatabaseColumn;
 import org.eclipse.daanse.olap.api.access.db.AccessDatabaseSchema;
 import org.eclipse.daanse.olap.api.access.db.AccessDatabaseTable;
@@ -80,6 +82,14 @@ public interface Role {
     AccessCube getAccess(Cube cube);
 
     /**
+     * Whether the role may write values into the cube (SSAS CubePermission Write). A role that knows no such grant
+     * writes, as every role did before roles knew one.
+     */
+    default boolean canWrite(Cube cube) {
+        return true;
+    }
+
+    /**
      * Returns the access this role has to a given dimension.
      *
      * dimension != null Access.instance().isValid(return)
@@ -101,6 +111,15 @@ public interface Role {
      * hierarchy != null
      */
     HierarchyAccess getAccessDetails(Hierarchy hierarchy);
+
+    /**
+     * Where the hierarchy stands for this role when a query names nothing of it, if the role names a member (SSAS: the
+     * DefaultMember of an attribute permission); none leaves the hierarchy's own default, or the aggregate of the roots
+     * the role sees.
+     */
+    default Optional<Member> getDefaultMember(Hierarchy hierarchy) {
+        return Optional.empty();
+    }
 
     /**
      * Returns the access this role has to a given level.

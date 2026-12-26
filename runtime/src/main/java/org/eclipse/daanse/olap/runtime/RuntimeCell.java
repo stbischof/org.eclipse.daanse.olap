@@ -15,6 +15,7 @@ import java.util.*;
 
 import org.eclipse.daanse.olap.api.aggregator.Aggregator;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.access.Role;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.api.result.AllocationPolicy;
@@ -255,6 +256,12 @@ public class RuntimeCell extends ResultCell {
             Object... allocationArgs) {
         if (allocationPolicy == null) {
             throw new IllegalArgumentException("Allocation policy must not be null");
+        }
+        Role role = providerResult.getQuery().getConnection().getRole();
+        if (role != null && !role.canWrite(providerResult.getCube())) {
+            // SSAS: writing takes the cube permission Write; reading the cube is not enough
+            throw new UnsupportedOperationException("Cannot write to cell: the role may not write to the cube "
+                    + providerResult.getCube().getName());
         }
         List<Member> coordinate = new ArrayList<>();
         Scenario named = null;

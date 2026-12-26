@@ -276,6 +276,12 @@ public class RuntimeCatalogReader extends CatalogReaderBase
         if (role != null && role.getAccess(hierarchy) == AccessHierarchy.NONE) {
             return preferred;
         }
+        // a member the role names stands before the hierarchy's own default and before the aggregate of the roots
+        // the role sees (RoleBinder made sure the role sees it)
+        Optional<Member> named = role == null ? Optional.empty() : role.getDefaultMember(hierarchy);
+        if (named.isPresent()) {
+            return substitute(named.get());
+        }
         if (!restricts(hierarchy) || (preferred != null && role.canAccess(preferred))) {
             return preferred == null ? null : substitute(preferred);
         }

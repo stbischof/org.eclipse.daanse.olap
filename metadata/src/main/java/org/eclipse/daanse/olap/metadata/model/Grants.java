@@ -23,12 +23,21 @@ public final class Grants {
     private Grants() {
     }
 
+    /**
+     * @param write whether the role may write values into the cube (SSAS CubePermission Write); none unless granted,
+     *              as in SSAS -- a role that holds the whole catalog writes everywhere
+     */
     public record CubeGrant(String cube, Access.Cube access, List<DimensionGrant> dimensions,
-            List<HierarchyGrant> hierarchies) {
+            List<HierarchyGrant> hierarchies, boolean write) {
 
         public CubeGrant {
             dimensions = List.copyOf(dimensions);
             hierarchies = List.copyOf(hierarchies);
+        }
+
+        public CubeGrant(String cube, Access.Cube access, List<DimensionGrant> dimensions,
+                List<HierarchyGrant> hierarchies) {
+            this(cube, access, dimensions, hierarchies, false);
         }
     }
 

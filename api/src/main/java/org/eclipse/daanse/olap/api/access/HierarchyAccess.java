@@ -49,6 +49,12 @@ public interface HierarchyAccess {
      * For these purposes, children which are below the bottom level are regarded as
      * visible.
      *
+     * <p><b>One named member turns the rest off.</b> A member this hierarchy says nothing about is visible
+     * only while the hierarchy names <em>no</em> member at all. As soon as one member is named -- even when
+     * what is said about it is that it may <em>not</em> be seen -- everything unnamed at that level is
+     * denied. A list of members is therefore read as "these and no others", never as "all but these": a
+     * role that wants to lock one member away and keep its siblings names the siblings too.
+     *
      * @param member Member.
      * @return Return current role's access to member.
      */

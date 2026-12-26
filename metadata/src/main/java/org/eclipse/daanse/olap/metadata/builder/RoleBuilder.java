@@ -49,7 +49,7 @@ public final class RoleBuilder extends ElementBuilder<RoleBuilder> {
     public RoleBuilder cube(String cubeName, Access.Cube access, Consumer<CubeGrantBuilder> grants) {
         CubeGrantBuilder builder = new CubeGrantBuilder();
         grants.accept(builder);
-        cubeGrants.add(new Grants.CubeGrant(cubeName, access, builder.dimensions, builder.hierarchies));
+        cubeGrants.add(new Grants.CubeGrant(cubeName, access, builder.dimensions, builder.hierarchies, builder.write));
         return this;
     }
 
@@ -58,8 +58,15 @@ public final class RoleBuilder extends ElementBuilder<RoleBuilder> {
 
         private final List<Grants.DimensionGrant> dimensions = new ArrayList<>();
         private final List<Grants.HierarchyGrant> hierarchies = new ArrayList<>();
+        private boolean write;
 
         CubeGrantBuilder() {
+        }
+
+        /** The role may write values into the cube (SSAS CubePermission Write). */
+        public CubeGrantBuilder write() {
+            this.write = true;
+            return this;
         }
 
         public CubeGrantBuilder dimension(String dimension, Access.Cube access) {

@@ -27,11 +27,15 @@
 package org.eclipse.daanse.olap.access;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 import org.eclipse.daanse.olap.api.access.AccessCatalog;
@@ -93,6 +97,15 @@ public class RoleImpl implements Role {
     private int hash = 0;
 
     /**
+     * The members the role stands its hierarchies at, keyed like {@link #hierarchyGrants}: a grant belongs to the
+     * hierarchy of one cube, and another cube's hierarchy of the same name holds members of its own.
+     */
+    private final Map<Hierarchy, Member> defaultMembers = new HashMap<>();
+
+    /** The cubes the role may write into, keyed like {@link #cubeGrants}. */
+    private final Set<Cube> writableCubes = new HashSet<>();
+
+    /**
      * Returns a role which has access to everything.
      * @param schema A schema to bind this role to.
      * @return A role with root access to the schema.
@@ -115,13 +128,21 @@ public class RoleImpl implements Role {
         schemaGrants.putAll(role.schemaGrants);
         cubeGrants.putAll(role.cubeGrants);
         dimensionGrants.putAll(role.dimensionGrants);
+        // the database grants too: a clone without them lost every table and column a role was given
+        // (Mondrian copies none either)
+        databaseSchemaGrants.putAll(role.databaseSchemaGrants);
+        tableGrants.putAll(role.tableGrants);
+        columnGrants.putAll(role.columnGrants);
         hashCache.addAll(role.hashCache);
+        defaultMembers.putAll(role.defaultMembers);
+        writableCubes.addAll(role.writableCubes);
         for (Map.Entry<Hierarchy, HierarchyAccessImpl> entry
             : role.hierarchyGrants.entrySet())
         {
+            // a hierarchy access of the clone asks the clone, not the role it was copied from
             hierarchyGrants.put(
                 entry.getKey(),
-                new HierarchyAccessImpl(entry.getValue()));
+                new HierarchyAccessImpl(this, entry.getValue()));
         }
     }
 
@@ -137,8 +158,9 @@ public class RoleImpl implements Role {
         // thread safe with a ReentrantReadWriteLock.
         if (hash == 0) {
             int tmpHash = 7;
-            for (Object obj : hashCache) {
-                tmpHash = Util.hash(tmpHash, obj);
+            for (Object[] obj : hashCache) {
+                // the content of each entry: an array's own hash is its identity
+                tmpHash = Util.hash(tmpHash, Arrays.hashCode(obj));
             }
             hash = tmpHash;
         }
@@ -153,7 +175,17 @@ public class RoleImpl implements Role {
         if (!(obj instanceof RoleImpl r)) {
             return false;
         }
-        return r.hashCache.equals(this.hashCache);
+        // entry by entry and by content: a list of arrays compares the arrays by identity, so two roles built
+        // alike were never equal (Mondrian compares the same way)
+        if (r.hashCache.size() != hashCache.size()) {
+            return false;
+        }
+        for (int i = 0; i < hashCache.size(); i++) {
+            if (!Arrays.equals(hashCache.get(i), r.hashCache.get(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -368,14 +400,23 @@ public class RoleImpl implements Role {
             // and the dimension has an access level of custom, we deny.
             // TODO Remove for Mondrian 4.0
             boolean canAccess = false;
+            boolean anyGrant = false;
             for (Hierarchy hierarchy : dimension.getHierarchies()) {
                 final HierarchyAccessImpl hierarchyAccess =
                     hierarchyGrants.get(hierarchy);
+                anyGrant |= hierarchyAccess != null;
                 if (hierarchyAccess != null
                     && hierarchyAccess.access != AccessHierarchy.NONE)
                 {
                     canAccess = true;
                 }
+            }
+            // a dimension shared by cubes is CUSTOM through a hierarchy grant in another cube: none of the
+            // hierarchies it shows here carries a grant, so the cube decides, as for a dimension without a grant
+            // (a grant on the virtual cube Both closed Geo in the base cube Sales)
+            if (!anyGrant) {
+                AccessCube inherited = checkDimensionAccessByCubeInheritance(dimension);
+                return inherited == AccessCube.NONE ? AccessDimension.NONE : AccessDimension.ALL;
             }
             if (canAccess) {
                 LOGGER.trace(
@@ -445,8 +486,10 @@ public class RoleImpl implements Role {
      * argument.
      */
     private AccessCube checkDimensionAccessByCubeInheritance(Dimension dimension) {
+        // also asked for a dimension that is CUSTOM only through a hierarchy grant of another cube
         assert !dimensionGrants.containsKey(dimension)
-               || dimension.isMeasures();
+               || dimension.isMeasures()
+               || dimensionGrants.get(dimension) == AccessDimension.CUSTOM;
         for (Map.Entry<Cube, AccessCube> cubeGrant : cubeGrants.entrySet()) {
             final AccessCube access = toAccessCube(cubeGrant.getValue());
             // The 'none' and 'custom' access level are not good enough
@@ -672,8 +715,12 @@ public class RoleImpl implements Role {
         }
         HierarchyAccessImpl hierarchyAccess =
                 hierarchyGrants.get(level.getHierarchy());
+        // a hierarchy the role is denied hides its levels: the dimension above it is CUSTOM when another of its
+        // hierarchies is granted, and asking it let [Time].[Fiscal].[FYear] through (Mondrian falls through)
+        if (hierarchyAccess != null && hierarchyAccess.access == AccessHierarchy.NONE) {
+            return AccessMember.NONE;
+        }
         if (hierarchyAccess != null
-            && hierarchyAccess.access != AccessHierarchy.NONE
             && checkLevelIsOkWithRestrictions(hierarchyAccess, level)) {
                 // We're good. Let it through.
                 LOGGER.trace(
@@ -702,10 +749,10 @@ public class RoleImpl implements Role {
     {
         // Check if this level is explicitly excluded by top/bottom
         // level restrictions.
-        if (level.getDepth() < hierarchyAccess.topLevel.getDepth()) {
+        if (level.getDepth() < hierarchyAccess.topLevel().getDepth()) {
             return false;
         }
-        return  level.getDepth() <= hierarchyAccess.bottomLevel.getDepth();
+        return  level.getDepth() <= hierarchyAccess.bottomLevel().getDepth();
     }
 
     /**
@@ -724,11 +771,52 @@ public class RoleImpl implements Role {
      *  isMutable()
      *  getAccess(member.getHierarchy()) == Access.CUSTOM
      */
+    /**
+     * Stands the hierarchy at the member for this role; the role has to see it. The hierarchy is the grant's, which in
+     * a virtual cube need not be the member's own object.
+     */
+    public void standAt(Hierarchy hierarchy, Member member) {
+        assert isMutable();
+        if (!canAccess(member)) {
+            throw new IllegalArgumentException("A role cannot stand at " + member.getUniqueName()
+                + ", which it does not see");
+        }
+        defaultMembers.put(hierarchy, member);
+        hashCache.add(new Object[] { "default", hierarchy.getUniqueName(), member.getUniqueName() });
+        hash = 0;
+    }
+
+    /** The role may write values into the cube. */
+    public void grantWrite(Cube cube) {
+        assert isMutable();
+        writableCubes.add(cube);
+        hashCache.add(new Object[] { "write", cube.getName() });
+        hash = 0;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Where a grant says so, or everywhere for a role that holds the whole catalog -- SSAS's administrator writes
+     * without a cube permission; a role that reads a cube does not write it.
+     */
+    @Override
+    public boolean canWrite(Cube cube) {
+        return writableCubes.contains(cube) || schemaGrants.get(cube.getCatalog()) == AccessCatalog.ALL;
+    }
+
+    @Override
+    public Optional<Member> getDefaultMember(Hierarchy hierarchy) {
+        return Optional.ofNullable(defaultMembers.get(hierarchy));
+    }
+
     public void grant(Member member, AccessMember access) {
         Util.assertPrecondition(member != null, "member != null");
         assert isMutable();
         if (getAccess(member.getHierarchy()) != AccessHierarchy.CUSTOM) {
-            throw new IllegalArgumentException("Access should not be CUSTOM");
+            // the message said the opposite ("should not be CUSTOM") of what the check asks
+            throw new IllegalArgumentException("A member grant needs access to its hierarchy "
+                + member.getHierarchy().getUniqueName() + "; the hierarchy access must be CUSTOM");
         }
         HierarchyAccessImpl hierarchyAccess =
             hierarchyGrants.get(member.getHierarchy());
@@ -916,16 +1004,26 @@ public class RoleImpl implements Role {
             this.hierarchy = hierarchy;
             this.access = access;
             this.rollupPolicy = rollupPolicy;
-            this.topLevel = topLevel == null
-                ? hierarchy.getLevels().getFirst()
-                : topLevel;
-            this.bottomLevel = bottomLevel == null
-                ? hierarchy.getLevels().getLast()
-                : bottomLevel;
+            this.topLevel = topLevel;
+            this.bottomLevel = bottomLevel;
         }
 
-        private HierarchyAccessImpl(HierarchyAccessImpl hierarchyAccess) {
-            this(hierarchyAccess.role, hierarchyAccess.hierarchy,
+        /**
+         * The top level a member may sit on: the one granted, else the hierarchy's first. Read when asked, not when
+         * granted: a hierarchy that shows a level per depth (parent-child) knows its levels only once its members
+         * are read, which binding a role must not wait for.
+         */
+        Level topLevel() {
+            return topLevel != null ? topLevel : hierarchy.getLevels().getFirst();
+        }
+
+        /** The bottom level a member may sit on: the one granted, else the hierarchy's last, read when asked. */
+        Level bottomLevel() {
+            return bottomLevel != null ? bottomLevel : hierarchy.getLevels().getLast();
+        }
+
+        private HierarchyAccessImpl(Role role, HierarchyAccessImpl hierarchyAccess) {
+            this(role, hierarchyAccess.hierarchy,
                 hierarchyAccess.access, hierarchyAccess.topLevel,
                 hierarchyAccess.bottomLevel, hierarchyAccess.rollupPolicy);
             memberGrants.putAll(hierarchyAccess.memberGrants);
@@ -1090,7 +1188,7 @@ public class RoleImpl implements Role {
                 LOGGER.trace(
                     "Access denied to member {} because its level {} is out of the permitted bounds of between {} and {}",
                     member.getUniqueName(), member.getLevel().getUniqueName(),
-                    this.topLevel.getUniqueName(), this.bottomLevel.getUniqueName());
+                    topLevel().getUniqueName(), bottomLevel().getUniqueName());
                 return AccessMember.NONE;
             }
             // Nothing was explicitly defined for this member.
@@ -1151,12 +1249,12 @@ public class RoleImpl implements Role {
 
         @Override
 		public final int getTopLevelDepth() {
-            return topLevel.getDepth();
+            return topLevel().getDepth();
         }
 
         @Override
 		public final int getBottomLevelDepth() {
-            return bottomLevel.getDepth();
+            return bottomLevel().getDepth();
         }
 
         @Override

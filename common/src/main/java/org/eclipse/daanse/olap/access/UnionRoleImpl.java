@@ -27,6 +27,7 @@ package org.eclipse.daanse.olap.access;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.eclipse.daanse.olap.api.access.AccessCatalog;
 import org.eclipse.daanse.olap.api.access.AccessCube;
@@ -78,6 +79,37 @@ class UnionRoleImpl implements Role {
         this.roleList = new ArrayList<>(roleList);
     }
 
+    /** A union writes where one of its roles may: permissions add up, as SSAS adds up a user's roles. */
+    @Override
+    public boolean canWrite(Cube cube) {
+        for (Role role : roleList) {
+            if (role.canWrite(cube)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The member the parts that name one agree on; none where they name different members, so that the order of the
+     * parts decides nothing (a union that took the first answer was order-dependent once before).
+     */
+    @Override
+    public Optional<Member> getDefaultMember(Hierarchy hierarchy) {
+        Member agreed = null;
+        for (Role role : roleList) {
+            Member named = role.getDefaultMember(hierarchy).orElse(null);
+            if (named == null) {
+                continue;
+            }
+            if (agreed != null && !agreed.getUniqueName().equals(named.getUniqueName())) {
+                return Optional.empty();
+            }
+            agreed = named;
+        }
+        return Optional.ofNullable(agreed);
+    }
+
     @Override
 	public int hashCode() {
         int hash = 11;
@@ -127,6 +159,14 @@ class UnionRoleImpl implements Role {
      * @param t1 First value
      * @param t2 Second value
      * @return larger of the two values
+     */
+    /**
+     * The more generous of two answers, which is the one declared later in its access kind.
+     *
+     * <p>Every access kind here -- catalog, cube, dimension, hierarchy, member, and the database ones --
+     * declares its constants from least to most generous, so the comparison is the declaration order. That
+     * is why the order is not a formatting choice: a constant out of place makes a union of roles answer
+     * less than one of its roles, and makes the answer depend on which role was named first.
      */
     private static <T extends Enum<T>> T max(T t1, T t2) {
         if (t1.ordinal() > t2.ordinal()) {
@@ -307,8 +347,13 @@ class UnionRoleImpl implements Role {
             int access = Integer.MAX_VALUE;
             for (HierarchyAccess hierarchyAccess : list) {
                 if (hierarchyAccess.getTopLevelDepth() == 0) {
-                    // No restrictions. Skip.
-                    continue;
+                    // A role that does not see the hierarchy at all adds nothing; one that sees it from its root opens
+                    // the root for the union too: a union sees at least what each of its roles sees, so the union of a
+                    // band with an open role keeps the All level of the open one.
+                    if (hierarchyAccess instanceof AllHierarchyAccess none && none.getAccess() == AccessHierarchy.NONE) {
+                        continue;
+                    }
+                    return 0;
                 }
                 access =
                     Math.min(

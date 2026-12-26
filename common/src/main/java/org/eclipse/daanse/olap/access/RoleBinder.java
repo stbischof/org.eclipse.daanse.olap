@@ -106,6 +106,9 @@ public final class RoleBinder {
         // the cube's own reader: a relational cube resolves its members only through it
         CatalogReader reader = cube.getCatalogReader(null).withoutAccessControl();
         role.grant(cube, AccessCube.valueOf(cubeGrant.access().name()));
+        if (cubeGrant.write()) {
+            role.grantWrite(cube);
+        }
         for (Grants.DimensionGrant grant : cubeGrant.dimensions()) {
             role.grant(lookup(reader, cube, grant.dimension(), Dimension.class, roleDef),
                     AccessDimension.valueOf(grant.access().name()));
@@ -144,16 +147,17 @@ public final class RoleBinder {
                 custom && grant.bottomLevel() != null ? lookup(reader, cube, grant.bottomLevel(), Level.class, roleDef)
                         : null,
                 rollup);
-        if (grant.members().isEmpty()) {
-            return;
+        if (!grant.members().isEmpty()) {
+            List<Map.Entry<Member, AccessMember>> members = members(roleDef, cube, reader, hierarchy, grant);
+            if (members.isEmpty()) {
+                role.grant(hierarchy, AccessHierarchy.NONE, null, null, rollup);
+            }
+            for (Map.Entry<Member, AccessMember> member : members) {
+                role.grant(member.getKey(), member.getValue());
+            }
         }
-        List<Map.Entry<Member, AccessMember>> members = members(roleDef, cube, reader, hierarchy, grant);
-        if (members.isEmpty()) {
-            role.grant(hierarchy, AccessHierarchy.NONE, null, null, rollup);
-            return;
-        }
-        for (Map.Entry<Member, AccessMember> member : members) {
-            role.grant(member.getKey(), member.getValue());
+        if (grant.defaultMember() != null) {
+            standAt(role, roleDef, reader, cube, hierarchy, grant.defaultMember());
         }
     }
 
@@ -182,6 +186,32 @@ public final class RoleBinder {
             members.add(Map.entry(member, AccessMember.valueOf(memberGrant.access().name())));
         }
         return members;
+    }
+
+    /**
+     * The member a role stands a hierarchy at (SSAS attribute permission DefaultMember): a member of that
+     * hierarchy which the role sees -- SSAS refuses a role whose default member lies outside what it allows.
+     */
+    private void standAt(RoleImpl role, RoleDef roleDef, CatalogReader reader, Cube cube, Hierarchy hierarchy,
+            String name) {
+        OlapElement found = reader.withLocus().lookupCompound(cube, Util.parseIdentifier(name), false, DataType.MEMBER);
+        if (!(found instanceof Member member)) {
+            if (invalidMembersPassOver) {
+                return;
+            }
+            throw new IllegalStateException("Role " + roleDef.name() + " stands hierarchy " + hierarchy.getUniqueName()
+                    + " at the member " + name + " in cube " + cube.getName() + ", which the catalog does not have");
+        }
+        if (!member.getHierarchy().getUniqueName().equals(hierarchy.getUniqueName())) {
+            throw Util.newError("Role " + roleDef.name() + " stands hierarchy " + hierarchy.getUniqueName() + " at "
+                    + member.getUniqueName() + " in cube " + cube.getName() + ", but the member belongs to "
+                    + member.getHierarchy().getUniqueName());
+        }
+        if (!role.canAccess(member)) {
+            throw new IllegalStateException("Role " + roleDef.name() + " stands hierarchy " + hierarchy.getUniqueName()
+                    + " at " + member.getUniqueName() + ", which it does not see");
+        }
+        role.standAt(hierarchy, member);
     }
 
     /**
