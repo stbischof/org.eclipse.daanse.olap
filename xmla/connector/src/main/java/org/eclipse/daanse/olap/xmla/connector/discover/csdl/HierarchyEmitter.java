@@ -283,6 +283,8 @@ public final class HierarchyEmitter {
         case NEVER -> Optional.empty();
         case IF_BLANK_NAME -> Optional.of(THideMembers.NO_NAME);
         case IF_PARENTS_NAME -> Optional.of(THideMembers.PARENT_NAME);
+        case ONLY_CHILD_WITH_NO_NAME -> Optional.of(THideMembers.ONLY_CHILD_WITH_NO_NAME);
+        case ONLY_CHILD_WITH_PARENT_NAME -> Optional.of(THideMembers.ONLY_CHILD_WITH_PARENT_NAME);
         };
     }
 

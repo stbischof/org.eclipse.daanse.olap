@@ -22,5 +22,15 @@ public enum HideMember {
     /** A member whose name is empty stands for a step the data does not take. */
     IF_BLANK_NAME,
     /** A member that repeats the name of its parent stands for a step the data does not take. */
-    IF_PARENTS_NAME
+    IF_PARENTS_NAME,
+    /**
+     * A member whose name is empty and that is its parent's only child (SSAS OnlyChildWithNoName): among siblings an
+     * empty name is a step the data takes.
+     */
+    ONLY_CHILD_WITH_NO_NAME,
+    /**
+     * A member that repeats its parent's name and is its only child (OnlyChildWithParentName in Analysis
+     * Services): among siblings the same name is a step the data takes.
+     */
+    ONLY_CHILD_WITH_PARENT_NAME
 }

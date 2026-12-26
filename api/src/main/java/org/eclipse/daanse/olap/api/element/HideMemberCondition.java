@@ -16,7 +16,11 @@ import java.util.stream.Stream;
 
 public enum HideMemberCondition {
 
-	NEVER, IF_BLANK_NAME, IF_PARENTS_NAME;
+	NEVER, IF_BLANK_NAME, IF_PARENTS_NAME,
+	/** SSAS OnlyChildWithNoName: blank, and the only child of its parent. */
+	ONLY_CHILD_WITH_NO_NAME,
+	/** SSAS OnlyChildWithParentName: named like its parent, and its only child. */
+	ONLY_CHILD_WITH_PARENT_NAME;
 
     /**
      * Accepts both the enum-constant style ("IF_BLANK_NAME") and the mapping

@@ -164,18 +164,21 @@ public abstract class CubeBase extends OlapElementBase implements Cube {
         Segment segment,
         MatchType matchType)
     {
-        Dimension mdxDimension = lookupDimension(segment);
+        // the dimensions the reader shows: under a role a hidden dimension is no child
+        final List<Dimension> dimensionsInner = schemaReader.getCubeDimensions(this);
+        Dimension mdxDimension = lookupDimension(segment, dimensionsInner);
         if (mdxDimension != null) {
             return mdxDimension;
         }
 
-        final List<Dimension> dimensionsInner = schemaReader.getCubeDimensions(this);
-
-        // Look for hierarchies named '[dimension.hierarchy]'.
+        // Look for hierarchies named '[dimension.hierarchy]', again among those the reader shows.
         if (segment instanceof NameSegment nameSegment) {
-            Hierarchy hierarchy = lookupHierarchy(nameSegment, false);
-            if (hierarchy != null) {
-                return hierarchy;
+            for (Dimension dimension : dimensionsInner) {
+                for (Hierarchy hierarchy : schemaReader.getDimensionHierarchies(dimension)) {
+                    if (hierarchy.getName().equals(nameSegment.getName())) {
+                        return hierarchy;
+                    }
+                }
             }
         }
 
@@ -197,6 +200,10 @@ public abstract class CubeBase extends OlapElementBase implements Cube {
      * @return Dimension, or null if not found
      */
     public Dimension lookupDimension(Segment s) {
+        return lookupDimension(s, dimensions);
+    }
+
+    private static Dimension lookupDimension(Segment s, List<Dimension> dimensions) {
         if (!(s instanceof NameSegment nameSegment)) {
             return null;
         }

@@ -15,6 +15,7 @@ package org.eclipse.daanse.olap.function.def.dimensions.numeric;
 
 import java.util.List;
 
+import org.eclipse.daanse.olap.api.access.Role;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.IntegerCalc;
 import org.eclipse.daanse.olap.api.element.Cube;
@@ -37,7 +38,10 @@ public class DimensionNumericCalc extends AbstractNestedHierarchyCalc {
 
 	private Hierarchy nthHierarchy(Evaluator evaluator, Integer n) {
 		Cube cube = evaluator.getCube();
-		List<Hierarchy> hierarchies = cube.getHierarchies();
+		// the place counts the hierarchies the role may see: a hidden one is reached on no path
+		Role role = evaluator.getCatalogReader().getRole();
+		List<Hierarchy> hierarchies = role == null ? cube.getHierarchies()
+				: cube.getHierarchies().stream().filter(role::canAccess).toList();
 		if (n >= hierarchies.size() || n < 0) {
 			throw new DaanseEvaluationException(new StringBuilder("Index '").append(n).append("' out of bounds").toString());
 		}

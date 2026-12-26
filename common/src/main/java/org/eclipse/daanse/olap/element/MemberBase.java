@@ -362,24 +362,6 @@ public MetaData getMetaData() {
     return OlapMetaDataBase.empty();
   }
 
-  /**
-   * Whether a client sees this member at all. A level may hide a member whose name is blank or reads
-   * like the name of its parent, which is how a hierarchy with gaps is told apart from one without.
-   */
-  @Override
-  public boolean isHidden() {
-    return switch ( getLevel().getHideMemberCondition() ) {
-      case NEVER -> false;
-      case IF_BLANK_NAME -> getName() == null || getName().isBlank()
-          || getName().equals( ExecutionConfig.current().nullMemberRepresentation() );
-      case IF_PARENTS_NAME -> {
-        Member parent = getParentMember();
-        yield parent != null && Objects.toString( parent.getName(), "" ).equals(
-            Objects.toString( getName(), "" ) );
-      }
-    };
-  }
-
   @Override
 public Member getDataMember() {
     return null;
@@ -614,6 +596,40 @@ public boolean isParentChildPhysicalMember() {
 
   @Override
 public boolean isParentChildLeaf() {
+    return false;
+  }
+
+  /**
+   * Whether a client sees this member at all. A level may hide a member whose name is blank or reads
+   * like the name of its parent, which is how a hierarchy with gaps is told apart from one without.
+   */
+  @Override
+  public boolean isHidden() {
+    return switch ( getLevel().getHideMemberCondition() ) {
+      case NEVER -> false;
+      case IF_BLANK_NAME -> hasNoName();
+      case IF_PARENTS_NAME -> hasItsParentsName();
+      case ONLY_CHILD_WITH_NO_NAME -> hasNoName() && isOnlyChild();
+      case ONLY_CHILD_WITH_PARENT_NAME -> hasItsParentsName() && isOnlyChild();
+    };
+  }
+
+  private boolean hasNoName() {
+    return getName() == null || getName().isBlank()
+        || getName().equals( ExecutionConfig.current().nullMemberRepresentation() );
+  }
+
+  private boolean hasItsParentsName() {
+    Member parent = getParentMember();
+    return parent != null && Objects.toString( parent.getName(), "" ).equals( Objects.toString( getName(), "" ) );
+  }
+
+  /**
+   * Whether this member is the only child of its parent, for the hide rules of SSAS that hide only an only child
+   * (OnlyChildWithNoName, OnlyChildWithParentName). A member that holds its siblings answers from them; this one
+   * does not know and says no -- it is then shown, as a member whose rule cannot be judged should be.
+   */
+  protected boolean isOnlyChild() {
     return false;
   }
 
