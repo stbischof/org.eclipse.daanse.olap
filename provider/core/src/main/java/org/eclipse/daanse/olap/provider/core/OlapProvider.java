@@ -11,6 +11,9 @@
  */
 package org.eclipse.daanse.olap.provider.core;
 import org.eclipse.daanse.olap.common.MapContextConfig;
+import java.util.ArrayList;
+import java.util.List;
+import org.eclipse.daanse.olap.api.action.Action;
 import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
 
 import org.eclipse.daanse.olap.runtime.CubeCachePolicies;
@@ -84,6 +87,7 @@ public final class OlapProvider {
         private final Map<String, Object> config = new LinkedHashMap<>();
         private EventBus events;
         private Clock clock;
+        private final List<Action> actions = new ArrayList<>();
 
         Starter(CatalogDef catalog) {
             this.catalog = Objects.requireNonNull(catalog, "catalog");
@@ -171,6 +175,14 @@ public final class OlapProvider {
         }
 
         /**
+         * A URL or report action the context offers; the service answers its own content.
+         */
+        public Starter action(Action action) {
+            actions.add(Objects.requireNonNull(action, "action"));
+            return this;
+        }
+
+        /**
          * Who computes a set natively, instead of the engine: a factory the set functions of the engine ask
          * before they compute. Without one they compute every set themselves, which is what a provider over
          * plain rows wants.
@@ -225,6 +237,7 @@ public final class OlapProvider {
             context.clock(clock);
             config.forEach(context::putConfigValue);
             context.cellSource(cells);
+            actions.forEach(context::addAction);
             context.dmvParser(dmvParser);
             ProviderCapabilities does = capabilities != null ? capabilities
                     : cells instanceof ProviderCapabilities own ? own

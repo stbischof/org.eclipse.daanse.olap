@@ -26,13 +26,14 @@ public interface StoredMeasure extends Measure {
      */
     Cube getCube();
 
-    default Optional<DataTypeJdbc> getDataType() {
-        return Optional.empty();
-    }
-
     /** {@inheritDoc} A stored measure reads the facts of the cube it belongs to. */
     @Override
     default Optional<Cube> factCube() {
         return Optional.ofNullable(getCube());
     }
+
+    default Optional<DataTypeJdbc> getDataType() {
+        return Optional.empty();
+    }
+
 }

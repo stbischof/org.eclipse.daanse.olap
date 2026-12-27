@@ -10,6 +10,7 @@
  *   Stefan Bischof (bipolis.org) - initial
  */
 package org.eclipse.daanse.olap.runtime;
+import org.eclipse.daanse.olap.api.element.TargetedAction;
 import org.eclipse.daanse.olap.element.OlapMetaDataBase;
 import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
 import org.eclipse.daanse.olap.query.component.QueryAxisImpl;
@@ -382,9 +383,14 @@ public class RuntimeCube extends CubeBase {
         return found;
     }
 
-    /** A drill-through action of the catalog: what a DRILLTHROUGH without a RETURN clause gives back. */
+    /**
+     * A drill-through action of the catalog: what a DRILLTHROUGH without a RETURN clause gives back on the cells it is
+     * offered on -- those of its measure group, or every cell.
+     */
     record Action(String name, String caption, String description, boolean isDefault,
-            List<OlapElement> elements)
+            List<OlapElement> elements, Optional<String> measureGroup,
+            OptionalInt maximumRows, Optional<String> condition, boolean captionIsMdx,
+            TargetedAction.Invocation invocation)
             implements DrillThroughAction {
 
         @Override
@@ -420,15 +426,28 @@ public class RuntimeCube extends CubeBase {
         actions.add(action);
     }
 
+    /** The default drill-through offered on every cell; a default on the cells of one group is not that. */
     @Override
     public DrillThroughAction getDefaultDrillThroughAction() {
         return actions.stream().filter(DrillThroughAction::getIsDefault)
-                .findFirst().orElse(null);
+                .filter(a -> a.measureGroup().isEmpty()).findFirst().orElse(null);
     }
 
     @Override
     public List<DrillThroughAction> getDrillThroughActions() {
         return List.copyOf(actions);
+    }
+
+    private final List<TargetedAction> targetedActions =
+            new CopyOnWriteArrayList<>();
+
+    void action(TargetedAction action) {
+        targetedActions.add(action);
+    }
+
+    @Override
+    public List<TargetedAction> getTargetedActions() {
+        return List.copyOf(targetedActions);
     }
 
     @SuppressWarnings("unchecked")

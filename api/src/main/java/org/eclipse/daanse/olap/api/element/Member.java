@@ -225,6 +225,19 @@ public interface Member extends OlapElement, Comparable, MetaElement {
     int getDepth();
 
     /**
+     * The member this one stands for, itself when it stands for no other.
+     *
+     * <p>A cube shows the members of a shared hierarchy as its own, one set per use it makes of the
+     * hierarchy, so the same member appears under several names. What such a member <em>means</em> is the
+     * shared member behind it, and that is what anything looking for facts must follow.
+     *
+     * @return the member behind this one, never null
+     */
+    default Member standsFor() {
+        return this;
+    }
+
+    /**
      * Returns the system-generated data member that is associated with a nonleaf
      * member of a dimension.
      *
@@ -240,19 +253,6 @@ public interface Member extends OlapElement, Comparable, MetaElement {
      * @return
      */
     boolean isOnSameHierarchyChain(Member otherMember);
-
-    /**
-     * The member this one stands for, itself when it stands for no other.
-     *
-     * <p>A cube shows the members of a shared hierarchy as its own, one set per use it makes of the
-     * hierarchy, so the same member appears under several names. What such a member <em>means</em> is the
-     * shared member behind it, and that is what anything looking for facts must follow.
-     *
-     * @return the member behind this one, never null
-     */
-    default Member standsFor() {
-        return this;
-    }
 
     /**
      * The member this one shows, itself when it shows no other.

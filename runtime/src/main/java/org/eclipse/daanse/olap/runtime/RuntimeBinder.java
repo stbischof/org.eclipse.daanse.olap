@@ -42,6 +42,7 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.NamedSet;
 import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.api.element.Property;
+import org.eclipse.daanse.olap.api.element.TargetedAction;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.formatter.CellFormatter;
 import org.eclipse.daanse.olap.api.formatter.MemberFormatter;
@@ -488,6 +489,93 @@ public class RuntimeBinder {
         }
     }
 
+    /**
+     * A standard or report action with its target resolved against the cube: a dimension, hierarchy or level the cube
+     * does not have, or a target of another kind, is a named error here, as for a drill-through's returns. Cells are
+     * offered drill-through actions only, for now.
+     */
+    private static TargetedAction targetedAction(RuntimeCube cube,
+            CatalogReader reader, String name,
+            ActionDef.Target target, String condition, boolean captionIsMdx,
+            ActionDef.Invocation invocation,
+            ElementInfo info,
+            TargetedAction.Content content) {
+        TargetedAction.TargetType type = switch (target.type()) {
+        case CUBE -> TargetedAction.TargetType.CUBE;
+        case DIMENSION -> TargetedAction.TargetType.DIMENSION;
+        case HIERARCHY -> TargetedAction.TargetType.HIERARCHY;
+        case LEVEL -> TargetedAction.TargetType.LEVEL;
+        case DIMENSION_MEMBERS -> TargetedAction.TargetType.DIMENSION_MEMBERS;
+        case HIERARCHY_MEMBERS -> TargetedAction.TargetType.HIERARCHY_MEMBERS;
+        case LEVEL_MEMBERS -> TargetedAction.TargetType.LEVEL_MEMBERS;
+        case SET -> TargetedAction.TargetType.SET;
+        case CELLS -> throw new IllegalStateException("The action " + name + " of cube " + cube.getName()
+                + " is offered on cells; only a drill-through action is offered on cells");
+        };
+        List<OlapElement> elements = new ArrayList<>();
+        List<String> sets = new ArrayList<>();
+        switch (type) {
+        case CUBE -> {
+        }
+        case SET -> sets.addAll(target.targets());
+        default -> {
+            DataType category = switch (type) {
+            case DIMENSION, DIMENSION_MEMBERS -> DataType.DIMENSION;
+            case HIERARCHY, HIERARCHY_MEMBERS -> DataType.HIERARCHY;
+            default -> DataType.LEVEL;
+            };
+            // each target is one of the cube's: a list of levels is SSAS's AttributeMembers spelled out
+            for (String each : target.targets()) {
+                OlapElement found = reader.lookupCompound(cube,
+                        Util.parseIdentifier(each), false, category);
+                boolean fits = switch (category) {
+                case DIMENSION -> found instanceof Dimension;
+                case HIERARCHY -> found instanceof Hierarchy;
+                default -> found instanceof Level;
+                };
+                if (!fits) {
+                    throw new IllegalStateException("The action " + name + " of cube " + cube.getName()
+                            + " is offered on " + each + ", which is no " + category.name().toLowerCase()
+                            + " of the cube");
+                }
+                elements.add(found);
+            }
+        }
+        }
+        return new RuntimeTargetedAction(name, text(info.caption(), name), text(info.description(), null), type,
+                elements, sets, Optional.ofNullable(condition), captionIsMdx, invoked(invocation), content);
+    }
+
+    private static TargetedAction.Invocation invoked(
+            ActionDef.Invocation invocation) {
+        return switch (invocation == null ? ActionDef.Invocation.INTERACTIVE
+                : invocation) {
+        case INTERACTIVE -> TargetedAction.Invocation.INTERACTIVE;
+        case ON_OPEN -> TargetedAction.Invocation.ON_OPEN;
+        case BATCH -> TargetedAction.Invocation.BATCH;
+        };
+    }
+
+    private static TargetedAction.ContentType contentType(
+            ActionDef.ContentType type) {
+        return switch (type) {
+        case URL -> TargetedAction.ContentType.URL;
+        case HTML -> TargetedAction.ContentType.HTML;
+        case STATEMENT -> TargetedAction.ContentType.STATEMENT;
+        case DATASET -> TargetedAction.ContentType.DATASET;
+        case ROWSET -> TargetedAction.ContentType.ROWSET;
+        case COMMAND_LINE -> TargetedAction.ContentType.COMMAND_LINE;
+        case PROPRIETARY -> TargetedAction.ContentType.PROPRIETARY;
+        };
+    }
+
+    private static List<TargetedAction.Parameter> parameters(
+            List<ActionDef.Parameter> parameters) {
+        return parameters.stream()
+                .map(p -> new TargetedAction.Parameter(p.name(), p.value()))
+                .toList();
+    }
+
     /** When the engine hides a member of a level, as the description asked for it. */
     private static HideMemberCondition hideCondition(
             HideMember when) {
@@ -842,7 +930,24 @@ public class RuntimeBinder {
                     }
                     oneGroupOnly(cube, drill, elements);
                     cube.action(new RuntimeCube.Action(drill.name(), text(drill.info().caption(), drill.name()),
-                            text(drill.info().description(), null), drill.isDefault(), elements));
+                            text(drill.info().description(), null), drill.isDefault(), elements,
+                            Optional.ofNullable(drill.measureGroup()),
+                            drill.maximumRows() == null ? OptionalInt.empty()
+                                    : OptionalInt.of(drill.maximumRows()),
+                            Optional.ofNullable(drill.condition()), drill.captionIsMdx(),
+                            invoked(drill.invocation())));
+                } else if (action instanceof ActionDef.Standard standard) {
+                    cube.action(targetedAction(cube, reader, standard.name(), standard.target(), standard.condition(),
+                            standard.captionIsMdx(), standard.invocation(), standard.info(),
+                            new TargetedAction.Content.Expression(
+                                    contentType(standard.type()), standard.expression(),
+                                    Optional.ofNullable(standard.application()))));
+                } else if (action instanceof ActionDef.Report report) {
+                    cube.action(targetedAction(cube, reader, report.name(), report.target(), report.condition(),
+                            report.captionIsMdx(), report.invocation(), report.info(),
+                            new TargetedAction.Content.Report(report.server(),
+                                    report.path(), parameters(report.parameters()),
+                                    parameters(report.formatParameters()))));
                 }
             }
         }

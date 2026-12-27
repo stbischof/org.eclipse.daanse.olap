@@ -77,6 +77,22 @@ public final class CubeBuilder extends AbstractCubeBuilder<CubeBuilder> {
         return this;
     }
 
+    /** A standard action: content that MDX computes where the action is offered (SSAS StandardAction). */
+    public CubeBuilder standardAction(String actionName, Consumer<TargetedActionBuilder.Standard> action) {
+        TargetedActionBuilder.Standard builder = new TargetedActionBuilder.Standard(actionName);
+        action.accept(builder);
+        actions.add(builder.build());
+        return this;
+    }
+
+    /** A report action: a report on a server, with parameters that MDX computes (SSAS ReportAction). */
+    public CubeBuilder reportAction(String actionName, Consumer<TargetedActionBuilder.Report> action) {
+        TargetedActionBuilder.Report builder = new TargetedActionBuilder.Report(actionName);
+        action.accept(builder);
+        actions.add(builder.build());
+        return this;
+    }
+
     /** A drill-through action that carries a caption and a description of its own. */
     public CubeBuilder drillThrough(String actionName, Consumer<DrillThroughBuilder> action) {
         DrillThroughBuilder builder = new DrillThroughBuilder(actionName);

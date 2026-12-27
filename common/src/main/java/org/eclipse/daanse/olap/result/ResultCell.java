@@ -266,9 +266,17 @@ public class ResultCell implements Cell {
      * Whether a coordinate other than the measure is worked out from a formula. Such a cell has no
      * rows of its own, because a formula names no fact; the measure is exempt, because a formula over
      * measures of one cube still points at that cube's rows.
+     *
+     * <p>The stand a cell is read under is no coordinate either: it says which values are in force, not
+     * which fact the cell stands for, and it is worked out by a formula for exactly that reason. Counting
+     * it refused every drill-through of a catalog that can take written values -- and the request that
+     * carries a drill-through opens a stand before it asks.
      */
     protected static boolean hasCalculatedCoordinate(Member[] coordinates) {
         for (int i = 1; i < coordinates.length; i++) {
+            if (coordinates[i].getHierarchy().isScenario()) {
+                continue;
+            }
             if (coordinates[i].isCalculated()) {
                 return true;
             }

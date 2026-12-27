@@ -22,6 +22,7 @@ import java.util.concurrent.Semaphore;
 
 import org.eclipse.daanse.dmv.parser.api.DmvParserProvider;
 import org.eclipse.daanse.mdx.parser.api.MdxParserProvider;
+import org.eclipse.daanse.olap.api.action.Action;
 import org.eclipse.daanse.olap.api.aggregator.CustomAggregatorFactory;
 import org.eclipse.daanse.olap.api.cache.CatalogCache;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompilerFactory;
@@ -45,6 +46,8 @@ import org.eclipse.daanse.olap.api.result.ResultShepherd;
  */
 public interface Context<C extends Connection> {
 
+    // spelled as MDX spells them: Mondrian's list carried DrillTrough and Descendents and lacked
+    // Hierarchy_Unique_Name
     List<String> KEYWORD_LIST = List.of("$AdjustedProbability", "$Distance", "$Probability", "$ProbabilityStDev",
             "$ProbabilityStdDeV", "$ProbabilityVariance", "$StDev", "$StdDeV", "$Support", "$Variance",
             "AddCalculatedMembers", "Action", "After", "Aggregate", "All", "Alter", "Ancestor", "And", "Append", "As",
@@ -55,13 +58,13 @@ public interface Context<C extends Connection> {
             "CoalesceEmpty", "Column_Values", "Columns", "Content", "Contingent", "Continuous", "Correlation", "Cousin",
             "Covariance", "CovarianceN", "Create", "CreatePropertySet", "CrossJoin", "Cube", "Cube_Name",
             "CurrentMember", "CurrentCube", "Custom", "Cyclical", "DefaultMember", "Default_Member", "DESC",
-            "Descendents", "Description", "Dimension", "Dimension_Unique_Name", "Dimensions", "Discrete", "Discretized",
+            "Descendants", "Description", "Dimension", "Dimension_Unique_Name", "Dimensions", "Discrete", "Discretized",
             "DrillDownLevel", "DrillDownLevelBottom", "DrillDownLevelTop", "DrillDownMember", "DrillDownMemberBottom",
-            "DrillDownMemberTop", "DrillTrough", "DrillUpLevel", "DrillUpMember", "Drop", "Else", "Empty", "End",
+            "DrillDownMemberTop", "DrillThrough", "DrillUpLevel", "DrillUpMember", "Drop", "Else", "Empty", "End",
             "Equal_Areas", "Exclude_Null", "ExcludeEmpty", "Exclusive", "Expression", "Filter", "FirstChild",
             "FirstRowset", "FirstSibling", "Flattened", "Font_Flags", "Font_Name", "Font_size", "Fore_Color",
             "Format_String", "Formatted_Value", "Formula", "From", "Generate", "Global", "Head", "Hierarchize",
-            "Hierarchy", "Hierary_Unique_name", "IIF", "IsEmpty", "Include_Null", "Include_Statistics", "Inclusive",
+            "Hierarchy", "Hierarchy_Unique_Name", "Hierary_Unique_name", "IIF", "IsEmpty", "Include_Null", "Include_Statistics", "Inclusive",
             "Input_Only", "IsDescendant", "Item", "Lag", "LastChild", "LastPeriods", "LastSibling", "Lead", "Level",
             "Level_Number", "Level_Unique_Name", "Levels", "LinRegIntercept", "LinRegR2", "LinRegPoint", "LinRegSlope",
             "LinRegVariance", "Long", "MaxRows", "Median", "Member", "Member_Caption", "Member_Guid", "Member_Name",
@@ -212,5 +215,14 @@ public interface Context<C extends Connection> {
      */
     default Clock clock() {
         return Clock.systemDefaultZone();
+    }
+
+    /**
+     * The actions this context offers its clients as services handed to it -- URL, report and drill-through
+     * alike, each carrying its own logic for the content it answers at a coordinate. The drill-through
+     * actions a catalog describes stay with its cubes. Empty when none is handed in.
+     */
+    default List<Action> getActions() {
+        return List.of();
     }
 }

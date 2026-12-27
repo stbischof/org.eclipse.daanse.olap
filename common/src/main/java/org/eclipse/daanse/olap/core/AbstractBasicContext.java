@@ -19,12 +19,15 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.ContextConfig;
+import org.eclipse.daanse.olap.api.action.Action;
 import org.eclipse.daanse.olap.api.agg.OlapAggregationManager;
 import org.eclipse.daanse.olap.api.cache.CatalogCache;
 import org.eclipse.daanse.olap.api.calc.profile.ProfilingControl;
@@ -66,6 +69,22 @@ public abstract class AbstractBasicContext<C extends Connection> implements Cont
     // volatile: the actor and SQL threads read this unsynchronized, and a
 	// test tap installed after startup needs a happens-before edge
 	protected volatile EventBus eventBus;
+
+	/** The action services handed to this context; bound and unbound while it runs. */
+	private final List<Action> actions = new CopyOnWriteArrayList<>();
+
+	@Override
+	public List<Action> getActions() {
+		return List.copyOf(actions);
+	}
+
+	protected void addAction(Action action) {
+		actions.add(Objects.requireNonNull(action, "action"));
+	}
+
+	protected void removeAction(Action action) {
+		actions.remove(action);
+	}
 
 	protected OlapAggregationManager aggMgr;
 

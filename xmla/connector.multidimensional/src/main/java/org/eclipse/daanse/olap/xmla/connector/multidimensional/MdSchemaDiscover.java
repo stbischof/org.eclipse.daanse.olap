@@ -105,9 +105,20 @@ public class MdSchemaDiscover {
         Optional<String> catalogName = restrictions.value("CATALOG_NAME").or(restrictions::catalogProperty);
         List<EObject> result = new ArrayList<>();
         for (Catalog catalog : DiscoverScope.catalogs(contexts, catalogName, caller)) {
-            ActionRows.collect(catalog, actions, restrictions, result);
+            // the services handed to the context of this catalog, beside any handed to this discovery
+            List<Action> offered = new ArrayList<>(actions);
+            Connection connection = contexts.getConnection(caller, catalog.getName());
+            offered.addAll(connection.getContext().getActions());
+            ActionRows.collect(catalog, cubesOf(catalog, caller), connection.getRole(), offered, restrictions, result,
+                    connection);
         }
         return result;
+    }
+
+    /** The cubes the caller's reader shows: a cube its role hides offers no action. */
+    private List<Cube> cubesOf(Catalog catalog, XmlaRequest caller) {
+        List<Cube> cubes = contexts.getConnection(caller, catalog.getName()).getCatalogReader().getCubes();
+        return cubes == null ? List.of() : cubes;
     }
 
     // --- MDSCHEMA_CUBES, ported from Utils.getMdSchemaCubesResponseRow ---

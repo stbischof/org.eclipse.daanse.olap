@@ -99,7 +99,8 @@ public final class DescriptionRules {
 
     public static final Rule M047 = stops("description/M047", "Every measure has an aggregator.");
 
-    public static final Rule M048 = stops("description/M048", "A cube has at most one default drill-through action.");
+    public static final Rule M048 = stops("description/M048",
+            "A cube has at most one default drill-through action for each measure group or for all cells.");
 
     public static final Rule M049 = stops("description/M049", "A drill-through action has a list of what it returns.");
 
@@ -112,6 +113,35 @@ public final class DescriptionRules {
     public static final Rule M052 = stops("description/M052",
             "Every entry that a drill-through action returns is a level, a level property or a stored measure of the "
             + "cube.");
+
+    public static final Rule M053 = stops("description/M053",
+            "A drill-through action returns at most a positive number of rows.");
+
+    public static final Rule M054 = stops("description/M054",
+            "A drill-through action offered on a measure group names a measure group the cube has.");
+
+    public static final Rule M055 = stops("description/M055",
+            "A drill-through action returns only measures of the measure group on whose cells it is offered.");
+
+    public static final Rule M056 = stops("description/M056",
+            "A standard action states the content type of its content.");
+
+    public static final Rule M057 = stops("description/M057", "A standard action has an expression for its content.");
+
+    public static final Rule M058 = stops("description/M058", "A report action names the report server.");
+
+    public static final Rule M059 = stops("description/M059", "A report action names the path of the report.");
+
+    public static final Rule M060 = stops("description/M060",
+            "Every parameter of a report action has a name and a value.");
+
+    public static final Rule M061 = stops("description/M061", "An action states what it is offered on.");
+
+    public static final Rule M062 = stops("description/M062",
+            "An action whose target is not the cube names the elements it is offered on.");
+
+    public static final Rule M063 = stops("description/M063",
+            "An action whose caption is computed with MDX has caption text.");
 
     public static final Rule M077 = stops("description/M077", "A virtual cube draws only from cubes of its catalog.");
 
@@ -232,8 +262,9 @@ public final class DescriptionRules {
     public static final List<Rule> ALL = List.of(
             M001, M010, M011, M012, M013, M014, M016, M017, M018, M019, M020, M021, M023, M024, M025, M026, M027, M028,
             M029, M031, M032, M033, M034, M035, M036, M039, M040, M041, M045, M046, M047, M048, M049, M050, M051, M052,
-            M077, M078, M079, M080, M081, M083, M084, M085, M086, M087, M099, M100, M103, M104, M107, M108, M111, M112,
-            M115, O3, O4, O5, O8, O10, O15, K1, K2, K3, K4, K5, K6, K7, K8, K9, K10, K11, K12, K13, K14, K15, K16, K17);
+            M053, M054, M055, M056, M057, M058, M059, M060, M061, M062, M063, M077, M078, M079, M080, M081, M083, M084,
+            M085, M086, M087, M099, M100, M103, M104, M107, M108, M111, M112, M115, O3, O4, O5, O8, O10, O15, K1, K2, K3,
+            K4, K5, K6, K7, K8, K9, K10, K11, K12, K13, K14, K15, K16, K17);
 
     /** The families whose rules the description knows all of. */
     public static final List<String> FAMILIES = List.of("description", "olap", "knowledge");

@@ -29,6 +29,7 @@ import org.eclipse.daanse.olap.metadata.model.CubeUsageDef;
 import org.eclipse.daanse.olap.metadata.model.DimensionDef;
 import org.eclipse.daanse.olap.metadata.model.DimensionKind;
 import org.eclipse.daanse.olap.metadata.model.DimensionUsageDef;
+import org.eclipse.daanse.olap.metadata.model.ElementInfo;
 import org.eclipse.daanse.olap.metadata.model.HierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.KpiDef;
 import org.eclipse.daanse.olap.metadata.model.LevelDef;
@@ -274,21 +275,106 @@ final class ModelValidator {
                 problem(DescriptionRules.M047, path.then("measure", m.name()), "has no aggregator");
             }
         });
-        long defaults = cube.actions().stream()
+        // one default where a cell is offered drill-throughs: on the cells of a group, or on every cell -- a cube may
+        // have a default per measure group
+        Map<String, Long> defaults = new LinkedHashMap<>();
+        cube.actions().stream()
                 .filter(a -> a instanceof ActionDef.DrillThrough d
                         && d.isDefault())
-                .count();
-        if (defaults > 1) {
-            problem(DescriptionRules.M048, path,
-                    "has " + defaults + " default drill-through actions; at most one is the default");
-        }
+                .map(a -> Objects.toString(
+                        ((ActionDef.DrillThrough) a).measureGroup(), ""))
+                .forEach(group -> defaults.merge(group, 1L, Long::sum));
+        defaults.forEach((group, count) -> {
+            if (count > 1) {
+                problem(DescriptionRules.M048, path, "has " + count + " default drill-through actions"
+                        + (group.isEmpty() ? "" : " on the cells of measure group " + group)
+                        + "; at most one is the default");
+            }
+        });
         unique(path, "action", cube.actions(), a -> a.name());
         for (ActionDef action : cube.actions()) {
             Place at = path.then("action", action.name());
             name(at, action.name());
             if (action instanceof ActionDef.DrillThrough drill) {
                 drillThroughReturns(at, drill, cube);
+                drillThroughTarget(at, drill, cube);
+                actionCaption(at, drill.captionIsMdx(), drill.info());
+            } else if (action instanceof ActionDef.Standard standard) {
+                actionTarget(at, standard.target());
+                if (standard.type() == null) {
+                    problem(DescriptionRules.M056, at, "says not what its content is");
+                }
+                if (standard.expression() == null || standard.expression().isBlank()) {
+                    problem(DescriptionRules.M057, at, "has no expression for its content");
+                }
+                actionCaption(at, standard.captionIsMdx(), standard.info());
+            } else if (action instanceof ActionDef.Report report) {
+                actionTarget(at, report.target());
+                if (report.server() == null || report.server().isBlank()) {
+                    problem(DescriptionRules.M058, at, "names no report server");
+                }
+                if (report.path() == null || report.path().isBlank()) {
+                    problem(DescriptionRules.M059, at, "names no report path");
+                }
+                for (ActionDef.Parameter parameter : report.parameters()) {
+                    if (parameter.name() == null || parameter.name().isBlank() || parameter.value() == null) {
+                        problem(DescriptionRules.M060, at, "has a report parameter without a name or a value");
+                    }
+                }
+                actionCaption(at, report.captionIsMdx(), report.info());
             }
+        }
+    }
+
+    /** An action is offered on something it names, each name a name; only the cube needs none. */
+    private void actionTarget(Place at, ActionDef.Target target) {
+        if (target == null || target.type() == null) {
+            problem(DescriptionRules.M061, at, "is offered on nothing");
+        } else if (target.type() != ActionDef.TargetType.CUBE
+                && (target.targets().isEmpty() || target.targets().stream().anyMatch(t -> t == null || t.isBlank()))) {
+            problem(DescriptionRules.M062, at, "is offered on a " + target.type() + " it does not name");
+        }
+    }
+
+    /**
+     * A drill-through offered on the cells of a measure group names a group of the cube, returns no measure of
+     * another group -- its rows are the group's facts -- and bounds its rows by a positive number.
+     */
+    private void drillThroughTarget(Place at, ActionDef.DrillThrough drill,
+            PhysicalCubeDef cube) {
+        if (drill.maximumRows() != null && drill.maximumRows() <= 0) {
+            problem(DescriptionRules.M053, at, "returns at most " + drill.maximumRows() + " rows; a bound is a positive number");
+        }
+        String group = drill.measureGroup();
+        if (group == null) {
+            return;
+        }
+        Optional<MeasureGroupDef> named = cube.measureGroups()
+                .stream().filter(g -> group.equals(g.name())).findFirst();
+        if (named.isEmpty()) {
+            problem(DescriptionRules.M054, at, "is offered on the cells of measure group " + group + ", which the cube does not have");
+            return;
+        }
+        if (drill.returns() == null) {
+            return;
+        }
+        for (String mdx : drill.returns()) {
+            List<String> segments = mdx == null ? List.of() : segments(mdx);
+            if (segments.size() == 2 && "Measures".equalsIgnoreCase(segments.get(0))
+                    && cube.measures().stream().anyMatch(m -> segments.get(1).equalsIgnoreCase(m.name()))
+                    && named.get().measures().stream().noneMatch(m -> segments.get(1).equalsIgnoreCase(m.name()))) {
+                problem(DescriptionRules.M055, at, "returns " + mdx + " of another measure group than " + group
+                        + ", on whose cells it is offered");
+            }
+        }
+    }
+
+    private void actionCaption(Place at, boolean captionIsMdx,
+            ElementInfo info) {
+        // a caption without text is none
+        if (captionIsMdx && (info == null || info.caption() == null || info.caption().text() == null
+                || info.caption().text().isBlank())) {
+            problem(DescriptionRules.M063, at, "computes its caption with MDX but has none");
         }
     }
 

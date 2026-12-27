@@ -84,6 +84,11 @@ public interface Cube extends OlapElement, MetaElement {
 
     List<DrillThroughAction> getDrillThroughActions();
 
+    /** The cube's standard and report actions; none unless its description has some. */
+    default List<TargetedAction> getTargetedActions() {
+        return List.of();
+    }
+
     /**
      * Returns the members of a level, optionally including calculated members.
      */
