@@ -32,6 +32,7 @@ import org.eclipse.daanse.olap.metadata.model.FactRow;
 import org.eclipse.daanse.olap.metadata.model.HierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.LevelDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureDef;
+import org.eclipse.daanse.olap.metadata.model.MeasureGroupDimensionDef;
 import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureGroupDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
@@ -524,6 +525,108 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
         return readings;
     }
 
+    /**
+     * The many-to-many hierarchies of the group a query reads, each with the members the bridge group's facts give a
+     * fact of it: a bridge fact ties the member of the dimensions it shares with the group -- an order, an account --
+     * to members of the many-to-many dimension.
+     */
+    private record Bridges(List<Bridge> bridges) {
+
+        static final Bridges NONE = new Bridges(List.of());
+
+        /** The path keys of every many-to-many hierarchy. */
+        List<String> manyKeys() {
+            return bridges.stream().flatMap(b -> b.manyKeys().stream()).toList();
+        }
+
+        /** The paths a fact has in each many-to-many hierarchy, an empty list where the bridge gives it none. */
+        Map<String, List<List<Object>>> of(Fact fact) {
+            if (bridges.isEmpty()) {
+                return Map.of();
+            }
+            Map<String, List<List<Object>>> many = new LinkedHashMap<>();
+            for (Bridge bridge : bridges) {
+                List<List<Object>> shared = new ArrayList<>();
+                for (String key : bridge.sharedKeys()) {
+                    shared.add(fact.paths().get(key));
+                }
+                Map<String, List<List<Object>>> found = bridge.byShared().getOrDefault(shared, Map.of());
+                for (String key : bridge.manyKeys()) {
+                    many.put(key, found.getOrDefault(key, List.of()));
+                }
+            }
+            return many;
+        }
+    }
+
+    /**
+     * One many-to-many dimension of a group: the path keys of the hierarchies the group shares with its bridge, those
+     * of the many-to-many dimension, and the bridge's facts by their shared paths.
+     */
+    private record Bridge(List<String> sharedKeys, List<String> manyKeys,
+            Map<List<List<Object>>, Map<String, List<List<Object>>>> byShared) {
+    }
+
+    private Bridges bridgesOf(String cube, List<MeasureRef> measures) {
+        if (measures.isEmpty() || !(catalog.cube(cube).orElse(null) instanceof PhysicalCubeDef physical)) {
+            return Bridges.NONE;
+        }
+        MeasureGroupDef group = physical.measureGroups().stream()
+                .filter(g -> g.measures().stream().anyMatch(m -> m.name().equals(measures.get(0).measure())))
+                .findFirst().orElse(null);
+        if (group == null || group.dimensions().stream().noneMatch(
+                MeasureGroupDimensionDef::isManyToMany)) {
+            return Bridges.NONE;
+        }
+        List<Bridge> bridges = new ArrayList<>();
+        for (MeasureGroupDimensionDef varies : group.dimensions()) {
+            if (!varies.isManyToMany()) {
+                continue;
+            }
+            MeasureGroupDef bridge = physical.measureGroups().stream()
+                    .filter(g -> g.name().equals(varies.throughGroup())).findFirst().orElseThrow();
+            List<String> sharedKeys = new ArrayList<>();
+            for (MeasureGroupDimensionDef mine : group.dimensions()) {
+                boolean shared = !mine.isManyToMany() && bridge.dimensions().stream()
+                        .anyMatch(b -> b.usage().equals(mine.usage()) && !b.isManyToMany());
+                if (shared) {
+                    sharedKeys.addAll(pathKeysOf(physical, mine.usage()));
+                }
+            }
+            List<String> manyKeys = pathKeysOf(physical, varies.usage());
+            Map<List<List<Object>>, Map<String, List<List<Object>>>> byShared = new LinkedHashMap<>();
+            for (Fact tie : factsOf(readingOfGroup(cube, bridge.name()))) {
+                List<List<Object>> shared = new ArrayList<>();
+                for (String key : sharedKeys) {
+                    shared.add(tie.paths().get(key));
+                }
+                Map<String, List<List<Object>>> members = byShared.computeIfAbsent(shared, s -> new LinkedHashMap<>());
+                for (String key : manyKeys) {
+                    List<Object> path = tie.paths().get(key);
+                    if (path != null) {
+                        List<List<Object>> paths = members.computeIfAbsent(key, k -> new ArrayList<>());
+                        if (!paths.contains(path)) {
+                            paths.add(path);
+                        }
+                    }
+                }
+            }
+            bridges.add(new Bridge(sharedKeys, manyKeys, byShared));
+        }
+        return new Bridges(bridges);
+    }
+
+    /** The path keys of every hierarchy of a usage of the cube. */
+    private static List<String> pathKeysOf(PhysicalCubeDef cube, String usage) {
+        List<String> keys = new ArrayList<>();
+        for (DimensionUsageDef used : cube.dimensions()) {
+            if (used.name().equals(usage)) {
+                used.dimension().hierarchies().forEach(h -> keys.add(pathKey(usage, h.name())));
+            }
+        }
+        return keys;
+    }
+
     /** The set of facts a cube reads: its own name, or the set it shares with other cubes. */
     private String setOf(String cube) {
         return catalog.cube(cube).filter(PhysicalCubeDef.class::isInstance)
@@ -785,12 +888,24 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
      *
      * @param label  the name the column is shown under, which is the element's own name
      * @param unique the name the element was asked for by, used where two labels would be the same
-     * @param read   the value of this column for a fact
+     * @param read    the value of this column for a fact
+     * @param pathKey the hierarchy a level's column reads, {@code null} for a measure
+     * @param depth   the level's place in the paths of that hierarchy
      */
-    private record Field(String label, String unique, Function<Fact, Object> read) {
+    private record Field(String label, String unique, Function<Fact, Object> read, String pathKey,
+            int depth) {
+
+        Field(String label, String unique, Function<Fact, Object> read) {
+            this(label, unique, read, null, -1);
+        }
 
         Object readOf(Fact fact) {
             return read.apply(fact);
+        }
+
+        /** The column's value in a path of its hierarchy: the member a bridge gives a fact. */
+        Object readOf(List<Object> path) {
+            return path == null || path.size() <= depth ? null : path.get(depth);
         }
     }
 
@@ -883,7 +998,7 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
                 return Optional.of(new Field(last, asked, fact -> {
                     List<Object> path = fact.paths().get(key);
                     return path == null || path.size() <= depth ? null : path.get(depth);
-                }));
+                }, key, depth));
             }
         }
         return Optional.empty();
@@ -915,15 +1030,33 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
         List<Field> fields = returns == null || returns.isEmpty() ? everyField(cube) : askedFields(cube, returns);
         List<String> columns = label(fields);
         List<Object[]> found = new ArrayList<>();
+        Bridges bridges = bridgesOf(cube.name(), cell.measures());
+        List<String> manyKeys = bridges.manyKeys();
+        List<String> shownMany = fields.stream().map(Field::pathKey).filter(k -> k != null && manyKeys.contains(k))
+                .distinct().toList();
         for (Fact fact : factsOf(cube.name(), cell.measures())) {
-            if (!matches(cell.filter(), fact) || (maxRows > 0 && found.size() >= maxRows)) {
+            if (maxRows > 0 && found.size() >= maxRows) {
+                break;
+            }
+            Map<String, List<List<Object>>> many = bridges.of(fact);
+            if (!matches(cell.filter(), fact, many)) {
                 continue;
             }
-            Object[] row = new Object[fields.size()];
-            for (int i = 0; i < fields.size(); i++) {
-                row[i] = fields.get(i).readOf(fact);
+            // a fact of a many-to-many cell is one row, however many of the cell's members it belongs to -- unless a
+            // column of the many-to-many dimension is shown: then a row for each of its members in the cell, as the
+            // facts joined to the bridge give them
+            for (Map<String, List<Object>> members : membersShown(cell.filter(), fact, many, shownMany)) {
+                if (maxRows > 0 && found.size() >= maxRows) {
+                    break;
+                }
+                Object[] row = new Object[fields.size()];
+                for (int i = 0; i < fields.size(); i++) {
+                    Field field = fields.get(i);
+                    row[i] = field.pathKey() != null && members.containsKey(field.pathKey())
+                            ? field.readOf(members.get(field.pathKey())) : field.readOf(fact);
+                }
+                found.add(row);
             }
-            found.add(row);
         }
         return new Rows() {
             private int current = -1;
@@ -950,10 +1083,41 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
         };
     }
 
+    /**
+     * The members of the shown many-to-many hierarchies a fact has in a cell, one map for each combination: a path of
+     * each hierarchy the fact is tied to and the cell's filter keeps. One empty map where none is shown; none where
+     * the fact has no member of a shown one.
+     */
+    private static List<Map<String, List<Object>>> membersShown(CellFilter filter, Fact fact,
+            Map<String, List<List<Object>>> many, List<String> shown) {
+        List<Map<String, List<Object>>> combinations = List.of(Map.of());
+        for (String key : shown) {
+            List<List<Object>> kept = new ArrayList<>();
+            for (List<Object> path : many.getOrDefault(key, List.of())) {
+                Map<String, List<List<Object>>> only = new LinkedHashMap<>(many);
+                only.put(key, List.of(path));
+                if (matches(filter, fact, only)) {
+                    kept.add(path);
+                }
+            }
+            List<Map<String, List<Object>>> next = new ArrayList<>();
+            for (Map<String, List<Object>> combination : combinations) {
+                for (List<Object> path : kept) {
+                    Map<String, List<Object>> more = new LinkedHashMap<>(combination);
+                    more.put(key, path);
+                    next.add(more);
+                }
+            }
+            combinations = next;
+        }
+        return combinations;
+    }
+
     @Override
     public synchronized long count(CellQuery cell, QueryContext context) {
-        return factsOf(cell.cube().cube(), cell.measures()).stream().filter(f -> matches(cell.filter(), f))
-                .count();
+        Bridges bridges = bridgesOf(cell.cube().cube(), cell.measures());
+        return factsOf(cell.cube().cube(), cell.measures()).stream()
+                .filter(f -> matches(cell.filter(), f, bridges.of(f))).count();
     }
 
     // ---- derived measures ----------------------------------------------------------------------
@@ -1006,6 +1170,14 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
             // a derived measure has no value of its own to change: what a fact gives it comes from the others
             throw new IllegalArgumentException("The measure " + measure.measure()
                     + " is derived from the other values of each fact and cannot be written");
+        }
+        for (String bridged : bridgesOf(measure.cube(), List.of(measure)).manyKeys()) {
+            if (paths.containsKey(bridged)) {
+                // a fact of the cell belongs to other members of the dimension too: how a written value would be
+                // shared between them is not said, Analysis Services writes no many-to-many cell either
+                throw new IllegalArgumentException("The measure " + measure.measure() + " is read many-to-many in "
+                        + bridged.substring(0, bridged.indexOf('\u0000')) + "; a cell of it cannot be written");
+            }
         }
         if (!(value instanceof Number number)) {
             throw new IllegalArgumentException("The memory store writes numbers; " + measure.measure() + " was given '"
@@ -1115,15 +1287,16 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
         Map<String, MeasureDef> measures = new LinkedHashMap<>();
         cube.measures().forEach(m -> measures.put(m.name(), m));
         Map<List<MemberRef>, Map<MeasureRef, Aggregation>> cells = new LinkedHashMap<>();
-
+        Bridges bridges = bridgesOf(cube.name(), query.measures());
         for (Fact fact : factsOf(cube.name(), query.measures())) {
             if (context.isCancelled()) {
                 return;
             }
-            if (!matches(query.filter(), fact)) {
+            Map<String, List<List<Object>>> many = bridges.of(fact);
+            if (!matches(query.filter(), fact, many)) {
                 continue;
             }
-            for (List<MemberRef> coordinate : coordinates(query, fact)) {
+            for (List<MemberRef> coordinate : coordinates(query, fact, many)) {
                 for (MeasureRef measure : query.measures()) {
                     // A fact that carries no value for this measure still makes the cell one that has facts.
                     // That is the difference between counting none of them, which is zero, and having none
@@ -1150,14 +1323,49 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
         }));
     }
 
-    /** The places a fact takes among the grouped levels; several when it does not vary by one of them. */
-    private List<List<MemberRef>> coordinates(CellQuery query, Fact fact) {
+    /**
+     * The places a fact takes among the grouped levels; several when it does not vary by one of them, or when it
+     * belongs to many members of a many-to-many hierarchy -- once in each of them.
+     */
+    private List<List<MemberRef>> coordinates(CellQuery query, Fact fact, Map<String, List<List<Object>>> many) {
         List<List<MemberRef>> coordinates = new ArrayList<>();
         coordinates.add(new ArrayList<>());
         for (LevelRef level : query.groupBy()) {
             List<Object> path = fact.paths().get(pathKey(level.hierarchy()));
             List<MemberRef> here = new ArrayList<>();
-            if (path == null) {
+            List<List<Object>> bridged = many.get(pathKey(level.hierarchy()));
+            if (bridged != null && isParentChild(level.hierarchy())) {
+                // the bridge gives the fact to members of one level nested in each other: it counts for each of them
+                // and for each of their ancestors, once -- a boss of two credited employees counts it once
+                // a member asked counts it when a member the bridge names lies below it
+                Set<List<Object>> reached = new LinkedHashSet<>();
+                for (List<Object> one : bridged) {
+                    for (int length = 1; length <= one.size(); length++) {
+                        reached.add(one.subList(0, length));
+                    }
+                }
+                List<MemberRef> asked = new ArrayList<>();
+                membersAsked(query.filter(), level, asked);
+                if (asked.isEmpty()) {
+                    reached.forEach(prefix -> here.add(new MemberRef(level, prefix)));
+                } else {
+                    for (MemberRef member : asked) {
+                        boolean counts = member.own() ? bridged.contains(member.keyPath())
+                                : reached.contains(member.keyPath());
+                        if (counts) {
+                            here.add(member);
+                        }
+                    }
+                }
+            } else if (bridged != null) {
+                int depth = depth(level);
+                Set<List<Object>> seen = new HashSet<>();
+                for (List<Object> one : bridged) {
+                    if (one.size() >= depth && seen.add(one.subList(0, depth))) {
+                        here.add(new MemberRef(level, one.subList(0, depth)));
+                    }
+                }
+            } else if (path == null) {
                 // the fact counts for every member of this hierarchy that was asked for
                 membersAsked(query.filter(), level, here);
             } else if (isParentChild(level.hierarchy())) {
@@ -1240,15 +1448,42 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
     }
 
     private static boolean matches(CellFilter filter, Fact fact) {
+        return matches(filter, fact, Map.of());
+    }
+
+    /**
+     * Whether the fact passes the filter. In a many-to-many hierarchy ({@code many}: the paths of the members the
+     * bridge gives the fact, an empty list for none) a fact passes a set of members when one of its members lies in
+     * the set -- once, however many do -- and a fact the bridge gives no member passes no member of it; only the whole
+     * hierarchy, which no filter names, holds every fact.
+     */
+    private static boolean matches(CellFilter filter, Fact fact, Map<String, List<List<Object>>> many) {
         return switch (filter) {
         case CellFilter.All all -> true;
-        case CellFilter.And and -> and.parts().stream().allMatch(part -> matches(part, fact));
-        case CellFilter.In in -> in.members().stream().anyMatch(member -> below(fact, member));
-        case CellFilter.NotIn notIn -> fact.paths().get(pathKey(notIn.hierarchy())) == null
-                || notIn.members().stream().noneMatch(member -> below(fact, member));
+        case CellFilter.And and -> and.parts().stream().allMatch(part -> matches(part, fact, many));
+        case CellFilter.In in -> in.members().stream().anyMatch(member -> below(fact, member, many));
+        case CellFilter.NotIn notIn -> many.containsKey(pathKey(notIn.hierarchy()))
+                ? many.get(pathKey(notIn.hierarchy())).stream().anyMatch(path -> notIn.members().stream()
+                        .noneMatch(member -> below(path, member)))
+                : fact.paths().get(pathKey(notIn.hierarchy())) == null
+                        || notIn.members().stream().noneMatch(member -> below(fact, member, many));
         case CellFilter.AnyTuple any -> any.tuples().stream()
-                .anyMatch(tuple -> tuple.stream().allMatch(member -> below(fact, member)));
+                .anyMatch(tuple -> tuple.stream().allMatch(member -> below(fact, member, many)));
         };
+    }
+
+    private static boolean below(Fact fact, MemberRef member, Map<String, List<List<Object>>> many) {
+        List<List<Object>> bridged = many.get(pathKey(member.hierarchy()));
+        if (bridged != null) {
+            return bridged.stream().anyMatch(path -> below(path, member));
+        }
+        return below(fact, member);
+    }
+
+    private static boolean below(List<Object> path, MemberRef member) {
+        List<Object> prefix = member.keyPath();
+        return member.own() ? path.equals(prefix)
+                : path.size() >= prefix.size() && path.subList(0, prefix.size()).equals(prefix);
     }
 
     /** Whether the fact sits at or below the member, or does not vary by its dimension at all. */
@@ -1278,8 +1513,9 @@ public final class MemoryStore implements MemberSource, CellSource, ProviderCapa
             new ConcurrentHashMap<>();
 
     private Aggregation aggregation(AggregatorDef aggregator) {
-        if (aggregator instanceof AggregatorDef.Standard) {
-            return new Aggregation(aggregator, null);
+        // a measure that adds up over all but time is summed here; the engine makes the leaves of time one value
+        if (AggregatorDef.read(aggregator) instanceof AggregatorDef.Standard standard) {
+            return new Aggregation(standard, null);
         }
         if (aggregator instanceof AggregatorDef.OverOrderedValues ordered) {
             // computed over the cell's facts in the order the aggregator names, by the fact values of those names

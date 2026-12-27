@@ -53,15 +53,47 @@ public final class ParentChildHierarchyDef extends HierarchyDef {
             String defaultMember, LevelDef level, ElementInfo info, HierarchyRows rows,
             ParentChildColumns columns, boolean namedAfterUsage,
             MembersWithData membersWithData, String dataMemberCaption) {
+        this(name, allMemberName, allMemberCaption, allLevelName, defaultMember, level, info, rows, columns,
+                namedAfterUsage, membersWithData, dataMemberCaption, List.of());
+    }
+
+    /**
+     * @param levelNames the names of the levels by their place (Analysis Services' NamingTemplate), read by
+     *                   {@link #levelNameAt(int)}; empty for the model's level and the number
+     */
+    public ParentChildHierarchyDef(String name, String allMemberName, LocalizedText allMemberCaption, String allLevelName,
+            String defaultMember, LevelDef level, ElementInfo info, HierarchyRows rows,
+            ParentChildColumns columns, boolean namedAfterUsage,
+            MembersWithData membersWithData, String dataMemberCaption, List<String> levelNames) {
         super(name, allMemberName, allMemberCaption, allLevelName, defaultMember, info, rows, namedAfterUsage);
         this.level = level;
         this.columns = columns;
         this.membersWithData = membersWithData == null ? MembersWithData.NON_LEAF_DATA_HIDDEN : membersWithData;
         this.dataMemberCaption = dataMemberCaption;
+        this.levelNames = levelNames == null ? List.of() : List.copyOf(levelNames);
     }
 
     private final MembersWithData membersWithData;
     private final String dataMemberCaption;
+    private final List<String> levelNames;
+
+    /** The names of the levels by their place, as the template gives them; empty for none. */
+    public List<String> levelNames() {
+        return levelNames;
+    }
+
+    /**
+     * The name the template gives the level of that number, 1 for the top level of the hierarchy -- the All level
+     * where there is one: the entry at that place, or the last entry past them, its {@code *} the number in two digits;
+     * empty without a template.
+     */
+    public Optional<String> levelNameAt(int number) {
+        if (levelNames.isEmpty()) {
+            return Optional.empty();
+        }
+        String entry = levelNames.get(Math.min(number, levelNames.size()) - 1);
+        return Optional.of(entry.replace("*", String.format("%02d", number)));
+    }
 
     /** Whether a parent's data member shows among its children; hidden by default. */
     public MembersWithData membersWithData() {

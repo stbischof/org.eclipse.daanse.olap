@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.element;
 
+import java.util.Optional;
 import org.eclipse.daanse.olap.api.element.KPI;
 
 public class KPIImpl implements KPI {
@@ -54,6 +55,18 @@ public class KPIImpl implements KPI {
 	@Override
 	public String getDisplayFolder() {
 		return displayFolder;
+	}
+
+	/** The measure group the KPI is shown with, where the catalog names one. */
+	private String measureGroup;
+
+	public void setMeasureGroup(String measureGroup) {
+		this.measureGroup = measureGroup;
+	}
+
+	@Override
+	public Optional<String> measureGroup() {
+		return Optional.ofNullable(measureGroup);
 	}
 
 	public void setDisplayFolder(String displayFolder) {

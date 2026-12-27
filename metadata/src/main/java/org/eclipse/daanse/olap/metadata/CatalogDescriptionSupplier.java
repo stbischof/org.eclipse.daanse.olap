@@ -11,9 +11,11 @@
  */
 package org.eclipse.daanse.olap.metadata;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
+import org.eclipse.daanse.olap.findings.Finding;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
 
 /**
@@ -37,5 +39,14 @@ public interface CatalogDescriptionSupplier extends Supplier<CatalogDef> {
      */
     default Optional<byte[]> contentSha256() {
         return Optional.empty();
+    }
+
+    /**
+     * What the connector behind this description found while it took the description from its source, at the last
+     * {@link #get()}: what it could not take, what it changed to take it; none for a description made in code or one
+     * whose connector refuses what it cannot take.
+     */
+    default List<Finding> findings() {
+        return List.of();
     }
 }

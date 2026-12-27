@@ -98,6 +98,18 @@ public final class HierarchyBuilder extends ElementBuilder<HierarchyBuilder> {
         return this;
     }
 
+    private List<String> levelNames = List.of();
+
+    /**
+     * Names the levels of a parent-child hierarchy by a template, as
+     * {@link org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef#levelNameAt(int)} reads it:
+     * {@code levelNames("Employee Level *")} names them all.
+     */
+    public HierarchyBuilder levelNames(String... names) {
+        this.levelNames = List.of(names);
+        return this;
+    }
+
     public HierarchyBuilder level(String levelName) {
         return level(levelName, l -> { });
     }
@@ -156,7 +168,11 @@ public final class HierarchyBuilder extends ElementBuilder<HierarchyBuilder> {
             }
             return new ParentChildHierarchyDef(name, allMemberName, allMemberCaption, allLevelName, defaultMember,
                     levels.isEmpty() ? null : levels.get(0), info(), rows, parentChildColumns, namedAfterUsage,
-                    membersWithData, dataMemberCaption);
+                    membersWithData, dataMemberCaption, levelNames);
+        }
+        if (!levelNames.isEmpty()) {
+            problems.add(BuildFindings.of(DescriptionRules.M106, path.then("hierarchy", name),
+                    "names its levels by a template but is no parent-child hierarchy"));
         }
         if (membersWithData != null) {
             problems.add(BuildFindings.of(DescriptionRules.M107, path.then("hierarchy", name),

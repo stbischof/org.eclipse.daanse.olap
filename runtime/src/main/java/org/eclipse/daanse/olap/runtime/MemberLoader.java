@@ -620,9 +620,11 @@ public class MemberLoader {
                 return "true";
             }
         }
+        // a key of several parts without a name of its own is named by its first part, as the first key column
+        // names the member where the name column is that column (LevelColumns#keys)
+        Object key = spec.key() instanceof List<?> parts && parts.size() > 1 ? parts.get(0) : spec.key();
         return spec.name() != null ? spec.name()
-                : MemberBase.nameOfKey(
-                        RuntimeMember.keyForEngine(spec.key()));
+                : MemberBase.nameOfKey(RuntimeMember.keyForEngine(key));
     }
 
     private RuntimeLevel levelOf(RuntimeMember parent, MemberSpec spec) {

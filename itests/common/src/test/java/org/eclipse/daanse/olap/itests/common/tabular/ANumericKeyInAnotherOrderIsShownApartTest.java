@@ -47,7 +47,7 @@ class ANumericKeyInAnotherOrderIsShownApartTest {
                     .level("Year", l -> l.columns(LevelColumns.of(column("harvest_year", ValueKind.INTEGER))))
                     .level("Week", l -> l.uniqueMembers().columns(new LevelColumns(
                             List.of(column("week_no", ValueKind.INTEGER)), null, null,
-                            List.of(OrderedColumnDef.ascending(column("week_label", ValueKind.STRING))), null)))))
+                            null, List.of(OrderedColumnDef.ascending(column("week_label", ValueKind.STRING))), null)))))
             .measure("Tonnes")).build(), store -> {
                 store.members("Week").add(2026, 27).add(2026, 28);
             });

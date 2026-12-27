@@ -96,6 +96,28 @@ public interface Hierarchy extends OlapElement, MetaElement {
     boolean hasAll();
 
     /**
+     * The member property that holds a member's unary operator, as Analysis Services names it: how the member enters
+     * its parent ({@code +}, {@code -}, {@code ~}, {@code *}, {@code /} or a weight).
+     */
+    String UNARY_OPERATOR = "UNARY_OPERATOR";
+
+    /**
+     * The member property that holds a member's own rollup, an MDX formula in place of the fold of its children, as
+     * Analysis Services names it (CustomRollupColumn).
+     */
+    String CUSTOM_ROLLUP = "CUSTOM_ROLLUP";
+
+    /**
+     * Whether its members say how they roll up rather than summing the facts below them: a parent is the fold of its
+     * children by their unary operators (Analysis Services' UnaryOperatorColumn), a member with a formula of its own is
+     * that formula (CustomRollupColumn). The default answers no; a hierarchy whose members carry the property
+     * {@link #UNARY_OPERATOR} or {@link #CUSTOM_ROLLUP} answers yes.
+     */
+    default boolean rollsUpByMembers() {
+        return false;
+    }
+
+    /**
      * Creates a member of this hierarchy. If this is the measures hierarchy, a
      * calculated member is created, and formula must not be null.
      */

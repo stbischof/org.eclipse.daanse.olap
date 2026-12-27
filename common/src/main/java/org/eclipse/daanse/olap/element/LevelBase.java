@@ -232,19 +232,39 @@ public abstract class LevelBase
                 "The level " + getUniqueName() + " has no key columns, so the key " + key + " names no member of it");
         }
         List<NameSegment> parts = key.getKeyParts();
-        // a level of one key column has no member with a key of several parts: not found, with the text as written
-        if (parts == null || parts.size() != 1) {
+        if (parts == null || parts.isEmpty()) {
             return null;
         }
-        String wanted = parts.get(0).getName();
         for (Member member : schemaReader.getLevelMembers(this, false)) {
-            if (member instanceof KeyMember keyed && keyed.getKey() != null
-                && String.valueOf(keyed.getKey()).equals(wanted))
-            {
+            if (member instanceof KeyMember keyed && keyed.getKey() != null && isKey(keyed.getKey(), parts)) {
                 return member;
             }
         }
         return null;
+    }
+
+    /**
+     * Whether a member's key is the key written: a key of one column in one part, a key of several columns in one part
+     * per column and in their order ({@code &[Neustadt]&[SN]}, Analysis Services). A level of one key column has no
+     * member with a key of several parts, and a key of several parts is not found by one of them.
+     */
+    private static boolean isKey(Object key, List<NameSegment> parts) {
+        if (!(key instanceof List<?> values) || values.size() < 2) {
+            return parts.size() == 1 && isPart(key, parts.get(0).getName());
+        }
+        if (values.size() != parts.size()) {
+            return false;
+        }
+        for (int i = 0; i < parts.size(); i++) {
+            if (!isPart(values.get(i), parts.get(i).getName())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isPart(Object value, String written) {
+        return String.valueOf(value).equals(written) || MemberBase.nameOfKey(value).equals(written);
     }
 
     @Override

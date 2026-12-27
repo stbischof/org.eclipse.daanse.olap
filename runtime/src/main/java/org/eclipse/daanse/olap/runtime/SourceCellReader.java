@@ -21,6 +21,7 @@ import java.util.Set;
 
 import org.eclipse.daanse.olap.api.DataTypeJdbc;
 import org.eclipse.daanse.olap.api.aggregator.Aggregator;
+import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.exception.CellRequestQuantumExceededException;
@@ -347,6 +348,12 @@ public class SourceCellReader implements CellReader {
             // children made the total of a virtual cube's measure empty once a foreign level was loaded
             if (member.getHierarchy() instanceof RuntimeHierarchy foreign && foreign.loader() != null
                     && inOrigin(foreign, origin(key.measure())) == null) {
+                continue;
+            }
+            // a fact belongs to many members of a many-to-many hierarchy: the parent counts it once, the sum of the
+            // children as often as it has members there
+            if (key.measure() instanceof Measure measure
+                    && measure.isManyToMany(member.getDimension())) {
                 continue;
             }
             List<RuntimeMember> children = member.ownChildren();

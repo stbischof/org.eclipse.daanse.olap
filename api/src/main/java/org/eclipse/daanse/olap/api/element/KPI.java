@@ -13,7 +13,20 @@
 */
 package org.eclipse.daanse.olap.api.element;
 
+import java.util.Optional;
+
 public interface KPI {
+    /**
+     * The name of the measure group this KPI belongs to.
+     *
+     * <p>A client shows a KPI beside the measures it is made of, and a metadata document names the group
+     * for it. Nothing means the catalog does not say, and then the group of the measure its value names is
+     * the answer -- a KPI is made of measures, and they all come from the same facts.
+     */
+    default Optional<String> measureGroup() {
+        return Optional.empty();
+    }
+
     String getName();
 
     String getDisplayFolder();

@@ -71,6 +71,17 @@ public record MemberSpec(Object key, String name, String caption, String level, 
         return new MemberSpec(key, name, caption, level, orderKey, isLeaf, properties);
     }
 
+    /**
+     * This member with a value of its own, as a level's value column gives it (Analysis Services' ValueColumn): what
+     * MEMBER_VALUE and {@code .MemberValue} answer instead of the name. Kept as the property MEMBER_VALUE, which a
+     * member answers from its own properties first.
+     */
+    public MemberSpec value(Object value) {
+        Map<String, Object> with = new LinkedHashMap<>(properties);
+        with.put("MEMBER_VALUE", value);
+        return new MemberSpec(key, name, caption, level, orderKey, leaf, with);
+    }
+
     public MemberSpec properties(Map<String, Object> values) {
         return new MemberSpec(key, name, caption, level, orderKey, leaf, values);
     }

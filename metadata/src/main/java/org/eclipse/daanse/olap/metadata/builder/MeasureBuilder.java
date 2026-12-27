@@ -18,6 +18,7 @@ import org.eclipse.daanse.olap.metadata.model.FactRow;
 import org.eclipse.daanse.olap.metadata.model.FormatterSpec;
 import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 import org.eclipse.daanse.olap.metadata.model.MeasureDef;
+import org.eclipse.daanse.olap.metadata.model.MeasureExpressionDef;
 import org.eclipse.daanse.olap.metadata.model.ValueKind;
 import org.eclipse.daanse.olap.metadata.relational.ColumnDef;
 
@@ -94,8 +95,32 @@ public final class MeasureBuilder extends ElementBuilder<MeasureBuilder> {
         return this;
     }
 
+    private MeasureExpressionDef expression;
+
+    /**
+     * Divides this measure by another one at each leaf of the dimension their groups share, before anything is summed
+     * (Analysis Services' measure expression {@code [Amount] / [Rate]}): the other measure lies in the bridge group of a
+     * many-to-many dimension of this measure's group.
+     *
+     * @param measure the other measure
+     * @param scale   the decimals each leaf's quotient is cut to (4 for Analysis Services' Currency); {@code null} for
+     *                every decimal
+     */
+    public MeasureBuilder dividedBy(String measure, Integer scale) {
+        this.expression = new MeasureExpressionDef(
+                MeasureExpressionDef.Operator.DIVIDE, measure, scale);
+        return this;
+    }
+
+    /** As {@link #dividedBy}, the product with the other measure at each leaf. */
+    public MeasureBuilder multipliedBy(String measure, Integer scale) {
+        this.expression = new MeasureExpressionDef(
+                MeasureExpressionDef.Operator.MULTIPLY, measure, scale);
+        return this;
+    }
+
     MeasureDef build() {
         return new MeasureDef(name, aggregator, kind, formatString, formatter, displayFolder, info(), ordinal,
-                derived, column);
+                derived, column, expression);
     }
 }

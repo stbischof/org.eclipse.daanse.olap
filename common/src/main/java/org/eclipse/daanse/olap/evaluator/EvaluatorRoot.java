@@ -23,7 +23,9 @@
  */
 package org.eclipse.daanse.olap.evaluator;
 
+import java.util.IdentityHashMap;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
+import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Dimension;
@@ -86,6 +88,19 @@ public abstract class EvaluatorRoot {
   int nonAllPositionCount;
 
   SolveOrderMode solveOrderMode;
+  /** The ordinals of the cube's hierarchies whose members say how they roll up (unary operators, custom rollups). */
+  final int[] operatorHierarchies;
+  /** Whether the query's cube has a script that changes cells. */
+  final boolean scripted;
+  /** Whether a measure of the cube reaches a dimension only above some of its levels. */
+  final boolean coarse;
+  /** The script bound for this query, on first use. */
+  private CellScript cellScript;
+  /** Shared rows of the hierarchies of a dimension, asked by the script's cells. */
+  private SharedRows sharedRows;
+
+  /** The custom rollup formulas compiled so far in this query, by their text. */
+  final Map<String, Calc<?>> customRollups = new HashMap<>();
 
   final Set<Expression> activeNativeExpansions = new HashSet<>();
 
@@ -108,8 +123,6 @@ public abstract class EvaluatorRoot {
   /** The dependency check this query runs under, or null; a mode of the root, so the art keeps its evaluator. */
   private DependencyCheck dependencyCheck;
 
-  /** Shared rows of the hierarchies of a dimension, asked when a set member overwrites its related hierarchies. */
-  private SharedRows sharedRows;
 
   /** Whether setting a member overwrites the related hierarchies of its dimension ({@code attributeOverwrite}). */
   final boolean attributeOverwrite;
@@ -147,6 +160,11 @@ public EvaluatorRoot( Statement statement ) {
                 .toUpperCase(),
             SolveOrderMode.ABSOLUTE );
     this.schemaReader = query.getCatalogReader( true );
+    this.scripted = cube instanceof ScriptedCube scriptedCube && !scriptedCube.script().isEmpty();
+    this.coarse = cube.getMeasures().stream()
+        .anyMatch( m -> m instanceof Measure measure && !measure.reachesEveryLevel() );
+    this.operatorHierarchies = cube.getHierarchies().stream().filter( Hierarchy::rollsUpByMembers )
+        .mapToInt( Hierarchy::getOrdinalInCube ).toArray();
     this.queryStartTime = LocalDateTime.now( connection.getContext().clock() );
     this.attributeOverwrite = connection.getContext().getConfig().attributeOverwrite();
     List<CalculableMember> list = new ArrayList<>();
@@ -194,6 +212,33 @@ public EvaluatorRoot( Statement statement ) {
    *          Preferred result style; if null, use query's default result style; ignored if expression is scalar
    * @return compiled expression
    */
+  /** The cube's script bound for this query, at the evaluator that asks first. */
+  final CellScript cellScript( EvaluatorImpl evaluator ) {
+    if ( cellScript == null ) {
+      cellScript = CellScript.bind( ( (ScriptedCube) cube ).script(), evaluator );
+    }
+    return cellScript;
+  }
+
+  /** Whether the script's conditions held, once asked with their cells loaded. */
+  private final Map<Object, Boolean> conditions = new IdentityHashMap<>();
+
+  final Boolean conditionHolds( Object condition ) {
+    return conditions.get( condition );
+  }
+
+  final void conditionHolds( Object condition, Boolean holds ) {
+    conditions.put( condition, holds );
+  }
+
+  /** The shared rows of this query, read through the evaluator that asks first. */
+  final SharedRows sharedRows( EvaluatorImpl evaluator ) {
+    if ( sharedRows == null ) {
+      sharedRows = new SharedRows( evaluator );
+    }
+    return sharedRows;
+  }
+
   public final Calc getCompiled( Expression exp, boolean scalar, ResultStyle resultStyle ) {
     CompiledExpKey key = new CompiledExpKey( exp, scalar, resultStyle );
     Calc calc = compiledExps.get( key );
@@ -438,14 +483,6 @@ public EvaluatorRoot( Statement statement ) {
       byLevel.put( level, found );
     }
     return found == NONE_DETERMINED ? null : (Member) found;
-  }
-
-  /** The shared rows of this query, read through the evaluator that asks first. */
-  final SharedRows sharedRows( EvaluatorImpl evaluator ) {
-    if ( sharedRows == null ) {
-      sharedRows = new SharedRows( evaluator );
-    }
-    return sharedRows;
   }
 
   public DependencyCheck dependencyCheck() {

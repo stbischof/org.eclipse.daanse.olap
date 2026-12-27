@@ -28,13 +28,16 @@ import org.eclipse.daanse.olap.metadata.model.ElementInfo;
 import org.eclipse.daanse.olap.metadata.model.KpiDef;
 import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 import org.eclipse.daanse.olap.metadata.model.NamedSetDef;
+import org.eclipse.daanse.olap.metadata.model.ScriptCommandDef;
+import org.eclipse.daanse.olap.metadata.model.UsageHierarchy;
 import org.eclipse.daanse.olap.metadata.relational.UsageJoin;
 
 /** What a physical and a virtual cube have in common: dimensions, calculated members, sets, KPIs. */
 public abstract class AbstractCubeBuilder<B extends AbstractCubeBuilder<B>> extends ElementBuilder<B> {
 
     /** A dimension of the cube before the shared dimensions of the catalog are known. */
-    private record PendingUsage(String usageName, String sharedName, DimensionBuilder own, ElementInfo info) {
+    private record PendingUsage(String usageName, String sharedName, DimensionBuilder own, ElementInfo info,
+            Map<String, UsageHierarchy> hierarchies) {
     }
 
     final List<Finding> problems;
@@ -54,6 +57,7 @@ public abstract class AbstractCubeBuilder<B extends AbstractCubeBuilder<B>> exte
     final List<CalculatedMemberDef> calculatedMembers = new ArrayList<>();
     final List<NamedSetDef> namedSets = new ArrayList<>();
     final List<KpiDef> kpis = new ArrayList<>();
+    final List<ScriptCommandDef> script = new ArrayList<>();
     String defaultMeasure;
 
     AbstractCubeBuilder(String name, List<Finding> problems, Place catalogPath) {
@@ -69,7 +73,7 @@ public abstract class AbstractCubeBuilder<B extends AbstractCubeBuilder<B>> exte
 
     /** Uses a shared dimension of the catalog under another name, as "Ship Date" uses "Time". */
     public B dimension(String usageName, String sharedName) {
-        usages.add(new PendingUsage(usageName, sharedName, null, ElementInfo.DEFAULT));
+        usages.add(new PendingUsage(usageName, sharedName, null, ElementInfo.DEFAULT, Map.of()));
         return self();
     }
 
@@ -77,7 +81,7 @@ public abstract class AbstractCubeBuilder<B extends AbstractCubeBuilder<B>> exte
     public B dimension(String usageName, String sharedName, Consumer<UsageBuilder> usage) {
         UsageBuilder builder = new UsageBuilder(usageName);
         usage.accept(builder);
-        usages.add(new PendingUsage(usageName, sharedName, null, builder.described()));
+        usages.add(new PendingUsage(usageName, sharedName, null, builder.described(), builder.hierarchies()));
         return self();
     }
 
@@ -85,7 +89,15 @@ public abstract class AbstractCubeBuilder<B extends AbstractCubeBuilder<B>> exte
     public B dimension(String dimensionName, Consumer<DimensionBuilder> dimension) {
         DimensionBuilder builder = new DimensionBuilder(dimensionName, problems, path);
         dimension.accept(builder);
-        usages.add(new PendingUsage(dimensionName, null, builder, ElementInfo.DEFAULT));
+        usages.add(new PendingUsage(dimensionName, null, builder, ElementInfo.DEFAULT, Map.of()));
+        return self();
+    }
+
+    /** The commands of the cube's MDX script that change cells, after those given before. */
+    public B script(Consumer<ScriptBuilder> commands) {
+        ScriptBuilder builder = new ScriptBuilder();
+        commands.accept(builder);
+        script.addAll(builder.build());
         return self();
     }
 
@@ -157,7 +169,8 @@ public abstract class AbstractCubeBuilder<B extends AbstractCubeBuilder<B>> exte
                     continue;
                 }
             }
-            resolved.add(new DimensionUsageDef(usage.usageName(), dimension, usage.info(), joins.get(usage.usageName())));
+            resolved.add(new DimensionUsageDef(usage.usageName(), dimension, usage.info(), joins.get(usage.usageName()),
+                    usage.hierarchies()));
         }
         return resolved;
     }

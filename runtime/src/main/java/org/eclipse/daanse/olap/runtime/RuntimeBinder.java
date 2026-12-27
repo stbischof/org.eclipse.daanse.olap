@@ -36,8 +36,10 @@ import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.DimensionType;
 import org.eclipse.daanse.olap.api.element.HideMemberCondition;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.LeafWise;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.LevelType;
+import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.NamedSet;
 import org.eclipse.daanse.olap.api.element.OlapElement;
@@ -79,7 +81,9 @@ import org.eclipse.daanse.olap.metadata.model.KpiDef;
 import org.eclipse.daanse.olap.metadata.model.LevelDef;
 import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 import org.eclipse.daanse.olap.metadata.model.MeasureDef;
+import org.eclipse.daanse.olap.metadata.model.MeasureExpressionDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureGroupDef;
+import org.eclipse.daanse.olap.metadata.model.MeasureGroupDimensionDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureUsageDef;
 import org.eclipse.daanse.olap.metadata.model.MemberPropertyDef;
 import org.eclipse.daanse.olap.metadata.model.MetaItem;
@@ -88,6 +92,7 @@ import org.eclipse.daanse.olap.metadata.model.ParameterDef;
 import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.metadata.model.RoleDef;
+import org.eclipse.daanse.olap.metadata.model.UsageHierarchy;
 import org.eclipse.daanse.olap.metadata.model.ValueKind;
 import org.eclipse.daanse.olap.metadata.model.VirtualCubeDef;
 import org.eclipse.daanse.olap.metadata.relational.ColumnDef;
@@ -403,6 +408,27 @@ public class RuntimeBinder {
         }
     }
 
+    /** The engine's type of a dimension of that kind: time and the SSAS types, which act as a standard dimension. */
+    private static DimensionType dimensionType(DimensionKind kind) {
+        return switch (kind) {
+        case STANDARD -> DimensionType.STANDARD_DIMENSION;
+        case TIME -> DimensionType.TIME_DIMENSION;
+        case QUANTITATIVE -> DimensionType.QUANTITATIVE_DIMENSION;
+        case ACCOUNTS -> DimensionType.ACCOUNTS_DIMENSION;
+        case CUSTOMERS -> DimensionType.CUSTOMERS_DIMENSION;
+        case PRODUCTS -> DimensionType.PRODUCTS_DIMENSION;
+        case SCENARIO -> DimensionType.SCENARIO_DIMENSION;
+        case UTILITY -> DimensionType.UTILITY_DIMENSION;
+        case CURRENCY -> DimensionType.CURRENCY_DIMENSION;
+        case RATES -> DimensionType.RATES_DIMENSION;
+        case CHANNEL -> DimensionType.CHANNEL_DIMENSION;
+        case PROMOTION -> DimensionType.PROMOTION_DIMENSION;
+        case ORGANIZATION -> DimensionType.ORGANIZATION_DIMENSION;
+        case BILL_OF_MATERIALS -> DimensionType.BILL_OF_MATERIALS_DIMENSION;
+        case GEOGRAPHY -> DimensionType.GEOGRAPHY_DIMENSION;
+        };
+    }
+
     protected void bindUsage(RuntimeCube cube, DimensionUsageDef usage) {
         bindUsage(cube, usage, cube.getName());
     }
@@ -413,8 +439,7 @@ public class RuntimeBinder {
      */
     protected void bindUsage(RuntimeCube cube, DimensionUsageDef usage, String memberCube) {
         RuntimeDimension dimension = cube.dimension(usage.name(),
-                usage.dimension().kind() == DimensionKind.TIME ? DimensionType.TIME_DIMENSION
-                        : DimensionType.STANDARD_DIMENSION);
+                dimensionType(usage.dimension().kind()));
         // A usage that describes itself shows its own caption, description and visibility instead of the
         // shared dimension's; without, the dimension's own hold.
         ElementInfo own = usage.dimension().info();
@@ -429,6 +454,12 @@ public class RuntimeBinder {
         dimension.describeAs(text(said.description() != null ? said.description() : own.description(), null));
         dimension.showTo(own.visible() && said.visible());
         for (HierarchyDef hierarchyDef : usage.dimension().hierarchies()) {
+            // a hierarchy the usage leaves out is not part of the cube (SSAS: a cube dimension's hierarchy not
+            // enabled): no rowset lists it, no MDX finds it
+            var shown = usage.hierarchy(hierarchyDef.name());
+            if (shown.filter(h -> !h.enabled()).isPresent()) {
+                continue;
+            }
             // a usage keeps the hierarchy's own name: [Ship Date].[Time].[2023], not [Ship Date].[Ship Date]; a
             // hierarchy without a name of its own takes the usage's; the member source still knows it by the
             // description's name, which the loader's HierarchyRef below keeps
@@ -443,7 +474,8 @@ public class RuntimeBinder {
             caption(hierarchyDef.info().caption(), hierarchy::setCaption, hierarchy::meta);
             annotations(hierarchyDef.info(), hierarchy::meta);
             hierarchy.describeAs(text(hierarchyDef.info().description(), null));
-            hierarchy.showTo(hierarchyDef.info().visible());
+            // hidden where the hierarchy hides itself or the usage hides it in this cube (SSAS: per cube dimension)
+            hierarchy.showTo(hierarchyDef.info().visible() && shown.map(h -> h.visible()).orElse(true));
             hierarchy.ragged(hierarchyDef instanceof ExplicitHierarchyDef e
                     && e.ragged());
             RuntimeLevel level = null;
@@ -640,7 +672,8 @@ public class RuntimeBinder {
     }
 
     protected Aggregator aggregator(AggregatorDef def) {
-        if (def instanceof AggregatorDef.Standard standard) {
+        // a measure that adds up over all but time is read as a sum; the evaluator makes the leaves of time one value
+        if (AggregatorDef.read(def) instanceof AggregatorDef.Standard standard) {
             return switch (standard) {
             case SUM -> SumAggregator.INSTANCE;
             case COUNT -> CountAggregator.INSTANCE;
@@ -866,6 +899,7 @@ public class RuntimeBinder {
                 kpi.setDescription(text(kpiDef.info().description(), null));
             }
             kpi.setDisplayFolder(text(kpiDef.displayFolder(), null));
+            kpi.setMeasureGroup(kpiDef.measureGroup());
             kpi.setValue(kpiField(kpiDef, "Value", kpiDef.value(), measureNames, clauses));
             kpi.setGoal(kpiField(kpiDef, "Goal", kpiDef.goal(), measureNames, clauses));
             kpi.setStatus(kpiField(kpiDef, "Status", kpiDef.status(), measureNames, clauses));
@@ -906,6 +940,7 @@ public class RuntimeBinder {
                     cube.addCalculatedMember(formula);
                     formatStringOf(formula, def);
                     annotationsOf(formula, def);
+                    measureGroupOf(formula, def);
                 } else {
                     describe(formula, def);
                     cube.addNamedSet(formula);
@@ -952,18 +987,28 @@ public class RuntimeBinder {
             }
         }
         for (Hierarchy hierarchy : cube.getHierarchies()) {
-            if (hierarchy instanceof RuntimeHierarchy ph && ph.binding() instanceof HierarchyDef hd
-                    && hd.defaultMember() != null) {
-                Member member;
-                try {
-                    member = defaultMemberOf(cube, ph, hd.defaultMember());
-                } catch (RuntimeException notThere) {
-                    // the start fails naming path, hierarchy and cube rather than falling back
-                    throw new IllegalStateException("Can not find Default Member with name \"" + hd.defaultMember()
-                            + "\" in Hierarchy \"" + ph.getName() + "\" of cube " + cube.getName(), notThere);
-                }
-                ph.defaultMember(member);
+            if (!(hierarchy instanceof RuntimeHierarchy ph) || !(ph.binding() instanceof HierarchyDef hd)) {
+                continue;
             }
+            // the cube's own default for the hierarchy wins over the hierarchy's (SSAS: ALTER CUBE CURRENTCUBE UPDATE
+            // DIMENSION ..., DEFAULT_MEMBER = ...); another cube over the dimension keeps the hierarchy's
+            String path = ph.getDimension() instanceof RuntimeDimension dimension
+                    ? dimension.usage().flatMap(usage -> usage.hierarchy(hd.name()))
+                            .map(UsageHierarchy::defaultMember)
+                            .orElse(hd.defaultMember())
+                    : hd.defaultMember();
+            if (path == null) {
+                continue;
+            }
+            Member member;
+            try {
+                member = defaultMemberOf(cube, ph, path);
+            } catch (RuntimeException notThere) {
+                // the start fails naming path, hierarchy and cube rather than falling back
+                throw new IllegalStateException("Can not find Default Member with name \"" + path
+                        + "\" in Hierarchy \"" + ph.getName() + "\" of cube " + cube.getName(), notThere);
+            }
+            ph.defaultMember(member);
         }
         // A default measure that is a formula exists only now: the stored measures were looked at while
         // binding, the calculated ones are found here (a calculated default measure acts).
@@ -975,6 +1020,168 @@ public class RuntimeBinder {
                     .filter(m -> m.getName().equalsIgnoreCase(defaultMeasure)).findFirst()
                     .ifPresent(mh::defaultMember);
         }
+        if (def instanceof PhysicalCubeDef physical) {
+            bindLeafWise(cube, physical);
+        }
+    }
+
+    /**
+     * The measures whose cell is worked out from the leaves of a hierarchy (Analysis Services' semiadditive measures
+     * and measure expressions): one that adds up over all but time runs over the leaves of its group's time dimension,
+     * one with a measure expression over the leaves of the dimension its group shares with the other measure's group,
+     * at that group's granularity. The hierarchies are bound by now, the stored measures too.
+     */
+    private void bindLeafWise(RuntimeCube cube, PhysicalCubeDef def) {
+        for (MeasureGroupDef group : def.measureGroups()) {
+            for (MeasureDef measureDef : group.measures()) {
+                if (!(storedMeasure(cube, measureDef.name()) instanceof RuntimeMeasure measure)) {
+                    continue;
+                }
+                if (measureDef.aggregator() instanceof AggregatorDef.OverTime overTime) {
+                    def.dimensions().stream()
+                            .filter(u -> u.dimension() != null
+                                    && u.dimension().kind() == DimensionKind.TIME
+                                    && group.varies(u.name()))
+                            .findFirst().map(time -> leafLevel(cube, group, time.name()))
+                            .ifPresent(leaf -> measure.leafWise(new LeafWise.OverTime(
+                                    leaf, switch (overTime) {
+                                    case AVERAGE_OF_CHILDREN -> LeafWise.Combine.AVERAGE;
+                                    case FIRST_NON_EMPTY -> LeafWise.Combine.FIRST;
+                                    case LAST_NON_EMPTY -> LeafWise.Combine.LAST;
+                                    case FIRST_CHILD -> LeafWise.Combine.FIRST_CHILD;
+                                    case LAST_CHILD -> LeafWise.Combine.LAST_CHILD;
+                                    })));
+                }
+                if (measureDef.aggregator() instanceof AggregatorDef.ByAccount byAccount) {
+                    measure.leafWise(byAccount(cube, def, group, byAccount));
+                }
+                measureDef.expression().ifPresent(expression -> {
+                    MeasureGroupDef other = def.measureGroups().stream()
+                            .filter(g -> g.measures().stream().anyMatch(m -> m.name().equals(expression.measure())))
+                            .findFirst().orElseThrow();
+                    MeasureGroupDimensionDef bridged = group.dimensions()
+                            .stream().filter(d -> other.name().equals(d.throughGroup())).findFirst().orElseThrow();
+                    // the one dimension both groups vary by besides the bridged one (the validator holds it to one)
+                    String shared = group.dimensions().stream().filter(d -> !d.isManyToMany())
+                            .map(MeasureGroupDimensionDef::usage)
+                            .filter(u -> !u.equals(bridged.usage()) && other.dimensions().stream()
+                                    .anyMatch(o -> !o.isManyToMany() && o.usage().equals(u)))
+                            .findFirst().orElseThrow();
+                    List<Member> slice = new ArrayList<>();
+                    for (String path : bridged.directSlice()) {
+                        Member member = cube.getCatalogReader(null).getMemberByUniqueName(
+                                Util.parseIdentifier(path), false);
+                        if (member == null) {
+                            // the start fails naming what it did not find, as for a default member
+                            throw new IllegalStateException("Can not find the member \"" + path + "\" of the direct"
+                                    + " slice of " + bridged.usage() + " in measure group " + group.name() + " of cube "
+                                    + cube.getName());
+                        }
+                        slice.add(member);
+                    }
+                    measure.leafWise(new LeafWise.Expression(
+                            leafLevel(cube, other, shared),
+                            expression.operator() == MeasureExpressionDef.Operator.DIVIDE
+                                    ? LeafWise.Operator.DIVIDE
+                                    : LeafWise.Operator.MULTIPLY,
+                            storedMeasure(cube, expression.measure()), expression.scale(), slice));
+                });
+            }
+        }
+    }
+
+    /**
+     * The leaf-wise form of a ByAccount measure: the time leaf of its group, the hierarchy of the account dimension
+     * whose levels have the type property, and the combination of each account type that does not sum by every
+     * value that stands for it.
+     */
+    private LeafWise.ByAccount byAccount(RuntimeCube cube, PhysicalCubeDef def,
+            MeasureGroupDef group, AggregatorDef.ByAccount byAccount) {
+        Level leaf = def.dimensions().stream()
+                .filter(u -> u.dimension() != null
+                        && u.dimension().kind() == DimensionKind.TIME
+                        && group.varies(u.name()))
+                .findFirst().map(time -> leafLevel(cube, group, time.name())).orElse(null);
+        List<Hierarchy> accounts = new ArrayList<>();
+        for (Hierarchy hierarchy : cube.getHierarchies()) {
+            if (!hierarchy.getDimension().getName().equals(byAccount.accountDimension())) {
+                continue;
+            }
+            boolean typed = hierarchy.getLevels().stream().anyMatch(level -> Arrays
+                    .stream(level.getProperties()).anyMatch(p -> p.getName().equals(byAccount.typeProperty())));
+            if (typed) {
+                accounts.add(hierarchy);
+            }
+        }
+        Map<String, LeafWise.Combine> combines =
+                new LinkedHashMap<>();
+        for (AggregatorDef.ByAccount.AccountType type : byAccount.types()) {
+            if (!(type.aggregator() instanceof AggregatorDef.OverTime overTime)) {
+                continue;
+            }
+            LeafWise.Combine combine = switch (overTime) {
+            case AVERAGE_OF_CHILDREN -> LeafWise.Combine.AVERAGE;
+            case FIRST_NON_EMPTY -> LeafWise.Combine.FIRST;
+            case LAST_NON_EMPTY -> LeafWise.Combine.LAST;
+            case FIRST_CHILD -> LeafWise.Combine.FIRST_CHILD;
+            case LAST_CHILD -> LeafWise.Combine.LAST_CHILD;
+            };
+            combines.put(type.type(), combine);
+            for (String alias : type.aliases()) {
+                combines.put(alias, combine);
+            }
+        }
+        return new LeafWise.ByAccount(leaf, accounts, byAccount.typeProperty(),
+                combines);
+    }
+
+    /** The stored measure of that name; {@code null} for none. */
+    private static Member storedMeasure(RuntimeCube cube, String name) {
+        return cube.getHierarchies().get(0).getLevels().get(0).getMembers().stream()
+                .filter(m -> m.getName().equals(name)).findFirst().orElse(null);
+    }
+
+    /**
+     * The leaf level a group reaches in a dimension of the cube: the level its granularity names, else the
+     * key level -- the one whose key is the primary key of the hierarchy's rows; of several, the one of the
+     * hierarchy with the fewest levels (the attribute hierarchy of the key, not a calendar hierarchy's
+     * dates). A description without tables has no key to tell: the lowest level of the dimension's first
+     * hierarchy.
+     */
+    private static Level leafLevel(RuntimeCube cube, MeasureGroupDef group,
+            String usage) {
+        Dimension dimension = cube.getDimensions().stream()
+                .filter(d -> d.getName().equals(usage)).findFirst().orElseThrow();
+        String granularity = group.granularityOf(usage).orElse(null);
+        Level best = null;
+        int fewest = Integer.MAX_VALUE;
+        Level lowest = null;
+        for (Hierarchy hierarchy : dimension.getHierarchies()) {
+            if (!(hierarchy instanceof RuntimeHierarchy h) || h.isParentChildHierarchy()
+                    || !(h.binding() instanceof HierarchyDef hd)) {
+                continue;
+            }
+            List<? extends Level> levels = h.getLevels();
+            if (lowest == null && !levels.isEmpty()) {
+                lowest = levels.get(levels.size() - 1);
+            }
+            for (Level level : levels) {
+                if (!(level instanceof RuntimeLevel l) || !(l.binding() instanceof LevelDef ld)) {
+                    continue;
+                }
+                boolean leaf = granularity != null ? ld.name().equals(granularity)
+                        : hd.rows().filter(rows -> rows.primaryKey() != null).map(rows -> ld.columns()
+                                .map(columns -> !columns.keys().isEmpty()
+                                        && columns.keys().size() == rows.primaryKeys().size()
+                                        && columns.keys().containsAll(rows.primaryKeys()))
+                                .orElse(false)).orElse(false);
+                if (leaf && levels.size() < fewest) {
+                    best = level;
+                    fewest = levels.size();
+                }
+            }
+        }
+        return best != null ? best : lowest;
     }
 
     /**
@@ -1182,6 +1389,26 @@ public class RuntimeBinder {
         for (CalculatedMemberDef memberDef : def.calculatedMembers()) {
             if (memberDef.name().equals(member.getName())) {
                 annotations(memberDef.info(), member::meta);
+            }
+        }
+    }
+
+    /** The measure group a calculated measure is shown with, as its description names it (SSAS associated group). */
+    private static void measureGroupOf(Formula formula, CubeDef def) {
+        if (!(formula.getMdxMember() instanceof RuntimeMeasure measure)) {
+            return;
+        }
+        for (CalculatedMemberDef memberDef : def.calculatedMembers()) {
+            if (memberDef.name().equals(measure.getName()) && memberDef.measureGroup() != null) {
+                measure.shownWith(memberDef.measureGroup());
+            }
+        }
+        // the hidden carriers of a KPI's fields belong where the KPI is shown, as SSAS's KPI measures do
+        if (isKpiHelper(measure)) {
+            for (KpiDef kpi : def.kpis()) {
+                if (kpi.measureGroup() != null && measure.getName().startsWith(KPI_HELPER + kpi.name() + " ")) {
+                    measure.shownWith(kpi.measureGroup());
+                }
             }
         }
     }

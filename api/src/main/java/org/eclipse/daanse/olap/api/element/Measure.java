@@ -60,6 +60,15 @@ public interface Measure extends Member {
     }
 
     /**
+     * Whether the facts behind this measure reach every level of the dimensions it varies by; a measure of a group
+     * that reaches a dimension above its key does not, and {@link #levelReached(Level)} answers empty
+     * for the levels finer than its granularity.
+     */
+    default boolean reachesEveryLevel() {
+        return true;
+    }
+
+    /**
      * Whether this measure adds its cells up, so that a value written to a cell above can be spread over
      * the cells beneath it. A measure that counts distinct things or takes a minimum cannot be spread, and
      * a client is told so rather than being allowed to write nonsense.
@@ -127,10 +136,21 @@ public interface Measure extends Member {
     }
 
     /**
-     * Whether a single fact behind this measure belongs to many members of that dimension at once: the many-to-many
-     * case, where a bridge table stands between the facts and the members. A star says no.
+     * Whether a single fact behind this measure belongs to many members of that dimension at once.
+     *
+     * <p>A star says no: a fact carries one coordinate per dimension. Yes is the many-to-many case, where
+     * a bridge table stands between the facts and the members, and a client is told that summing over the
+     * dimension counts a fact more than once.
      */
     default boolean isManyToMany(Dimension dimension) {
         return false;
+    }
+
+    /**
+     * How this measure's cell is worked out from cells at a leaf level, where it is: a measure that does not add up
+     * over time, or one with a measure expression. Empty for a measure whose cell is read as it is.
+     */
+    default Optional<LeafWise> leafWise() {
+        return Optional.empty();
     }
 }

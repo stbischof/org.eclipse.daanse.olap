@@ -35,6 +35,7 @@ import org.eclipse.daanse.olap.metadata.model.KpiDef;
 import org.eclipse.daanse.olap.metadata.model.LevelDef;
 import org.eclipse.daanse.olap.metadata.model.LevelKind;
 import org.eclipse.daanse.olap.metadata.model.MeasureDef;
+import org.eclipse.daanse.olap.metadata.model.MeasureExpressionDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureGroupDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureGroupDimensionDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureUsageDef;
@@ -42,11 +43,13 @@ import org.eclipse.daanse.olap.metadata.model.NamedSetDef;
 import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.metadata.model.RoleDef;
+import org.eclipse.daanse.olap.metadata.model.ScriptCommandDef;
 import org.eclipse.daanse.olap.metadata.model.VirtualCubeDef;
 import org.eclipse.daanse.olap.metadata.relational.AggregationTableDef;
 import org.eclipse.daanse.olap.metadata.relational.ColumnDef;
 import org.eclipse.daanse.olap.metadata.relational.HierarchyRows;
 import org.eclipse.daanse.olap.metadata.relational.PhysicalColumnDef;
+import org.eclipse.daanse.olap.metadata.relational.ReferenceJoin;
 import org.eclipse.daanse.olap.metadata.relational.RelationalSource;
 import org.eclipse.daanse.olap.metadata.relational.TableDef;
 import org.eclipse.daanse.olap.metadata.relational.UsageJoin;
@@ -172,13 +175,52 @@ final class ModelValidator {
         return "[" + dimension.name() + "].[" + hierarchy.name() + "]";
     }
 
+    /**
+     * The script's commands: a scope and a freeze name sets, an assignment a formula; an assignment to {@code This}
+     * stands in a scope, which chooses its cells.
+     */
+    private void script(Place path, List<ScriptCommandDef> commands,
+            boolean inScope) {
+        for (var command : commands) {
+            switch (command) {
+            case ScriptCommandDef.Scope scope -> {
+                if (scope.sets().isEmpty() || scope.sets().stream().anyMatch(s -> s == null || s.isBlank())) {
+                    problem(DescriptionRules.M064, path, "a scope names no set, or an empty one");
+                }
+                script(path, scope.body(), true);
+            }
+            case ScriptCommandDef.Assignment assignment -> {
+                if (assignment.formula() == null || assignment.formula().isBlank()) {
+                    problem(DescriptionRules.M065, path, "an assignment has no formula");
+                }
+                if (assignment.toThis() && !inScope) {
+                    problem(DescriptionRules.M066, path, "an assignment to This stands in no scope");
+                }
+            }
+            case ScriptCommandDef.Freeze freeze -> {
+                if (freeze.sets().isEmpty() && !inScope) {
+                    problem(DescriptionRules.M067, path, "a freeze names no set and stands in no scope");
+                }
+            }
+            case ScriptCommandDef.If condition -> {
+                if (condition.condition() == null || condition.condition().isBlank()) {
+                    problem(DescriptionRules.M068, path, "a condition is empty");
+                }
+                script(path, condition.then(), inScope);
+            }
+            }
+        }
+    }
+
     private void cube(Place parent, CubeDef cube, CatalogDef catalog, Set<DimensionDef> seen) {
         Place path = parent.then("cube", cube.name());
         name(path, cube.name());
+        script(path.then("script", cube.name()), cube.script(), false);
         unique(path, "dimension", cube.dimensions(), DimensionUsageDef::name);
         for (DimensionUsageDef usage : cube.dimensions()) {
             Place usagePath = path.then("dimension", usage.name());
             name(usagePath, usage.name());
+            usageHierarchies(path, usage);
             // the name under which the cube uses the dimension is the one a query writes
             if (MEASURES.equalsIgnoreCase(usage.name())) {
                 problem(DescriptionRules.M035, usagePath, "the name Measures is taken by the measures every cube has");
@@ -228,6 +270,9 @@ final class ModelValidator {
                                 "reaches " + varies.granularity() + " in " + varies.usage()
                                 + ", which is no level of it");
                     }
+                    if (varies.isManyToMany()) {
+                        bridge(groupPath, physical, group, varies);
+                    }
                 }
                 List<String> distinct = group.measures().stream()
                         .filter(m -> m.aggregator() == AggregatorDef.Standard.DISTINCT_COUNT)
@@ -238,10 +283,43 @@ final class ModelValidator {
                             + String.join(", ", distinct) + "); measures that count distinct values each need"
                             + " a group of their own");
                 }
+                for (MeasureDef measure : group.measures()) {
+                    Place measurePath = path.then("measure group", group.name()).then("measure", measure.name());
+                    if (measure.aggregator() instanceof AggregatorDef.OverTime overTime && cube.dimensions().stream()
+                            .noneMatch(u -> u.dimension() != null && u.dimension().kind() == DimensionKind.TIME
+                                    && group.varies(u.name()))) {
+                        problem(DescriptionRules.M042, measurePath,
+                                "aggregates " + overTime.name().toLowerCase(Locale.ROOT)
+                                + " over time, but its group varies by no time dimension");
+                    }
+                    measure.expression().ifPresent(expression -> expression(measurePath, physical, group, expression));
+                }
+                for (MeasureGroupDimensionDef varies : group.dimensions()) {
+                    if (!varies.directSlice().isEmpty() && !varies.isManyToMany()) {
+                        problem(DescriptionRules.M043, path.then("measure group", group.name()),
+                                "reads " + varies.usage() + " directly at a slice, but reaches it by no bridge group");
+                    }
+                }
             }
         }
         if (cube instanceof PhysicalCubeDef physical) {
             relational(path, physical);
+            // a calculated measure or a KPI is shown with a group of the cube (Analysis Services' associated measure
+            // group)
+            Set<String> groups = new HashSet<>();
+            physical.measureGroups().forEach(group -> groups.add(group.name()));
+            for (CalculatedMemberDef member : cube.calculatedMembers()) {
+                if (member.measureGroup() != null && !groups.contains(member.measureGroup())) {
+                    problem(DescriptionRules.O9, path.then("calculated member", member.name()),
+                            "is shown with measure group " + member.measureGroup() + ", which the cube does not have");
+                }
+            }
+            for (KpiDef kpi : cube.kpis()) {
+                if (kpi.measureGroup() != null && !groups.contains(kpi.measureGroup())) {
+                    problem(DescriptionRules.M044, path.then("KPI", kpi.name()),
+                            "is shown with measure group " + kpi.measureGroup() + ", which the cube does not have");
+                }
+            }
         }
         unique(path, "named set", cube.namedSets(), NamedSetDef::name);
         for (NamedSetDef set : cube.namedSets()) {
@@ -565,6 +643,32 @@ final class ModelValidator {
      * levels, properties and parent column. A source of SQL text is not checked; its columns are what the SQL says.
      * A cube without any binding reads no tables and is not checked.
      */
+    /**
+     * What a usage says about the hierarchies of its dimension names hierarchies the dimension has, and leaves at least
+     * one of them in the cube.
+     */
+    private void usageHierarchies(Place path, DimensionUsageDef usage) {
+        if (usage.dimension() == null || usage.hierarchies().isEmpty()) {
+            return;
+        }
+        Set<String> names = new HashSet<>();
+        usage.dimension().hierarchies().forEach(hierarchy -> names.add(hierarchy.name()));
+        for (String named : usage.hierarchies().keySet()) {
+            if (!names.contains(named)) {
+                problem(DescriptionRules.O11, path.then("dimension", usage.name()), "says how to show hierarchy "
+                        + named + ", which dimension " + usage.dimension().name() + " does not have");
+            }
+            usage.hierarchy(named).filter(h -> !h.enabled() && h.defaultMember() != null)
+                    .ifPresent(h -> problem(DescriptionRules.M037, path.then("dimension", usage.name()),
+                            "stands at a member of hierarchy " + named + ", which it leaves out of the cube"));
+        }
+        if (usage.dimension().hierarchies().stream()
+                .allMatch(hierarchy -> usage.hierarchy(hierarchy.name()).filter(h -> !h.enabled()).isPresent())) {
+            problem(DescriptionRules.M038, path.then("dimension", usage.name()),
+                    "leaves every hierarchy of its dimension out of the cube");
+        }
+    }
+
     private void relational(Place path, PhysicalCubeDef cube) {
         Set<TableDef> facts = cube.facts().map(f -> tablesOf(f.source())).orElse(null);
         boolean factsNamed = cube.facts().isPresent();
@@ -601,8 +705,14 @@ final class ModelValidator {
                     }
                     level.columns().ifPresent(columns -> {
                         columns.keys().forEach(key -> inTables(levelPath, "key column", key, rows));
+                        if (columns.keyedBySeveral() && columns.name() == null) {
+                            // Analysis Services: an attribute with KeyColumns of more than one column needs a NameColumn
+                            problem(DescriptionRules.M082, levelPath,
+                                    "is keyed by several columns, but names no name column");
+                        }
                         columns.nameColumn().ifPresent(c -> inTables(levelPath, "name column", c, rows));
                         columns.captionColumn().ifPresent(c -> inTables(levelPath, "caption column", c, rows));
+                        columns.valueColumn().ifPresent(c -> inTables(levelPath, "value column", c, rows));
                     });
                     for (var property : level.properties()) {
                         if (property.column() != null) {
@@ -622,10 +732,12 @@ final class ModelValidator {
             if (group.facts() == null) {
                 continue;
             }
-            // a dimension whose rows are the fact table of another group (a degenerate dimension of that group) is not
-            // one this group can vary by: its facts carry no column of it
+            // a dimension whose rows are the fact table of another group (a degenerate dimension of that group)
+            // is not one this group can vary by, unless the group names foreign keys of its own into those rows
+            // (Analysis Services: a regular relationship to a fact dimension, as a bridge group has to its order lines)
             for (DimensionUsageDef usage : cube.dimensions()) {
-                if (!group.varies(usage.name()) || usage.join() != null || usage.dimension() == null) {
+                if (!group.varies(usage.name()) || usage.join() != null || usage.dimension() == null
+                        || group.joinOf(usage.name()).isPresent()) {
                     continue;
                 }
                 for (HierarchyDef hierarchy : usage.dimension().hierarchies()) {
@@ -657,6 +769,8 @@ final class ModelValidator {
                 if (join != null) {
                     join.foreignKeyColumn().ifPresent(
                             key -> inTables(groupPath.then("dimension", usage.name()), "foreign key", key, source));
+                    join.reference().ifPresent(through -> checkReference(groupPath.then("dimension", usage.name()),
+                            cube, group, through));
                 }
             }
         }
@@ -702,6 +816,42 @@ final class ModelValidator {
     }
 
     /** A column of a table must lie in one of the tables; an expression or a field without table is not checked. */
+    /**
+     * A reference dimension: the intermediate is a dimension the group varies by and reaches by a foreign key of its
+     * own, and the link column lies in the rows of the intermediate.
+     */
+    private void checkReference(Place path, PhysicalCubeDef cube, MeasureGroupDef group,
+            ReferenceJoin through) {
+        DimensionUsageDef intermediate = cube.dimensions().stream().filter(u -> u.name().equals(through.usage()))
+                .findFirst().orElse(null);
+        if (intermediate == null || !group.varies(intermediate.name())) {
+            problem(DescriptionRules.M088, path,
+                    "is reached through " + through.usage() + ", which the group does not vary by");
+            return;
+        }
+        var join = group.joinOf(intermediate.name()).orElse(intermediate.join());
+        if (join == null || join.foreignKey() == null) {
+            problem(DescriptionRules.M089, path,
+                    "is reached through " + through.usage() + ", which the group reaches by no foreign key");
+            return;
+        }
+        Set<TableDef> rows = new HashSet<>();
+        if (intermediate.dimension() != null) {
+            for (HierarchyDef hierarchy : intermediate.dimension().hierarchies()) {
+                var own = hierarchy.rows().flatMap(HierarchyRows::ownSource);
+                if (own.isPresent()) {
+                    var tables = tablesOf(own.get());
+                    if (tables == null) {
+                        // rows of SQL text have no known tables: the link is what the SQL says
+                        return;
+                    }
+                    rows.addAll(tables);
+                }
+            }
+        }
+        inTables(path, "link column", through.link(), rows);
+    }
+
     private void inTables(Place path, String what, ColumnDef column, Set<TableDef> tables) {
         if (tables != null && column instanceof PhysicalColumnDef physical && physical.table() != null
                 && !tables.contains(physical.table())) {
@@ -715,6 +865,80 @@ final class ModelValidator {
 
     private void problem(Rule rule, Place path, String message) {
         findings.add(Findings.of(FindingPolicy.NONE, rule, Layer.DESCRIPTION, path, message));
+    }
+
+    /**
+     * A many-to-many dimension of a group: the bridge is another group of the cube that varies by the dimension
+     * itself, and shares a dimension with this group -- the one whose members the bridge ties to the dimension's.
+     */
+    private void bridge(Place groupPath, PhysicalCubeDef cube, MeasureGroupDef group,
+            MeasureGroupDimensionDef varies) {
+        String bridgeName = varies.throughGroup();
+        if (varies.join() != null || varies.granularity() != null) {
+            problem(DescriptionRules.M090, groupPath, "reaches " + varies.usage() + " through group " + bridgeName
+                    + " and by a join or granularity of its own; it is one or the other");
+        }
+        MeasureGroupDef bridge = cube.measureGroups().stream().filter(g -> g.name().equals(bridgeName)).findFirst()
+                .orElse(null);
+        if (bridge == null) {
+            problem(DescriptionRules.M091, groupPath, "reaches " + varies.usage() + " through group " + bridgeName
+                    + ", which the cube does not have");
+            return;
+        }
+        if (bridge == group) {
+            problem(DescriptionRules.M092, groupPath, "reaches " + varies.usage() + " through itself");
+            return;
+        }
+        boolean bridgeVaries = bridge.dimensions().stream()
+                .anyMatch(d -> d.usage().equals(varies.usage()) && !d.isManyToMany());
+        if (!bridgeVaries) {
+            problem(DescriptionRules.M093, groupPath, "reaches " + varies.usage() + " through group " + bridgeName
+                    + ", which does not vary by it");
+        }
+        boolean shared = group.dimensions().stream().filter(d -> !d.isManyToMany())
+                .anyMatch(d -> bridge.dimensions().stream()
+                        .anyMatch(b -> !b.isManyToMany() && b.usage().equals(d.usage())
+                                && !b.usage().equals(varies.usage())));
+        if (!shared) {
+            problem(DescriptionRules.M094, groupPath, "reaches " + varies.usage() + " through group " + bridgeName
+                    + ", which shares no dimension with it");
+        }
+    }
+
+    /**
+     * A measure expression: the other measure is a stored measure of the bridge group of a many-to-many dimension of
+     * the measure's own group, and the two groups share exactly one dimension besides it -- the one whose leaves the
+     * expression runs over.
+     */
+    private void expression(Place measurePath, PhysicalCubeDef cube, MeasureGroupDef group,
+            MeasureExpressionDef expression) {
+        if (expression.scale() != null && expression.scale() < 0) {
+            problem(DescriptionRules.M095, measurePath, "cuts its expression to " + expression.scale() + " decimals");
+        }
+        MeasureGroupDef other = cube.measureGroups().stream()
+                .filter(g -> g.measures().stream().anyMatch(m -> m.name().equals(expression.measure()))).findFirst()
+                .orElse(null);
+        if (other == null) {
+            problem(DescriptionRules.M096, measurePath,
+                    "is worked out by " + expression.measure() + ", which is no stored measure of the cube");
+            return;
+        }
+        MeasureGroupDimensionDef bridged = group.dimensions().stream()
+                .filter(d -> other.name().equals(d.throughGroup())).findFirst().orElse(null);
+        if (bridged == null) {
+            problem(DescriptionRules.M097, measurePath, "is worked out by " + expression.measure() + " of group "
+                    + other.name() + ", which bridges no dimension of its own group");
+            return;
+        }
+        long shared = group.dimensions().stream().filter(d -> !d.isManyToMany())
+                .filter(d -> other.dimensions().stream().anyMatch(o -> !o.isManyToMany() && o.usage().equals(d.usage())
+                        && !o.usage().equals(bridged.usage())))
+                .count();
+        if (shared != 1) {
+            problem(DescriptionRules.M098, measurePath, "is worked out by " + expression.measure() + " of group "
+                    + other.name() + ", which shares " + shared + " dimensions with its own group; an expression runs over the leaves"
+                    + " of one");
+        }
     }
 
     /** Whether the dimension a cube uses has a level of that name, in any of its hierarchies. */

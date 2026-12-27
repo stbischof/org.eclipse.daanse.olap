@@ -30,6 +30,7 @@ import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.NamedSet;
+import org.eclipse.daanse.olap.api.element.StoredMeasure;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.Literal;
 import org.eclipse.daanse.olap.api.query.component.MemberExpression;
@@ -38,6 +39,7 @@ import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.query.component.QueryAxis;
 import org.eclipse.daanse.olap.api.query.component.ResolvedFunCall;
 import org.eclipse.daanse.olap.api.type.MemberType;
+import org.eclipse.daanse.olap.evaluator.ScriptedCube;
 
 /**
  * Whether a measure's cell is empty wherever the stored measures it reads have no facts. NON EMPTY keeps a tuple whose
@@ -308,7 +310,10 @@ public final class VanishesWithFacts {
             return false;
         }
         if (!member.isCalculated()) {
-            return true;
+            // a stored measure a script assigns values to has them where it has no facts
+            return !(member instanceof StoredMeasure stored
+                    && stored.getCube() instanceof ScriptedCube scripted
+                    && scripted.assignsValues(member));
         }
         Expression expression = member.getExpression();
         if (expression == null || !visiting.add(member)) {

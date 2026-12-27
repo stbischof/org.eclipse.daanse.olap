@@ -134,7 +134,8 @@ public class PropertiesResolver  implements FunctionResolver {
                 case TYPE_TIMESTAMP:
                     return DataType.DATE_TIME;
                 case TYPE_OTHER:
-                    // a property of no fixed type, as a part of the key (KEY0..KEYn): its type is known per member
+                    // a property of no fixed type, as MEMBER_VALUE (the value column's type, else the name) or a
+                    // part of the key (KEY0..KEYn): its type cannot be deduced and is known per member, which is VALUE
                     return DataType.VALUE;
                 default:
                     throw Util.badValue(property.getType());

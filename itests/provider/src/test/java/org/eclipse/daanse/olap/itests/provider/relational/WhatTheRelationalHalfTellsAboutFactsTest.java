@@ -49,7 +49,7 @@ class WhatTheRelationalHalfTellsAboutFactsTest {
                         .dimension("Kind", d -> d.hierarchy(h -> h.rows(facts, SALES.columnNamed("kind")).level("Kind")))
                         .dimension("Store", d -> d.hierarchy(h -> h.rows(RelationalSource.Table.of(STORE),
                                 STORE.columnNamed("id")).level("Country").level("City")))
-                        .join("Store", new UsageJoin(SALES.columnNamed("store_id"), "Country", null))
+                        .join("Store", new UsageJoin(SALES.columnNamed("store_id"), "Country", null, null))
                         .measure("Amount"))
                 .cube("SalesAgain", c -> c.facts(RelationalSource.Table.of(SALES))
                         .dimension("Kind", d -> d.hierarchy(h -> h.level("Kind")))

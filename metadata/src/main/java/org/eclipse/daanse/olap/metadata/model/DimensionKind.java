@@ -11,7 +11,12 @@
  */
 package org.eclipse.daanse.olap.metadata.model;
 
-/** Whether the time functions of MDX apply to a dimension. */
+/**
+ * What a dimension holds. {@link #TIME} makes the time functions of MDX apply; the other kinds are Analysis
+ * Services' dimension types ([MS-SSAS] MDSCHEMA_DIMENSIONS.DIMENSION_TYPE: account, customer, geography,
+ * channel …), which a client reads to know what it is shown -- the engine treats them as {@link #STANDARD}.
+ */
 public enum DimensionKind {
-    STANDARD, TIME
+    STANDARD, TIME, QUANTITATIVE, ACCOUNTS, CUSTOMERS, PRODUCTS, SCENARIO, UTILITY, CURRENCY, RATES, CHANNEL,
+    PROMOTION, ORGANIZATION, BILL_OF_MATERIALS, GEOGRAPHY
 }

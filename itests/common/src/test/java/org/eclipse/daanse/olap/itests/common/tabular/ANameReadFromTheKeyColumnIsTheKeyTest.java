@@ -44,10 +44,10 @@ class ANameReadFromTheKeyColumnIsTheKeyTest {
             .dimension("Ferry", d -> d.hierarchy(h -> h.allMember("All Ferries").rows(RelationalSource.Table.of(FERRIES),
                     column("ferry_id", ValueKind.INTEGER))
                     .level("Kilometre", l -> l.columns(new LevelColumns(List.of(column("river_km", ValueKind.INTEGER)),
-                            column("river_km", ValueKind.INTEGER), null, List.of(), null)))
+                            column("river_km", ValueKind.INTEGER), null, null, List.of(), null)))
                     .level("Landing", l -> l.uniqueMembers().columns(new LevelColumns(
                             List.of(column("landing", ValueKind.STRING)), column("landing", ValueKind.STRING), null,
-                            List.of(), null)))))
+                            null, List.of(), null)))))
             .measure("Cars")).build(), store -> {
                 store.members("Ferry").add(2321, "Mariaposching").add(2254, "Niederalteich");
             });

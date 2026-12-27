@@ -85,6 +85,12 @@ public final class DescriptionRules {
 
     public static final Rule M036 = stops("description/M036", "A dimension usage names a dimension.");
 
+    public static final Rule M037 = stops("description/M037",
+            "A hierarchy that a dimension usage leaves out of the cube has no default member.");
+
+    public static final Rule M038 = stops("description/M038",
+            "A dimension usage keeps at least one hierarchy of its dimension in the cube.");
+
     public static final Rule M039 = stops("description/M039", "A cube has at least one stored measure.");
 
     public static final Rule M040 = stops("description/M040",
@@ -92,6 +98,15 @@ public final class DescriptionRules {
 
     public static final Rule M041 = stops("description/M041",
             "A measure group has at most one distinct count measure.");
+
+    public static final Rule M042 = stops("description/M042",
+            "A measure that aggregates over time belongs to a group that varies by a time dimension.");
+
+    public static final Rule M043 = stops("description/M043",
+            "A measure group reads a dimension directly at a slice only through a bridge group.");
+
+    public static final Rule M044 = stops("description/M044",
+            "The measure group that a KPI is shown with is a measure group of its cube.");
 
     public static final Rule M045 = stops("description/M045", "The parent KPI of a KPI is a KPI of the same cube.");
 
@@ -143,6 +158,19 @@ public final class DescriptionRules {
     public static final Rule M063 = stops("description/M063",
             "An action whose caption is computed with MDX has caption text.");
 
+    public static final Rule M064 = stops("description/M064",
+            "A scope in a cube script names at least one set and no empty one.");
+
+    public static final Rule M065 = stops("description/M065", "An assignment in a cube script has a formula.");
+
+    public static final Rule M066 = stops("description/M066",
+            "An assignment to This in a cube script stands inside a scope.");
+
+    public static final Rule M067 = stops("description/M067",
+            "A freeze in a cube script names a set or stands inside a scope.");
+
+    public static final Rule M068 = stops("description/M068", "A condition in a cube script is not empty.");
+
     public static final Rule M077 = stops("description/M077", "A virtual cube draws only from cubes of its catalog.");
 
     public static final Rule M078 = stops("description/M078",
@@ -156,6 +184,8 @@ public final class DescriptionRules {
 
     public static final Rule M081 = stops("description/M081",
             "A level that reads columns has a table, named by its hierarchy or by the cube.");
+
+    public static final Rule M082 = stops("description/M082", "A level keyed by several columns has a name column.");
 
     public static final Rule M083 = stops("description/M083",
             "Every column a level, hierarchy or measure reads lies in one of the tables it is read from.");
@@ -171,6 +201,37 @@ public final class DescriptionRules {
 
     public static final Rule M087 = stops("description/M087", "A writeback table writes only measures of its cube.");
 
+    public static final Rule M088 = stops("description/M088",
+            "A reference dimension of a measure group goes through a dimension by which the group varies.");
+
+    public static final Rule M089 = stops("description/M089",
+            "The intermediate dimension of a reference dimension is reached by a foreign key.");
+
+    public static final Rule M090 = stops("description/M090",
+            "A dimension reached through a bridge group has neither a join nor a granularity of its own.");
+
+    public static final Rule M091 = stops("description/M091",
+            "The bridge group of a dimension is a measure group of the cube.");
+
+    public static final Rule M092 = stops("description/M092", "A measure group is not its own bridge group.");
+
+    public static final Rule M093 = stops("description/M093",
+            "The bridge group of a dimension varies by that dimension.");
+
+    public static final Rule M094 = stops("description/M094",
+            "The bridge group of a dimension shares another dimension with the measure group.");
+
+    public static final Rule M095 = stops("description/M095", "The scale of a measure expression is not negative.");
+
+    public static final Rule M096 = stops("description/M096",
+            "The measure named by a measure expression is a stored measure of the cube.");
+
+    public static final Rule M097 = stops("description/M097",
+            "The other measure of a measure expression lies in a group that bridges a dimension of the measure group.");
+
+    public static final Rule M098 = stops("description/M098",
+            "A measure expression shares exactly one dimension between the two measure groups.");
+
     public static final Rule M099 = stops("description/M099", "A shared dimension is declared once in a catalog.");
 
     public static final Rule M100 = stops("description/M100",
@@ -179,6 +240,9 @@ public final class DescriptionRules {
     public static final Rule M103 = stops("description/M103", "A parent-child hierarchy has exactly one level.");
 
     public static final Rule M104 = stops("description/M104", "A parent-child hierarchy is not ragged.");
+
+    public static final Rule M106 = stops("description/M106",
+            "Only a parent-child hierarchy names its levels by a template.");
 
     public static final Rule M107 = stops("description/M107", "Only a parent-child hierarchy shows data members.");
 
@@ -206,8 +270,16 @@ public final class DescriptionRules {
             "A role named as default role or as part of a union is a role of the catalog and is united at most once, "
             + "never with itself.");
 
+    public static final Rule O9 = stops("olap/O9",
+            "A calculated member stands in a hierarchy of a dimension use of its own cube and is shown with a measure "
+            + "group of that cube.");
+
     public static final Rule O10 = stops("olap/O10",
             "A cube has either measure groups or base cubes, not both and not neither.");
+
+    public static final Rule O11 = stops("olap/O11",
+            "The default hierarchy of a dimension, and every hierarchy named by a dimension use, is a hierarchy of "
+            + "that dimension.");
 
     public static final Rule O15 = stops("olap/O15", "The dimension uses of a cube have different names.");
 
@@ -261,10 +333,11 @@ public final class DescriptionRules {
     /** Every rule above, in the order of their codes within each family. */
     public static final List<Rule> ALL = List.of(
             M001, M010, M011, M012, M013, M014, M016, M017, M018, M019, M020, M021, M023, M024, M025, M026, M027, M028,
-            M029, M031, M032, M033, M034, M035, M036, M039, M040, M041, M045, M046, M047, M048, M049, M050, M051, M052,
-            M053, M054, M055, M056, M057, M058, M059, M060, M061, M062, M063, M077, M078, M079, M080, M081, M083, M084,
-            M085, M086, M087, M099, M100, M103, M104, M107, M108, M111, M112, M115, O3, O4, O5, O8, O10, O15, K1, K2, K3,
-            K4, K5, K6, K7, K8, K9, K10, K11, K12, K13, K14, K15, K16, K17);
+            M029, M031, M032, M033, M034, M035, M036, M037, M038, M039, M040, M041, M042, M043, M044, M045, M046, M047,
+            M048, M049, M050, M051, M052, M053, M054, M055, M056, M057, M058, M059, M060, M061, M062, M063, M064, M065,
+            M066, M067, M068, M077, M078, M079, M080, M081, M082, M083, M084, M085, M086, M087, M088, M089, M090, M091,
+            M092, M093, M094, M095, M096, M097, M098, M099, M100, M103, M104, M106, M107, M108, M111, M112, M115, O3,
+            O4, O5, O8, O9, O10, O11, O15, K1, K2, K3, K4, K5, K6, K7, K8, K9, K10, K11, K12, K13, K14, K15, K16, K17);
 
     /** The families whose rules the description knows all of. */
     public static final List<String> FAMILIES = List.of("description", "olap", "knowledge");

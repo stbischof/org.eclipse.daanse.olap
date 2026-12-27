@@ -22,6 +22,7 @@ import org.eclipse.daanse.olap.api.aggregator.Aggregator;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.LeafWise;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.cellformatter.FormatStringCellFormatter;
@@ -101,6 +102,27 @@ public class RuntimeMeasure extends RuntimeMember
         return Optional.ofNullable(group);
     }
 
+    /** The measure group a calculated measure is shown with, where its description names one. */
+    private String shownWith;
+
+    void shownWith(String groupName) {
+        this.shownWith = groupName;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>A calculated measure reads no facts and has no group; it is shown with the group its description associates
+     * it with (SSAS's associated measure group), if any.
+     */
+    @Override
+    public Optional<String> measureGroup() {
+        if (group == null && shownWith != null) {
+            return Optional.of(shownWith);
+        }
+        return getMeasureGroup().map(MeasureGroup::getName);
+    }
+
     /** The group this measure is read in, or null for a measure of no group. */
     public RuntimeMeasureGroup group() {
         return group;
@@ -147,6 +169,25 @@ public class RuntimeMeasure extends RuntimeMember
         return beyond;
     }
 
+    /** {@inheritDoc} A measure is read many-to-many in a dimension its group reaches through a bridge group. */
+    @Override
+    public boolean isManyToMany(Dimension dimension) {
+        return group != null && group.reachesThroughMany(dimension);
+    }
+
+    private Optional<LeafWise> leafWise = Optional.empty();
+
+    /** {@inheritDoc} The binder sets it, once the cube's hierarchies and measures are bound. */
+    @Override
+    public Optional<LeafWise> leafWise() {
+        return leafWise;
+    }
+
+    /** Works the cell out from the leaves, as the description's aggregator or measure expression says. */
+    void leafWise(LeafWise value) {
+        this.leafWise = Optional.of(value);
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -170,6 +211,28 @@ public class RuntimeMeasure extends RuntimeMember
      * <p>The group names the level its facts reach in a usage; the level itself is looked up in that
      * dimension. A group that names none reaches as deep as the dimension goes, and answers with nothing.
      */
+    /** Whether its group reaches every level of its dimensions. */
+    @Override
+    public boolean reachesEveryLevel() {
+        return groupDef() == null || groupDef().reachesEveryLevel();
+    }
+
+    /**
+     * Empty for a level finer than the granularity at which the group reaches the level's dimension, as the
+     * description names those levels.
+     */
+    @Override
+    public Optional<Level> levelReached(
+            Level level) {
+        if (level != null && groupDef() != null && !groupDef().reachesEveryLevel()) {
+            List<String> finer = groupDef().finerLevelsOf(level.getDimension().getName());
+            if (finer.contains(level.getHierarchy().getName() + "." + level.getName())) {
+                return Optional.empty();
+            }
+        }
+        return Optional.of(level);
+    }
+
     @Override
     public Optional<Level> granularityIn(
             Dimension dimension) {

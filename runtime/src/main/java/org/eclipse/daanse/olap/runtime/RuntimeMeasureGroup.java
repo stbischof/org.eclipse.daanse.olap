@@ -15,6 +15,7 @@ package org.eclipse.daanse.olap.runtime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.eclipse.daanse.olap.api.element.Cube;
@@ -55,6 +56,22 @@ public final class RuntimeMeasureGroup implements MeasureGroup {
     @Override
     public String getName() {
         return name;
+    }
+
+    /**
+     * Whether a fact of this group belongs to many members of that dimension, through the facts of a bridge group
+     * (a many-to-many dimension); such a dimension is still one the group reaches.
+     */
+    public boolean reachesThroughMany(Dimension dimension) {
+        return def != null && def.bridgeOf(dimension.getName()).isPresent();
+    }
+
+    /** The group whose facts bridge this one's to that dimension, for a many-to-many dimension. */
+    public Optional<RuntimeMeasureGroup> bridgeOf(Dimension dimension) {
+        return def == null ? Optional.empty()
+                : def.bridgeOf(dimension.getName()).flatMap(name -> cube.getMeasureGroups().stream()
+                        .filter(g -> g.getName().equals(name)).findFirst())
+                        .filter(RuntimeMeasureGroup.class::isInstance).map(RuntimeMeasureGroup.class::cast);
     }
 
     @Override

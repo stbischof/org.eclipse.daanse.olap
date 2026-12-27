@@ -16,19 +16,26 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Which columns a level reads its members from: the key, and where they differ from it, the name, the caption and
- * the order. A level whose members come through a member source has none.
+ * Which columns a level reads its members from: the key, and where they differ from it, the name, the caption, the
+ * value and the order. The binding of a level to columns; a level whose members come through a member source has none.
  *
- * @param keys        the columns that identify a member, never empty, in the order the key lists its parts; members
- *                    are read by the first
- * @param name        the column the member's name is read from; {@code null} for the key
+ * <p>A key of several columns identifies a member by all of them together, as Analysis Services' KeyColumns do: a city
+ * by its name and its state, where two states have a city of one name. The member's key is then the list of the
+ * values in the order of the columns, and its unique name says it by key, {@code [City].[City].&[Neustadt]&[SN]}; a
+ * level keyed so names its members by a column of its own.
+ *
+ * @param keys        the columns that identify a member, one or more, in the order the key lists its parts
+ * @param name        the column the member's name is read from; {@code null} for the key (one key column only)
  * @param caption     the column the caption is read from; {@code null} for the name
+ * @param value       the column a member's value is read from, as Analysis Services' ValueColumn: what MEMBER_VALUE
+ *                    and {@code .MemberValue} answer, typed as the column is; {@code null} for the name (a date key
+ *                    for its date)
  * @param ordinals    the columns members are ordered by, first one first; empty for the key
  * @param sourceAlias the alias of the hierarchy's source the columns lie in, where that source is a join of a table
  *                    with itself and the table name does not say; {@code null} otherwise
  */
-public record LevelColumns(List<ColumnDef> keys, ColumnDef name, ColumnDef caption, List<OrderedColumnDef> ordinals,
-        String sourceAlias) {
+public record LevelColumns(List<ColumnDef> keys, ColumnDef name, ColumnDef caption, ColumnDef value,
+        List<OrderedColumnDef> ordinals, String sourceAlias) {
 
     public LevelColumns {
         keys = List.copyOf(keys);
@@ -39,18 +46,23 @@ public record LevelColumns(List<ColumnDef> keys, ColumnDef name, ColumnDef capti
     }
 
     public static LevelColumns of(ColumnDef key) {
-        return new LevelColumns(List.of(key), null, null, List.of(), null);
+        return new LevelColumns(List.of(key), null, null, null, List.of(), null);
     }
 
     /** A level keyed by one column. */
     public static LevelColumns of(ColumnDef key, ColumnDef name, ColumnDef caption, List<OrderedColumnDef> ordinals,
             String sourceAlias) {
-        return new LevelColumns(List.of(key), name, caption, ordinals, sourceAlias);
+        return new LevelColumns(List.of(key), name, caption, null, ordinals, sourceAlias);
     }
 
     /** The first column of the key: the whole key of a level keyed by one column. */
     public ColumnDef firstKey() {
         return keys.get(0);
+    }
+
+    /** Whether the key has more than one column. */
+    public boolean keyedBySeveral() {
+        return keys.size() > 1;
     }
 
     public Optional<ColumnDef> nameColumn() {
@@ -59,5 +71,9 @@ public record LevelColumns(List<ColumnDef> keys, ColumnDef name, ColumnDef capti
 
     public Optional<ColumnDef> captionColumn() {
         return Optional.ofNullable(caption);
+    }
+
+    public Optional<ColumnDef> valueColumn() {
+        return Optional.ofNullable(value);
     }
 }

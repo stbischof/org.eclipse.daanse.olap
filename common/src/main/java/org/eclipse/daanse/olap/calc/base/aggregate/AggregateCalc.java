@@ -31,6 +31,7 @@ import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.LeafWise;
 import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
@@ -84,6 +85,26 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
         }
     }
 
+    /** Whether the current measure reads a dimension of the list's members many-to-many. */
+    private static boolean spansAManyToManyDimension(Evaluator evaluator, TupleList tupleList) {
+        if (tupleList.isEmpty()
+                || !(evaluator.getMembers()[0] instanceof Measure measure)) {
+            return false;
+        }
+        for (Member member : tupleList.get(0)) {
+            if (measure.isManyToMany(member.getDimension())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether the current measure's cell is worked out from the leaves of a hierarchy. */
+    private static boolean worksFromLeaves(Evaluator evaluator) {
+        return evaluator.getMembers()[0] instanceof Measure measure
+                && measure.leafWise().filter(LeafWise::readsLeaves).isPresent();
+    }
+
     /**
      * Computes an expression for each element of a list, and aggregates
      * the result according to the evaluation context's current aggregation
@@ -104,6 +125,19 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
             		StandardProperty.AGGREGATION_TYPE.getName(), null);
         if (aggregator == null) {
             throw new DaanseEvaluationException("Could not find an aggregator in the current evaluation context");
+        }
+        if (spansAManyToManyDimension(evaluator, tupleList) || worksFromLeaves(evaluator)) {
+            // a fact belongs to many members of a many-to-many dimension: a set of them counts it once, the sum of
+            // their cells as often as it has members in the set (Aggregate of two sales reasons below their sum) --
+            // the set goes to the source as one cell, as a distinct count does. A cell worked out from leaves runs
+            // over the leaves of the whole set: the mean of two months is the mean of their days, not of their means,
+            // and a quotient by two rates divides by their sum
+            if (tupleList.isEmpty()) {
+                return null;
+            }
+            final Evaluator aggregated = evaluator.pushAggregation(tupleList);
+            aggregated.setNonEmpty(false);
+            return aggregated.evaluateCurrent();
         }
         Aggregator rollup = aggregator.getRollup();
         if (rollup == null) {

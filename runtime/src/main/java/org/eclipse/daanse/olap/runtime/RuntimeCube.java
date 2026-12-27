@@ -12,6 +12,9 @@
 package org.eclipse.daanse.olap.runtime;
 import org.eclipse.daanse.olap.api.element.TargetedAction;
 import org.eclipse.daanse.olap.element.OlapMetaDataBase;
+import org.eclipse.daanse.olap.evaluator.ScriptedCube;
+import org.eclipse.daanse.olap.metadata.model.CubeDef;
+import org.eclipse.daanse.olap.metadata.model.ScriptCommandDef;
 import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
 import org.eclipse.daanse.olap.query.component.QueryAxisImpl;
 import org.eclipse.daanse.olap.query.component.QueryImpl;
@@ -54,7 +57,7 @@ import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
  * its groups, and what depends on the difference asks them ({@link #hasMeasuresOfPartialReach()},
  * {@link RuntimeMeasureGroup#originCube()}).
  */
-public class RuntimeCube extends CubeBase {
+public class RuntimeCube extends CubeBase implements ScriptedCube {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(RuntimeCube.class);
 
@@ -457,6 +460,12 @@ public class RuntimeCube extends CubeBase {
 
     void binding(Object value) {
         this.binding = value;
+    }
+
+    /** The commands of its description's script that change cells. */
+    @Override
+    public List<ScriptCommandDef> script() {
+        return binding instanceof CubeDef def ? def.script() : List.of();
     }
 
     @Override

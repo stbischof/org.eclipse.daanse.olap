@@ -120,6 +120,8 @@ public final class NamesFromText {
         evaluator.getCatalogReader(), evaluator.getCube(), hierarchy ) {
         @Override
         public void memberComplete() {
+          // a member that ends in a key keeps its key segments, so a key of several parts names the member
+          flushSubSegments();
           members[ 0 ] = resolveMember( hierarchyList.get( 0 ) );
           segmentList.clear();
         }

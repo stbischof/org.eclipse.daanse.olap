@@ -26,6 +26,7 @@ public final class CalculatedMemberBuilder extends ElementBuilder<CalculatedMemb
     private String formatString;
     private int solveOrder;
     private LocalizedText displayFolder;
+    private String measureGroup;
     private final Map<String, String> properties = new LinkedHashMap<>();
 
     CalculatedMemberBuilder(String name, String formula) {
@@ -61,6 +62,12 @@ public final class CalculatedMemberBuilder extends ElementBuilder<CalculatedMemb
         return this;
     }
 
+    /** The measure group a calculated measure is shown with, see {@link CalculatedMemberDef#measureGroup()}. */
+    public CalculatedMemberBuilder measureGroup(String groupName) {
+        this.measureGroup = groupName;
+        return this;
+    }
+
     /** A further member property, as an MDX expression. */
     public CalculatedMemberBuilder property(String propertyName, String mdx) {
         properties.put(propertyName, mdx);
@@ -69,6 +76,6 @@ public final class CalculatedMemberBuilder extends ElementBuilder<CalculatedMemb
 
     CalculatedMemberDef build() {
         return new CalculatedMemberDef(name, hierarchy, parent, formula, formatString, solveOrder, properties,
-                displayFolder, info());
+                displayFolder, info(), measureGroup);
     }
 }

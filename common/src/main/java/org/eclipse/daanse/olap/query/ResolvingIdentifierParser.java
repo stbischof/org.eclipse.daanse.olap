@@ -196,6 +196,9 @@ public class ResolvingIdentifierParser extends IdentifierParser {
 
         @Override
 		public void memberComplete() {
+            // the key segments of a member that ends in a key, [City].[City].&[Neustadt]&[SN], join the name first;
+            // without, the name ended before them and named the hierarchy
+            super.memberComplete();
             final Member member = resolveMember(hierarchyList.get(0));
             if (!member.isNull()) {
                 memberList.add(member);
