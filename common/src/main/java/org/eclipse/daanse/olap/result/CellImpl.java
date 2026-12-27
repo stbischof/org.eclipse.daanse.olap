@@ -99,12 +99,12 @@ public class CellImpl implements Cell {
 
     @Override
     public boolean canDrillThrough() {
-        return false;
+        return cell.canDrillThrough();
     }
 
     @Override
     public int getDrillThroughCount() {
-        return 0;
+        return cell.getDrillThroughCount();
     }
 
     @Override
@@ -114,7 +114,8 @@ public class CellImpl implements Cell {
 
     @Override
     public Member getContextMember(Hierarchy hierarchy) {
-        return null;
+        // the wrapped cell knows its axes, slicer and defaults
+        return cell.getContextMember(hierarchy);
     }
 
     @Override
@@ -216,9 +217,8 @@ public class CellImpl implements Cell {
         if (rows instanceof SqlStatementI sqlStmt) {
             return sqlStmt.getWrappedResultSet();
         }
-        rows.close();
-        throw new UnsupportedOperationException(
-                "Drill-through rows of this provider do not come from SQL; a JDBC result set over them is not available");
+        // rows that do not come from SQL, read through the JDBC interface this method promises
+        return RowsResultSet.over(rows);
     }
 
 

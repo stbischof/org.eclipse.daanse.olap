@@ -28,8 +28,12 @@ public final class CompoundFormat extends BasicFormat {
     final List<BasicFormat> formats;
 
     public CompoundFormat(List<BasicFormat> formats) {
+        // refused with a message also without -ea: a compound of fewer than two parts is no compound
+        if (formats == null || formats.size() < 2) {
+            throw new IllegalArgumentException("a compound format needs at least two parts, got "
+                    + (formats == null ? "none" : formats.size()));
+        }
         this.formats = List.copyOf(formats);
-        assert formats.size() >= 2;
     }
 
     @Override
