@@ -14,6 +14,9 @@ package org.eclipse.daanse.olap.itests.common.result;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+
+import java.time.Duration;
 
 import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.query.component.Query;
@@ -24,7 +27,7 @@ import org.junit.jupiter.api.Test;
 /**
  * How long one query may take. The server is configured with a limit for all of them; a caller who knows
  * how long the one it runs is worth -- a client that sent a Timeout, a report with a deadline -- gives that
- * statement a time of its own, and the query stops at the caller's time rather than the server's.
+ * statement a time of its own, and the query stops at the smaller of the caller's time and the server's.
  *
  * <p>The cell source is held back for good, so the limit is what ends the query and no clock decides the
  * case.
@@ -98,10 +101,43 @@ class ATimeTheCallerAllowedTest {
             Query query = world.connection().parseQuery(LoadingTest.YEARS);
 
             assertThatThrownBy(() -> statement.executeQuery(query)).hasMessageContaining("0.2 seconds");
-            // It answers the value it inherited from its context -- the old queryTimeout setting, twenty
-            // seconds by default -- and that inherited value caps nothing: the execute limit ended the
-            // query, not the twenty seconds.
+            // It answers the value it inherited from its context, the queryTimeout of twenty seconds by
+            // default; the shorter execute limit ended the query.
             assertThat(statement.getQueryTimeoutMillis()).isEqualTo(20_000);
+        } finally {
+            slow.release();
+        }
+    }
+
+    /** A server configured with a query timeout, and no execute limit, stops a query that runs past it. */
+    @Test
+    void aQueryWithoutATimeOfItsOwnStopsAtTheConfiguredQueryTimeout() {
+        SlowCellSource slow = SlowCellSource.holdingBack();
+        try (World world = shop().cellsThrough(slow::around).config("queryTimeout", 1)) {
+            Statement statement = world.connection().createStatement();
+            Query query = world.connection().parseQuery(LoadingTest.YEARS);
+
+            assertThat(statement.getQueryTimeoutMillis()).as("the time the statement answers").isEqualTo(1_000);
+            assertTimeoutPreemptively(Duration.ofSeconds(15), () -> assertThatThrownBy(
+                    () -> statement.executeQuery(query)).as("the configured second ends the query")
+                    .hasMessageContaining("1 seconds"), "the query ran on past the configured second");
+        } finally {
+            slow.release();
+        }
+    }
+
+    /** A time of its own longer than the configured query timeout counts only up to it. */
+    @Test
+    void aTimeOfItsOwnLongerThanTheQueryTimeoutStopsAtTheQueryTimeout() {
+        SlowCellSource slow = SlowCellSource.holdingBack();
+        try (World world = shop().cellsThrough(slow::around).config("queryTimeout", 1)) {
+            Statement statement = world.connection().createStatement();
+            statement.setQueryTimeoutMillis(3_600_000);
+            Query query = world.connection().parseQuery(LoadingTest.YEARS);
+
+            assertTimeoutPreemptively(Duration.ofSeconds(15), () -> assertThatThrownBy(
+                    () -> statement.executeQuery(query)).as("the configured second ends the query")
+                    .hasMessageContaining("1 seconds"), "the hour of the statement outran the configured second");
         } finally {
             slow.release();
         }
