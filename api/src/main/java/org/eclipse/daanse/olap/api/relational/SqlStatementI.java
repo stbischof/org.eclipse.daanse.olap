@@ -59,10 +59,25 @@ public interface SqlStatementI extends DrillThroughRows {
      */
     ResultSet getWrappedResultSet();
 
+    /**
+     * The rows of this statement, where it has run.
+     *
+     * <p>Asked before that, it has none: reaching into the nothing where they would be fails without a word
+     * about what went wrong, and a caller holding a statement cannot tell that from a database that broke.
+     */
+    private ResultSet rows() {
+        ResultSet set = getResultSet();
+        if (set == null) {
+            throw new OlapRuntimeException(
+                    "This statement has no rows yet, because it has not run: execute it first");
+        }
+        return set;
+    }
+
     @Override
     default List<String> getColumnNames() {
         try {
-            ResultSetMetaData metaData = getResultSet().getMetaData();
+            ResultSetMetaData metaData = rows().getMetaData();
             List<String> names = new ArrayList<>(metaData.getColumnCount());
             for (int i = 1; i <= metaData.getColumnCount(); i++) {
                 names.add(metaData.getColumnLabel(i));
@@ -76,7 +91,7 @@ public interface SqlStatementI extends DrillThroughRows {
     @Override
     default boolean next() {
         try {
-            return getResultSet().next();
+            return rows().next();
         } catch (SQLException e) {
             throw new OlapRuntimeException(e);
         }
@@ -85,7 +100,7 @@ public interface SqlStatementI extends DrillThroughRows {
     @Override
     default Object getValue(int columnIndex) {
         try {
-            return getResultSet().getObject(columnIndex + 1);
+            return rows().getObject(columnIndex + 1);
         } catch (SQLException e) {
             throw new OlapRuntimeException(e);
         }

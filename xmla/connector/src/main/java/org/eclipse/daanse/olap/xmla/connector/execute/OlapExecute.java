@@ -825,19 +825,12 @@ public class OlapExecute {
     }
 
     /**
-     * A raw SQL statement, answered as a rowset.
-     * <p>
-     * The result set is drained here and everything behind it closed.
-     * {@code SqlQuery.execute()} hands back a live result set and cannot close the
-     * connection without closing the rows it just returned, so the obligation lands
-     * on this side - one leaked pooled connection per statement otherwise.
+     * A raw SQL statement, answered as a rowset. The rows are drained here; closing them gives back the
+     * statement and the connection behind them.
      */
     private EObject sql(SqlQuery sqlQuery, PropertyList properties) {
         try (ResultSet rows = sqlQuery.execute()) {
-            java.sql.Statement statement = rows.getStatement();
-            try (java.sql.Connection connection = statement == null ? null : statement.getConnection()) {
-                return applyContent(RowsetResults.fromResultSet(rows, -1, schemaIncluded(properties)), properties);
-            }
+            return applyContent(RowsetResults.fromResultSet(rows, -1, schemaIncluded(properties)), properties);
         } catch (SQLException e) {
             throw new RuntimeException(e);
         }

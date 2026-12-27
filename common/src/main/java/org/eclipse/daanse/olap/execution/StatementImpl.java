@@ -37,10 +37,12 @@ import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.query.component.QueryComponent;
 import org.eclipse.daanse.olap.api.result.Cell;
 import org.eclipse.daanse.olap.api.result.CellSet;
+import org.eclipse.daanse.olap.api.result.DrillThroughRows;
 import org.eclipse.daanse.olap.common.ExecuteDurationUtil;
 import org.eclipse.daanse.olap.connection.ConnectionBase;
 import org.eclipse.daanse.olap.result.CellImpl;
 import org.eclipse.daanse.olap.result.CellSetImpl;
+import org.eclipse.daanse.olap.result.RowsResultSet;
 
 public class StatementImpl extends AbstractStatement implements Statement {
 
@@ -140,7 +142,31 @@ public class StatementImpl extends AbstractStatement implements Statement {
             }
             return resultSet;
         } else if (queryComponent instanceof Explain explain) {
-            return null;
+            // one row with one text column PLAN, as the olap4j statement answered it; it answered null
+            final String plan = explainInternal(explain.getQuery());
+            return RowsResultSet.over(new DrillThroughRows() {
+                private int row = -1;
+
+                @Override
+                public List<String> getColumnNames() {
+                    return List.of("PLAN");
+                }
+
+                @Override
+                public boolean next() {
+                    return ++row == 0;
+                }
+
+                @Override
+                public Object getValue(int columnIndex) {
+                    return plan;
+                }
+
+                @Override
+                public void close() {
+                    // nothing held
+                }
+            });
 
             //    connection,
             //    Collections.singletonList("PLAN"),

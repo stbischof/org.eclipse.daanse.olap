@@ -14,6 +14,7 @@
 package org.eclipse.daanse.olap.api;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -89,14 +90,19 @@ public enum DataTypeJdbc {
         m.put("DATE",                     DATE);
         m.put("TIME",                     TIME);
         m.put("TIME WITH TIMEZONE",       TIME);
+        m.put("TIME WITH TIME ZONE",      TIME);   // the standard's spelling
         m.put("TIMESTAMP",                TIMESTAMP);
         m.put("TIMESTAMP WITH TIMEZONE",  TIMESTAMP);
+        m.put("TIMESTAMP WITH TIME ZONE", TIMESTAMP);
+        // Text of any length, as MySQL, PostgreSQL and SQLite call it.
+        m.put("TEXT",                     VARCHAR);
         return m;
     }
 
     public static DataTypeJdbc fromValue(String v) {
         if (v == null) return NUMERIC;
-        String key = v.trim().toUpperCase().replaceAll("\\s+", " ");
+        // folded with the root locale: under a Turkish default "int" became "\u0130NT" and was no alias
+        String key = v.trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", " ");
         DataTypeJdbc byAlias = SQL_NAME_ALIASES.get(key);
         if (byAlias != null) return byAlias;
         return Stream.of(DataTypeJdbc.values())
