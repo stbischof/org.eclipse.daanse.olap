@@ -10,6 +10,7 @@
  *   Stefan Bischof (bipolis.org) - initial
  */
 package org.eclipse.daanse.olap.provider.core;
+import org.eclipse.daanse.olap.api.action.Action;
 import org.eclipse.daanse.olap.evaluator.NativeEvaluatorFactory;
 import org.eclipse.daanse.olap.execution.ExecutionImpl;
 import org.eclipse.daanse.olap.metadata.model.VirtualCubeDef;
@@ -259,6 +260,10 @@ public class ProviderContext extends AbstractBasicContext<Connection> implements
         return compilerFactory;
     }
 
+    @Override
+    protected void addAction(Action action) {
+        super.addAction(action);
+    }
     @Override
     public Semaphore getQueryLimitSemaphore() {
         return queryLimit;

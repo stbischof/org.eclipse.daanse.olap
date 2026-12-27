@@ -47,7 +47,8 @@ public enum CoordinateTypeEnum {
     CELL;
 
     public static CoordinateTypeEnum fromValue(String n) {
-        return Stream.of(CoordinateTypeEnum.values()).filter(e -> (e.name() == n)).findFirst()
+        // by content: compared with ==, only an interned literal was found, a text built at run time never
+        return Stream.of(CoordinateTypeEnum.values()).filter(e -> e.name().equals(n)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException(
                         new StringBuilder("CoordinateTypeEnum Illegal argument ").append(n).toString()));
     }

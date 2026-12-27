@@ -20,11 +20,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import org.eclipse.daanse.olap.action.DrillThroughActions;
 import org.eclipse.daanse.olap.api.Context;
+import org.eclipse.daanse.olap.api.access.Role;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.DrillThroughAction;
+import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.execution.ExecutionContext;
@@ -121,10 +124,18 @@ public class StatementImpl extends AbstractStatement implements Statement {
                 Cube rolapCube = cellSet.getMetaData().getCube();
 
 
+                // the default of the cell's measure group before one on every cell (SSAS MeasureGroupMeasures)
+                Member measure = rolapCube.getHierarchies().stream()
+                    .filter(h -> h.getDimension().isMeasures()).findFirst()
+                    .map(cell::getContextMember).orElse(null);
                 DrillThroughAction rolapDrillThroughAction =
-                    rolapCube.getDefaultDrillThroughAction();
+                    DrillThroughActions.defaultFor(rolapCube, measure).orElse(null);
                 if(rolapDrillThroughAction != null) {
-                    fields = rolapDrillThroughAction.getOlapElements();
+                    // the fallback gives the role no column it hides, as the action's CONTENT in
+                    // MDSCHEMA_ACTIONS does not
+                    Role role = getConnection().getRole();
+                    fields = rolapDrillThroughAction.getOlapElements().stream()
+                        .filter(field -> role == null || role.canAccess(field)).toList();
                 }
             }
 

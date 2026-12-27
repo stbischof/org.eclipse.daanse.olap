@@ -11,6 +11,7 @@
  */
 package org.eclipse.daanse.olap.testkit.world;
 
+import org.eclipse.daanse.olap.api.action.Action;
 import org.eclipse.daanse.olap.testkit.assertions.CompiledExpression;
 
 import java.time.Clock;
@@ -136,6 +137,7 @@ public final class World implements AutoCloseable {
         copy.tracing = tracing;
         copy.recordingEvents = recordingEvents;
         copy.clock = clock;
+        copy.actions.addAll(actions);
         return copy;
     }
 
@@ -161,6 +163,7 @@ public final class World implements AutoCloseable {
         this.declareMembersFromFacts = false;
         return this;
     }
+    private final List<Action> actions = new ArrayList<>();
 
     public World config(String key, Object value) {
         beforeStart().config.put(key, value);
@@ -170,6 +173,12 @@ public final class World implements AutoCloseable {
     /** What the sources do themselves, instead of what the store says. */
     public World capabilities(ProviderCapabilities value) {
         beforeStart().capabilities = value;
+        return this;
+    }
+
+    /** A URL or report action the context offers its clients. */
+    public World action(Action action) {
+        beforeStart().actions.add(action);
         return this;
     }
 
@@ -352,6 +361,7 @@ public final class World implements AutoCloseable {
                 starter.nativeEvaluator(nativeEvaluator);
             }
             config.forEach(starter::config);
+            actions.forEach(starter::action);
             aggregators.forEach(starter::aggregator);
             if (access != null) {
                 starter.access(access);

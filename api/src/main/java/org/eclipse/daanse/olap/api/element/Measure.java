@@ -33,6 +33,19 @@ public interface Measure extends Member {
      * The member that counts the facts behind this measure, where the catalog keeps one. A cell of such a
      * measure is empty when nothing was counted, even if the measure itself works out to zero.
      */
+    /**
+     * The cube whose facts this measure reads, empty when it reads none.
+     *
+     * <p>A measure a formula works out reads no facts and answers empty; a measure that does read them
+     * answers the cube they live in, which for a measure taken over into another cube is the cube it was
+     * taken from -- that is where the rows are. Anything looking for the rows behind a cell asks this.
+     *
+     * @return the cube the facts of this measure live in, empty for a measure over no facts
+     */
+    default Optional<Cube> factCube() {
+        return Optional.empty();
+    }
+
     default Optional<Member> factCount() {
         return Optional.empty();
     }
@@ -119,18 +132,5 @@ public interface Measure extends Member {
      */
     default boolean isManyToMany(Dimension dimension) {
         return false;
-    }
-
-    /**
-     * The cube whose facts this measure reads, empty when it reads none.
-     *
-     * <p>A measure a formula works out reads no facts and answers empty; a measure that does read them
-     * answers the cube they live in, which for a measure taken over into another cube is the cube it was
-     * taken from -- that is where the rows are. Anything looking for the rows behind a cell asks this.
-     *
-     * @return the cube the facts of this measure live in, empty for a measure over no facts
-     */
-    default Optional<Cube> factCube() {
-        return Optional.empty();
     }
 }

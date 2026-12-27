@@ -58,12 +58,24 @@ public final class DrillThroughUtils {
      * column a drillthrough can produce and is left out.
      */
     public static String getDrillThroughQuery(List<String> coordinateElements, List<OlapElement> olapElements, Cube c) {
-        return getDrillThroughQuery(coordinateElements, olapElements, c.getName());
+        return getDrillThroughQuery(coordinateElements, olapElements, c, DEFAULT_MAXIMUM_ROWS);
+    }
+
+    /**
+     * The bound an action without a MaximumRows of its own puts on its rows. The bridge wrote it, and clients have
+     * seen it since; SSAS writes no MAXROWS for such an action.
+     */
+    public static final int DEFAULT_MAXIMUM_ROWS = 1000;
+
+    /** The DRILLTHROUGH statement for one action whose rows are bounded by {@code maximumRows}. */
+    public static String getDrillThroughQuery(List<String> coordinateElements, List<OlapElement> olapElements, Cube c,
+            int maximumRows) {
+        return getDrillThroughQuery(coordinateElements, olapElements, c.getName(), maximumRows);
     }
 
     private static String getDrillThroughQuery(List<String> coordinateElements, List<OlapElement> olapElements,
-            String cubeName) {
-        StringBuilder sb = new StringBuilder("DRILLTHROUGH MAXROWS 1000 SELECT ");
+            String cubeName, int maximumRows) {
+        StringBuilder sb = new StringBuilder("DRILLTHROUGH MAXROWS ").append(maximumRows).append(" SELECT ");
         if (!coordinateElements.isEmpty()) {
             sb.append("(");
             boolean flag = true;
