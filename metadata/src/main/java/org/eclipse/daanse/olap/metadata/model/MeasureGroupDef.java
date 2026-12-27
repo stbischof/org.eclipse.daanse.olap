@@ -71,9 +71,26 @@ public record MeasureGroupDef(String name, List<MeasureDef> measures, List<Measu
                 .filter(Objects::nonNull).findFirst();
     }
 
+    /** The group whose facts bridge this one's to the usage of that name, for a many-to-many dimension. */
+    public Optional<String> bridgeOf(String usage) {
+        return dimensions.stream().filter(d -> d.usage().equals(usage)).map(MeasureGroupDimensionDef::throughGroup)
+                .filter(Objects::nonNull).findFirst();
+    }
+
     /** Whether this group varies by the usage of that name; a group that names none varies by all. */
     public boolean varies(String usage) {
         return dimensions.isEmpty() || dimensions.stream().anyMatch(d -> d.usage().equals(usage));
+    }
+
+    /** The levels of that usage finer than the group's granularity there, {@code Hierarchy.Level}. */
+    public List<String> finerLevelsOf(String usage) {
+        return dimensions.stream().filter(d -> d.usage().equals(usage)).findFirst()
+                .map(MeasureGroupDimensionDef::finerLevels).orElse(List.of());
+    }
+
+    /** Whether the group reaches a usage only above some of its levels. */
+    public boolean reachesEveryLevel() {
+        return dimensions.stream().allMatch(d -> d.finerLevels().isEmpty());
     }
 
     /** The level the facts of this group reach in that usage, where named; nothing: as finely as the dimension goes. */

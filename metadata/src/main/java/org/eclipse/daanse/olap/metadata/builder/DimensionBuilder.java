@@ -40,6 +40,12 @@ public final class DimensionBuilder extends ElementBuilder<DimensionBuilder> {
         return this;
     }
 
+    /** What the dimension holds, as SSAS's dimension types say it (time: {@link #time()}). */
+    public DimensionBuilder kind(DimensionKind kind) {
+        this.kind = kind;
+        return this;
+    }
+
     /** The one hierarchy of the dimension, named like it. */
     public DimensionBuilder hierarchy(Consumer<HierarchyBuilder> hierarchy) {
         return hierarchy(name, hierarchy);

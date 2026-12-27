@@ -10,6 +10,7 @@
  *   Stefan Bischof (bipolis.org) - initial
  */
 package org.eclipse.daanse.olap.runtime;
+import org.eclipse.daanse.olap.element.MemberBase;
 import org.eclipse.daanse.olap.metadata.model.MembersWithData;
 import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
 import org.eclipse.daanse.olap.provider.api.spi.MemberKeys;
@@ -90,6 +91,17 @@ public class RuntimeMember extends CalculableMemberBase {
         return faceOf == null ? this : faceOf;
     }
 
+    /** The key segment of a key of several parts: {@code &[Neustadt]&[SN]}, each part as its name. */
+    private static String keySegment(List<?> parts) {
+        StringBuilder segment = new StringBuilder();
+        for (Object part : parts) {
+            segment.append('&');
+            Util.quoteMdxIdentifier(
+                    MemberBase.nameOfKey(part), segment);
+        }
+        return segment.toString();
+    }
+
     RuntimeMember(Object key, String name, RuntimeLevel level, RuntimeMember parent,
             Member.MemberType memberType) {
         this(key, name, level, parent, memberType, true);
@@ -109,7 +121,13 @@ public class RuntimeMember extends CalculableMemberBase {
         // MDX still reaches the member through the All member.
         // A calculated member keeps the path it was defined with, [Geo].[All Geo].[Average].
         // a ] in the name is doubled, as the parser reads a unique name (SetToStr and back)
-        String quoted = Util.quoteMdxIdentifier(name);
+        // a key of several parts names a member of the first level by its key, as Analysis Services does: two cities of
+        // one name in two states are [City].[City].&[Neustadt]&[RP] and [City].[City].&[Neustadt]&[SN]
+        // (LevelColumns#keys); below a parent the name path stays, as for a key of one column -- July 2010 and July
+        // 2011 under FQ1 2011 are [Date].[Fiscal].[F2011].[FH1 2011].[FQ1 2011].[July 2010] and [July 2011]
+        String quoted = key instanceof List<?> parts && parts.size() > 1
+                && memberType != Member.MemberType.FORMULA && ( parent == null || parent.isAll() ) ? keySegment(parts)
+                : Util.quoteMdxIdentifier(name);
         // The unique name holds only visible ancestors: a step the data does not take (a hidden member of a
         // ragged hierarchy) is no part of it, [Geo].[Geo].[DE].[Berlin] and not [Geo].[Geo].[DE].[].[Berlin].
         RuntimeMember named = parent;

@@ -140,6 +140,8 @@ public abstract class ResultImpl extends ResultBase {
    * the Locale is constant over a statement, so the per-cell leaf path reads only this field.
    */
   private FormatStringCellFormatter defaultLocaleFormatter;
+  /** The formatters of the languages a cube's script gives cells, one per language. */
+  private final Map<Locale, FormatStringCellFormatter> localeFormatters = new HashMap<>();
   private CellReader cellReader;
   private final CellReader aggregatingReader;
   private Modulos modulos = null;
@@ -1347,7 +1349,10 @@ public Cell getCell( int[] pos ) {
           FormatStringCellFormatter valueFormatter = formatterFor( m );
           if ( valueFormatter == null ) {
             cachedFormatString = revaluator.getFormatString();
-            valueFormatter = defaultLocaleFormatter;
+            // the language the script gives the cell formats it, each currency its own
+            final Locale language = revaluator.scriptedLocale();
+            valueFormatter = language == null ? defaultLocaleFormatter
+                : localeFormatters.computeIfAbsent( language, FormatStringCellFormatter::forLocale );
           }
 
           ci.formatString = cachedFormatString;

@@ -25,13 +25,82 @@ import org.eclipse.daanse.olap.metadata.relational.OrderedColumnDef;
  * itself; an average never rolls up, a count rolls up as a sum.
  */
 public sealed interface AggregatorDef permits AggregatorDef.Standard, AggregatorDef.Custom,
-        AggregatorDef.OverOrderedValues {
+        AggregatorDef.OverOrderedValues, AggregatorDef.OverTime, AggregatorDef.ByAccount {
 
     String name();
 
     /** The aggregators every engine knows. */
     enum Standard implements AggregatorDef {
         SUM, COUNT, MIN, MAX, AVG, DISTINCT_COUNT, NONE
+    }
+
+    /**
+     * The aggregators that add up over every dimension but time (Analysis Services' semiadditive aggregate functions):
+     * a cell sums its facts at each leaf of the time dimension of the measure's group, and makes the leaves' sums one
+     * value -- their mean, the first or the last of them: the average rate of a currency over a year is the mean of its
+     * days, the end of day rate the rate of the last day.
+     */
+    enum OverTime implements AggregatorDef {
+        /** The mean of the leaves with a value (AverageOfChildren). */
+        AVERAGE_OF_CHILDREN,
+        /** The value of the first leaf with one (FirstNonEmpty). */
+        FIRST_NON_EMPTY,
+        /** The value of the last leaf with one (LastNonEmpty). */
+        LAST_NON_EMPTY,
+        /** The value of the first leaf, with or without one (FirstChild). */
+        FIRST_CHILD,
+        /** The value of the last leaf, with or without one (LastChild). */
+        LAST_CHILD;
+
+        /** What the facts are read with at each leaf: they add up there. */
+        public Standard atEachLeaf() {
+            return Standard.SUM;
+        }
+    }
+
+    /**
+     * The aggregator the facts of a cell are read with: a measure that adds up over all but time is read as a sum and
+     * made one value over time by the engine; every other one as it is.
+     */
+    static AggregatorDef read(AggregatorDef aggregator) {
+        return switch (aggregator) {
+        case OverTime overTime -> overTime.atEachLeaf();
+        case ByAccount byAccount -> Standard.SUM;
+        default -> aggregator;
+        };
+    }
+
+    /**
+     * Analysis Services' ByAccount: the measure adds up over every dimension, and over time as the account type of the
+     * cell's account says -- the type a property of the account's member names, made an aggregator by the account
+     * types of the catalog (Analysis Services' {@code Database.Accounts}). An account type without an aggregator, an
+     * account without a type, and a catalog without account types sum over time too.
+     *
+     * @param accountDimension the usage of the account dimension in the measure's cube
+     * @param typeProperty     the property of an account's member that names its account type
+     * @param types            the account types: their name, the values that stand for them, their aggregator
+     */
+    record ByAccount(String accountDimension, String typeProperty, List<AccountType> types)
+            implements AggregatorDef {
+
+        public ByAccount {
+            types = types == null ? List.of() : List.copyOf(types);
+        }
+
+        @Override
+        public String name() {
+            return "BY_ACCOUNT";
+        }
+
+        /**
+         * One account type: its name, the values of the type property that stand for it besides the name, and how
+         * it adds up over time -- {@link Standard#SUM} or one of {@link OverTime}.
+         */
+        public record AccountType(String type, List<String> aliases, AggregatorDef aggregator) {
+            public AccountType {
+                aliases = aliases == null ? List.of() : List.copyOf(aliases);
+            }
+        }
     }
 
     /** An aggregator an engine looks up by name. */

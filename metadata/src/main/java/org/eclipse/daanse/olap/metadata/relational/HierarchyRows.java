@@ -12,6 +12,8 @@
  */
 package org.eclipse.daanse.olap.metadata.relational;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -25,12 +27,33 @@ import java.util.Optional;
  *                        {@code null} for a single table
  * @param uniqueKeyLevel  the level whose key alone tells a row of the source apart, so reading the rows down to it
  *                        needs no GROUP BY (Mondrian uniqueKeyLevelName); {@code null} for none
+ * @param furtherPrimaryKeys the further columns of a key of several columns (an order line: number and line), in the
+ *                        order a usage's further foreign keys name them; empty for a key of one column
  */
 public record HierarchyRows(RelationalSource source, ColumnDef primaryKey, String primaryKeyTable,
-        String uniqueKeyLevel) {
+        String uniqueKeyLevel, List<ColumnDef> furtherPrimaryKeys) {
+
+    public HierarchyRows {
+        furtherPrimaryKeys = furtherPrimaryKeys == null ? List.of() : List.copyOf(furtherPrimaryKeys);
+    }
+
+    public HierarchyRows(RelationalSource source, ColumnDef primaryKey, String primaryKeyTable,
+            String uniqueKeyLevel) {
+        this(source, primaryKey, primaryKeyTable, uniqueKeyLevel, List.of());
+    }
 
     public HierarchyRows(RelationalSource source, ColumnDef primaryKey, String primaryKeyTable) {
-        this(source, primaryKey, primaryKeyTable, null);
+        this(source, primaryKey, primaryKeyTable, null, List.of());
+    }
+
+    /** Every column of the key, the first one first. */
+    public List<ColumnDef> primaryKeys() {
+        List<ColumnDef> all = new ArrayList<>();
+        if (primaryKey != null) {
+            all.add(primaryKey);
+        }
+        all.addAll(furtherPrimaryKeys);
+        return List.copyOf(all);
     }
 
     public Optional<RelationalSource> ownSource() {

@@ -57,11 +57,70 @@ public final class MeasureGroupBuilder {
      *
      * @param usageName  the usage as the cube names it
      * @param foreignKey the column of the group's fact table that holds the dimension's key
+     * @param further    the further columns of a key of several columns, in the order the hierarchy's rows name
+     *                   their further primary keys
      */
+    /**
+     * A dimension usage the group reaches above its key: at the level {@code granularity}, over the
+     * dimension's distinct rows there, joined by the foreign keys in the order of the rows' first columns; the levels
+     * finer than the granularity, {@code Hierarchy.Level}, say nothing for the group.
+     */
+    /**
+     * A dimension usage the group reaches down to {@code granularity}, the levels finer than it named,
+     * {@code Hierarchy.Level}: a cell on one of them says nothing for the group.
+     */
+    public MeasureGroupBuilder dimension(String usageName, String granularity, List<String> finerLevels) {
+        dimensions.add(new MeasureGroupDimensionDef(usageName, granularity, null, null, List.of(), null,
+                finerLevels));
+        return this;
+    }
+
+    public MeasureGroupBuilder dimensionAtGranularity(String usageName, String granularity,
+            RelationalSource rows, List<String> finerLevels,
+            ColumnDef foreignKey,
+            ColumnDef... further) {
+        dimensions.add(new MeasureGroupDimensionDef(usageName, granularity,
+                UsageJoin.by(foreignKey, further), null,
+                List.of(), rows, finerLevels));
+        return this;
+    }
+
     public MeasureGroupBuilder dimensionBy(String usageName,
-            ColumnDef foreignKey) {
+            ColumnDef foreignKey,
+            ColumnDef... further) {
         dimensions.add(new MeasureGroupDimensionDef(usageName, null,
-                UsageJoin.by(foreignKey)));
+                UsageJoin.by(foreignKey, further)));
+        return this;
+    }
+
+    /**
+     * A dimension usage of the cube this group reaches through another one it varies by (Analysis Services' reference
+     * dimension): the group's facts join the intermediate usage, whose rows hold this dimension's key in a column.
+     *
+     * @param usageName    the usage as the cube names it
+     * @param intermediate the usage the facts join first
+     * @param link         the column of the intermediate's rows that holds this dimension's key
+     */
+    public MeasureGroupBuilder dimensionThrough(String usageName, String intermediate,
+            ColumnDef link) {
+        dimensions.add(new MeasureGroupDimensionDef(usageName, null,
+                UsageJoin.through(intermediate, link)));
+        return this;
+    }
+
+    /**
+     * A dimension usage of the cube this group reaches through the facts of another group (Analysis Services'
+     * many-to-many dimension): the bridge's facts tie a member of a dimension both groups vary by -- an order, an
+     * account -- to members of this one, so a fact of this group belongs to many of them, and counts once in a set of
+     * them and in the whole.
+     *
+     * @param usageName   the usage as the cube names it
+     * @param bridgeGroup the group of the cube whose facts give the members of the usage
+     * @param directSlice the members, as MDX, at which a measure expression of this group reads its measure as stored
+     *                    (Analysis Services' DirectSlice); none for no direct slice
+     */
+    public MeasureGroupBuilder dimensionThroughGroup(String usageName, String bridgeGroup, String... directSlice) {
+        dimensions.add(MeasureGroupDimensionDef.throughGroup(usageName, bridgeGroup, List.of(directSlice)));
         return this;
     }
 

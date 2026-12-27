@@ -35,6 +35,7 @@ import org.eclipse.daanse.olap.metadata.relational.AggregationExcludeDef;
 import org.eclipse.daanse.olap.metadata.relational.AggregationTableDef;
 import org.eclipse.daanse.olap.metadata.relational.ColumnDef;
 import org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef;
+import org.eclipse.daanse.olap.metadata.relational.HierarchyRows;
 import org.eclipse.daanse.olap.metadata.relational.InlineTableDef;
 import org.eclipse.daanse.olap.metadata.relational.LevelColumns;
 import org.eclipse.daanse.olap.metadata.relational.RelationalSource;
@@ -90,6 +91,63 @@ class RelationalHalfTest {
                 .hasSize(2);
         assertThatThrownBy(() -> new InlineTableDef(colours, List.of(List.of(1))))
                 .hasMessageContaining("holds 1 values for 2 columns");
+    }
+
+    /**
+     * A level keyed by several columns names a name column (Analysis Services: KeyColumns of more than one
+     * column need a NameColumn), also below other levels: a month keyed by year and number under a fiscal
+     * quarter whose key holds no calendar year.
+     */
+    @Test
+    void aKeyOfSeveralColumnsNamesItsMembers() {
+        TableDef sales = SHOP.table("sales").orElseThrow();
+        TableDef store = SHOP.table("store").orElseThrow();
+        LevelColumns twoKeys = new LevelColumns(List.of(store.columnNamed("city"), store.columnNamed("id")), null, null,
+                null, List.of(), null);
+        assertThatThrownBy(() -> Olap.catalog("Shop").cube("Sales", c -> c.facts(RelationalSource.Table.of(sales))
+                .dimension("Store", d -> d.hierarchy(h -> h.rows(RelationalSource.Table.of(store), store.columnNamed("id"))
+                        .level("City", l -> l.columns(twoKeys))))
+                .join("Store", UsageJoin.by(sales.columnNamed("store_id"))).measure("Amount",
+                        m -> m.column(sales.columnNamed("amount")))).build())
+                .hasMessageContaining("level City: is keyed by several columns, but names no name column");
+        LevelColumns named = new LevelColumns(List.of(store.columnNamed("city"), store.columnNamed("id")),
+                store.columnNamed("city"), null, null, List.of(), null);
+        assertThat(Olap.catalog("Shop").cube("Sales", c -> c.facts(RelationalSource.Table.of(sales))
+                .dimension("Store", d -> d.hierarchy(h -> h.rows(RelationalSource.Table.of(store), store.columnNamed("id"))
+                        .level("Id", l -> l.column(store.columnNamed("id"))).level("City", l -> l.columns(named))))
+                .join("Store", UsageJoin.by(sales.columnNamed("store_id"))).measure("Amount",
+                        m -> m.column(sales.columnNamed("amount")))).build().cubes()).hasSize(1);
+        assertThatThrownBy(() -> new LevelColumns(List.of(), null, null, null, List.of(), null))
+                .hasMessageContaining("keyed by one column at least");
+    }
+
+    /**
+     * A dimension reached through another (a reference dimension) names an intermediate the group varies by with a
+     * foreign key of its own, and a link column in the intermediate's rows.
+     */
+    @Test
+    void aDimensionReachedThroughAnotherNamesItsWay() {
+        TableDef sales = SHOP.table("sales").orElseThrow();
+        TableDef store = SHOP.table("store").orElseThrow();
+        assertThatThrownBy(() -> Olap.catalog("Shop").cube("Sales", c -> c
+                .dimension("Store", d -> d.hierarchy(h -> h.rows(RelationalSource.Table.of(store),
+                        store.columnNamed("id")).level("City", l -> l.column(store.columnNamed("city")))))
+                .dimension("Town", d -> d.hierarchy(h -> h.rows(RelationalSource.Table.of(store),
+                        store.columnNamed("id")).level("City", l -> l.column(store.columnNamed("city")))))
+                .measureGroup("Sales", g -> g.facts(RelationalSource.Table.of(sales))
+                        .dimensionBy("Store", sales.columnNamed("store_id"))
+                        .dimensionThrough("Town", "Store", sales.columnNamed("amount")))
+                .measure("Sales", "Amount", m -> m.column(sales.columnNamed("amount")))).build())
+                .hasMessageContaining("measure group Sales / dimension Town: link column shop.sales.amount lies in none");
+        assertThatThrownBy(() -> Olap.catalog("Shop").cube("Sales", c -> c
+                .dimension("Store", d -> d.hierarchy(h -> h.rows(RelationalSource.Table.of(store),
+                        store.columnNamed("id")).level("City", l -> l.column(store.columnNamed("city")))))
+                .dimension("Town", d -> d.hierarchy(h -> h.rows(RelationalSource.Table.of(store),
+                        store.columnNamed("id")).level("City", l -> l.column(store.columnNamed("city")))))
+                .measureGroup("Sales", g -> g.facts(RelationalSource.Table.of(sales))
+                        .dimensionThrough("Town", "Store", store.columnNamed("id")))
+                .measure("Sales", "Amount", m -> m.column(sales.columnNamed("amount")))).build())
+                .hasMessageContaining("dimension Town: is reached through Store, which the group does not vary by");
     }
 
     @Test
@@ -176,14 +234,14 @@ class RelationalHalfTest {
 
     /**
      * A dimension in the fact table of a group (in Analysis Services a degenerate measure group dimension):
-     * its rows are the group's facts and it needs no join. Only groups over that table vary by it; a group
-     * over another table that does is named.
+     * its rows are the group's facts and it needs no join. Only groups over that table vary by it, or a group that
+     * names foreign keys of its own into those rows; a group over another table that does neither is named.
      */
     @Test
     void aDimensionInTheFactTableOfAGroupIsVariedByThatGroupOnly() {
         DatabaseSchemaDef trade = DatabaseSchemaDef.build("trade", s -> s
                 .table("sales", t -> t.column("order_no", ValueKind.STRING).column("amount", ValueKind.NUMERIC))
-                .table("stock", t -> t.column("units", ValueKind.NUMERIC)));
+                .table("stock", t -> t.column("units", ValueKind.NUMERIC).column("order_no", ValueKind.STRING)));
         TableDef sales = trade.table("sales").orElseThrow();
         TableDef stock = trade.table("stock").orElseThrow();
         Consumer<MeasureGroupBuilder> stockGroup =
@@ -203,6 +261,9 @@ class RelationalHalfTest {
         assertThatThrownBy(() -> catalog.apply(stockGroup))
                 .hasMessageContaining("cube Trade / measure group Stock / dimension Order: varies by a dimension that lies"
                         + " in the fact table of measure group Sales");
+        // with a foreign key of its own into those rows (SSAS: a regular relationship to the fact dimension, as the
+        // bridge of a many-to-many dimension has to the order lines) the other group varies by it
+        catalog.apply(g -> g.facts(RelationalSource.Table.of(stock)).dimensionBy("Order", stock.columnNamed("order_no")));
     }
 
     /** A group names a set of facts of its own, and which of its rows it reads, for an art that is handed its facts. */
@@ -295,5 +356,21 @@ class RelationalHalfTest {
         assertThat(plain.dimensions().get(0).join()).isNull();
         assertThat(programmatic.schemas()).isEmpty();
         assertThat(ColumnDef.field("Seq").table()).isNull();
+    }
+
+    /** A key of several columns: the first one, then the further ones in their order, on both sides of the join. */
+    @Test
+    void aJoinOverSeveralColumnsKeepsThemInOrder() {
+        DatabaseSchemaDef dw = DatabaseSchemaDef.build(null, s -> s
+                .table("lines", t -> t.column("line", ValueKind.INTEGER).column("number", ValueKind.STRING))
+                .table("reasons", t -> t.column("line", ValueKind.INTEGER).column("number", ValueKind.STRING)));
+        TableDef lines = dw.table("lines").orElseThrow();
+        TableDef reasons = dw.table("reasons").orElseThrow();
+        UsageJoin join = UsageJoin.by(reasons.columnNamed("line"), reasons.columnNamed("number"));
+        HierarchyRows rows = new HierarchyRows(RelationalSource.Table.of(lines), lines.columnNamed("line"), null, null,
+                List.of(lines.columnNamed("number")));
+        assertThat(join.foreignKeys()).extracting(ColumnDef::name).containsExactly("line", "number");
+        assertThat(rows.primaryKeys()).extracting(ColumnDef::name).containsExactly("line", "number");
+        assertThat(UsageJoin.by(reasons.columnNamed("line")).furtherForeignKeys()).isEmpty();
     }
 }

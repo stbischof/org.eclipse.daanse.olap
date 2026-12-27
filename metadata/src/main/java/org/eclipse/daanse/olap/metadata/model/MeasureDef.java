@@ -29,6 +29,7 @@ public final class MeasureDef {
     private final Integer ordinal;
     private final ColumnDef column;
     private final Function<FactRow, Object> derived;
+    private final MeasureExpressionDef expression;
 
     public MeasureDef(String name, AggregatorDef aggregator, ValueKind kind, String formatString,
             FormatterSpec formatter, LocalizedText displayFolder, ElementInfo info) {
@@ -50,6 +51,15 @@ public final class MeasureDef {
             FormatterSpec formatter, LocalizedText displayFolder, ElementInfo info, Integer ordinal,
             Function<FactRow, Object> derived,
             ColumnDef column) {
+        this(name, aggregator, kind, formatString, formatter, displayFolder, info, ordinal, derived, column, null);
+    }
+
+    /** @param expression the measure expression the cell is worked out by; {@code null} for none */
+    public MeasureDef(String name, AggregatorDef aggregator, ValueKind kind, String formatString,
+            FormatterSpec formatter, LocalizedText displayFolder, ElementInfo info, Integer ordinal,
+            Function<FactRow, Object> derived,
+            ColumnDef column, MeasureExpressionDef expression) {
+        this.expression = expression;
         this.column = column;
         this.derived = derived;
         this.ordinal = ordinal;
@@ -112,6 +122,14 @@ public final class MeasureDef {
 
     public ElementInfo info() {
         return info;
+    }
+
+    /**
+     * The measure expression the cell is worked out by, multiplying or dividing by another measure at each leaf of the
+     * dimension the two share; empty for a measure read as its facts give it.
+     */
+    public Optional<MeasureExpressionDef> expression() {
+        return Optional.ofNullable(expression);
     }
 
     @Override

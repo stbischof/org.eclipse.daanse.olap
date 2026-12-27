@@ -460,7 +460,8 @@ public class IdentifierParser {
             flushSubSegments();
         }
 
-        private void flushSubSegments() {
+        /** Joins the key parts read so far to the name as one key segment, {@code &[Neustadt]&[SN]}. */
+        protected void flushSubSegments() {
             if (!subSegments.isEmpty()) {
                 segmentList.add(new KeySegmentImpl(subSegments));
                 subSegments.clear();

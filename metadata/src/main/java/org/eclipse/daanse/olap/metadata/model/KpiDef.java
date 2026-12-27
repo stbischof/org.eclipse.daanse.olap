@@ -18,5 +18,13 @@ package org.eclipse.daanse.olap.metadata.model;
  */
 public record KpiDef(String name, String value, String goal, String status, String trend, String weight,
         String currentTimeMember, String statusGraphic, String trendGraphic, String parentKpi,
-        LocalizedText displayFolder, ElementInfo info) {
+        LocalizedText displayFolder, ElementInfo info, String measureGroup) {
+
+    /** A KPI that names no measure group: the group of the measure its value names stands. */
+    public KpiDef(String name, String value, String goal, String status, String trend, String weight,
+            String currentTimeMember, String statusGraphic, String trendGraphic, String parentKpi,
+            LocalizedText displayFolder, ElementInfo info) {
+        this(name, value, goal, status, trend, weight, currentTimeMember, statusGraphic, trendGraphic, parentKpi,
+                displayFolder, info, null);
+    }
 }

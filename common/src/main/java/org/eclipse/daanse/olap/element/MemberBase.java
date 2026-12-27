@@ -428,8 +428,12 @@ public Object getPropertyValue( String propertyName, boolean matchCase ) {
       return getParentMember() == null ? 0 : 1;
     } else if ( property == StandardProperty.VISIBLE ) {
       return isVisible();
-    } else if ( property == StandardProperty.KEY || property == StandardProperty.MEMBER_KEY ) {
+    } else if ( property == StandardProperty.KEY ) {
       return keyValue();
+    } else if ( property == StandardProperty.MEMBER_KEY ) {
+      // null for a key of several parts, as Analysis Services answers it (the parts are KEY0, KEY1, ...)
+      Object key = keyValue();
+      return key instanceof List<?> parts && parts.size() > 1 ? null : key;
     } else if ( property == StandardProperty.MEMBER_VALUE ) {
       return memberValue();
     } else if ( property == StandardProperty.CHILDREN_CARDINALITY ) {

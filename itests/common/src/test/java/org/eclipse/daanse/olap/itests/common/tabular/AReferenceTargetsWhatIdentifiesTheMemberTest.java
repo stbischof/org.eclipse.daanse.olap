@@ -51,10 +51,10 @@ class AReferenceTargetsWhatIdentifiesTheMemberTest {
                     .level("District", l -> l.columns(LevelColumns.of(column("district", ValueKind.STRING))))
                     .level("Town", l -> l.uniqueMembers().columns(new LevelColumns(
                             List.of(column("town_id", ValueKind.INTEGER)), column("town", ValueKind.STRING), null,
-                            List.of(), null)))
+                            null, List.of(), null)))
                     .level("Bakery", l -> l.uniqueMembers().columns(new LevelColumns(
                             List.of(column("bakery_id", ValueKind.INTEGER)), column("bakery_name", ValueKind.STRING),
-                            null, List.of(), null)))))
+                            null, null, List.of(), null)))))
             .dimension("Mill", d -> d.hierarchy(h -> h.allMember("All Mills").level("District").level("Town")
                     .level("Mill")))
             .measure("Loaves"))

@@ -24,13 +24,22 @@ import java.util.Map;
  * @param formatString {@code null} for the default format
  * @param solveOrder   precedence among intersecting calculated members
  * @param properties   further member properties, as MDX expressions by name
+ * @param measureGroup the measure group a calculated measure is shown with (Analysis Services' associated measure
+ *                     group); {@code null} for none. It says where a client lists the measure, not which facts it
+ *                     reads -- a formula reads what it names
  */
 public record CalculatedMemberDef(String name, String hierarchy, String parent, String formula,
         String formatString, int solveOrder, Map<String, String> properties, LocalizedText displayFolder,
-        ElementInfo info) {
+        ElementInfo info, String measureGroup) {
 
     public CalculatedMemberDef {
         // in the order given: a property clause is written out in it
         properties = Collections.unmodifiableMap(new LinkedHashMap<>(properties));
+    }
+
+    /** A calculated member shown with no measure group of its own. */
+    public CalculatedMemberDef(String name, String hierarchy, String parent, String formula, String formatString,
+            int solveOrder, Map<String, String> properties, LocalizedText displayFolder, ElementInfo info) {
+        this(name, hierarchy, parent, formula, formatString, solveOrder, properties, displayFolder, info, null);
     }
 }

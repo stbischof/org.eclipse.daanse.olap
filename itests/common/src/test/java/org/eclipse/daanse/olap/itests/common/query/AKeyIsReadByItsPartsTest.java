@@ -41,7 +41,7 @@ class AKeyIsReadByItsPartsTest {
                                     column("lock_no", ValueKind.INTEGER))
                                     .level("Lock", l -> l.uniqueMembers().columns(new LevelColumns(
                                             List.of(column("lock_no", ValueKind.INTEGER)),
-                                            column("town", ValueKind.STRING), null, List.of(), null)))))
+                                            column("town", ValueKind.STRING), null, null, List.of(), null)))))
                     .measure("Ships", m -> m.description("The ships that passed.")))
             .build(), store -> {
                 store.members("Lock").addPath(MemberSpec.of(1, "Koblenz")).addPath(MemberSpec.of(2, "Lehmen"))

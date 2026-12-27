@@ -15,13 +15,19 @@ import static org.eclipse.daanse.olap.metadata.FindingAssert.assertThatModel;
 
 import java.util.List;
 
+import java.util.function.Consumer;
+import java.util.function.Function;
 import org.assertj.core.api.Assertions;
 import org.eclipse.daanse.olap.findings.FindingException;
+import org.eclipse.daanse.olap.metadata.builder.CatalogBuilder;
+import org.eclipse.daanse.olap.metadata.builder.MeasureGroupBuilder;
+import org.eclipse.daanse.olap.metadata.builder.UsageBuilder;
 import org.eclipse.daanse.olap.metadata.model.Access;
 import org.eclipse.daanse.olap.metadata.model.AggregatorDef;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
 import org.eclipse.daanse.olap.metadata.model.ElementInfo;
 import org.eclipse.daanse.olap.metadata.model.LevelKind;
+import org.eclipse.daanse.olap.metadata.model.UsageHierarchy;
 import org.eclipse.daanse.olap.metadata.model.ValueKind;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -439,5 +445,56 @@ class ModelValidationTest {
                         .namedSet("Every City", "{[Geo].[City].Members}"))
                 .build())
                 .isValid();
+    }
+
+    /** A world of accounts: Balance by Account and Time; Holders ties an account to its customers (many-to-many). */
+    private static CatalogBuilder accounts(Consumer<MeasureGroupBuilder> balance) {
+        return Olap.catalog("Bank")
+                .cube("Accounts", c -> c
+                        .dimension("Account", d -> d.hierarchy(h -> h.level("Account")))
+                        .dimension("Customer", d -> d.hierarchy(h -> h.level("Customer")))
+                        .dimension("Time", d -> d.hierarchy(h -> h.level("Year")))
+                        .measureGroup("Balances", balance)
+                        .measure("Balances", "Balance", m -> {
+                        })
+                        .measureGroup("Holders", g -> g.dimension("Account").dimension("Customer"))
+                        .measure("Holders", "Holder Count", m -> m.aggregator(AggregatorDef.Standard.COUNT)));
+    }
+
+    @Test
+    void aManyToManyDimensionIsReachedThroughABridgeThatSharesADimension() {
+        CatalogDef valid = accounts(g -> g.dimension("Account").dimension("Time")
+                .dimensionThroughGroup("Customer", "Holders")).build();
+        Assertions.assertThat(valid.cubes()).hasSize(1);
+        assertThatModel(() -> accounts(g -> g.dimension("Account").dimensionThroughGroup("Customer", "Owners"))
+                .build()).fails().withProblem(DescriptionRules.M091,
+                        "catalog Bank / cube Accounts / measure group Balances",
+                        "reaches Customer through group Owners, which the cube does not have");
+        assertThatModel(() -> accounts(g -> g.dimension("Time").dimensionThroughGroup("Customer", "Holders"))
+                .build()).fails().withProblem(DescriptionRules.M094,
+                        "catalog Bank / cube Accounts / measure group Balances",
+                        "reaches Customer through group Holders, which shares no dimension with it");
+        assertThatModel(() -> accounts(g -> g.dimension("Account").dimensionThroughGroup("Time", "Holders"))
+                .build()).fails().withProblem(DescriptionRules.M093,
+                        "catalog Bank / cube Accounts / measure group Balances",
+                        "reaches Time through group Holders, which does not vary by it");
+    }
+
+    /** A cube stands at a member of a hierarchy it keeps; one it leaves out has no member to stand at. */
+    @Test
+    void aCubeStandsAtAMemberOfAHierarchyItKeeps() {
+        Function<Consumer<UsageBuilder>,
+                CatalogBuilder> rates = usage -> Olap.catalog("Rates")
+                        .dimension("Currency", d -> d.hierarchy("Currency", h -> h.noAllMember().level("Currency"))
+                                .hierarchy("Code", h -> h.level("Code")))
+                        .cube("Sales", c -> c.dimension("Currency", "Currency", usage).measure("Amount"));
+        CatalogDef kept = rates.apply(u -> u.defaultMember("Currency", "[Currency].[Currency].[USD]").hideHierarchy("Currency"))
+                .build();
+        Assertions.assertThat(kept.cubes().get(0).dimensions().get(0).hierarchy("Currency"))
+                .hasValue(new UsageHierarchy(false, true,
+                        "[Currency].[Currency].[USD]"));
+        assertThatModel(() -> rates.apply(u -> u.defaultMember("Code", "[Currency].[Code].[USD]").disableHierarchy("Code"))
+                .build()).fails().withProblem(DescriptionRules.M037, "catalog Rates / cube Sales / dimension Currency",
+                        "stands at a member of hierarchy Code, which it leaves out of the cube");
     }
 }

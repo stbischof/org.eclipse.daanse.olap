@@ -103,7 +103,7 @@ public final class VirtualCubeBuilder extends AbstractCubeBuilder<VirtualCubeBui
                 // A formula of the cube is taken over as a formula of this one, under the name asked for.
                 takenOver.add(new CalculatedMemberDef(pending.name(), formula.hierarchy(), formula.parent(),
                         formula.formula(), formula.formatString(), formula.solveOrder(), formula.properties(),
-                        formula.displayFolder(), formula.info()));
+                        formula.displayFolder(), formula.info(), formula.measureGroup()));
                 if (!formulasTakenFrom.contains(cube)) {
                     formulasTakenFrom.add(cube);
                 }
@@ -128,6 +128,6 @@ public final class VirtualCubeBuilder extends AbstractCubeBuilder<VirtualCubeBui
             }
         }
         return new VirtualCubeDef(name, cubeUsages, resolveUsages(shared), measureUsages, calculatedMembers,
-                namedSets, kpis, defaultMeasure, info());
+                namedSets, kpis, defaultMeasure, info(), script);
     }
 }

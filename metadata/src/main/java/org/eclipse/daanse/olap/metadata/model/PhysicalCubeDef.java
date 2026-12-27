@@ -46,7 +46,16 @@ public final class PhysicalCubeDef extends CubeDef {
             List<CalculatedMemberDef> calculatedMembers, List<NamedSetDef> namedSets, List<KpiDef> kpis,
             List<ActionDef> actions, String defaultMeasure, CachePolicyDef cachePolicy, ElementInfo info,
             String factSet, Predicate<FactRow> factFilter, CubeFacts facts) {
-        super(name, dimensions, calculatedMembers, namedSets, kpis, defaultMeasure, info);
+        this(name, dimensions, measureGroups, calculatedMembers, namedSets, kpis, actions, defaultMeasure, cachePolicy,
+                info, factSet, factFilter, facts, List.of());
+    }
+
+    public PhysicalCubeDef(String name, List<DimensionUsageDef> dimensions, List<MeasureGroupDef> measureGroups,
+            List<CalculatedMemberDef> calculatedMembers, List<NamedSetDef> namedSets, List<KpiDef> kpis,
+            List<ActionDef> actions, String defaultMeasure, CachePolicyDef cachePolicy, ElementInfo info,
+            String factSet, Predicate<FactRow> factFilter,
+            CubeFacts facts, List<ScriptCommandDef> script) {
+        super(name, dimensions, calculatedMembers, namedSets, kpis, defaultMeasure, info, script);
         this.facts = facts;
         this.factSet = factSet == null ? name : factSet;
         this.factFilter = factFilter;

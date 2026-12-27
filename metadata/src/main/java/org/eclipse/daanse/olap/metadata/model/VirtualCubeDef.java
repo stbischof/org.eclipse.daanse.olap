@@ -22,7 +22,14 @@ public final class VirtualCubeDef extends CubeDef {
     public VirtualCubeDef(String name, List<CubeUsageDef> cubes, List<DimensionUsageDef> dimensions,
             List<MeasureUsageDef> measures, List<CalculatedMemberDef> calculatedMembers,
             List<NamedSetDef> namedSets, List<KpiDef> kpis, String defaultMeasure, ElementInfo info) {
-        super(name, dimensions, calculatedMembers, namedSets, kpis, defaultMeasure, info);
+        this(name, cubes, dimensions, measures, calculatedMembers, namedSets, kpis, defaultMeasure, info, List.of());
+    }
+
+    public VirtualCubeDef(String name, List<CubeUsageDef> cubes, List<DimensionUsageDef> dimensions,
+            List<MeasureUsageDef> measures, List<CalculatedMemberDef> calculatedMembers,
+            List<NamedSetDef> namedSets, List<KpiDef> kpis, String defaultMeasure, ElementInfo info,
+            List<ScriptCommandDef> script) {
+        super(name, dimensions, calculatedMembers, namedSets, kpis, defaultMeasure, info, script);
         this.cubes = List.copyOf(cubes);
         this.measures = List.copyOf(measures);
     }

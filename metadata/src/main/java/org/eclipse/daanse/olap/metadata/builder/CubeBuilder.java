@@ -196,6 +196,6 @@ public final class CubeBuilder extends AbstractCubeBuilder<CubeBuilder> {
                                     traits.ignoreUnrelated(), traits.facts(), traits.factSet(), traits.factFilter());
                 }).toList();
         return new PhysicalCubeDef(name, resolveUsages(shared), groups, calculatedMembers, namedSets, kpis, actions,
-                defaultMeasure, cachePolicy, info(), factSet, factFilter, tables());
+                defaultMeasure, cachePolicy, info(), factSet, factFilter, tables(), script);
     }
 }

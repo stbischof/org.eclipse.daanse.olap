@@ -28,9 +28,12 @@
  */
 package org.eclipse.daanse.olap.evaluator;
 
+import org.eclipse.daanse.olap.api.aggregator.Aggregator;
+import org.eclipse.daanse.olap.api.calc.ResultStyle;
 import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.LeafWise;
 import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Measure;
 import org.eclipse.daanse.olap.api.element.Member;
@@ -66,9 +69,12 @@ import org.eclipse.daanse.olap.api.result.NotLoaded;
 import org.eclipse.daanse.olap.api.result.NullValue;
 import org.eclipse.daanse.olap.api.result.ObjectValue;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.DelegatingTupleList;
+import org.eclipse.daanse.olap.common.Lcids;
+import org.eclipse.daanse.olap.common.SolveOrderMode;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
+import org.eclipse.daanse.olap.metadata.model.ScriptCommandDef;
 import org.eclipse.daanse.olap.util.format.Format;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -190,6 +196,7 @@ public class EvaluatorImpl implements Evaluator {
     nonEmpty = parent.nonEmpty;
     inFormula = parent.inFormula;
     quietDimension = parent.quietDimension;
+    passLimit = parent.passLimit;
     nativeEnabled = parent.nativeEnabled;
     evalAxes = parent.evalAxes;
     narrowsByRows = parent.narrowsByRows;
@@ -950,17 +957,29 @@ public final Object evaluateCurrent() {
     Calculation maxSolveMember;
     switch ( calculationCount ) {
       case 0:
-        // Seam A: unwrap the CellValue state delivered by the cell/cache
-        // layer into the calc-layer conventions (MDX NULL is Java null,
-        // NotLoaded propagates as the marker object, an evaluation error
-        // is represented by its Throwable).
-        final CellValue cv = cellReader.get( this );
-        return switch ( cv ) {
-          case NullValue v -> null;
-          case NotLoaded n -> n;
-          case ErrorValue e -> e.cause();
-          case ObjectValue ov -> ov.value();
-        };
+        if ( root.scripted ) {
+          final Object assigned = assigned();
+          if ( assigned != NOT_ASSIGNED ) {
+            return assigned;
+          }
+        }
+        if ( root.coarse && currentMembers[0] instanceof Measure stored && !stored.reachesEveryLevel()
+            && !reachesTheContext( stored ) ) {
+          return null;
+        }
+        if ( root.operatorHierarchies.length > 0 ) {
+          final Object folded = foldByOperators();
+          if ( folded != NOT_FOLDED ) {
+            return folded;
+          }
+        }
+        if ( currentMembers[0] instanceof Measure measure ) {
+          final Optional<LeafWise> leafWise = measure.leafWise();
+          if ( leafWise.isPresent() ) {
+            return evaluateLeafWise( leafWise.get() );
+          }
+        }
+        return readCell();
 
       case 1:
         maxSolveMember = calculations[0];
@@ -973,6 +992,673 @@ public final Object evaluateCurrent() {
         default -> throw Util.unexpected( root.solveOrderMode );
         };
     }
+    return evaluateFormula( maxSolveMember );
+  }
+
+  /**
+   * The last pass of the cube's script a cell is read at: all of them, or within an assignment the
+   * passes before it, within a frozen cell the passes before its freeze.
+   */
+  private int passLimit = Integer.MAX_VALUE;
+
+  /**
+   * Whether the facts of the measure reach the context's member on every hierarchy: a member on a level finer than the
+   * granularity at which the measure's group reaches its dimension says nothing for it (Analysis
+   * Services shows the months under the quarters of the sales quota empty).
+   */
+  private boolean reachesTheContext( Measure measure ) {
+    for ( int i = 1; i < currentMembers.length; i++ ) {
+      final Member member = currentMembers[i];
+      if ( !member.isAll() && !member.isNull() && !member.isCalculated()
+          && measure.levelReached( member.getLevel() ).isEmpty() ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Answered by {@link #assigned()} where no assignment of the script covers the cell. */
+  private static final Object NOT_ASSIGNED = new Object();
+
+  /**
+   * A cell an assignment of the cube's script covers (Analysis Services' SCOPE and This): the formula of
+   * the assignment with the last pass that covers it, worked out with the passes before it -- {@code This} and every
+   * other cell it reads are what they were before the assignment (the second allocation of the months reads the weight
+   * the first one gave them). A cell a freeze covers is read with the passes before the freeze.
+   */
+  private Object assigned() {
+    final CellScript script = root.cellScript( this );
+    int limit = passLimit;
+    for ( final CellScript.Freeze freeze : script.freezes ) {
+      if ( freeze.pass() < limit && covers( freeze.cells() ) ) {
+        limit = freeze.pass();
+      }
+    }
+    for ( final CellScript.Assignment assignment : script.values ) {
+      if ( assignment.pass() <= limit && covers( assignment.cells() ) ) {
+        final Object holds = holds( assignment );
+        if ( holds instanceof NotLoaded ) {
+          return holds;
+        }
+        if ( Boolean.TRUE.equals( holds ) ) {
+          return evaluateAtPass( assignment.pass() - 1, assignment.formula() );
+        }
+      }
+    }
+    // above the cells of an assignment: the sum of the children, each worked out as the script has it
+    final Hierarchy down = sumsUp( script, limit );
+    if ( down != null ) {
+      final int saved = passLimit;
+      passLimit = limit;
+      try {
+        return sumOfChildren( down );
+      } finally {
+        passLimit = saved;
+      }
+    }
+    if ( limit < passLimit ) {
+      final int saved = passLimit;
+      passLimit = limit;
+      try {
+        return evaluateCurrent();
+      } finally {
+        passLimit = saved;
+      }
+    }
+    return NOT_ASSIGNED;
+  }
+
+  /**
+   * The hierarchy to sum the children of where the context stands above the cells of a value assignment up to the
+   * limit -- on one of its hierarchies at an ancestor of the members it chooses, on the others within them -- for a
+   * measure that sums or counts; null where it stands above none (Analysis Services sums assigned cells up: F2013 of
+   * the quota is the sum of its assigned quarters). An ancestor on a hierarchy other than All is preferred to the All
+   * member. A measure the hierarchy's dimension is unrelated to sums nothing up.
+   */
+  private Hierarchy sumsUp( CellScript script, int limit ) {
+    if ( !( currentMembers[0] instanceof Measure measure ) || !sums( measure ) ) {
+      return null;
+    }
+    for ( final CellScript.Assignment assignment : script.values ) {
+      if ( assignment.pass() > limit ) {
+        continue;
+      }
+      Hierarchy down = null;
+      boolean within = true;
+      for ( final Map.Entry<Hierarchy, Set<Member>> entry : assignment.cells().members().entrySet() ) {
+        final Hierarchy hierarchy = entry.getKey();
+        final Member member = currentMembers[hierarchy.getOrdinalInCube()];
+        if ( entry.getValue().contains( member ) ) {
+          continue;
+        }
+        final boolean ancestor = assignment.cells().above().get( hierarchy ).contains( member );
+        if ( ancestor && ( down == null || down != null && currentMembers[down.getOrdinalInCube()].isAll() ) ) {
+          down = hierarchy;
+          continue;
+        }
+        if ( member.isAll() ) {
+          if ( standsWithin( hierarchy, entry.getValue() ) ) {
+            continue;
+          }
+          if ( !entry.getValue().isEmpty() ) {
+            down = down == null ? hierarchy : down;
+            continue;
+          }
+        }
+        if ( !ancestor ) {
+          within = false;
+          break;
+        }
+      }
+      // a measure its dimension is unrelated to stands alike at every member: there is nothing to sum; cells assigned
+      // below the granularity of the measure's group do not sum up into the cells it reaches (Analysis Services: Q1
+      // F2012 of the quota keeps its fact, its months assigned below the quarters)
+      if ( within && down != null && measure.varies( down.getDimension() )
+          && reachesAnyOf( measure, assignment.cells().members().get( down ) ) ) {
+        return down;
+      }
+    }
+    return null;
+  }
+
+  /** Whether the facts of the measure reach the level of one of the members. */
+  private static boolean reachesAnyOf( Measure measure, Set<Member> members ) {
+    if ( measure.reachesEveryLevel() ) {
+      return true;
+    }
+    for ( final Member member : members ) {
+      if ( measure.levelReached( member.getLevel() ).isPresent() ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Whether a measure's cells are the sum of their children's: one that sums or counts. */
+  private static boolean sums( Measure measure ) {
+    final Object aggregator = measure.getPropertyValue(
+        StandardProperty.AGGREGATION_TYPE.getName() );
+    return aggregator instanceof Aggregator known
+        && ( "sum".equalsIgnoreCase( known.getName() ) || "count".equalsIgnoreCase( known.getName() ) );
+  }
+
+  /**
+   * The sum of the children of the context's member of the hierarchy, each worked out in its turn -- those that stand
+   * in rows with the context's members of the dimension's other hierarchies (Analysis Services' auto-exists: F2013 of
+   * the Fiscal Year attribute sums the fiscal year F2013, not every year of the Fiscal hierarchy).
+   */
+  private Object sumOfChildren( Hierarchy hierarchy ) {
+    final List<Member> children = getCatalogReader().getMemberChildren( currentMembers[hierarchy.getOrdinalInCube()] );
+    final List<Member> others = new ArrayList<>();
+    for ( final Hierarchy other : hierarchy.getDimension().getHierarchies() ) {
+      final Member at = currentMembers[other.getOrdinalInCube()];
+      if ( !other.equals( hierarchy ) && !at.isAll() && !at.isCalculated() && !at.isNull() ) {
+        others.add( at );
+      }
+    }
+    final int savepoint = savepoint();
+    try {
+      Object notLoaded = null;
+      double total = 0;
+      boolean any = false;
+      for ( final Member child : children ) {
+        if ( others.stream().anyMatch( at -> !root.sharedRows( this ).standTogether( at, child ) ) ) {
+          continue;
+        }
+        setContext( child );
+        final Object value = evaluateCurrent();
+        if ( value instanceof NotLoaded ) {
+          notLoaded = value;
+        } else if ( value instanceof Throwable ) {
+          return value;
+        } else if ( value instanceof Number number ) {
+          total += number.doubleValue();
+          any = true;
+        }
+      }
+      if ( notLoaded != null ) {
+        return notLoaded;
+      }
+      return any ? total : null;
+    } finally {
+      restore( savepoint );
+    }
+  }
+
+  /**
+   * Whether the conditions an assignment stands under hold ({@code IF … THEN … END IF}): each asked at the default
+   * members with the passes before the assignment, kept for the query once its cells are loaded; a condition whose
+   * cells are not loaded yet -- the cell reader missed while it was asked -- answers the marker, so that the cell is
+   * asked for again: IsEmpty over a cell not loaded answers false, which is not the condition's answer.
+   */
+  private Object holds( CellScript.Assignment assignment ) {
+    for ( final Object condition : assignment.conditions() ) {
+      Object kept = root.conditionHolds( condition );
+      if ( kept == null ) {
+        final EvaluatorImpl at = push();
+        for ( final CalculableMember member : root.defaultMembers ) {
+          at.setContext( member );
+        }
+        final int missesBefore = cellReader.getMissCount();
+        final Object value = at.evaluateAtPass( assignment.pass() - 1, condition );
+        // a cell the condition reads that is not loaded yet answers a stand-in IsEmpty and the like do not see
+        if ( value instanceof NotLoaded || cellReader.getMissCount() != missesBefore ) {
+          return NotLoaded.INSTANCE;
+        }
+        kept = value instanceof Number number ? number.doubleValue() != 0 : Boolean.TRUE.equals( value );
+        root.conditionHolds( condition, (Boolean) kept );
+      }
+      if ( !Boolean.TRUE.equals( kept ) ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * The value the script gives a property of the cell: the assignment of that property with the last pass that covers
+   * the cell and whose conditions hold, worked out with the passes before it; null where none does.
+   */
+  private Object scripted( ScriptCommandDef.CellProperty property ) {
+    if ( !root.scripted ) {
+      return null;
+    }
+    for ( final CellScript.Assignment assignment : root.cellScript( this ).properties ) {
+      if ( assignment.property() == property && assignment.pass() <= passLimit && covers( assignment.cells() )
+          && Boolean.TRUE.equals( holds( assignment ) ) ) {
+        return evaluateAtPass( assignment.pass() - 1, assignment.formula() );
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The locale the script gives the cell ({@code Language(This) = …}, each currency its own): a Windows
+   * locale identifier or a language tag; null where the script gives none, or one this engine does not know.
+   */
+  public final Locale scriptedLocale() {
+    final Object language = scripted( ScriptCommandDef.CellProperty.LANGUAGE );
+    if ( language instanceof Number lcid ) {
+      return Lcids.localeOf( lcid.intValue() ).orElse( null );
+    }
+    if ( language instanceof String text && !text.isBlank() ) {
+      try {
+        return Lcids.localeOf( Integer.parseInt( text.strip() ) ).orElse( null );
+      } catch ( NumberFormatException e ) {
+        return Locale.forLanguageTag( text.strip() );
+      }
+    }
+    return null;
+  }
+
+  /** A formula of the script worked out with the passes up to {@code pass}; a formula that failed is the error. */
+  private Object evaluateAtPass( int pass, Object formula ) {
+    if ( !( formula instanceof Calc<?> calc ) ) {
+      return formula;
+    }
+    final int saved = passLimit;
+    final int savepoint = savepoint();
+    passLimit = pass;
+    try {
+      return calc.evaluate( this );
+    } finally {
+      restore( savepoint );
+      passLimit = saved;
+    }
+  }
+
+  /**
+   * Whether the context stands in the cells: on each hierarchy the cells name, at one of their members; at the All
+   * member where another hierarchy of the dimension stands at a member in rows with one of them (Analysis Services
+   * reads FQ1 2013 of the Fiscal hierarchy as within the Fiscal Year 2013 its scope chooses).
+   */
+  private boolean covers( CellScript.Cells cells ) {
+    for ( final Map.Entry<Hierarchy, Set<Member>> entry : cells.members().entrySet() ) {
+      final Member member = currentMembers[entry.getKey().getOrdinalInCube()];
+      if ( entry.getValue().contains( member ) ) {
+        continue;
+      }
+      if ( !member.isAll() || !standsWithin( entry.getKey(), entry.getValue() ) ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Whether a member of another hierarchy of the dimension in the context determines one of the members: it shares
+   * rows with exactly one member of their level, and that one is among them -- FQ1 2013 lies within F2013; F2011
+   * shares rows with many months and lies within none, so a scope of months does not choose it.
+   */
+  private boolean standsWithin( Hierarchy hierarchy, Set<Member> members ) {
+    final Set<Level> levels = new LinkedHashSet<>();
+    for ( final Member member : members ) {
+      levels.add( member.getLevel() );
+    }
+    for ( final Hierarchy other : hierarchy.getDimension().getHierarchies() ) {
+      if ( other.equals( hierarchy ) ) {
+        continue;
+      }
+      final Member at = currentMembers[other.getOrdinalInCube()];
+      if ( at.isAll() || at.isCalculated() || at.isNull() ) {
+        continue;
+      }
+      for ( final Level level : levels ) {
+        Member only = null;
+        int together = 0;
+        for ( final Member candidate : getCatalogReader().getLevelMembers( level, false ) ) {
+          if ( root.sharedRows( this ).standTogether( at, candidate ) ) {
+            only = candidate;
+            if ( ++together > 1 ) {
+              break;
+            }
+          }
+        }
+        if ( together == 1 && members.contains( only ) ) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /** Answered by {@link #foldByOperators()} where no member of the context folds: the cell is read as it is. */
+  private static final Object NOT_FOLDED = new Object();
+
+  /**
+   * A cell at a parent of a hierarchy whose members carry unary operators (Analysis Services' UnaryOperatorColumn):
+   * the fold of its children, each worked out in its turn, by its operator -- {@code +} adds it, {@code -} subtracts
+   * it, {@code ~} leaves it out, {@code *} and {@code /} work on the total of the siblings before it, a number weighs
+   * it; in the siblings' order. Not the sum of the facts below the parent: Net Income = Operating Profit + Other Income
+   * and Expense - Taxes, Balance Sheet = Assets - Liabilities and Owners Equity = 0.
+   * A child not loaded yet is asked for with the others; a parent none of whose children has a value is empty. A
+   * measure of a group the dimension is unrelated to does not fold (Analysis Services applies the operators to the
+   * measure groups of the dimension).
+   */
+  private Object foldByOperators() {
+    final Measure measure = currentMembers[0] instanceof Measure stored ? stored : null;
+    // a formula of its own comes first, whatever another hierarchy folds: Average Unit Price at the default
+    // organization, a parent, is Net Sales over Units there, not the sum of the ratios of the organizations below
+    for ( final int ordinal : root.operatorHierarchies ) {
+      final Member member = currentMembers[ordinal];
+      if ( member.isNull() || member.isCalculated() || measure != null && !measure.varies( member.getDimension() ) ) {
+        continue;
+      }
+      final Object formula = member.getPropertyValue( Hierarchy.CUSTOM_ROLLUP );
+      if ( formula != null && !formula.toString().isBlank() ) {
+        return customRollup( formula.toString() );
+      }
+    }
+    for ( final int ordinal : root.operatorHierarchies ) {
+      final Member member = currentMembers[ordinal];
+      if ( member.isNull() || member.isCalculated() ) {
+        continue;
+      }
+      // only a measure whose facts reach the dimension folds by it: Web Sales does not vary by Organization, its
+      // value stands at every organization alike, and a fold of the copies would weigh it by every child
+      if ( measure != null && !measure.varies( member.getDimension() ) ) {
+        continue;
+      }
+      final List<Member> children = getCatalogReader().getMemberChildren( member );
+      if ( children.isEmpty() ) {
+        continue;
+      }
+      final int savepoint = savepoint();
+      try {
+        Object notLoaded = null;
+        double total = 0;
+        boolean any = false;
+        for ( final Member child : children ) {
+          final Object given = child.getPropertyValue( Hierarchy.UNARY_OPERATOR );
+          final String operator = given == null ? "" : given.toString().strip();
+          if ( "~".equals( operator ) ) {
+            continue;
+          }
+          setContext( child );
+          final Object value = evaluateCurrent();
+          if ( value instanceof NotLoaded ) {
+            notLoaded = value;
+            continue;
+          }
+          if ( value instanceof Throwable ) {
+            return value;
+          }
+          if ( !( value instanceof Number number ) ) {
+            continue;
+          }
+          final double v = number.doubleValue();
+          switch ( operator ) {
+            case "", "+" -> total += v;
+            case "-" -> total -= v;
+            case "*" -> total *= v;
+            case "/" -> total /= v;
+            default -> total += v * weight( operator );
+          }
+          any = true;
+        }
+        if ( notLoaded != null ) {
+          return notLoaded;
+        }
+        return any ? total : null;
+      } finally {
+        restore( savepoint );
+      }
+    }
+    return NOT_FOLDED;
+  }
+
+  /**
+   * A member's own rollup, an MDX formula in place of the fold of its children (Analysis Services' CustomRollupColumn):
+   * Average Unit Price = Net Sales / Units. Worked out in the cell's context, the
+   * formula's own members in their places; compiled once per text and query. A formula that does not parse or resolve
+   * is the cell's error.
+   */
+  private Object customRollup( String formula ) {
+    Calc<?> calc = root.customRollups.get( formula );
+    if ( calc == null ) {
+      try {
+        final Expression resolved = root.query.createValidator()
+            .validate( root.connection.parseExpression( formula ), true );
+        calc = root.query.compileExpression( resolved, true, ResultStyle.VALUE );
+      } catch ( RuntimeException e ) {
+        return e;
+      }
+      root.customRollups.put( formula, calc );
+    }
+    final int savepoint = savepoint();
+    try {
+      return calc.evaluate( this );
+    } finally {
+      restore( savepoint );
+    }
+  }
+
+  /** A weight as an operator gives it ({@code .75}); a text that is no number adds the child as it is. */
+  private static double weight( String operator ) {
+    try {
+      return Double.parseDouble( operator );
+    } catch ( NumberFormatException e ) {
+      return 1;
+    }
+  }
+
+  /**
+   * The cell of the context as the cell reader holds it. Seam A: the CellValue state delivered by the cell/cache layer
+   * unwrapped into the calc-layer conventions (MDX NULL is Java null, NotLoaded propagates as the marker object, an
+   * evaluation error is represented by its Throwable).
+   */
+  private Object readCell() {
+    final CellValue cv = cellReader.get( this );
+    return switch ( cv ) {
+      case NullValue v -> null;
+      case NotLoaded n -> n;
+      case ErrorValue e -> e.cause();
+      case ObjectValue ov -> ov.value();
+    };
+  }
+
+  /**
+   * A cell worked out from the leaves of a hierarchy (Analysis Services' semiadditive measures and measure
+   * expressions): the members of the leaf level below the context's member of that hierarchy, each read as a cell --
+   * its facts summed -- and made one value. A leaf that is not loaded yet is asked for with every other one, so that
+   * the cell reader loads them together; the cell is not loaded until all are.
+   */
+  private Object evaluateLeafWise( LeafWise leafWise ) {
+    if ( !leafWise.readsLeaves() ) {
+      return readCell();
+    }
+    if ( leafWise instanceof LeafWise.ByAccount byAccount ) {
+      // the account type of the cell's account decides; a type that sums is read as one cell
+      Object type = null;
+      for ( Hierarchy accounts : byAccount.accounts() ) {
+        final Member account = currentMembers[accounts.getOrdinalInCube()];
+        if ( !account.isAll() ) {
+          type = account.getPropertyValue( byAccount.typeProperty() );
+          break;
+        }
+      }
+      final LeafWise.Combine combine = type == null ? null
+          : byAccount.combines().get( String.valueOf( type ) );
+      if ( combine == null ) {
+        return readCell();
+      }
+      final List<Member> leaves = leavesOf( byAccount.leaf() );
+      final int savepoint = savepoint();
+      try {
+        return overTime( new LeafWise.OverTime( byAccount.leaf(), combine ),
+            leaves );
+      } finally {
+        restore( savepoint );
+      }
+    }
+    final Member measure = currentMembers[0];
+    if ( leafWise instanceof LeafWise.Expression expression
+        && !expression.directSlice().isEmpty() && standsAt( expression.directSlice() ) ) {
+      // at the direct slice the measure is what its facts say: a dollar is a dollar
+      return readCell();
+    }
+    final List<Member> leaves = leavesOf( leafWise.leaf() );
+    final int savepoint = savepoint();
+    try {
+      return switch ( leafWise ) {
+        case LeafWise.OverTime overTime -> overTime( overTime, leaves );
+        case LeafWise.Expression expression ->
+            expression( expression, measure, leaves );
+        case LeafWise.ByAccount byAccount -> readCell();
+      };
+    } finally {
+      restore( savepoint );
+    }
+  }
+
+  /** Whether the context stands at each of the members, with no set of members in their place. */
+  private boolean standsAt( List<Member> members ) {
+    for ( Member member : members ) {
+      final Hierarchy hierarchy = member.getHierarchy();
+      if ( !member.equals( currentMembers[hierarchy.getOrdinalInCube()] ) || aggregatesOver( hierarchy ) ) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private boolean aggregatesOver( Hierarchy hierarchy ) {
+    if ( aggregationLists == null ) {
+      return false;
+    }
+    for ( List<List<Member>> list : aggregationLists ) {
+      // the first tuple names the hierarchies the list stands for
+      if ( !list.isEmpty() && list.get( 0 ).stream().anyMatch( member -> member.getHierarchy().equals( hierarchy ) ) ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The members of the leaf level below the context's member of the leaf's hierarchy, in their order. */
+  private List<Member> leavesOf( Level leaf ) {
+    final Member at = currentMembers[leaf.getHierarchy().getOrdinalInCube()];
+    if ( leaf.equals( at.getLevel() ) ) {
+      return List.of( at );
+    }
+    final List<Member> all = getCatalogReader().getLevelMembers( leaf, false );
+    if ( at.isAll() ) {
+      return all;
+    }
+    final List<Member> below = new ArrayList<>();
+    for ( Member member : all ) {
+      if ( member.isChildOrEqualTo( at ) ) {
+        below.add( member );
+      }
+    }
+    return below;
+  }
+
+  /** The leaves' sums made one value over time: their mean, or the first or last one with a value. */
+  private Object overTime( LeafWise.OverTime overTime, List<Member> leaves ) {
+    final LeafWise.Combine combine = overTime.combine();
+    if ( combine == LeafWise.Combine.FIRST_CHILD
+        || combine == LeafWise.Combine.LAST_CHILD ) {
+      if ( leaves.isEmpty() ) {
+        return null;
+      }
+      walkTo( combine == LeafWise.Combine.FIRST_CHILD ? leaves.get( 0 )
+          : leaves.get( leaves.size() - 1 ) );
+      // not loaded, an error, empty or a value: the cell is what the leaf is
+      return readCell();
+    }
+    Object notLoaded = null;
+    Object first = null;
+    Object last = null;
+    double sum = 0;
+    int counted = 0;
+    for ( Member leaf : leaves ) {
+      walkTo( leaf );
+      final Object value = readCell();
+      if ( value instanceof NotLoaded ) {
+        notLoaded = value;
+        continue;
+      }
+      if ( value instanceof Throwable ) {
+        return value;
+      }
+      if ( value == null ) {
+        continue;
+      }
+      if ( first == null ) {
+        first = value;
+      }
+      last = value;
+      if ( value instanceof Number number ) {
+        sum += number.doubleValue();
+        counted++;
+      }
+    }
+    if ( notLoaded != null ) {
+      return notLoaded;
+    }
+    return switch ( overTime.combine() ) {
+      case AVERAGE -> counted == 0 ? null : sum / counted;
+      case FIRST -> first;
+      case LAST -> last;
+      case FIRST_CHILD, LAST_CHILD -> throw new IllegalStateException( "read above" );
+    };
+  }
+
+  /**
+   * A measure expression over the leaves: at each, the measure's sum and the other measure's value there -- read as that
+   * measure is read, over a set of members of the bridged dimension aggregated as always -- multiplied or divided, cut
+   * to the scale towards zero, and the results summed (Analysis Services converts each day's sales at that day's rate
+   * and keeps four decimals of a Currency:). A leaf without both values adds nothing, nor does a quotient by zero.
+   */
+  private Object expression( LeafWise.Expression expression, Member measure,
+      List<Member> leaves ) {
+    final boolean divide = expression.operator() == LeafWise.Operator.DIVIDE;
+    final Integer scale = expression.scale();
+    final double unit = scale == null ? 1 : Math.pow( 10, scale );
+    Object notLoaded = null;
+    long ticks = 0;
+    double sum = 0;
+    boolean any = false;
+    for ( Member leaf : leaves ) {
+      setContext( leaf );
+      setContext( measure );
+      final Object value = readCell();
+      setContext( expression.measure() );
+      final Object other = evaluateCurrent();
+      if ( value instanceof NotLoaded || other instanceof NotLoaded ) {
+        notLoaded = value instanceof NotLoaded ? value : other;
+        continue;
+      }
+      if ( value instanceof Throwable ) {
+        return value;
+      }
+      if ( other instanceof Throwable ) {
+        return other;
+      }
+      if ( !( value instanceof Number v ) || !( other instanceof Number o ) || ( divide && o.doubleValue() == 0 ) ) {
+        continue;
+      }
+      any = true;
+      if ( scale == null ) {
+        sum += divide ? v.doubleValue() / o.doubleValue() : v.doubleValue() * o.doubleValue();
+      } else {
+        // in units of the scale, as Analysis Services holds a Currency: the measure as a whole number of units, the
+        // product or quotient cut to a whole number of them
+        final double units = Math.rint( v.doubleValue() * unit );
+        ticks += (long) ( divide ? units / o.doubleValue() : units * o.doubleValue() );
+      }
+    }
+    if ( notLoaded != null ) {
+      return notLoaded;
+    }
+    if ( !any ) {
+      return null;
+    }
+    return scale == null ? sum : ticks / unit;
+  }
+
+  private Object evaluateFormula( Calculation maxSolveMember ) {
     final int savepoint = savepoint();
     // putting the calculated member's hierarchy back to its default is the engine's step, not a member a formula sets
     // (switch attributeOverwrite): under a calculated measure's formula it sent the sister hierarchies to All, and a
@@ -1133,6 +1819,16 @@ public final Object evaluateCurrent() {
 
   @Override
 public final Object getProperty( String name, Object defaultValue ) {
+    // under SCOPED the member that gives the value is not the one with the highest solve order: its format (and
+    // every other cell property) is the cell's, as the value is; without a property of its own the
+    // highest solve order decides, as under ABSOLUTE
+    if ( root.solveOrderMode == SolveOrderMode.SCOPED && calculationCount > 0
+        && getScopedMaxSolveOrder() instanceof Member giving ) {
+      final Object own = giving.getPropertyValue( name );
+      if ( own != null ) {
+        return own;
+      }
+    }
     Object o = defaultValue;
     int maxSolve = Integer.MIN_VALUE;
     int i = -1;
@@ -1173,6 +1869,11 @@ public final Object getProperty( String name, Object defaultValue ) {
  */
   @Override
 public final String getFormatString() {
+    // the script's Format_String(This) comes before the member's
+    final Object scripted = scripted( ScriptCommandDef.CellProperty.FORMAT_STRING );
+    if ( scripted != null && !( scripted instanceof Throwable ) ) {
+      return scripted.toString();
+    }
     final Expression formatExp = (Expression) getProperty( StandardProperty.FORMAT_EXP_PARSED.getName(), null );
     if ( formatExp == null ) {
       return "Standard";

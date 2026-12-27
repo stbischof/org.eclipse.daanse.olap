@@ -23,9 +23,17 @@ public abstract sealed class CubeDef permits PhysicalCubeDef, VirtualCubeDef {
     private final List<KpiDef> kpis;
     private final String defaultMeasure;
     private final ElementInfo info;
+    private final List<ScriptCommandDef> script;
 
     CubeDef(String name, List<DimensionUsageDef> dimensions, List<CalculatedMemberDef> calculatedMembers,
             List<NamedSetDef> namedSets, List<KpiDef> kpis, String defaultMeasure, ElementInfo info) {
+        this(name, dimensions, calculatedMembers, namedSets, kpis, defaultMeasure, info, List.of());
+    }
+
+    CubeDef(String name, List<DimensionUsageDef> dimensions, List<CalculatedMemberDef> calculatedMembers,
+            List<NamedSetDef> namedSets, List<KpiDef> kpis, String defaultMeasure, ElementInfo info,
+            List<ScriptCommandDef> script) {
+        this.script = List.copyOf(script);
         this.name = name;
         this.dimensions = List.copyOf(dimensions);
         this.calculatedMembers = List.copyOf(calculatedMembers);
@@ -63,6 +71,11 @@ public abstract sealed class CubeDef permits PhysicalCubeDef, VirtualCubeDef {
 
     public ElementInfo info() {
         return info;
+    }
+
+    /** The commands of the cube's MDX script that change cells, in their order; empty for none. */
+    public List<ScriptCommandDef> script() {
+        return script;
     }
 
     /** The names of the measures a query sees, stored ones first. */

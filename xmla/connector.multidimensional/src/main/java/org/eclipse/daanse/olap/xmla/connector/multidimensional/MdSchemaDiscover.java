@@ -13,6 +13,7 @@
  */
 package org.eclipse.daanse.olap.xmla.connector.multidimensional;
 
+import org.eclipse.daanse.olap.api.aggregator.Aggregator;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -25,6 +26,7 @@ import java.util.function.Predicate;
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.DataType;
 import org.eclipse.daanse.olap.api.action.Action;
+import org.eclipse.daanse.olap.api.element.LeafWise;
 import org.eclipse.daanse.xmla.api.XmlaRequest;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.connection.Connection;
@@ -332,21 +334,29 @@ public class MdSchemaDiscover {
         return row;
     }
 
-    /** MD_DIMTYPE: 1 = time, 2 = measure, 3 = other. */
+    /** MD_DIMTYPE ([MS-SSAS] MDSCHEMA_DIMENSIONS.DIMENSION_TYPE). */
     private static Short dimensionType(DimensionType dimensionType) {
         if (dimensionType == null) {
             return null;
         }
-        switch (dimensionType) {
-        case TIME_DIMENSION:
-            return Short.valueOf((short) 1);
-        case MEASURES_DIMENSION:
-            return Short.valueOf((short) 2);
-        case STANDARD_DIMENSION:
-            return Short.valueOf((short) 3);
-        default:
-            throw new IllegalArgumentException("Wrong dimension type " + dimensionType);
-        }
+        return switch (dimensionType) {
+        case TIME_DIMENSION -> (short) 1;
+        case MEASURES_DIMENSION -> (short) 2;
+        case STANDARD_DIMENSION -> (short) 3;
+        case QUANTITATIVE_DIMENSION -> (short) 5;
+        case ACCOUNTS_DIMENSION -> (short) 6;
+        case CUSTOMERS_DIMENSION -> (short) 7;
+        case PRODUCTS_DIMENSION -> (short) 8;
+        case SCENARIO_DIMENSION -> (short) 9;
+        case UTILITY_DIMENSION -> (short) 10;
+        case CURRENCY_DIMENSION -> (short) 11;
+        case RATES_DIMENSION -> (short) 12;
+        case CHANNEL_DIMENSION -> (short) 13;
+        case PROMOTION_DIMENSION -> (short) 14;
+        case ORGANIZATION_DIMENSION -> (short) 15;
+        case BILL_OF_MATERIALS_DIMENSION -> (short) 16;
+        case GEOGRAPHY_DIMENSION -> (short) 17;
+        };
     }
 
     // --- MDSCHEMA_HIERARCHIES, ported from Utils.getMdSchemaHierarchiesResponseRow
@@ -776,15 +786,47 @@ public class MdSchemaDiscover {
     }
 
     /**
-     * MDMEASURE_AGGR_*: 1 sum, 2 count, 3 min, 4 max, 5 avg, 8 distinct count, 127 calculated, 0
-     * unknown.
+     * How the measure rolls up, by the name the model gives it. A measure that carries its own
+     * aggregator says so; otherwise the property every measure answers does, whoever built the
+     * catalog. Asked rather than tested for a type, so a client reads the same answer either way.
+     */
+    private static String aggregateFunctionOf(Member member) {
+        if (member instanceof StoredMeasure stored && stored.getAggregateFunction() != null) {
+            return stored.getAggregateFunction();
+        }
+        Object value = member.getPropertyValue(StandardProperty.AGGREGATION_TYPE.getName());
+        return value instanceof Aggregator found ? found.getName() : null;
+    }
+
+    /**
+     * MDMEASURE_AGGR_*: 1 sum, 2 count, 3 min, 4 max, 5 avg, 8 distinct count, 9 none, 10 average of children, 11 first
+     * child, 12 last child, 13 first non-empty, 14 last non-empty, 15 by account, 127 calculated, 0 unknown ([MS-SSAS]
+     * MDSCHEMA_MEASURES).
      */
     private static int aggregator(Member member) {
+        // MDMEASURE_AGGR_CALCULATED: a measure a formula works out rolls up however the formula does, and
+        // that is what a client is told instead of a made-up function (S. 292).
         if (member.isCalculated()) {
             return 127;
         }
-        if (member instanceof StoredMeasure storedMeasure) {
-            String function = storedMeasure.getAggregateFunction();
+        // a measure that does not add up over time is read as a sum at each leaf and says how it is made one value: an
+        // average rate 10, an end of day rate 14, an amount by account 15
+        if (member instanceof Measure measure
+                && measure.leafWise().orElse(null) instanceof LeafWise.ByAccount) {
+            return 15;
+        }
+        if (member instanceof Measure measure
+                && measure.leafWise().orElse(null) instanceof LeafWise.OverTime overTime) {
+            return switch (overTime.combine()) {
+            case AVERAGE -> 10;
+            case FIRST_CHILD -> 11;
+            case LAST_CHILD -> 12;
+            case FIRST -> 13;
+            case LAST -> 14;
+            };
+        }
+        {
+            String function = aggregateFunctionOf(member);
             if (function != null) {
                 if (function.equalsIgnoreCase("Sum")) {
                     return 1;

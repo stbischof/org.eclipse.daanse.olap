@@ -10,6 +10,7 @@
  *   Stefan Bischof (bipolis.org) - initial
  */
 package org.eclipse.daanse.olap.runtime;
+import org.eclipse.daanse.olap.api.element.Property;
 import org.eclipse.daanse.olap.element.OlapMetaDataBase;
 import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
 import org.eclipse.daanse.olap.query.component.IdImpl;
@@ -160,16 +161,20 @@ public class RuntimeHierarchy extends HierarchyBase {
     }
 
     /**
-     * The level of a parent-child hierarchy for a depth, made when a member first reaches it: named after the
-     * model's level as SSAS names it, {@code <Level> Level NN}, NN counting (All) as 01.
+     * The level of a parent-child hierarchy for a depth, made when a member first reaches it: named by the
+     * hierarchy's naming template where it has one, else after the model's level as Analysis Services names it,
+     * {@code <Level> Level NN}; NN counts (All) as 01.
      */
     synchronized RuntimeLevel depthLevel(int depth) {
         int index = depth - rootDepth();
         while (depthLevels.size() <= index) {
             int next = depthLevels.size() + rootDepth();
             RuntimeLevel template = parentChildLevel();
+            String name = binding instanceof ParentChildHierarchyDef pc
+                    ? pc.levelNameAt(next + 1).orElse(null)
+                    : null;
             depthLevels.add(new RuntimeLevel(template,
-                    template.getName() + " Level " + String.format("%02d", next + 1), next));
+                    name != null ? name : template.getName() + " Level " + String.format("%02d", next + 1), next));
         }
         return depthLevels.get(index);
     }
@@ -202,6 +207,23 @@ public class RuntimeHierarchy extends HierarchyBase {
 
     void raggedBySource() {
         this.raggedBySource = true;
+    }
+
+    /**
+     * Whether its members say how they roll up: a level of the model has the property {@link #UNARY_OPERATOR} or
+     * {@link #CUSTOM_ROLLUP}.
+     */
+    @Override
+    public boolean rollsUpByMembers() {
+        for (RuntimeLevel level : ownLevels) {
+            for (Property property : level.getProperties()) {
+                if (UNARY_OPERATOR.equalsIgnoreCase(property.getName())
+                        || CUSTOM_ROLLUP.equalsIgnoreCase(property.getName())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

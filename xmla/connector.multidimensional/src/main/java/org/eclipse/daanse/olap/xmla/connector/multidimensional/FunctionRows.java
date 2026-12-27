@@ -28,6 +28,7 @@ import org.eclipse.daanse.olap.api.function.FunctionParameter;
 import org.eclipse.daanse.olap.api.function.FunctionService;
 import org.eclipse.daanse.olap.api.function.FunctionTextService;
 import org.eclipse.daanse.olap.api.function.ResolvedFunctionTexts;
+import org.eclipse.daanse.olap.common.Lcids;
 import org.eclipse.daanse.xmla.model.rowset.multidimensional.MdschemaFunctionsRow;
 import org.eclipse.daanse.xmla.model.rowset.multidimensional.ParameterInfo;
 import org.eclipse.daanse.xmla.model.rowset.multidimensional.RowsetMultidimensionalFactory;
@@ -45,18 +46,6 @@ public final class FunctionRows {
 
     private static final RowsetMultidimensionalFactory FACTORY = RowsetMultidimensionalFactory.eINSTANCE;
 
-    /** LCID → Locale for the common XMLA LocaleIdentifier values. */
-    private static final Map<Integer, Locale> LCIDS = Map.ofEntries(Map.entry(1033, Locale.of("en", "US")),
-            Map.entry(2057, Locale.of("en", "GB")), Map.entry(1031, Locale.of("de", "DE")),
-            Map.entry(1036, Locale.of("fr", "FR")), Map.entry(1049, Locale.of("ru", "RU")),
-            Map.entry(1034, Locale.of("es", "ES")), Map.entry(3082, Locale.of("es", "ES")),
-            Map.entry(1040, Locale.of("it", "IT")), Map.entry(1041, Locale.of("ja", "JP")),
-            Map.entry(1046, Locale.of("pt", "BR")), Map.entry(2052, Locale.of("zh", "CN")),
-            Map.entry(1043, Locale.of("nl", "NL")), Map.entry(1045, Locale.of("pl", "PL")),
-            Map.entry(1029, Locale.of("cs", "CZ")), Map.entry(1035, Locale.of("fi", "FI")),
-            Map.entry(1053, Locale.of("sv", "SE")), Map.entry(1030, Locale.of("da", "DK")),
-            Map.entry(1038, Locale.of("hu", "HU")), Map.entry(1055, Locale.of("tr", "TR")));
-
     private FunctionRows() {
         // static access only
     }
@@ -65,8 +54,8 @@ public final class FunctionRows {
         if (localeIdentifier == null || localeIdentifier.isEmpty()) {
             return Locale.ENGLISH;
         }
-        Locale locale = LCIDS.get(Integer.valueOf(localeIdentifier));
-        return locale == null ? Locale.ENGLISH : locale;
+        return Lcids.localeOf(Integer.parseInt(localeIdentifier))
+                .orElse(Locale.ENGLISH);
     }
 
     public static List<EObject> rows(FunctionService functionService, FunctionTextService textService, Locale locale,

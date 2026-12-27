@@ -83,8 +83,16 @@ public final class KpiBuilder extends ElementBuilder<KpiBuilder> {
         return this;
     }
 
+    private String measureGroup;
+
+    /** The measure group the KPI is shown with (Analysis Services' associated measure group). */
+    public KpiBuilder measureGroup(String groupName) {
+        this.measureGroup = groupName;
+        return this;
+    }
+
     KpiDef build() {
         return new KpiDef(name, value, goal, status, trend, weight, currentTimeMember, statusGraphic, trendGraphic,
-                parentKpi, displayFolder, info());
+                parentKpi, displayFolder, info(), measureGroup);
     }
 }

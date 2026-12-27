@@ -674,9 +674,15 @@ public class Util {
                         break;
                     }
                 }
+            } else if (names.get(i) instanceof IdImpl.KeySegment key
+                       && (parent instanceof Level || parent instanceof Hierarchy)) {
+                // a key of several parts, [City].[City].&[Neustadt]&[SN]: the level -- under a hierarchy its lowest --
+                // finds the member whose key has those parts in that order (LevelBase#lookupChild)
+                name = key.getKeyParts().get(0);
+                child = catalogReader.getElementChild(parent, key, matchType);
             } else if (names.get(i) instanceof IdImpl.KeySegment key) {
-                // A key of several parts is not resolved here, and neither is a key anywhere but under
-                // a level. Saying so beats asking the reader for a child without a name.
+                // a key anywhere but under a level or a hierarchy names nothing; saying so beats asking the reader
+                // for a child without a name
                 throw new OlapRuntimeException("a compound key is not resolved: " + key + " of "
                         + Util.implode(names));
             } else {

@@ -48,7 +48,24 @@ public enum DimensionType {
     /**
      * Indicates the a dimension is the measures dimension.
      */
-    MEASURES_DIMENSION("MeasuresDimension");
+    MEASURES_DIMENSION("MeasuresDimension"),
+
+    // SSAS's dimension types ([MS-SSAS] MDSCHEMA_DIMENSIONS.DIMENSION_TYPE): what a client is shown; the engine treats
+    // them as a standard dimension -- it asks a type only for time and measures
+
+    QUANTITATIVE_DIMENSION("QuantitativeDimension"),
+    ACCOUNTS_DIMENSION("AccountsDimension"),
+    CUSTOMERS_DIMENSION("CustomersDimension"),
+    PRODUCTS_DIMENSION("ProductsDimension"),
+    SCENARIO_DIMENSION("ScenarioDimension"),
+    UTILITY_DIMENSION("UtilityDimension"),
+    CURRENCY_DIMENSION("CurrencyDimension"),
+    RATES_DIMENSION("RatesDimension"),
+    CHANNEL_DIMENSION("ChannelDimension"),
+    PROMOTION_DIMENSION("PromotionDimension"),
+    ORGANIZATION_DIMENSION("OrganizationDimension"),
+    BILL_OF_MATERIALS_DIMENSION("BillOfMaterialsDimension"),
+    GEOGRAPHY_DIMENSION("GeographyDimension");
 
     private final String value;
 
