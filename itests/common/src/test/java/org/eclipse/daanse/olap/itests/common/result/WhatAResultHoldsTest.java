@@ -86,6 +86,27 @@ class WhatAResultHoldsTest {
 
 
     /**
+     * ACTION_TYPE says MDACTION_TYPE_DRILLTHROUGH (0x100) only on a cell that can be drilled through, and
+     * DRILLTHROUGH_COUNT is the number of its rows there and -1 elsewhere.
+     */
+    @Test
+    void aDrillableCellSaysSoAndCountsItsRows() {
+        try (World world = shop()) {
+            // a constant names no fact behind it (a formula over a stored measure drills to its rows)
+            CellSet cells = run(world, "WITH MEMBER [Measures].[One] AS '1'"
+                    + " SELECT {[Measures].[Amount], [Measures].[One]} ON 0 FROM [Sales]");
+            Cell stored = cells.getCell(List.of(0));
+            Cell calculated = cells.getCell(List.of(1));
+            assertThat(stored.canDrillThrough()).isTrue();
+            assertThat(((Number) stored.getPropertyValue("ACTION_TYPE")).intValue()).isEqualTo(0x100);
+            assertThat(((Number) stored.getPropertyValue("DRILLTHROUGH_COUNT")).intValue()).isEqualTo(2);
+            assertThat(calculated.canDrillThrough()).isFalse();
+            assertThat(((Number) calculated.getPropertyValue("ACTION_TYPE")).intValue()).isZero();
+            assertThat(((Number) calculated.getPropertyValue("DRILLTHROUGH_COUNT")).intValue()).isEqualTo(-1);
+        }
+    }
+
+    /**
      * The properties of a cell: VALUE and FORMATTED_VALUE, the FORMAT_STRING of its measure, FONT_FLAGS and
      * SOLVE_ORDER 0, BACK_COLOR and FORE_COLOR from the NAME=value sections of the format string, none without.
      */

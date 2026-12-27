@@ -30,6 +30,9 @@ import java.text.MessageFormat;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -123,6 +126,14 @@ public class ExecutionImpl implements Execution {
      * </p>
      */
     private Instant deadline;
+
+    /**
+     * Set when the deadline has passed, by a timer of the JDK started with the execution: the check that runs at every
+     * push of the evaluator and every tuple of an axis then reads two volatile fields instead of taking a lock and
+     * reading the clock. The timer holds only this flag, not the execution; a deadline already passed at the start sets
+     * it at once.
+     */
+    private final AtomicBoolean deadlinePassed = new AtomicBoolean();
     private final QueryTimingImpl queryTiming = new QueryTimingImpl();
     private int phase;
     private int cellCacheHitCount;
@@ -185,6 +196,16 @@ public class ExecutionImpl implements Execution {
                 .filter(d -> !d.isZero() && !d.isNegative())
                 .map(Instant.now()::plus)
                 .orElse(null);
+        if (deadline != null) {
+            long nanos = Duration.between(Instant.now(), deadline).toNanos();
+            AtomicBoolean flag = deadlinePassed;
+            if (nanos <= 0) {
+                flag.set(true);
+            } else {
+                CompletableFuture.runAsync(() -> flag.set(true),
+                        CompletableFuture.delayedExecutor(nanos, TimeUnit.NANOSECONDS, Runnable::run));
+            }
+        }
         this.state = State.RUNNING;
         this.queryTiming.init(this.statement.getProfileHandler() != null);
         fireExecutionStartEvent();
@@ -255,10 +276,19 @@ public class ExecutionImpl implements Execution {
      *
      * @throws OlapRuntimeException The exception encountered.
      */
-    public synchronized void checkCancelOrTimeout() throws OlapRuntimeException {
+    public void checkCancelOrTimeout() throws OlapRuntimeException {
         if (parent != null) {
             parent.checkCancelOrTimeout();
         }
+        // the running case before the deadline is the hot one (every push of the evaluator): two volatile reads, no
+        // lock, no clock; every other state, and a passed deadline, take the locked way as before
+        if (this.state == State.RUNNING && !deadlinePassed.get()) {
+            return;
+        }
+        checkStateLocked();
+    }
+
+    private synchronized void checkStateLocked() throws OlapRuntimeException {
         boolean needInterrupt = false;
         switch (this.state) {
         case CANCELED:
@@ -280,13 +310,28 @@ public class ExecutionImpl implements Execution {
         case RUNNING:
         case TIMEOUT:
             if (deadline != null && Instant.now().isAfter(deadline)) {
-                this.state = State.TIMEOUT;
+                // under the same lock as cancel and end: written under this alone, a cancel that came in
+                // between was overwritten and a canceled execution ended as a timeout
+                synchronized (stateLock) {
+                    if (this.state == State.CANCELED) {
+                        throw new QueryCanceledException();
+                    }
+                    if (this.state == State.RUNNING || this.state == State.TIMEOUT) {
+                        this.state = State.TIMEOUT;
+                    }
+                }
                 fireExecutionEndEvent();
                 throw new QueryTimeoutException(MessageFormat.format(QUERY_TIMEOUT_MESSAGE,
                         duration.map(Duration::toMillis).orElse(0L) / 1000d));
             }
             break;
         case ERROR:
+            // ERROR means a lack of memory only when the memory watch set it with its message; an execution that
+            // failed with an exception of its own (fail()) is not stopped again: its own error reaches the
+            // caller, not a memory limit it never hit
+            if (outOfMemoryMsg == null) {
+                break;
+            }
             try {
                 if (Thread.interrupted()) {
                     // Checking the state of the thread will clear the
@@ -317,8 +362,21 @@ public class ExecutionImpl implements Execution {
             return true;
         }
         synchronized (stateLock) {
-            return state == State.CANCELED || state == State.ERROR || state == State.TIMEOUT
-                    || (state == State.RUNNING && deadline != null && Instant.now().isAfter(deadline));
+            if (state == State.RUNNING && deadline != null && Instant.now().isAfter(deadline)) {
+                // who reads the clock past the deadline first sets the timer's flag: the timer runs late under load,
+                // and checkCancelOrTimeout reads only the flag -- else a source gives up at the deadline and the engine
+                // begins another pass that asks it again
+                deadlinePassed.set(true);
+                return true;
+            }
+            return state == State.CANCELED || (state == State.ERROR && outOfMemoryMsg != null) || state == State.TIMEOUT;
+        }
+    }
+
+    /** Whether this execution was started: a displaced one was, a fresh one never ran (AbstractStatement.end). */
+    boolean hasStarted() {
+        synchronized (stateLock) {
+            return state != State.FRESH;
         }
     }
 
@@ -369,6 +427,18 @@ public class ExecutionImpl implements Execution {
      * is not possible to cancel or timeout the query until it starts executing
      * again.
      */
+    /**
+     * Marks an execution that ends with an exception: {@link #end()} then keeps {@link State#ERROR} instead
+     * of reporting DONE, so a monitor counts a failure as one.
+     */
+    public void fail() {
+        synchronized (stateLock) {
+            if (this.state == State.FRESH || this.state == State.RUNNING) {
+                this.state = State.ERROR;
+            }
+        }
+    }
+
     public void end() {
         synchronized (stateLock) {
             queryTiming.done();
@@ -456,7 +526,15 @@ public class ExecutionImpl implements Execution {
         return duration.filter(d -> !d.isZero() && !d.isNegative());
     }
 
+    /** Whether the end of this execution was announced: it ends once, however many ways lead there. */
+    private final AtomicBoolean endAnnounced = new AtomicBoolean();
+
     private void fireExecutionEndEvent() {
+        // A timeout or a cancel announces the end where it is noticed; the statement ending the execution
+        // afterwards (the provider ends it also after a failure) must not announce it again.
+        if (!endAnnounced.compareAndSet(false, true)) {
+            return;
+        }
         final Connection connection = statement.getDaanseConnection();
         final Context<?> context = connection.getContext();
 

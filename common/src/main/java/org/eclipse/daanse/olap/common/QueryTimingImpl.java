@@ -30,6 +30,7 @@ package org.eclipse.daanse.olap.common;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.InstantSource;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -65,6 +66,18 @@ public class QueryTimingImpl implements QueryTiming {
 	private final HashMap<String, Integer> currentTimingDepth = new HashMap<>();
 	private final Map<String, DurationCount> timings = new HashMap<>();
 	private final Map<String, DurationCount> fullTimings = new HashMap<>();
+
+	/** Where the moments of the timings are read off; the clock of the machine unless one is handed in. */
+	private final InstantSource clock;
+
+	public QueryTimingImpl() {
+		this(InstantSource.system());
+	}
+
+	/** Timings read off this source; the seam a test gives fixed moments through. */
+	public QueryTimingImpl(InstantSource clock) {
+		this.clock = clock;
+	}
 
 	/**
 	 * Initializes (or re-initializes) a query timing, also setting whether enabled.
@@ -102,7 +115,7 @@ public class QueryTimingImpl implements QueryTiming {
 	@Override
 	public final void markEnd(String name) {
 		if (enabled) {
-			Instant tstamp = Instant.now();
+			Instant tstamp = clock.instant();
 			markEndInternal(name, tstamp);
 		}
 	}
@@ -114,7 +127,7 @@ public class QueryTimingImpl implements QueryTiming {
 	}
 
 	private void markStartInternal(String name) {
-		currentTimings.push(new TimingInfo(name));
+		currentTimings.push(new TimingInfo(name, clock.instant()));
 		Integer depth = currentTimingDepth.get(name);
 		if (depth == null) {
 			currentTimingDepth.put(name, 1);
@@ -185,9 +198,9 @@ public class QueryTimingImpl implements QueryTiming {
 		private final Instant startTime;
 		private Instant endTime;
 
-		private TimingInfo(String name) {
+		private TimingInfo(String name, Instant startTime) {
 			this.name = name;
-			this.startTime = Instant.now();
+			this.startTime = startTime;
 		}
 
 		private void markEnd(Instant tstamp) {

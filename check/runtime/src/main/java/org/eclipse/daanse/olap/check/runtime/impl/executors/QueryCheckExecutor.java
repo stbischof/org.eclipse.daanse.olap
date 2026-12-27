@@ -84,6 +84,8 @@ public class QueryCheckExecutor {
             default -> {
                 result.setExecutedSuccessfully(false);
                 result.setStatus(CheckStatus.FAILURE);
+                appendError(result, new UnsupportedOperationException(
+                        language + " queries are not run by this checker"));
             }
             }
 
@@ -165,7 +167,12 @@ public class QueryCheckExecutor {
                 ResultSet resultSet = statement.executeQuery(drillThrough, Optional.empty(), null);
                 checkResultSet(result, resultSet, startTime);
             } else {
+                // an EXPLAIN, a DMV SELECT or another statement has no cells to compare: the failure names it
+                // instead of standing without a reason
+                result.setExecutedSuccessfully(false);
                 result.setStatus(CheckStatus.FAILURE);
+                appendError(result, new UnsupportedOperationException("this checker runs no "
+                        + queryComponent.getClass().getSimpleName() + " statement: " + check.getQuery()));
             }
         } catch (Exception e) {
             result.setExecutedSuccessfully(false);

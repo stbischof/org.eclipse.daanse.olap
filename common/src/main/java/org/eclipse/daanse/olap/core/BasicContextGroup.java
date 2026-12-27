@@ -58,13 +58,15 @@ public class BasicContextGroup implements ContextGroup {
 
 //	
 	@Reference(name = Constants.BASIC_CONTEXT_GROUP_REF_NAME_CONTEXTS,cardinality = ReferenceCardinality.MULTIPLE, target = UnresolvableNamespace.UNRESOLVABLE_FILTER, policy = ReferencePolicy.DYNAMIC)
-	public void bindContext(Context context) {
+	// bind, unbind and the recount are one step: two binds at once each recounted from their own view of the
+	// list, and the later writer could publish a list without the other's context
+	public synchronized void bindContext(Context context) {
 		contexts.add(context);
 		createUniqueCheckedLists();
 
 	}
 
-	public void unbindContext(Context context) {
+	public synchronized void unbindContext(Context context) {
 		contexts.remove(context);
 		createUniqueCheckedLists();
 

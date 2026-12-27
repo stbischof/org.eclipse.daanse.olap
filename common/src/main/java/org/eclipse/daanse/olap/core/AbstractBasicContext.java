@@ -187,6 +187,11 @@ public abstract class AbstractBasicContext<C extends Connection> implements Cont
 		return this.shepherd;
 	}
 
+	/** Whether this context has shut down: it takes no new work, and its aggregation manager is gone. */
+	public boolean isShutdown() {
+		return shutdown;
+	}
+
 	public OlapAggregationManager getAggregationManager() {
 		if (shutdown) {
 			throw new OlapRuntimeException(SERVER_ALREADY_SHUTDOWN);
@@ -243,8 +248,10 @@ public abstract class AbstractBasicContext<C extends Connection> implements Cont
 			LOGGER.debug("removeConnection , id={}, statements={}, connections={}", id, statements.size(),
 					connections.size());
 		}
+		// a shut-down context takes no new work, but what goes away goes away quietly: the catalogs' own
+		// connections close while the context shuts down
 		if (shutdown) {
-			throw new OlapRuntimeException(SERVER_ALREADY_SHUTDOWN);
+			return;
 		}
 		connections.remove(connection);
 		profilingScopes.clear(connection.getId());
@@ -282,8 +289,9 @@ public abstract class AbstractBasicContext<C extends Connection> implements Cont
 			LOGGER.debug("removeStatement , id={}, statements={}, connections={}", id, statements.size(),
 					connections.size());
 		}
+		// as removeConnection: forgetting a statement after the shutdown is no new work
 		if (shutdown) {
-			throw new OlapRuntimeException(SERVER_ALREADY_SHUTDOWN);
+			return;
 		}
 		statements.remove(statement);
 		final Connection connection = statement.getDaanseConnection();

@@ -16,6 +16,13 @@ package org.eclipse.daanse.olap.itests.provider.metadata;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.daanse.olap.testkit.result.ResultAssertions.assertThatMdx;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
@@ -97,6 +104,44 @@ class MembersInTheirOrderKeyOrderTest {
             Member c1 = world.member("Sales", "[P].[P].[p1].[c1]");
             Member d2 = world.member("Sales", "[P].[P].[p2].[d2]");
             assertThat(d2.getOrdinal()).isLessThan(c1.getOrdinal());
+        }
+    }
+
+    /**
+     * The first load of both cubes at the same time on a cold world, twenty times over: whichever cube loads the
+     * shared dimension first, both list it in order-key order and the ordinals follow it.
+     */
+    @Test
+    void loadingTwoCubesAtOnceOnAColdWorldKeepsTheOrderInBoth() throws Exception {
+        for (int round = 0; round < 20; round++) {
+            try (World world = shop()) {
+                CountDownLatch start = new CountDownLatch(1);
+                ExecutorService pool = Executors.newFixedThreadPool(2);
+                try {
+                    List<Future<List<String>>> lists = new ArrayList<>();
+                    for (String cube : List.of("Sales", "Returns")) {
+                        lists.add(pool.submit(() -> {
+                            start.await();
+                            var outcome = world.run("SELECT {[Measures].DefaultMember} ON 0, [P].[P].[C].Members ON 1 FROM [" + cube + "]");
+                            return outcome.view().orElseThrow(() -> new AssertionError(outcome.describeFailure()))
+                                    .axis(1).orElseThrow().names();
+                        }));
+                    }
+                    start.countDown();
+                    for (var list : lists) {
+                        assertThat(list.get(30, TimeUnit.SECONDS)).as("round " + round)
+                                .containsExactly("d2", "d1", "c2", "c3", "c1");
+                    }
+                } finally {
+                    pool.shutdownNow();
+                }
+                Member c1 = world.member("Sales", "[P].[P].[p1].[c1]");
+                Member d2 = world.member("Sales", "[P].[P].[p2].[d2]");
+                assertThat(d2.getOrdinal()).as("round " + round).isLessThan(c1.getOrdinal());
+                Member c1r = world.member("Returns", "[P].[P].[p1].[c1]");
+                Member d2r = world.member("Returns", "[P].[P].[p2].[d2]");
+                assertThat(d2r.getOrdinal()).as("round " + round).isLessThan(c1r.getOrdinal());
+            }
         }
     }
 }

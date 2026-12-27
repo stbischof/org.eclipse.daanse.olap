@@ -10,6 +10,7 @@
  *   Stefan Bischof (bipolis.org) - initial
  */
 package org.eclipse.daanse.olap.provider.core;
+import org.eclipse.daanse.olap.common.ExecuteDurationUtil;
 import org.eclipse.daanse.olap.result.NonEmptyResult;
 import org.eclipse.daanse.olap.runtime.MemberBudget;
 
@@ -129,7 +130,11 @@ public class ProviderConnection extends ConnectionBase {
 
     @Override
     public QueryComponent parseStatement(String mdx) {
-        return parseStatement(createStatement(), mdx, context.getFunctionService(), false);
+        // as ROLAP parses: in an internal statement of its own, under an execution of it -- with a statement of the
+        // client's kind the parse made a statement span of its own, and outside an execution context its lookups
+        // reached no observer
+        return parseInAnInternalStatement(mdx,
+                statement -> parseStatement(statement, mdx, context.getFunctionService(), false));
     }
 
 
@@ -139,6 +144,7 @@ public class ProviderConnection extends ConnectionBase {
         // once, and the context announces the end. A context
         // that has ended has nobody left to tell.
         if (closed.compareAndSet(false, true)) {
+            closeStatements();
             try {
                 context.removeConnection(this);
             } catch (OlapRuntimeException ended) {
@@ -175,11 +181,9 @@ public class ProviderConnection extends ConnectionBase {
     @Override
     public Result execute(
             Query query) {
-        // a query timeout of 0 means no limit, not a time of length zero that ends the query at once
-        long timeoutMillis = query.getStatement().getQueryTimeoutMillis();
+        // the same time as a cell set of the statement gets: its own when given one, the context's otherwise
         return execute(new ExecutionImpl(query.getStatement(),
-                timeoutMillis <= 0 ? Optional.empty()
-                        : Optional.of(Duration.ofMillis(timeoutMillis))));
+                ExecuteDurationUtil.budgetOf(query.getStatement())));
     }
 
     /**
@@ -196,12 +200,12 @@ public class ProviderConnection extends ConnectionBase {
         try (MemoryWatch watch = MemoryWatch
                 .during(context, execution, String.valueOf(statement.getQuery()))) {
             return ExecutionContext.where(execution.asContext(), () -> {
-                // a statement runs one execution at a time: one still running from an earlier execute is ended first;
-                // start itself still refuses a second one
+                // a statement runs one execution at a time: one still running from an earlier execute is let go and
+                // runs on to its own end; start itself still refuses a second one
                 synchronized (statement) {
                     Execution previous = statement.getCurrentExecution();
                     if (previous != null && previous != execution) {
-                        statement.end(previous);
+                        statement.displace(previous);
                     }
                 }
                 statement.start(execution);
@@ -216,17 +220,19 @@ public class ProviderConnection extends ConnectionBase {
                 }
                 return res;
             });
+        } catch (RuntimeException failed) {
+            // an execution that ends with an exception ends as ERROR, not DONE
+            if (started[0] && execution instanceof ExecutionImpl running) {
+                running.fail();
+            }
+            throw failed;
         } finally {
             // ended also when the evaluation fails: a second execute of the same statement then reports the
             // same error instead of tripping over an execution still running
-            // only the execution still current is ended here: a second execute of the same statement may have
-            // ended this one already and started its own
+            // a second execute of the same statement may have let this one go and started its own: the statement's end
+            // then ends this one only, for both arts (AbstractStatement.end)
             if (started[0]) {
-                synchronized (statement) {
-                    if (statement.getCurrentExecution() == execution) {
-                        statement.end(execution);
-                    }
-                }
+                statement.end(execution);
             }
             // a cube whose policy keeps no members reads them again in the next query
             CubeCachePolicies.forgetMembersNotKept(statement.getQuery());

@@ -29,15 +29,18 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
+import java.util.function.Function;
 import javax.sql.DataSource;
 
 import org.eclipse.daanse.mdx.model.api.MdxStatement;
 import org.eclipse.daanse.mdx.parser.api.MdxParser;
+import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.ContextConfig;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.connection.SessionFormulas;
 import org.eclipse.daanse.olap.api.element.db.DatabaseSchema;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
+import org.eclipse.daanse.olap.api.execution.ExecutionContext;
 import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.function.FunctionService;
 import org.eclipse.daanse.olap.api.query.ExpressionProvider;
@@ -45,14 +48,18 @@ import org.eclipse.daanse.olap.api.query.QueryProvider;
 import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.query.component.QueryComponent;
 import org.eclipse.daanse.dmv.parser.api.DmvParserProvider;
+import org.eclipse.daanse.olap.common.ExecuteDurationUtil;
 import org.eclipse.daanse.olap.common.SqlQueryImpl;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.exceptions.FailedToParseQueryException;
+import org.eclipse.daanse.olap.execution.ExecutionImpl;
+import org.eclipse.daanse.olap.execution.InternalStatement;
 import org.eclipse.daanse.olap.guard.GuardDatabaseCatalog;
 import org.eclipse.daanse.olap.query.base.ExpressionProviderImpl;
 import org.eclipse.daanse.olap.query.base.QueryProviderImpl;
 import org.eclipse.daanse.olap.query.base.StatementRouter;
 import org.eclipse.daanse.olap.query.component.DmvQueryImpl;
+import org.eclipse.daanse.olap.query.component.QueryImpl;
 import org.eclipse.daanse.sql.guard.api.SqlGuard;
 import org.eclipse.daanse.sql.guard.api.SqlGuardFactory;
 import org.eclipse.daanse.sql.guard.api.elements.DatabaseCatalog;
@@ -263,6 +270,61 @@ public abstract class ConnectionBase implements Connection {
                     "The setting " + SQL_TIMEOUT + " is no whole number of seconds: " + configured);
         }
         return (int) seconds;
+    }
+
+    /**
+     * A statement's text parsed as both arts parse it: in an internal statement of its own, under an
+     * execution of it, so that what the parse does -- the names it looks up, the members it reads -- runs in
+     * an execution context and an observer finds it under the request. Being internal, the statement stands
+     * for no query of its own: it makes no span. A query keeps it; anything else, and a parse that fails,
+     * closes it at once.
+     *
+     * @param parse the parse in the statement given: the art's own commands first, else
+     *              {@link #parseStatement(Statement, String, FunctionService, boolean)}
+     */
+    protected QueryComponent parseInAnInternalStatement(String text,
+            Function<Statement, QueryComponent> parse) {
+        Statement statement = new InternalStatement(this);
+        getContext().addStatement(statement);
+        ExecutionImpl execution = new ExecutionImpl(
+                statement, ExecuteDurationUtil.executeDurationValue(getContext()));
+        QueryComponent parsed;
+        try {
+            parsed = ExecutionContext.where(execution.asContext(),
+                    () -> parse.apply(statement));
+        } catch (RuntimeException | Error failed) {
+            statement.close();
+            throw failed;
+        }
+        if (parsed instanceof QueryImpl query) {
+            query.setOwnStatement(true);
+        } else {
+            statement.close();
+        }
+        return parsed;
+    }
+
+    /**
+     * Closes the statements of this connection that are still open, as a JDBC connection does when it closes. Parsing
+     * a query makes a statement of its own, registered with the context so that a cancel finds it, and nobody closed
+     * it: every request of the XMLA server -- a connection, a parse, a close -- left one behind in the context, with
+     * its query, for as long as the server ran.
+     */
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    protected void closeStatements() {
+        List<Statement> open;
+        try {
+            open = List.copyOf(((Context) getContext()).getStatements(this));
+        } catch (OlapRuntimeException ended) {
+            return; // the context has ended already
+        }
+        for (Statement statement : open) {
+            try {
+                statement.close();
+            } catch (OlapRuntimeException ended) {
+                return; // the context ended meanwhile
+            }
+        }
     }
 
     /**

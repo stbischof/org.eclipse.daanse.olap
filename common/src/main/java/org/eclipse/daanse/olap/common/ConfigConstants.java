@@ -41,6 +41,7 @@ public class ConfigConstants {
     public static final String ROLAP_CONNECTION_SHEPHERD_THREAD_POLLING_INTERVAL_UNIT = "rolapConnectionShepherdThreadPollingIntervalUnit";
     public static final String SEGMENT_CACHE_MANAGER_NUMBER_SQL_THREADS = "segmentCacheManagerNumberSqlThreads";
     public static final String SOLVE_ORDER_MODE = "solveOrderMode";
+    public static final String DRILL_THROUGH_ON_AMBIGUOUS_VIRTUAL_CUBE = "drillThroughOnAmbiguousVirtualCube";
     public static final String CHOOSE_AGGREGATE_BY_VOLUME = "chooseAggregateByVolume";
     public static final String DISABLE_CACHING = "disableCaching";
     public static final String DISABLE_LOCAL_SEGMENT_CACHE = "disableLocalSegmentCache";
@@ -111,6 +112,7 @@ public class ConfigConstants {
     public static final String ROLAP_CONNECTION_SHEPHERD_THREAD_POLLING_INTERVAL_UNIT_DEFAULT_VALUE = "MILLISECONDS";
     public static final int SEGMENT_CACHE_MANAGER_NUMBER_SQL_THREADS_DEFAULT_VALUE = 100;
     public static final String SOLVE_ORDER_MODE_DEFAULT_VALUE = "ABSOLUTE";
+    public static final String DRILL_THROUGH_ON_AMBIGUOUS_VIRTUAL_CUBE_DEFAULT_VALUE = "NONE";
     public static final boolean CHOOSE_AGGREGATE_BY_VOLUME_DEFAULT_VALUE = false;
     public static final boolean DISABLE_CACHING_DEFAULT_VALUE = false;
     public static final boolean DISABLE_LOCAL_SEGMENT_CACHE_DEFAULT_VALUE = false;
@@ -177,9 +179,6 @@ public class ConfigConstants {
     public static final int MEMBER_LIST_CACHE_MAX_WEIGHT_DEFAULT_VALUE = 200_000;
     /** Weight unit: one member of one cached native tuple. */
     public static final int NATIVE_TUPLE_CACHE_MAX_TUPLES_DEFAULT_VALUE = 1_000_000;
-
-    public static final String DRILL_THROUGH_ON_AMBIGUOUS_VIRTUAL_CUBE = "drillThroughOnAmbiguousVirtualCube";
-    public static final String DRILL_THROUGH_ON_AMBIGUOUS_VIRTUAL_CUBE_DEFAULT_VALUE = "NONE";
 
     public static final String TABLE_VIEW = "tableView";
     public static final String TABLE_VIEW_DEFAULT_VALUE = "Dimensions";

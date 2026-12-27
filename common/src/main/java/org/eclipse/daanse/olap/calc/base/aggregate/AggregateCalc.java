@@ -27,8 +27,6 @@ import org.eclipse.daanse.olap.api.access.RollupPolicy;
 import org.eclipse.daanse.olap.api.aggregator.Aggregator;
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.calc.Calc;
-import org.eclipse.daanse.olap.api.calc.tuple.TupleCursor;
-import org.eclipse.daanse.olap.api.calc.tuple.TupleIterator;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleListCalc;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
@@ -338,16 +336,6 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
             return tupleList;
         }
 
-        // FIXME: We remove overlapping tuple entries only to pass
-        // AggregationOnDistinctCountMeasuresTest
-        // .testOptimizeListWithTuplesOfLength3 on Access. Without
-        // the optimization, we generate a statement 7000
-        // characters long and Access gives "Query is too complex".
-        // The optimization is expensive, so we only want to do it
-        // if the DBMS can't execute the query otherwise.
-        if (false) {
-            tupleList = removeOverlappingTupleEntries(tupleList);
-        }
         tupleList =
             optimizeChildren(
                 tupleList,
@@ -358,78 +346,6 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
                 evaluator.getCatalogReader().getContext().getConfig().maxConstraints());
         }
         return tupleList;
-    }
-
-    /**
-     * In case of distinct count aggregation if a tuple which is a super
-     * set of other tuples in the set exists then the child tuples can be
-     * ignored.
-     *
-     *   For example. A list consisting of:
-     *  (Gender.[All Gender], [Product].[All Products]),
-     *  (Gender.[F], [Product].[Drink]),
-     *  (Gender.[M], [Product].[Food])
-     * Can be optimized to:
-     *  (Gender.[All Gender], [Product].[All Products])
-     *
-     * @param list List of tuples
- */
-    private static TupleList removeOverlappingTupleEntries(
-        TupleList list)
-    {
-        TupleList trimmedList = list.copyList(list.size());
-        Member[] tuple1 = new Member[list.getArity()];
-        Member[] tuple2 = new Member[list.getArity()];
-        final TupleCursor cursor1 = list.tupleCursor();
-        while (cursor1.forward()) {
-            cursor1.currentToArray(tuple1, 0);
-            if (trimmedList.isEmpty()) {
-                trimmedList.addTuple(tuple1);
-            } else {
-                boolean ignore = false;
-                final TupleIterator iterator = trimmedList.tupleIterator();
-                while (iterator.forward()) {
-                    iterator.currentToArray(tuple2, 0);
-                    if (isSuperSet(tuple1, tuple2)) {
-                        iterator.remove();
-                    } else if (isSuperSet(tuple2, tuple1)
-                        || isEqual(tuple1, tuple2))
-                    {
-                        ignore = true;
-                        break;
-                    }
-                }
-                if (!ignore) {
-                    trimmedList.addTuple(tuple1);
-                }
-            }
-        }
-        return trimmedList;
-    }
-
-    /**
-     * Returns whether tuple1 is a superset of tuple2.
-     *
-     * @param tuple1 First tuple
-     * @param tuple2 Second tuple
-     * @return boolean Whether tuple1 is a superset of tuple2
- */
-    public static boolean isSuperSet(Member[] tuple1, Member[] tuple2) {
-        int parentLevelCount = 0;
-        for (int i = 0; i < tuple1.length; i++) {
-            Member member1 = tuple1[i];
-            Member member2 = tuple2[i];
-
-            if (!member2.isChildOrEqualTo(member1)) {
-                return false;
-            }
-            if (member1.getLevel().getDepth()
-                < member2.getLevel().getDepth())
-            {
-                parentLevelCount++;
-            }
-        }
-        return parentLevelCount > 0;
     }
 
     private static void checkIfAggregationSizeIsTooLarge(List list, int maxConstraints) {
@@ -625,24 +541,6 @@ public class AggregateCalc  extends AbstractNestedUnknownCalc {
             }
         }
         return optimizedMembers;
-    }
-
-    /**
-     * Returns whether tuples are equal. They must have the same length.
-     *
-     * @param tuple1 First tuple
-     * @param tuple2 Second tuple
-     * @return whether tuples are equal
- */
-    private static boolean isEqual(Member[] tuple1, Member[] tuple2) {
-        for (int i = 0; i < tuple1.length; i++) {
-            if (!tuple1[i].getUniqueName().equals(
-                    tuple2[i].getUniqueName()))
-            {
-                return false;
-            }
-        }
-        return true;
     }
 
     /**

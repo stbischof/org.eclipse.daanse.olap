@@ -94,6 +94,20 @@ public interface Statement {
     long getQueryTimeoutMillis();
 
     /**
+     * Gives this statement a time of its own, in milliseconds, before the query it will run is
+     * started. Zero means no limit.
+     *
+     * <p>A statement that has no budget of its own keeps the one its context is configured with and
+     * ignores this; {@link #getQueryTimeoutMillis()} then still answers what it had, which is how a
+     * caller finds out rather than assuming it was taken.
+     *
+     * @param millis Timeout in milliseconds, zero for none
+     */
+    default void setQueryTimeoutMillis(long millis) {
+        // a statement without a budget of its own has nothing to set
+    }
+
+    /**
      * Issues a cancel request on this statement.
      *
      * Once the thread running the statement detects the cancel request, execution
@@ -120,6 +134,16 @@ public interface Statement {
      *                                  match
      */
     void end(Execution execution);
+
+    /**
+     * Lets go of the execution a newer execute of this statement takes the place of: the statement no longer
+     * runs it, the execution runs on and ends at its own {@link #end(Execution)} -- every execution gives its
+     * own result.
+     *
+     * @param execution the execution this statement runs
+     * @throws IllegalArgumentException if this statement does not run {@code execution}
+     */
+    void displace(Execution execution);
 
     /**
      * Starts an execution.

@@ -132,6 +132,9 @@ public abstract class AbstractMemoryMonitor
                 while (iter.hasNext()) {
                     Entry ee = iter.next();
                     if (newThreshold <= ee.threshold) {
+                        // before the entry it does not exceed: add after next() would put it behind,
+                        // and the list would no longer be sorted
+                        iter.previous();
                         iter.add(e);
                         e = null;
                         break;
@@ -197,12 +200,19 @@ public abstract class AbstractMemoryMonitor
 
                     // Add the listener.
                     iter = listeners.listIterator();
+                    boolean placed = false;
                     while (iter.hasNext()) {
                         Entry ee = iter.next();
                         if (newThreshold <= ee.threshold) {
+                            iter.previous();
                             iter.add(e);
+                            placed = true;
                             break;
                         }
+                    }
+                    // a threshold above all others goes last
+                    if (!placed) {
+                        listeners.addLast(e);
                     }
                     lowThreshold = generateLowThreshold();
                     if (lowThreshold != prevLowThreshold) {
