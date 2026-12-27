@@ -18,6 +18,7 @@ import java.util.Optional;
 
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.execution.Statement;
+import org.eclipse.daanse.olap.execution.AbstractStatement;
 
 public class ExecuteDurationUtil {
 
@@ -35,16 +36,23 @@ public class ExecuteDurationUtil {
 
     /**
      * How long a statement a caller sent may run: the smaller of {@code executeDuration} and the statement's time,
-     * {@code queryTimeout}; a value of 0 sets no limit.
+     * its own when it was given one, never past {@code queryTimeout}; a value of 0 sets no limit.
      */
     public static Optional<Duration> budgetOf(Statement statement) {
-        Optional<Duration> execute = executeDurationValue(statement.getConnection().getContext());
-        long millis = statement.getQueryTimeoutMillis();
-        if (millis <= 0) {
-            return execute;
+        Context<?> context = statement.getConnection().getContext();
+        Optional<Duration> budget = smaller(executeDurationValue(context), statement.getQueryTimeoutMillis());
+        if (statement instanceof AbstractStatement own && own.hasTimeoutOfItsOwn()) {
+            budget = smaller(budget, context.getConfig().queryTimeout() * 1000L);
         }
-        Duration own = Duration.ofMillis(millis);
-        return Optional.of(execute.filter(e -> e.compareTo(own) < 0).orElse(own));
+        return budget;
+    }
+
+    private static Optional<Duration> smaller(Optional<Duration> budget, long millis) {
+        if (millis <= 0) {
+            return budget;
+        }
+        Duration limit = Duration.ofMillis(millis);
+        return Optional.of(budget.filter(b -> b.compareTo(limit) < 0).orElse(limit));
     }
 
 }

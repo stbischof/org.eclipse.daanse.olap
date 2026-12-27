@@ -95,7 +95,7 @@ public interface Statement {
 
     /**
      * Gives this statement a time of its own, in milliseconds, before the query it will run is
-     * started. Zero means no limit.
+     * started; it counts up to the configured queryTimeout. Zero means none of its own.
      *
      * <p>A statement that has no budget of its own keeps the one its context is configured with and
      * ignores this; {@link #getQueryTimeoutMillis()} then still answers what it had, which is how a
