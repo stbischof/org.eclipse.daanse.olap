@@ -57,6 +57,18 @@ class ErrorPathsTest {
         }
     }
 
+    /** The outer message names the reason with its names; the reason stays attached as the cause. */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = ';', value = {
+            "a comment inside a name      ; SELECT {[Measures].[Amount]} ON 0 FROM [Sales] WHERE [/*x*/Geo].[Geo].[DE] ; MDX object '[/*x*/Geo].[Geo].[DE]' not found in cube 'Sales'",
+            "two members of one hierarchy ; SELECT {[Measures].[Amount]} ON 0 FROM [Sales] WHERE ([Geo].[Geo].[DE], [Geo].[Geo].[DE]) ; Tuple contains more than one member of hierarchy '[Geo].[Geo]'" })
+    void eachReasonAQueryCannotBeResolvedStandsInItsOuterMessage(String kind, String mdx, String reason) {
+        try (World world = world()) {
+            assertThatThrownBy(() -> world.connection().createStatement().executeQuery(mdx))
+                    .hasMessageContaining(reason).hasCauseInstanceOf(RuntimeException.class);
+        }
+    }
+
     @Test
     void anAxisTheQueryDoesNotHaveIsNamedAsMissing() {
         try (World world = world()) {

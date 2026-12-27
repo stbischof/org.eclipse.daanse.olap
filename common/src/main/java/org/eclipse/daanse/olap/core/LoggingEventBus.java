@@ -19,16 +19,29 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class LoggingEventBus implements EventBus {
-	private static final Logger LOGGER = LoggerFactory.getLogger(LoggingEventBus.class);
+	private final Logger logger;
 
 	public LoggingEventBus() {
-
+		this(LoggerFactory.getLogger(LoggingEventBus.class));
 	}
 
+	/** A bus that logs to this logger; the seam a test watches it through. */
+	LoggingEventBus(Logger logger) {
+		this.logger = logger;
+	}
+
+	/**
+	 * Logs the event on DEBUG, and builds its text only then. A bus never throws: an event whose text
+	 * cannot be built is logged as such, so the engine that sent it goes on.
+	 */
 	@Override
 	public void accept(Event event) {
-		if (LOGGER.isDebugEnabled()) {
-			LOGGER.debug(event.toString());
+		try {
+			if (logger.isDebugEnabled()) {
+				logger.debug(event.toString());
+			}
+		} catch (RuntimeException e) {
+			logger.warn("an event could not be logged: " + event.getClass().getName(), e);
 		}
 	}
 

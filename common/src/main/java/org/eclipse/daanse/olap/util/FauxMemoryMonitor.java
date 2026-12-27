@@ -60,6 +60,8 @@ public class FauxMemoryMonitor implements MemoryMonitor {
     }
     @Override
 	public long getUsedMemory() {
-        return Runtime.getRuntime().freeMemory();
+        // the memory in use, not the free memory
+        Runtime runtime = Runtime.getRuntime();
+        return runtime.totalMemory() - runtime.freeMemory();
     }
 }

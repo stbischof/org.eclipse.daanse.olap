@@ -1097,7 +1097,8 @@ public Cell getCell( int[] pos ) {
     for ( int i = 0; i < pos.length; i++ ) {
       if ( positionsHighCardinality.containsKey(i) && Boolean.TRUE.equals( positionsHighCardinality.get( i ) ) ) {
         ExecutionContext.where(execution.asContext(), () -> {
-          executeBody( evaluator, statement.getQuery(), pos );
+          // this result's query, not the statement's: a later execute of the statement may have set another
+          executeBody( evaluator, query, pos );
         });
         break;
       }
@@ -1378,9 +1379,10 @@ public Cell getCell( int[] pos ) {
      tupleList.size();  // force materialize
 
         // which measures need the rewrite does not depend on the tuple: asked once, and the axis is walked only when
-        // one does (the list was copied for every tuple)
+        // one does (the list was copied for every tuple); this result's query, as the statement may run another
+        // by the time a cell asks
         List<Member> rewritten = new ArrayList<>();
-        for ( Member measure : statement.getQuery().getMeasuresMembers() ) {
+        for ( Member measure : query.getMeasuresMembers() ) {
           if ( needsDistinctRewrite( measure ) ) {
             rewritten.add( measure );
           }

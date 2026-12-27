@@ -66,12 +66,18 @@ public class MapContextConfig implements ContextConfig {
         if (value == null) {
             return dflt;
         }
+        // a blank text is no value, also for a text key
+        if (value instanceof String text && text.isBlank()) {
+            return dflt;
+        }
         if (type.isInstance(value)) {
             return type.cast(value);
         }
         if (value instanceof Number number) {
             if (type == Integer.class) {
-                return type.cast(number.intValue());
+                // a long beyond the int range is not cut down to some other number
+                long whole = number.longValue();
+                return whole < Integer.MIN_VALUE || whole > Integer.MAX_VALUE ? dflt : type.cast((int) whole);
             }
             if (type == Long.class) {
                 return type.cast(number.longValue());
@@ -89,7 +95,20 @@ public class MapContextConfig implements ContextConfig {
     private <T> T parse(String text, T dflt, Class<T> type) {
         try {
             if (type == Boolean.class) {
-                return type.cast(Boolean.valueOf(text));
+                // only true and false are truth values: yes or 1 keep the default instead of becoming false
+                if ("true".equalsIgnoreCase(text) || "false".equalsIgnoreCase(text)) {
+                    return type.cast(Boolean.valueOf(text));
+                }
+                return dflt;
+            }
+            if (type.isEnum()) {
+                // an enum such as TimeUnit is read by its constant's name
+                for (T constant : type.getEnumConstants()) {
+                    if (((Enum<?>) constant).name().equalsIgnoreCase(text)) {
+                        return constant;
+                    }
+                }
+                return dflt;
             }
             if (type == Integer.class) {
                 return type.cast(Integer.valueOf(text));
@@ -380,6 +399,12 @@ public class MapContextConfig implements ContextConfig {
     // --- execution, cancellation and limits ---------------------------
 
     @Override
+    public String drillThroughOnAmbiguousVirtualCube() {
+        return value(ConfigConstants.DRILL_THROUGH_ON_AMBIGUOUS_VIRTUAL_CUBE,
+                ConfigConstants.DRILL_THROUGH_ON_AMBIGUOUS_VIRTUAL_CUBE_DEFAULT_VALUE, String.class);
+    }
+
+    @Override
     public int queryTimeout() {
         return value(ConfigConstants.QUERY_TIMEOUT, ConfigConstants.QUERY_TIMEOUT_DEFAULT_VALUE, Integer.class);
     }
@@ -533,12 +558,6 @@ public class MapContextConfig implements ContextConfig {
     public int nativeTupleCacheMaxTuples() {
         return value(ConfigConstants.NATIVE_TUPLE_CACHE_MAX_TUPLES,
                 ConfigConstants.NATIVE_TUPLE_CACHE_MAX_TUPLES_DEFAULT_VALUE, Integer.class);
-    }
-
-    @Override
-    public String drillThroughOnAmbiguousVirtualCube() {
-        return value(ConfigConstants.DRILL_THROUGH_ON_AMBIGUOUS_VIRTUAL_CUBE,
-                ConfigConstants.DRILL_THROUGH_ON_AMBIGUOUS_VIRTUAL_CUBE_DEFAULT_VALUE, String.class);
     }
 
     /** @throws IllegalArgumentException where the setting names no view, which refuses the context at its start */

@@ -68,9 +68,14 @@ public abstract class ResultBase implements Result {
 
     protected abstract Logger getLogger();
 
+    /**
+     * The query this result was computed for. Not the statement's: a second execute of the statement sets its query
+     * while this one may still run, and a result read through the statement then answered with the other query's axes
+     * (CellSetImpl.execute: two axes against one).
+     */
     @Override
 	public Query getQuery() {
-        return statement.getQuery();
+        return query;
     }
 
     // implement Result

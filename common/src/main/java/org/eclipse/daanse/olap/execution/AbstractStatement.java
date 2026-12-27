@@ -55,9 +55,17 @@ public abstract class AbstractStatement implements Statement {
     protected Query query;
 
     /**
-     * Query timeout, in milliseconds
+     * Query timeout, in milliseconds. Starts as the one of the context and may be replaced by a
+     * caller that has a budget for one statement, which is what a client asking over the wire has.
      */
-    private final long queryTimeout;
+    private long queryTimeout;
+
+    /**
+     * Whether a caller asked for the time above, rather than this statement inheriting the one its
+     * context is configured with. Only what a caller asked for outranks the limit the context puts on
+     * an execution; the inherited value is the old, unused default and must not start capping queries.
+     */
+    private boolean timeoutAsked;
 
     /**
      * The current execution context, or null if query is not executing.
@@ -82,11 +90,14 @@ public abstract class AbstractStatement implements Statement {
 
     @Override
 	public synchronized void start(Execution execution) {
+        // a statement runs one execution at a time, and only its own; refused with a message rather than an
+        // assertion that is silent without -ea
         if (this.execution != null) {
-            throw new AssertionError();
+            throw new IllegalStateException("statement " + id + " is already running " + this.execution
+                    + "; end it before starting " + execution);
         }
         if (execution.getDaanseStatement() != this) {
-            throw new AssertionError();
+            throw new IllegalStateException(execution + " belongs to another statement than " + id);
         }
         this.execution = execution;
         execution.start();
@@ -109,6 +120,14 @@ public abstract class AbstractStatement implements Statement {
 
     @Override
 	public synchronized void end(Execution execution) {
+        // an execution of this statement that a newer execute displaced comes to its own end here: the statement runs
+        // another one or none, the execution ends itself and returns its own result; a foreign or never started
+        // execution still throws
+        if (execution != null && execution != this.execution && execution.getDaanseStatement() == this
+                && execution instanceof ExecutionImpl displaced && displaced.hasStarted()) {
+            displaced.end();
+            return;
+        }
         if (execution == null
             || execution != this.execution)
         {
@@ -117,6 +136,17 @@ public abstract class AbstractStatement implements Statement {
         }
         this.execution = null;
         execution.end();
+    }
+
+    @Override
+    public synchronized void displace(Execution execution) {
+        // only the place is freed: ended here, the execution would sweep its segment loads and cancel their SQL while
+        // the displaced query still waits on it
+        if (execution == null || execution != this.execution) {
+            throw new IllegalArgumentException(
+                new StringBuilder().append(execution).append(" != ").append(this.execution).toString());
+        }
+        this.execution = null;
     }
 
     @Override
@@ -138,6 +168,28 @@ public abstract class AbstractStatement implements Statement {
     @Override
 	public long getQueryTimeoutMillis() {
         return queryTimeout;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Takes effect for the queries this statement runs from now on: the budget is read when a
+     * query starts, so a caller sets it before executing and not while a query is under way. A
+     * negative number is no budget, like zero.
+     */
+    @Override
+    public void setQueryTimeoutMillis(long millis) {
+        this.queryTimeout = Math.max(millis, 0L);
+        this.timeoutAsked = this.queryTimeout > 0;
+    }
+
+    /**
+     * Whether a caller gave this statement a time of its own. A statement that only inherited the
+     * context's configured value has not been given one, and the context's limit on an execution
+     * stands.
+     */
+    public boolean hasTimeoutOfItsOwn() {
+        return timeoutAsked;
     }
 
     @Override

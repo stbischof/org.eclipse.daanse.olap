@@ -14,8 +14,10 @@
 package org.eclipse.daanse.olap.execution;
 
 import java.sql.Statement;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import org.eclipse.daanse.olap.api.execution.ExecutionContext;
 import org.eclipse.daanse.olap.api.execution.GuardedStatement;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -30,6 +32,8 @@ import java.util.Optional;
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.monitor.EventBus;
+import org.eclipse.daanse.olap.exceptions.MemoryLimitExceededException;
+import org.eclipse.daanse.olap.exceptions.QueryCanceledException;
 import org.eclipse.daanse.olap.exceptions.QueryTimeoutException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -190,6 +194,91 @@ class ExecutionImplTimeoutTest {
         } finally {
             release.countDown();
             canceller.join(TimeUnit.SECONDS.toMillis(10));
+        }
+    }
+
+    @Test
+    @DisplayName("an execution short of memory fails the check with the message it was given")
+    void shortOfMemoryFailsWithTheMessage() {
+        ExecutionImpl execution = started(Optional.empty());
+        execution.setOutOfMemory("used 9 of 10");
+
+        assertThatThrownBy(execution::checkCancelOrTimeout)
+                .isInstanceOf(MemoryLimitExceededException.class)
+                .hasMessageContaining("used 9 of 10");
+    }
+
+    @Test
+    @DisplayName("a cancel ends the check and leaves the interrupt flag of the thread set")
+    void aCancelKeepsTheInterruptFlag() {
+        ExecutionImpl execution = started(Optional.empty());
+        execution.cancel();
+        Thread.currentThread().interrupt();
+        try {
+            assertThatThrownBy(execution::checkCancelOrTimeout)
+                    .isInstanceOf(QueryCanceledException.class);
+            assertThat(Thread.currentThread().isInterrupted()).as("the flag is set again").isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    @DisplayName("an execution made inside another inherits its cancel")
+    void aChildInheritsTheCancelOfItsParent() {
+        ExecutionImpl parent = started(Optional.empty());
+        ExecutionImpl child = ExecutionContext.where(parent.asContext(),
+                () -> new ExecutionImpl(statement(), Optional.empty()));
+        child.start();
+        parent.cancel();
+
+        assertThatThrownBy(child::checkCancelOrTimeout)
+                .isInstanceOf(QueryCanceledException.class);
+    }
+
+    @Test
+    @DisplayName("an execution made inside another inherits its time limit")
+    void aChildInheritsTheTimeLimitOfItsParent() throws InterruptedException {
+        ExecutionImpl parent = started(Optional.of(Duration.ofNanos(1)));
+        ExecutionImpl child = ExecutionContext.where(parent.asContext(),
+                () -> new ExecutionImpl(statement(), Optional.empty()));
+        child.start();
+        waitPastDeadline();
+
+        assertThatThrownBy(child::checkCancelOrTimeout).isInstanceOf(QueryTimeoutException.class);
+    }
+
+    /**
+     * The clock and the timer tell the same end. A source asks the clock
+     * ({@link ExecutionImpl#isCancelOrTimeout()}) and gives up at the deadline; were the engine's check after
+     * the fetch to read only the flag the timer sets, which runs late under load, the engine would start
+     * another pass and ask the source again. The JDK's delay scheduler has one thread: held here, the
+     * deadline's timer waits behind it, as it does on a loaded machine.
+     */
+    @Test
+    @DisplayName("A deadline the clock has passed stops the execution while its timer is late")
+    void aDeadlineTheClockHasPassedStopsTheExecutionWhileItsTimerIsLate() throws InterruptedException {
+        CountDownLatch timerHeld = new CountDownLatch(1);
+        CountDownLatch timerFree = new CountDownLatch(1);
+        CompletableFuture.runAsync(() -> {
+            timerHeld.countDown();
+            try {
+                timerFree.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }, CompletableFuture.delayedExecutor(0, TimeUnit.MILLISECONDS, Runnable::run));
+        try {
+            assertThat(timerHeld.await(5, TimeUnit.SECONDS)).as("the delay scheduler is held").isTrue();
+            ExecutionImpl execution = started(Optional.of(Duration.ofMillis(5)));
+
+            waitPastDeadline();
+
+            assertThat(execution.isCancelOrTimeout()).as("the source's view").isTrue();
+            assertThatThrownBy(execution::checkCancelOrTimeout).as("the engine's view")
+                    .isInstanceOf(QueryTimeoutException.class);
+        } finally {
+            timerFree.countDown();
         }
     }
 }

@@ -198,6 +198,10 @@ public class StatementImpl extends AbstractStatement implements Statement {
     }
 
     private CellSet executeOlapQueryInternal(Query query) {
+        // This execution's own cell set: the field belongs to whoever ran last, and a close or a second
+        // execution from another thread clears or replaces it while this one is still running, so reading it
+        // again after the lock handed back null or the other run's result.
+        final CellSetImpl cellSet;
         // Close the previous open CellSet, if there is one.
         synchronized (this) {
             if (openCellSet != null) {
@@ -214,12 +218,13 @@ public class StatementImpl extends AbstractStatement implements Statement {
             query.setResultStyle(ResultStyle.LIST);
             //}
             this.query = query;
-            openCellSet = new CellSetImpl(this);
+            cellSet = new CellSetImpl(this);
+            openCellSet = cellSet;
         }
         // Release the monitor before executing, to give another thread the
         // opportunity to call cancel.
         try {
-            openCellSet.execute();
+            cellSet.execute();
         } catch (QueryCanceledException | org.eclipse.daanse.olap.exceptions.QueryCanceledException e) {
             // both kinds of cancel end as one; the common one fell to the general message
             throw new RuntimeException(
@@ -237,7 +242,7 @@ public class StatementImpl extends AbstractStatement implements Statement {
             throw new RuntimeException(
                 "daanse gave exception while executing query: " + e.getMessage(), e);
         }
-        return openCellSet;
+        return cellSet;
     }
 
     // the outer messages below name the reason of their cause, which stays attached
