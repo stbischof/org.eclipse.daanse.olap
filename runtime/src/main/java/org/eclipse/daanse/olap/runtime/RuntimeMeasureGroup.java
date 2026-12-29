@@ -15,6 +15,7 @@ package org.eclipse.daanse.olap.runtime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
@@ -22,6 +23,7 @@ import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Dimension;
 import org.eclipse.daanse.olap.api.element.MeasureGroup;
 import org.eclipse.daanse.olap.api.element.Member;
+import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.metadata.model.MeasureGroupDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.metadata.relational.CubeFacts;
@@ -72,6 +74,28 @@ public final class RuntimeMeasureGroup implements MeasureGroup {
                 : def.bridgeOf(dimension.getName()).flatMap(name -> cube.getMeasureGroups().stream()
                         .filter(g -> g.getName().equals(name)).findFirst())
                         .filter(RuntimeMeasureGroup.class::isInstance).map(RuntimeMeasureGroup.class::cast);
+    }
+
+    @Override
+    public String getCaption() {
+        return def == null || def.info().caption() == null || def.info().caption().text() == null ? name
+                : def.info().caption().text();
+    }
+
+    @Override
+    public String getDescription() {
+        return def == null || def.info().description() == null ? null : def.info().description().text();
+    }
+
+    @Override
+    public String getLocalized(OlapElement.LocalizedProperty property,
+            Locale locale) {
+        return RuntimeTexts.in(def == null ? null
+                : property == OlapElement.LocalizedProperty.CAPTION
+                        ? def.info().caption()
+                        : property == OlapElement.LocalizedProperty.DESCRIPTION
+                                ? def.info().description() : null,
+                locale, () -> MeasureGroup.super.getLocalized(property, locale));
     }
 
     @Override

@@ -11,6 +11,7 @@
  */
 package org.eclipse.daanse.olap.metadata.model;
 
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -43,6 +44,16 @@ public record LocalizedText(String text, Map<Locale, String> translations) {
             String byLanguage = translations.get(Locale.of(locale.getLanguage()));
             if (byLanguage != null) {
                 return byLanguage;
+            }
+            // as Analysis Services picks one: the language in another region, fr-CA finds fr-FR
+            // of several the first by tag, so that the pick does not depend on
+            // the order the translations came in
+            String otherRegion = translations.entrySet().stream()
+                    .filter(entry -> entry.getKey().getLanguage().equals(locale.getLanguage()))
+                    .sorted(Map.Entry.comparingByKey(Comparator.comparing(Locale::toLanguageTag)))
+                    .map(Map.Entry::getValue).findFirst().orElse(null);
+            if (otherRegion != null) {
+                return otherRegion;
             }
         }
         return text;

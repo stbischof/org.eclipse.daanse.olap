@@ -90,6 +90,8 @@ import org.eclipse.daanse.olap.metadata.model.MetaItem;
 import org.eclipse.daanse.olap.metadata.model.NamedSetDef;
 import org.eclipse.daanse.olap.metadata.model.ParameterDef;
 import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
+import org.eclipse.daanse.olap.metadata.model.PerspectiveDef;
+import org.eclipse.daanse.olap.metadata.model.PerspectiveMeasureGroupDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.metadata.model.RoleDef;
 import org.eclipse.daanse.olap.metadata.model.UsageHierarchy;
@@ -159,6 +161,11 @@ public class RuntimeBinder {
             }
         }
         RuntimeCatalog catalog = builder.build();
+        for (PerspectiveDef perspective : catalogDef.perspectives()) {
+            // the validator has checked that the cube is there
+            catalog.lookupCube(perspective.cube()).ifPresent(cube -> catalog.perspective(new RuntimePerspective(
+                    perspective, cube, storedMeasuresShown(perspective, cubeDef(cube.getName())))));
+        }
         catalog.knowledge(catalogDef.knowledge());
         bound.set(catalog);
         catalog.memberBudget(budget);
@@ -264,7 +271,12 @@ public class RuntimeBinder {
         measure.setProperty(StandardProperty.FORMAT_EXP_PARSED.getName(), StringLiteralImpl.create(format));
         measure.setProperty(StandardProperty.FORMAT_EXP.getName(), format);
         if (measureDef.displayFolder() != null) {
-            measure.setProperty(StandardProperty.DISPLAY_FOLDER.getName(), measureDef.displayFolder().text());
+            if (measureDef.displayFolder().text() != null) {
+                measure.setProperty(StandardProperty.DISPLAY_FOLDER.getName(), measureDef.displayFolder().text());
+            }
+            // its translations where the engine looks a localized text up, as a caption's
+            measureDef.displayFolder().translations().forEach((locale, folder) ->
+                    measure.meta("display_folder." + locale.toString(), folder));
         }
         if (measureDef.formatter() instanceof FormatterSpec.ByInstance byInstance) {
             measure.formatter((value, formatString) -> value == null ? "" : byInstance.formatter().apply(value));
@@ -501,7 +513,7 @@ public class RuntimeBinder {
                         .map(p -> new RuntimeProperty(p.name(), datatype(p.kind()),
                                 p.info().description() == null ? null : p.info().description().text(),
                                 propertyFormatter(p))
-                                .captioned(p.info().caption() == null ? null : p.info().caption().text()))
+                                .captioned(p.info().caption(), p.info().description()))
                         .toArray(Property[]::new));
                 caption(levelDef.info().caption(), level::setCaption, level::meta);
                 level.describeAs(text(levelDef.info().description(), null));
@@ -514,9 +526,8 @@ public class RuntimeBinder {
             hierarchy.loader(loader);
             if (hierarchyDef.hasAll()) {
                 RuntimeMember all = hierarchy.allMember(hierarchyDef.allMemberName());
-                if (hierarchyDef.allMemberCaption() != null) {
-                    all.setCaption(hierarchyDef.allMemberCaption().text());
-                }
+                // in another language the All member shows its translation, as every member does
+                caption(hierarchyDef.allMemberCaption(), all::setCaption, all::meta);
             }
         }
     }
@@ -806,6 +817,35 @@ public class RuntimeBinder {
         }
     }
 
+    /**
+     * The names of the stored measures a perspective shows: those of the measure groups it names, all of a group or the
+     * ones it lists; {@code null} when it names no group, which shows them all. A cube that draws from others has the
+     * groups of its base cubes it takes measures from, named like them, as it is folded (RuntimeMeasureGroup).
+     */
+    private static Set<String> storedMeasuresShown(
+            PerspectiveDef perspective, CubeDef cube) {
+        if (perspective.measureGroups().isEmpty()) {
+            return null;
+        }
+        Map<String, List<String>> groups = new LinkedHashMap<>();
+        if (cube instanceof PhysicalCubeDef physical) {
+            physical.measureGroups().forEach(g -> groups.put(g.name(),
+                    g.measures().stream().map(MeasureDef::name).toList()));
+        } else if (cube instanceof VirtualCubeDef virtual) {
+            for (MeasureUsageDef usage : virtual.measures()) {
+                usage.cube().measureGroups().stream().filter(g -> g.measures().contains(usage.measure())).findFirst()
+                        .ifPresent(g -> groups.computeIfAbsent(g.name(), k -> new ArrayList<>())
+                                .add(usage.name()));
+            }
+        }
+        Set<String> shown = new HashSet<>();
+        for (PerspectiveMeasureGroupDef group : perspective.measureGroups()) {
+            shown.addAll(group.measures().isEmpty() ? groups.getOrDefault(group.group(), List.of())
+                    : group.measures());
+        }
+        return shown;
+    }
+
     /** The cube's description, for a family that compiles the cubes itself. */
     protected CubeDef cubeDef(String cubeName) {
         return catalogDef.cube(cubeName).orElseThrow();
@@ -899,6 +939,8 @@ public class RuntimeBinder {
                 kpi.setDescription(text(kpiDef.info().description(), null));
             }
             kpi.setDisplayFolder(text(kpiDef.displayFolder(), null));
+            kpi.setTranslations(kpiDef.info() == null ? null : kpiDef.info().caption(),
+                    kpiDef.info() == null ? null : kpiDef.info().description(), kpiDef.displayFolder());
             kpi.setMeasureGroup(kpiDef.measureGroup());
             kpi.setValue(kpiField(kpiDef, "Value", kpiDef.value(), measureNames, clauses));
             kpi.setGoal(kpiField(kpiDef, "Goal", kpiDef.goal(), measureNames, clauses));

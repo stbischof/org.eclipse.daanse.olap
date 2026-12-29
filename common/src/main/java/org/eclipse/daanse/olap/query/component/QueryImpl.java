@@ -44,6 +44,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.eclipse.daanse.mdx.model.api.expression.operation.BracesOperationAtom;
@@ -55,6 +56,7 @@ import org.eclipse.daanse.olap.api.NameResolver;
 import org.eclipse.daanse.olap.api.Parameter;
 import org.eclipse.daanse.olap.api.access.AccessMember;
 import org.eclipse.daanse.olap.api.access.Role;
+import org.eclipse.daanse.olap.api.element.Perspective;
 import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.calc.ResultStyle;
@@ -189,6 +191,8 @@ public class QueryImpl extends AbstractQueryPart implements Query {
      * Cube this query belongs to.
      */
     private final Cube cube;
+    /** The perspective the query names instead of a cube; {@code null} for a query on the cube itself. */
+    private final Perspective perspective;
 
     private Subcube subcube;
 
@@ -272,7 +276,7 @@ public class QueryImpl extends AbstractQueryPart implements Query {
                CellProperty[] cellProps, boolean strictValidation ) {
       this(
               statement,
-              Util.lookupCube( statement.getCatalogReader(), cubeName, true ),
+              Target.named( statement.getCatalogReader(), cubeName ),
               formulas,
               new SubcubeImpl(cubeName, null, new QueryAxisImpl[] {}, null),
               axes,
@@ -284,8 +288,8 @@ public class QueryImpl extends AbstractQueryPart implements Query {
 
   public QueryImpl(Statement statement, Formula[] formulas, QueryAxis[] axes, Subcube subcube, QueryAxis slicerAxis,
                    CellProperty[] cellProps, boolean strictValidation ) {
-    this( statement, Util.lookupCube( statement.getCatalogReader(), subcube.getCubeName(), true ), formulas, subcube, axes, slicerAxis, cellProps,
-        new Parameter[0], strictValidation );
+    this( statement, Target.named( statement.getCatalogReader(), subcube.getCubeName() ), formulas, subcube, axes,
+        slicerAxis, cellProps, new Parameter[0], strictValidation );
   }
 
     /**
@@ -325,6 +329,45 @@ public class QueryImpl extends AbstractQueryPart implements Query {
         Parameter[] parameters,
         boolean strictValidation)
     {
+        this(statement, new Target(mdxCube, null), formulas, subcube, axes, slicerAxis, cellProps, parameters,
+                strictValidation);
+    }
+
+    /**
+     * What the name after FROM stands for: a cube, or a perspective, which is a cube's name to a client; then the cube
+     * is the perspective's. A cube of the name wins over a perspective, as the validator keeps their names apart
+     * anyway.
+     */
+    private record Target(Cube cube, Perspective perspective) {
+
+        static Target named(CatalogReader reader, String name) {
+            Cube cube = Util.lookupCube(reader, name, false);
+            if (cube != null) {
+                return new Target(cube, null);
+            }
+            for (Perspective perspective : reader.getPerspectives()) {
+                if (Util.compareName(perspective.getName(), name) == 0) {
+                    return new Target(perspective.getCube(), perspective);
+                }
+            }
+            // the message of a name that is neither
+            return new Target(Util.lookupCube(reader, name, true), null);
+        }
+    }
+
+    private QueryImpl(
+        Statement statement,
+        Target target,
+        Formula[] formulas,
+        Subcube subcube,
+        QueryAxis[] axes,
+        QueryAxis slicerAxis,
+        CellProperty[] cellProps,
+        Parameter[] parameters,
+        boolean strictValidation)
+    {
+        Cube mdxCube = target.cube();
+        this.perspective = target.perspective();
         this.statement = statement;
         this.cube = mdxCube;
         this.formulas = formulas;
@@ -1174,6 +1217,11 @@ public class QueryImpl extends AbstractQueryPart implements Query {
         return cube;
     }
 
+    @Override
+    public Optional<Perspective> getPerspective() {
+        return Optional.ofNullable(perspective);
+    }
+
     /**
      * Returns a schema reader.
      *
@@ -2012,8 +2060,28 @@ public class QueryImpl extends AbstractQueryPart implements Query {
 
         @Override
 		public Member getHierarchyDefaultMember(Hierarchy hierarchy) {
-            Member member = super.getHierarchyDefaultMember(hierarchy);
+            Member member = perspectiveDefault(hierarchy);
+            if (member == null) {
+                member = super.getHierarchyDefaultMember(hierarchy);
+            }
             return query.getSubcubeMember(member, true);
+        }
+
+        /**
+         * The default a perspective gives: its default measure for the measures, a default member of its own for a
+         * hierarchy that has one; {@code null} for the hierarchy's own. SSAS answers {@code [Measures].DefaultMember}
+         * on a perspective with the perspective's default measure.
+         */
+        private Member perspectiveDefault(Hierarchy hierarchy) {
+            Perspective perspective = query.perspective;
+            if (perspective == null) {
+                return null;
+            }
+            if (hierarchy.getDimension().isMeasures()) {
+                return perspective.getDefaultMeasure();
+            }
+            return perspective.getDefaultMemberName(hierarchy)
+                    .map(name -> super.getMemberByUniqueName(Util.parseIdentifier(name), false)).orElse(null);
         }
 
         @Override

@@ -55,6 +55,7 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
     private final List<RoleDef> readyRoles = new ArrayList<>();
     private final List<PendingUnion> unions = new ArrayList<>();
     private final List<NamedSetDef> namedSets = new ArrayList<>();
+    private final List<PerspectiveBuilder> perspectives = new ArrayList<>();
     private final List<DatabaseSchemaDef> schemas = new ArrayList<>();
     private final CatalogKnowledge.Builder knowledge =
             new CatalogKnowledge.Builder();
@@ -128,6 +129,17 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
         VirtualCubeBuilder builder = new VirtualCubeBuilder(cubeName, problems, path);
         cube.accept(builder);
         cubes.add(builder);
+        return this;
+    }
+
+    /**
+     * A perspective: a name under which a client sees part of one cube, queried like a cube. What the consumer does not
+     * name is not shown; naming nothing of a kind shows all of it.
+     */
+    public CatalogBuilder perspective(String perspectiveName, Consumer<PerspectiveBuilder> perspective) {
+        PerspectiveBuilder builder = new PerspectiveBuilder(perspectiveName);
+        perspective.accept(builder);
+        perspectives.add(builder);
         return this;
     }
 
@@ -304,12 +316,14 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
 
         CatalogKnowledge known = knowledge.build().importing(knowledgePackages::get);
         CatalogDef catalog = new CatalogDef(name, sharedList, cubeList, List.copyOf(namedSets), roleList,
-                defaultRole, parameters, functions, info(), schemas, known);
+                defaultRole, parameters, functions, info(), schemas,
+                perspectives.stream().map(PerspectiveBuilder::build).toList(), known);
         List<Finding> all = new ArrayList<>(problems);
         known.problems().forEach(problem -> all.add(BuildFindings.of(
                 DescriptionRules.of(new RuleId("knowledge", problem.code())).orElseThrow(), path, problem.message())));
         for (CatalogKnowledge.Target target : known.targets()) {
-            if (target.cube() != null && catalog.cube(target.cube()).isEmpty()) {
+            if (target.cube() != null && catalog.cube(target.cube()).isEmpty()
+                    && catalog.perspective(target.cube()).isEmpty()) {
                 all.add(BuildFindings.of(DescriptionRules.K11, path, "tells something about " + target.uniqueName()
                         + " of the cube " + target.cube() + ", which the catalog does not have"));
             }

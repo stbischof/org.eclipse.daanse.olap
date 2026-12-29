@@ -13,6 +13,7 @@
 package org.eclipse.daanse.olap.api.element;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The measures of a cube that are read from one set of facts.
@@ -26,14 +27,23 @@ public interface MeasureGroup {
     /** The name a client sees, MEASUREGROUP_NAME on the wire. */
     String getName();
 
-    /** The caption a client sees; the name where the description gives none. */
+    /** The text a client shows for the group, MEASUREGROUP_CAPTION; its name unless the catalog says otherwise. */
     default String getCaption() {
         return getName();
     }
 
-    /** The description a client sees, or {@code null}. */
+    /** What the catalog says about the group; {@code null} for nothing. */
     default String getDescription() {
         return null;
+    }
+
+    /** The caption, description or display folder in a language; without a translation the own text. */
+    default String getLocalized(OlapElement.LocalizedProperty property, Locale locale) {
+        return switch (property) {
+        case CAPTION -> getCaption();
+        case DESCRIPTION -> getDescription();
+        case DISPLAY_FOLDER -> null;
+        };
     }
 
     /** The cube that shows this group. */

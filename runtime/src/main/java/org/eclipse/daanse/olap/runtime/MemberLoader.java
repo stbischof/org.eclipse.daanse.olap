@@ -467,7 +467,15 @@ public class MemberLoader {
         }
         member.orderKey(spec.orderKey());
         spec.properties().forEach((name, value) -> {
-            if (value != null) {
+            if (value == null) {
+                return;
+            }
+            // a caption or a description in a language (caption.<locale>, as a source reads a caption column of a
+            // language beside the name) is the member's metadata, where its caption in the language of a session is
+            // looked up (MemberCaptions), no property a client lists
+            if (name.startsWith("caption.") || name.startsWith("description.")) {
+                member.meta(name, value);
+            } else {
                 member.setProperty(name, value);
             }
         });

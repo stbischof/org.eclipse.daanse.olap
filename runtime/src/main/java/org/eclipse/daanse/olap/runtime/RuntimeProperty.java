@@ -11,8 +11,11 @@
  */
 package org.eclipse.daanse.olap.runtime;
 
+import java.util.Locale;
+import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.api.formatter.MemberPropertyFormatter;
 import org.eclipse.daanse.olap.element.PropertyBase;
+import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 
 /** A member property a level declares, with the formatter the level gave it, if any. */
 public class RuntimeProperty extends PropertyBase {
@@ -33,10 +36,31 @@ public class RuntimeProperty extends PropertyBase {
         this.formatter = formatter;
     }
 
-    /** The caption the catalog gave the property; without one the name shows. */
-    RuntimeProperty captioned(String text) {
-        this.caption = text;
+    private LocalizedText captions;
+    private LocalizedText descriptions;
+
+    /**
+     * The caption the catalog gave the property, and its caption and description in other languages; without a
+     * caption the name shows.
+     */
+    RuntimeProperty captioned(LocalizedText caption,
+            LocalizedText description) {
+        this.caption = caption == null ? null : caption.text();
+        this.captions = caption;
+        this.descriptions = description;
         return this;
+    }
+
+    @Override
+    public String getLocalized(OlapElement.LocalizedProperty property,
+            Locale locale) {
+        LocalizedText text = switch (property) {
+        case CAPTION -> captions;
+        case DESCRIPTION -> descriptions;
+        case DISPLAY_FOLDER -> null;
+        };
+        String translated = text == null || text.translations().isEmpty() ? null : text.resolve(locale);
+        return translated != null ? translated : super.getLocalized(property, locale);
     }
 
     @Override

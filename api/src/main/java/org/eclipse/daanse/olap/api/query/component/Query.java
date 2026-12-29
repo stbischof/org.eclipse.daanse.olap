@@ -15,6 +15,7 @@ package org.eclipse.daanse.olap.api.query.component;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import org.eclipse.daanse.olap.api.Parameter;
@@ -28,6 +29,7 @@ import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.OlapElement;
+import org.eclipse.daanse.olap.api.element.Perspective;
 import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.function.FunctionDefinition;
 import org.eclipse.daanse.olap.api.query.Validator;
@@ -38,6 +40,12 @@ public non-sealed interface Query extends QueryComponent {
     CatalogReader getCatalogReader(boolean b);
 
     Cube getCube();
+
+    /**
+     * The perspective the query is on, when it names one instead of a cube; {@link #getCube()} is then the
+     * perspective's cube.
+     */
+    Optional<Perspective> getPerspective();
 
     void setResultStyle(ResultStyle list);
 

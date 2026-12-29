@@ -80,7 +80,10 @@ public abstract sealed class HierarchyDef permits ExplicitHierarchyDef, ParentCh
         return allMemberName;
     }
 
-    /** The caption of the All member; {@code null} when it shows its name. */
+    /**
+     * The caption of the All member, also in other languages (Analysis Services' AllMemberTranslations); {@code null}
+     * when it shows its name.
+     */
     public LocalizedText allMemberCaption() {
         return allMemberCaption;
     }

@@ -31,6 +31,7 @@ public final class CatalogDef {
     private final List<FunctionDef> functions;
     private final ElementInfo info;
     private final List<DatabaseSchemaDef> schemas;
+    private final List<PerspectiveDef> perspectives;
     private final CatalogKnowledge knowledge;
 
     public CatalogDef(String name, List<DimensionDef> sharedDimensions, List<CubeDef> cubes,
@@ -43,15 +44,27 @@ public final class CatalogDef {
             List<NamedSetDef> namedSets, List<RoleDef> roles, String defaultRole, List<ParameterDef> parameters,
             List<FunctionDef> functions, ElementInfo info, List<DatabaseSchemaDef> schemas) {
         this(name, sharedDimensions, cubes, namedSets, roles, defaultRole, parameters, functions, info, schemas,
-                CatalogKnowledge.EMPTY);
+                List.of());
+    }
+
+    /** @param perspectives the perspectives of the catalog's cubes, each naming its cube */
+    public CatalogDef(String name, List<DimensionDef> sharedDimensions, List<CubeDef> cubes,
+            List<NamedSetDef> namedSets, List<RoleDef> roles, String defaultRole, List<ParameterDef> parameters,
+            List<FunctionDef> functions, ElementInfo info,
+            List<DatabaseSchemaDef> schemas,
+            List<PerspectiveDef> perspectives) {
+        this(name, sharedDimensions, cubes, namedSets, roles, defaultRole, parameters, functions, info, schemas,
+                perspectives, CatalogKnowledge.EMPTY);
     }
 
     /** @param knowledge what is written about the catalog and its elements beyond captions and descriptions */
     public CatalogDef(String name, List<DimensionDef> sharedDimensions, List<CubeDef> cubes,
             List<NamedSetDef> namedSets, List<RoleDef> roles, String defaultRole, List<ParameterDef> parameters,
             List<FunctionDef> functions, ElementInfo info,
-            List<DatabaseSchemaDef> schemas, CatalogKnowledge knowledge) {
+            List<DatabaseSchemaDef> schemas,
+            List<PerspectiveDef> perspectives, CatalogKnowledge knowledge) {
         this.knowledge = Objects.requireNonNull(knowledge, "knowledge; CatalogKnowledge.EMPTY for none");
+        this.perspectives = List.copyOf(perspectives);
         this.schemas = List.copyOf(schemas);
         this.name = name;
         this.sharedDimensions = List.copyOf(sharedDimensions);
@@ -102,6 +115,18 @@ public final class CatalogDef {
 
     public List<RoleDef> roles() {
         return roles;
+    }
+
+    /**
+     * The perspectives: names under which a client sees part of a cube. They live beside the cubes, and a client
+     * queries one by its name as if it were a cube.
+     */
+    public List<PerspectiveDef> perspectives() {
+        return perspectives;
+    }
+
+    public Optional<PerspectiveDef> perspective(String perspectiveName) {
+        return perspectives.stream().filter(p -> p.name().equals(perspectiveName)).findFirst();
     }
 
     /** The name of the role of a connection that names none; {@code null} for full access. */

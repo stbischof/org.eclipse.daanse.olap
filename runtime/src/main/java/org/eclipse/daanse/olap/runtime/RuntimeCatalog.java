@@ -31,6 +31,7 @@ import org.eclipse.daanse.olap.api.element.Cube;
 import org.eclipse.daanse.olap.api.element.Hierarchy;
 import org.eclipse.daanse.olap.api.element.MetaData;
 import org.eclipse.daanse.olap.api.element.NamedSet;
+import org.eclipse.daanse.olap.api.element.Perspective;
 import org.eclipse.daanse.olap.api.element.db.DatabaseSchema;
 import org.eclipse.daanse.olap.access.RoleImpl;
 import org.eclipse.daanse.olap.api.query.IdentifierSegment;
@@ -208,6 +209,28 @@ public class RuntimeCatalog implements Catalog {
     @Override
     public CatalogKnowledge getKnowledge() {
         return knowledge;
+    }
+
+    private final List<Perspective> perspectives =
+            new CopyOnWriteArrayList<>();
+
+    /** A perspective of one of the catalog's cubes, bound after the cubes. */
+    public void perspective(Perspective perspective) {
+        perspectives.add(perspective);
+    }
+
+    @Override
+    public List<Perspective> getPerspectives() {
+        return List.copyOf(perspectives);
+    }
+
+    @Override
+    public Optional<Perspective> lookupPerspective(String perspectiveName) {
+        // as a cube's name: the exact one first, else one that differs in case only
+        Optional<Perspective> exact = perspectives.stream()
+                .filter(p -> p.getName().equals(perspectiveName)).findFirst();
+        return exact.isPresent() ? exact
+                : perspectives.stream().filter(p -> p.getName().equalsIgnoreCase(perspectiveName)).findFirst();
     }
 
     @Override

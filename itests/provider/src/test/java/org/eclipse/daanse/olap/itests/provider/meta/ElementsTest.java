@@ -12,6 +12,7 @@
 package org.eclipse.daanse.olap.itests.provider.meta;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.eclipse.daanse.olap.testkit.result.ResultAssertions.assertThatMdx;
 import static org.eclipse.daanse.olap.testkit.result.ResultAssertions.on;
 
@@ -209,5 +210,11 @@ class ElementsTest {
             assertThat(reader.getElementChild(cube, secret)).isNull();
             assertThat(cube.lookupChild(reader, geo, MatchType.EXACT)).isNotNull();
         }
+    }
+
+    @Test
+    void anUnknownDimensionTypeIsRefusedByName() {
+        assertThatThrownBy(() -> DimensionType.fromValue("Shape")).hasMessage("Unknown DimensionType: Shape");
+        assertThatThrownBy(() -> DimensionType.fromValue(null)).hasMessage("Unknown DimensionType: null");
     }
 }

@@ -41,6 +41,7 @@ import org.eclipse.daanse.olap.api.NameResolver;
 import org.eclipse.daanse.olap.api.Parameter;
 import org.eclipse.daanse.olap.api.access.AccessMember;
 import org.eclipse.daanse.olap.api.access.Role;
+import org.eclipse.daanse.olap.api.element.Perspective;
 import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.element.Catalog;
@@ -436,6 +437,12 @@ public interface CatalogReader {
      * Returns the list of accessible cubes.
      */
     List<Cube> getCubes();
+
+    /**
+     * Returns the perspectives a client of this reader sees: those of the cubes it may access, since a perspective has
+     * no rights of its own.
+     */
+    List<Perspective> getPerspectives();
 
     /**
      * Returns a list of calculated members in a given hierarchy.

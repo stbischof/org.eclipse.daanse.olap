@@ -83,6 +83,7 @@ public enum DimensionType {
                 return c;
             }
         }
-        throw new IllegalArgumentException(v);
+        // the message names what was asked for, also when nothing was
+        throw new IllegalArgumentException("Unknown DimensionType: " + v);
     }
 }

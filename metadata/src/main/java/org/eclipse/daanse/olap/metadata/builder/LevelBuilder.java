@@ -136,7 +136,17 @@ public final class LevelBuilder extends ElementBuilder<LevelBuilder> {
 
     private LevelColumns columns;
 
-    /** A property every member carries, read from a column. */
+    /**
+     * A property with what a client sees of it -- its caption and description, also in other languages; the column
+     * is {@code null} for an art that is handed its members.
+     */
+    public LevelBuilder property(String propertyName, ValueKind propertyKind, ElementInfo info,
+            ColumnDef column) {
+        properties.add(new MemberPropertyDef(propertyName, propertyKind, info, null, column));
+        return this;
+    }
+
+    /** A property every member carries, read from a column, for an art that reads tables. */
     public LevelBuilder property(String propertyName, ValueKind propertyKind,
             ColumnDef column) {
         properties.add(new MemberPropertyDef(propertyName, propertyKind, ElementInfo.DEFAULT, null, column));

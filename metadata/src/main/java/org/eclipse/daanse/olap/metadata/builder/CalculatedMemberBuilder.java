@@ -12,6 +12,7 @@
 package org.eclipse.daanse.olap.metadata.builder;
 
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import org.eclipse.daanse.olap.metadata.model.CalculatedMemberDef;
@@ -58,7 +59,17 @@ public final class CalculatedMemberBuilder extends ElementBuilder<CalculatedMemb
 
     /** The folder clients show the member in. */
     public CalculatedMemberBuilder displayFolder(String folder) {
-        this.displayFolder = folder == null ? null : LocalizedText.of(folder);
+        // the folder keeps the translations given before it, as a caption does
+        this.displayFolder = folder == null ? null
+                : displayFolder == null ? LocalizedText.of(folder)
+                : new LocalizedText(folder, displayFolder.translations());
+        return this;
+    }
+
+    /** A translation of the folder (SSAS Translation DisplayFolder). */
+    public CalculatedMemberBuilder displayFolder(Locale locale, String folder) {
+        this.displayFolder = (displayFolder == null ? LocalizedText.of(null)
+                : displayFolder).in(locale, folder);
         return this;
     }
 

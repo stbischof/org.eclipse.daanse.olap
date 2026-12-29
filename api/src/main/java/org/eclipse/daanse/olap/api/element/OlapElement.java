@@ -119,6 +119,8 @@ public interface OlapElement {
     boolean isVisible();
 
     enum LocalizedProperty {
-        CAPTION, DESCRIPTION
+        CAPTION, DESCRIPTION,
+        /** The folder a client shows the element in (SSAS Translation DisplayFolder). */
+        DISPLAY_FOLDER
     }
 }

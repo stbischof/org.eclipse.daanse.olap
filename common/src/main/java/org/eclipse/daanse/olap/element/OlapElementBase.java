@@ -30,8 +30,11 @@ package org.eclipse.daanse.olap.element;
 import java.util.Locale;
 import java.util.Optional;
 
+import org.eclipse.daanse.olap.api.element.Hierarchy;
+import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.MetaElement;
 import org.eclipse.daanse.olap.api.element.OlapElement;
+import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.common.Util;
 import org.slf4j.Logger;
 
@@ -137,6 +140,15 @@ public abstract class OlapElementBase
 			return getCaption();
 		case DESCRIPTION:
 			return getDescription();
+		case DISPLAY_FOLDER:
+			// the folder without a translation: a measure carries it as a property, a hierarchy as its own
+			if (this instanceof Member member) {
+				Object folder = member.getPropertyValue(
+					StandardProperty.DISPLAY_FOLDER.getName());
+				return folder == null ? null : folder.toString();
+			}
+			return this instanceof Hierarchy hierarchy
+				? hierarchy.getDisplayFolder() : null;
 		default:
 			throw Util.unexpected(prop);
 		}

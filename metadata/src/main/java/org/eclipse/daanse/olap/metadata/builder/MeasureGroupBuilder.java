@@ -26,14 +26,13 @@ import org.eclipse.daanse.olap.metadata.relational.UsageJoin;
  * Describes a measure group: the dimensions its measures vary by, and what a cell says where they do not. A group
  * that names no dimension varies by all of them, which is what a cube with a single group means.
  */
-public final class MeasureGroupBuilder {
+public final class MeasureGroupBuilder extends ElementBuilder<MeasureGroupBuilder> {
 
-    private final String name;
     private final List<MeasureGroupDimensionDef> dimensions = new ArrayList<>();
     private boolean ignoreUnrelated = true;
 
     MeasureGroupBuilder(String name) {
-        this.name = name;
+        super(name);
     }
 
     public String name() {

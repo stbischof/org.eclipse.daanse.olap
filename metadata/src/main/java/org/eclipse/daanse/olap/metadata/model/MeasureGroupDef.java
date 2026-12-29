@@ -37,20 +37,23 @@ import org.eclipse.daanse.olap.metadata.relational.UsageJoin;
  *                   cube's; {@code null} for the cube's
  * @param factFilter which facts of that set the group reads; {@code null} for all of them. Only read where the group
  *                   names facts of its own -- otherwise the cube's filter stands
+ * @param info       what a client sees of the group beyond its name: its caption and description, also in other
+ *                   languages (SSAS MeasureGroup Translations)
  */
 public record MeasureGroupDef(String name, List<MeasureDef> measures, List<MeasureGroupDimensionDef> dimensions,
         boolean ignoreUnrelatedDimensions, CubeFacts facts,
-        String factSet, Predicate<FactRow> factFilter) {
+        String factSet, Predicate<FactRow> factFilter, ElementInfo info) {
 
     public MeasureGroupDef {
         measures = List.copyOf(measures);
         dimensions = List.copyOf(dimensions);
+        info = info == null ? ElementInfo.DEFAULT : info;
     }
 
     /** A group that reads the facts of its cube. */
     public MeasureGroupDef(String name, List<MeasureDef> measures, List<MeasureGroupDimensionDef> dimensions,
             boolean ignoreUnrelatedDimensions) {
-        this(name, measures, dimensions, ignoreUnrelatedDimensions, null, null, null);
+        this(name, measures, dimensions, ignoreUnrelatedDimensions, null, null, null, ElementInfo.DEFAULT);
     }
 
     /**

@@ -27,6 +27,7 @@
 
 package org.eclipse.daanse.olap.result;
 
+import org.eclipse.daanse.olap.api.element.Perspective;
 import org.eclipse.daanse.olap.cellformatter.FormatStringCellFormatter;
 import java.io.PrintWriter;
 import java.util.*;
@@ -1162,9 +1163,9 @@ public Cell getCell( int[] pos ) {
       // the tuples of an axis stand in rows of their dimensions (auto-exists): an explicit member, a tuple or a
       // crossjoin of two hierarchies of one dimension that no row carries falls; the slicer itself is not filtered,
       // a slicer tuple no row carries narrows the axes of its dimension to nothing
-      final TupleIterable evaluated = ( (TupleIteratorCalc<?>) axisCalc ).evaluate( evaluator );
-      final TupleIterable iterable = Arrays.asList( query.getAxes() ).contains( queryAxis )
-          ? RowNarrowing.standingInRows( evaluated, evaluator ) : evaluated;
+      final TupleIterable iterable = axisAt < 0 ? ( (TupleIteratorCalc<?>) axisCalc ).evaluate( evaluator )
+          : RowNarrowing.standingInRows(
+              shownByThePerspective( ( (TupleIteratorCalc<?>) axisCalc ).evaluate( evaluator ) ), evaluator );
       if ( axisCalc.getClass().getName().indexOf( "OrderFunDef" ) != -1 ) {
         queryAxis.setOrdered( true );
       }
@@ -1186,6 +1187,38 @@ public Cell getCell( int[] pos ) {
         axesInEvaluation.remove( axisAt );
       }
     }
+  }
+
+  /**
+   * An axis of a query on a perspective without the tuples that hold a stored measure the perspective does
+   * not show: they fall silently, wherever they came from -- a set, a tuple, NON EMPTY, Filter, StrToMember.
+   * A calculated measure it hides, a member of a dimension it hides, a set or KPI it hides stay usable, and
+   * the slicer and the formulas are left alone, as Analysis Services answers it. The axis stays what it was
+   * when nothing falls.
+   */
+  private TupleIterable shownByThePerspective( TupleIterable axis ) {
+    final Perspective perspective = query.getPerspective().orElse( null );
+    if ( perspective == null ) {
+      return axis;
+    }
+    final TupleList shown = TupleCollections.createList( axis.getArity() );
+    boolean fell = false;
+    final TupleCursor cursor = axis.tupleCursor();
+    while ( cursor.forward() ) {
+      boolean hidden = false;
+      for ( Member member : cursor.current() ) {
+        if ( member.isMeasure() && !member.isCalculated() && !perspective.shows( member ) ) {
+          hidden = true;
+          break;
+        }
+      }
+      if ( hidden ) {
+        fell = true;
+      } else {
+        shown.addCurrent( cursor );
+      }
+    }
+    return fell || !( axis instanceof TupleList ) ? shown : axis;
   }
 
   private void executeBody(EvaluatorImpl evaluator, Query query, final int[] pos ) {

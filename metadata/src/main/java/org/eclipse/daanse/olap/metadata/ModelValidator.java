@@ -41,6 +41,9 @@ import org.eclipse.daanse.olap.metadata.model.MeasureGroupDimensionDef;
 import org.eclipse.daanse.olap.metadata.model.MeasureUsageDef;
 import org.eclipse.daanse.olap.metadata.model.NamedSetDef;
 import org.eclipse.daanse.olap.metadata.model.ParentChildHierarchyDef;
+import org.eclipse.daanse.olap.metadata.model.PerspectiveDef;
+import org.eclipse.daanse.olap.metadata.model.PerspectiveDimensionDef;
+import org.eclipse.daanse.olap.metadata.model.PerspectiveMeasureGroupDef;
 import org.eclipse.daanse.olap.metadata.model.PhysicalCubeDef;
 import org.eclipse.daanse.olap.metadata.model.RoleDef;
 import org.eclipse.daanse.olap.metadata.model.ScriptCommandDef;
@@ -63,10 +66,11 @@ final class ModelValidator {
     private static final Map<String, Rule> TWICE = Map.ofEntries(Map.entry("shared dimension", DescriptionRules.M016),
             Map.entry("cube", DescriptionRules.M017), Map.entry("named set", DescriptionRules.M018),
             Map.entry("role", DescriptionRules.M019), Map.entry("parameter", DescriptionRules.M020),
-            Map.entry("function", DescriptionRules.M021), Map.entry("hierarchy", DescriptionRules.M023),
-            Map.entry("member property", DescriptionRules.M024), Map.entry("dimension", DescriptionRules.O15),
-            Map.entry("measure", DescriptionRules.M025), Map.entry("KPI", DescriptionRules.M026),
-            Map.entry("measure group", DescriptionRules.M027), Map.entry("action", DescriptionRules.M028));
+            Map.entry("function", DescriptionRules.M021), Map.entry("perspective", DescriptionRules.M022),
+            Map.entry("hierarchy", DescriptionRules.M023), Map.entry("member property", DescriptionRules.M024),
+            Map.entry("dimension", DescriptionRules.O15), Map.entry("measure", DescriptionRules.M025),
+            Map.entry("KPI", DescriptionRules.M026), Map.entry("measure group", DescriptionRules.M027),
+            Map.entry("action", DescriptionRules.M028));
 
     private final List<Finding> findings = new ArrayList<>();
 
@@ -110,6 +114,10 @@ final class ModelValidator {
                 && catalog.roles().stream().noneMatch(r -> r.name().equalsIgnoreCase(catalog.defaultRole()))) {
             problem(DescriptionRules.O8, path,
                     "default role " + catalog.defaultRole() + " is not a role of the catalog");
+        }
+        unique(path, "perspective", catalog.perspectives(), PerspectiveDef::name);
+        for (PerspectiveDef perspective : catalog.perspectives()) {
+            perspective(path, perspective, catalog);
         }
         for (RoleDef role : catalog.roles()) {
             Place rolePath = path.then("role", role.name());
@@ -168,6 +176,130 @@ final class ModelValidator {
                 unique(levelPath, "member property", level.properties(), p -> p.name());
             }
         }
+    }
+
+    /**
+     * A perspective names its cube and, of that cube, only what is there: dimension usages, their hierarchies, measure
+     * groups (for a cube that draws from others, the groups of its base cubes it takes measures from, as the runtime
+     * folds them), their stored measures, calculated members, sets (the cube's and the catalog's), KPIs and actions.
+     * Its name is a cube name to a client, so no cube and no other perspective has it; its default measure is one it
+     * shows. A default member is given only for a hierarchy it shows.
+     */
+    private void perspective(Place parent, PerspectiveDef perspective, CatalogDef catalog) {
+        Place path = parent.then("perspective", perspective.name());
+        name(path, perspective.name());
+        if (perspective.name() != null
+                && catalog.cubes().stream().anyMatch(c -> perspective.name().equalsIgnoreCase(c.name()))) {
+            problem(DescriptionRules.M030, path,
+                    "has the name of a cube of the catalog; a client queries both by name");
+        }
+        CubeDef cube = catalog.cube(perspective.cube()).orElse(null);
+        if (cube == null) {
+            problem(DescriptionRules.M069, path,
+                    "shows cube " + perspective.cube() + ", which is not a cube of the catalog");
+            return;
+        }
+        Map<String, DimensionUsageDef> usages = new HashMap<>();
+        cube.dimensions().forEach(u -> usages.put(u.name(), u));
+        Set<String> shownHierarchies = new HashSet<>();
+        for (PerspectiveDimensionDef shown : perspective.dimensions()) {
+            Place at = path.then("dimension", shown.usage());
+            DimensionUsageDef usage = usages.get(shown.usage());
+            if (usage == null) {
+                problem(DescriptionRules.M070, at, "is not a dimension of cube " + cube.name());
+                continue;
+            }
+            List<String> hierarchies = usage.dimension().hierarchies().stream().map(HierarchyDef::name).toList();
+            for (String hierarchy : shown.hierarchies()) {
+                if (!hierarchies.contains(hierarchy)) {
+                    problem(DescriptionRules.M071, at,
+                            "shows hierarchy " + hierarchy + ", which dimension " + shown.usage() + " does not have");
+                }
+            }
+            List<String> visible = shown.hierarchies().isEmpty() ? hierarchies : shown.hierarchies();
+            for (Map.Entry<String, String> defaultMember : shown.defaultMembers().entrySet()) {
+                if (!visible.contains(defaultMember.getKey())) {
+                    problem(DescriptionRules.M072, at, "gives a default member to hierarchy " + defaultMember.getKey()
+                            + ", which the perspective does not show");
+                }
+                text(DescriptionRules.M015, at.then("hierarchy", defaultMember.getKey()), "default member",
+                        defaultMember.getValue());
+            }
+            visible.forEach(shownHierarchies::add);
+        }
+
+        Map<String, List<String>> groups = measureGroups(cube);
+        Set<String> shownMeasures = new HashSet<>();
+        for (PerspectiveMeasureGroupDef shown : perspective.measureGroups()) {
+            Place at = path.then("measure group", shown.group());
+            List<String> measures = groups.get(shown.group());
+            if (measures == null) {
+                problem(DescriptionRules.M073, at, "is not a measure group of cube " + cube.name());
+                continue;
+            }
+            for (String measure : shown.measures()) {
+                if (!measures.contains(measure)) {
+                    problem(DescriptionRules.M074, at,
+                            "shows measure " + measure + ", which is not a measure of the group");
+                }
+            }
+            shownMeasures.addAll(shown.measures().isEmpty() ? measures : shown.measures());
+        }
+        if (perspective.measureGroups().isEmpty()) {
+            groups.values().forEach(shownMeasures::addAll);
+        }
+
+        List<String> calculated = cube.calculatedMembers().stream().map(CalculatedMemberDef::name).toList();
+        names(path, "calculated member", perspective.calculatedMembers(), calculated, cube);
+        List<String> sets = new ArrayList<>(cube.namedSets().stream().map(NamedSetDef::name).toList());
+        catalog.namedSets().forEach(s -> sets.add(s.name()));
+        names(path, "named set", perspective.namedSets(), sets, cube);
+        names(path, "KPI", perspective.kpis(), cube.kpis().stream().map(KpiDef::name).toList(), cube);
+        List<String> actions = cube instanceof PhysicalCubeDef physical
+                ? physical.actions().stream().map(ActionDef::name).toList()
+                : List.of();
+        names(path, "action", perspective.actions(), actions, cube);
+
+        if (perspective.defaultMeasure() != null) {
+            String measure = perspective.defaultMeasure();
+            boolean shownCalculated = cube.calculatedMembers().stream()
+                    .anyMatch(m -> isMeasures(m.hierarchy()) && m.name().equals(measure)
+                            && (perspective.calculatedMembers().isEmpty()
+                                    || perspective.calculatedMembers().contains(measure)));
+            if (!shownMeasures.contains(measure) && !shownCalculated) {
+                problem(DescriptionRules.M076, path,
+                        "defaults to measure " + measure + ", which the perspective does not show");
+            }
+        }
+    }
+
+    /** Each name a perspective shows of one kind is a name of that kind in its cube. */
+    private void names(Place path, String what, List<String> shown, List<String> known, CubeDef cube) {
+        for (String name : shown) {
+            if (!known.contains(name)) {
+                problem(DescriptionRules.M075, path,
+                        "shows " + what + " " + name + ", which is not a " + what + " of cube " + cube.name());
+            }
+        }
+    }
+
+    /**
+     * The measure groups of a cube with their stored measures, by name. A cube that draws from others has one
+     * group per group of a base cube it takes measures from, named like that group, as the runtime folds
+     * them.
+     */
+    private static Map<String, List<String>> measureGroups(CubeDef cube) {
+        Map<String, List<String>> groups = new LinkedHashMap<>();
+        if (cube instanceof PhysicalCubeDef physical) {
+            physical.measureGroups().forEach(
+                    g -> groups.put(g.name(), g.measures().stream().map(MeasureDef::name).toList()));
+        } else if (cube instanceof VirtualCubeDef virtual) {
+            for (MeasureUsageDef usage : virtual.measures()) {
+                usage.cube().measureGroups().stream().filter(g -> g.measures().contains(usage.measure())).findFirst()
+                        .ifPresent(g -> groups.computeIfAbsent(g.name(), k -> new ArrayList<>()).add(usage.name()));
+            }
+        }
+        return groups;
     }
 
     /** [Dimension].[Hierarchy], as a message about the hierarchy names it. */
