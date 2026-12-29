@@ -31,6 +31,7 @@ import org.eclipse.daanse.olap.api.element.MatchType;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.NamedSet;
 import org.eclipse.daanse.olap.api.element.OlapElement;
+import org.eclipse.daanse.olap.api.element.Perspective;
 import org.eclipse.daanse.olap.api.element.db.DatabaseSchema;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.evaluator.NativeEvaluator;
@@ -97,6 +98,11 @@ public abstract class AbstractRefusingCatalogReader implements CatalogReader {
     @Override
     public List<Cube> getCubes() {
         throw refuse("getCubes");
+    }
+
+    @Override
+    public List<Perspective> getPerspectives() {
+        throw refuse("getPerspectives");
     }
 
     @Override

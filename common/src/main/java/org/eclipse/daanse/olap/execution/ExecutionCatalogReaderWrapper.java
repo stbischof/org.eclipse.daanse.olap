@@ -27,6 +27,7 @@ import org.eclipse.daanse.olap.api.Parameter;
 import org.eclipse.daanse.olap.api.access.AccessMember;
 import org.eclipse.daanse.olap.api.access.Role;
 import org.eclipse.daanse.olap.api.catalog.DimensionRows;
+import org.eclipse.daanse.olap.api.element.Perspective;
 import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
@@ -276,6 +277,11 @@ public class ExecutionCatalogReaderWrapper implements CatalogReader {
     @Override
     public List<Cube> getCubes() {
         return ExecutionContext.where(execution.asContext(), () -> delegate.getCubes());
+    }
+
+    @Override
+    public List<Perspective> getPerspectives() {
+        return ExecutionContext.where(execution.asContext(), () -> delegate.getPerspectives());
     }
 
     @Override

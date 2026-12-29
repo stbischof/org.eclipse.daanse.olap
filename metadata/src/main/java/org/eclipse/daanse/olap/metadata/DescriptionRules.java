@@ -43,6 +43,9 @@ public final class DescriptionRules {
 
     public static final Rule M014 = stops("description/M014", "A KPI has a value expression.");
 
+    public static final Rule M015 = stops("description/M015",
+            "A default member that a perspective gives to a hierarchy has text.");
+
     public static final Rule M016 = stops("description/M016",
             "A catalog has no two shared dimensions with the same name.");
 
@@ -56,6 +59,8 @@ public final class DescriptionRules {
     public static final Rule M020 = stops("description/M020", "A catalog has no two parameters with the same name.");
 
     public static final Rule M021 = stops("description/M021", "A catalog has no two functions with the same name.");
+
+    public static final Rule M022 = stops("description/M022", "A catalog has no two perspectives with the same name.");
 
     public static final Rule M023 = stops("description/M023", "A dimension has no two hierarchies with the same name.");
 
@@ -72,6 +77,9 @@ public final class DescriptionRules {
     public static final Rule M028 = stops("description/M028", "A cube has no two actions with the same name.");
 
     public static final Rule M029 = stops("description/M029", "A hierarchy has no two levels with the same name.");
+
+    public static final Rule M030 = stops("description/M030",
+            "A perspective does not have the name of a cube of the catalog.");
 
     public static final Rule M031 = stops("description/M031", "A dimension has at least one hierarchy.");
 
@@ -170,6 +178,28 @@ public final class DescriptionRules {
             "A freeze in a cube script names a set or stands inside a scope.");
 
     public static final Rule M068 = stops("description/M068", "A condition in a cube script is not empty.");
+
+    public static final Rule M069 = stops("description/M069", "A perspective shows a cube that the catalog declares.");
+
+    public static final Rule M070 = stops("description/M070",
+            "A perspective shows only dimensions that its cube uses.");
+
+    public static final Rule M071 = stops("description/M071",
+            "A perspective shows only hierarchies that the shown dimension has.");
+
+    public static final Rule M072 = stops("description/M072",
+            "A perspective gives a default member only to a hierarchy that it shows.");
+
+    public static final Rule M073 = stops("description/M073", "A perspective shows only measure groups of its cube.");
+
+    public static final Rule M074 = stops("description/M074",
+            "A perspective shows only measures that the shown measure group has.");
+
+    public static final Rule M075 = stops("description/M075",
+            "A perspective shows only calculated members, named sets, KPIs and actions that its cube has.");
+
+    public static final Rule M076 = stops("description/M076",
+            "A perspective default measure is a measure that the perspective shows.");
 
     public static final Rule M077 = stops("description/M077", "A virtual cube draws only from cubes of its catalog.");
 
@@ -332,12 +362,13 @@ public final class DescriptionRules {
 
     /** Every rule above, in the order of their codes within each family. */
     public static final List<Rule> ALL = List.of(
-            M001, M010, M011, M012, M013, M014, M016, M017, M018, M019, M020, M021, M023, M024, M025, M026, M027, M028,
-            M029, M031, M032, M033, M034, M035, M036, M037, M038, M039, M040, M041, M042, M043, M044, M045, M046, M047,
-            M048, M049, M050, M051, M052, M053, M054, M055, M056, M057, M058, M059, M060, M061, M062, M063, M064, M065,
-            M066, M067, M068, M077, M078, M079, M080, M081, M082, M083, M084, M085, M086, M087, M088, M089, M090, M091,
-            M092, M093, M094, M095, M096, M097, M098, M099, M100, M103, M104, M106, M107, M108, M111, M112, M115, O3,
-            O4, O5, O8, O9, O10, O11, O15, K1, K2, K3, K4, K5, K6, K7, K8, K9, K10, K11, K12, K13, K14, K15, K16, K17);
+            M001, M010, M011, M012, M013, M014, M015, M016, M017, M018, M019, M020, M021, M022, M023, M024, M025, M026,
+            M027, M028, M029, M030, M031, M032, M033, M034, M035, M036, M037, M038, M039, M040, M041, M042, M043, M044,
+            M045, M046, M047, M048, M049, M050, M051, M052, M053, M054, M055, M056, M057, M058, M059, M060, M061, M062,
+            M063, M064, M065, M066, M067, M068, M069, M070, M071, M072, M073, M074, M075, M076, M077, M078, M079, M080,
+            M081, M082, M083, M084, M085, M086, M087, M088, M089, M090, M091, M092, M093, M094, M095, M096, M097, M098,
+            M099, M100, M103, M104, M106, M107, M108, M111, M112, M115, O3, O4, O5, O8, O9, O10, O11, O15, K1, K2, K3,
+            K4, K5, K6, K7, K8, K9, K10, K11, K12, K13, K14, K15, K16, K17);
 
     /** The families whose rules the description knows all of. */
     public static final List<String> FAMILIES = List.of("description", "olap", "knowledge");

@@ -13,6 +13,8 @@
 package org.eclipse.daanse.olap.metadata.relational;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -33,9 +35,11 @@ import java.util.Optional;
  * @param ordinals    the columns members are ordered by, first one first; empty for the key
  * @param sourceAlias the alias of the hierarchy's source the columns lie in, where that source is a join of a table
  *                    with itself and the table name does not say; {@code null} otherwise
+ * @param captions  the caption of a member in a language, a column per language (Analysis Services: the CaptionColumn
+ *                  of an AttributeTranslation); a client asking in that language sees it, in another the caption
  */
 public record LevelColumns(List<ColumnDef> keys, ColumnDef name, ColumnDef caption, ColumnDef value,
-        List<OrderedColumnDef> ordinals, String sourceAlias) {
+        List<OrderedColumnDef> ordinals, String sourceAlias, Map<Locale, ColumnDef> captions) {
 
     public LevelColumns {
         keys = List.copyOf(keys);
@@ -43,6 +47,13 @@ public record LevelColumns(List<ColumnDef> keys, ColumnDef name, ColumnDef capti
             throw new IllegalArgumentException("a level is keyed by one column at least");
         }
         ordinals = List.copyOf(ordinals);
+        captions = captions == null ? Map.of() : Map.copyOf(captions);
+    }
+
+    /** The columns of a level without a caption column per language. */
+    public LevelColumns(List<ColumnDef> keys, ColumnDef name, ColumnDef caption, ColumnDef value,
+            List<OrderedColumnDef> ordinals, String sourceAlias) {
+        this(keys, name, caption, value, ordinals, sourceAlias, Map.of());
     }
 
     public static LevelColumns of(ColumnDef key) {

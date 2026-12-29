@@ -36,6 +36,7 @@ import org.eclipse.daanse.olap.api.result.Position;
 import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.exceptions.CurrentMemberWithCompoundSlicerException;
+import org.eclipse.daanse.olap.fun.MemberCaptions;
 import org.eclipse.daanse.olap.xmla.connector.common.CatalogTimestamps;
 import org.eclipse.daanse.xmla.api.OptimizeResponse;
 import org.eclipse.daanse.xmla.model.io.ElementNames;
@@ -307,7 +308,7 @@ public final class CellSetToMdDataset {
                 TupleType tuple = FACTORY.createTupleType();
                 List<Property> props = props(cellSet.getFilterAxis().getAxisMetaData());
                 for (Member member : members) {
-                    tuple.getMember().add(slicerMember(member, props));
+                    tuple.getMember().add(slicerMember(localeOf(cellSet), member, props));
                 }
                 tuples.getTuple().add(tuple);
             }
@@ -350,7 +351,7 @@ public final class CellSetToMdDataset {
             tuples.getTuple().add(tuple);
             int k = 0;
             for (Member member : position.getMembers()) {
-                tuple.getMember().add(member(member, prevPosition, nextPosition, k++, props));
+                tuple.getMember().add(member(localeOf(cellSet), member, prevPosition, nextPosition, k++, props));
             }
             prevPosition = position;
             position = nextPosition;
@@ -359,8 +360,24 @@ public final class CellSetToMdDataset {
         return result;
     }
 
-    private static MemberType member(Member member, Position prevPosition, Position nextPosition, int k,
-            List<Property> props) {
+    /**
+     * The language of the session the answer is for: the captions of its members are written in it, as Analysis
+     * Services writes them (Montant, Bateau, Tous les Clients).
+     */
+    private static Locale localeOf(CellSet cellSet) {
+        return cellSet.getStatement() == null || cellSet.getStatement().getDaanseConnection() == null ? null
+                : cellSet.getStatement().getDaanseConnection().getLocale();
+    }
+
+    /** A member's property for an answer: its caption in the language of the session, every other as it is. */
+    private static Object propertyValue(Locale locale, Member member, Property property) {
+        return property == Property.StandardMemberProperty.MEMBER_CAPTION
+                ? MemberCaptions.inLanguage(member, locale)
+                : member.getPropertyValue(property.getName());
+    }
+
+    private static MemberType member(Locale locale, Member member, Position prevPosition,
+            Position nextPosition, int k, List<Property> props) {
         MemberType result = FACTORY.createMemberType();
         result.setHierarchy(member.getHierarchy().getUniqueName());
         for (final Property prop : props) {
@@ -382,7 +399,7 @@ public final class CellSetToMdDataset {
                 }
                 value = member.getPropertyValue(own.getName());
             } else {
-                value = member.getPropertyValue(longProp.getName());
+                value = propertyValue(locale, member, longProp);
             }
             if (longProp != prop && value == null) {
                 value = defaultValue(prop);
@@ -403,7 +420,7 @@ public final class CellSetToMdDataset {
         return result;
     }
 
-    private static MemberType slicerMember(Member member, List<Property> props) {
+    private static MemberType slicerMember(Locale locale, Member member, List<Property> props) {
         MemberType result = FACTORY.createMemberType();
         result.setHierarchy(member.getHierarchy().getUniqueName());
         for (Property prop : props) {
@@ -419,7 +436,7 @@ public final class CellSetToMdDataset {
             } else if (longProp == Property.StandardMemberProperty.DEPTH) {
                 value = member.getDepth();
             } else {
-                value = member.getPropertyValue(longProp.getName());
+                value = propertyValue(locale, member, longProp);
             }
             if (value == null) {
                 value = defaultValue(prop);

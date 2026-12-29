@@ -11,6 +11,7 @@
  */
 package org.eclipse.daanse.olap.metadata.builder;
 
+import java.util.Locale;
 import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 import org.eclipse.daanse.olap.metadata.model.NamedSetDef;
 
@@ -29,7 +30,17 @@ public final class NamedSetBuilder extends ElementBuilder<NamedSetBuilder> {
 
     /** The folder clients show the set in. */
     public NamedSetBuilder displayFolder(String folder) {
-        this.displayFolder = folder == null ? null : LocalizedText.of(folder);
+        // the folder keeps the translations given before it, as a caption does
+        this.displayFolder = folder == null ? null
+                : displayFolder == null ? LocalizedText.of(folder)
+                : new LocalizedText(folder, displayFolder.translations());
+        return this;
+    }
+
+    /** A translation of the folder (SSAS Translation DisplayFolder). */
+    public NamedSetBuilder displayFolder(Locale locale, String folder) {
+        this.displayFolder = (displayFolder == null ? LocalizedText.of(null)
+                : displayFolder).in(locale, folder);
         return this;
     }
 

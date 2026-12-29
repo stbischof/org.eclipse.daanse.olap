@@ -13,6 +13,9 @@
  */
 package org.eclipse.daanse.olap.function.def.caption.dimension;
 
+import java.util.Locale;
+import org.eclipse.daanse.olap.api.element.MetaElement;
+import org.eclipse.daanse.olap.api.element.OlapElement;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.calc.DimensionCalc;
 import org.eclipse.daanse.olap.api.element.Dimension;
@@ -28,7 +31,17 @@ public class CaptionCalc extends AbstractNestedStringCalc {
     @Override
     public String evaluateInternal(Evaluator evaluator) {
         final Dimension dimension = getChildCalc(0, DimensionCalc.class).evaluate(evaluator);
-        return dimension.getCaption();
+        return caption(dimension, evaluator);
+    }
+
+
+    /** The caption in the language of the connection where the catalog gives one, else the plain one. */
+    private static <T extends MetaElement
+            & OlapElement> String caption(T element, Evaluator evaluator) {
+        Locale locale = evaluator.getQuery().getConnection().getLocale();
+        return element.getMetaData()
+                .getLocalized(OlapElement.LocalizedProperty.CAPTION, locale)
+                .orElseGet(element::getCaption);
     }
 
 }

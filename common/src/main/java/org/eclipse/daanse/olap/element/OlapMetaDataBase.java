@@ -15,7 +15,6 @@ package org.eclipse.daanse.olap.element;
 
 import java.util.Locale;
 import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Optional;
 
 import org.eclipse.daanse.olap.api.element.MetaData;
@@ -51,20 +50,26 @@ public class OlapMetaDataBase implements MetaData {
 		}
 
 		// if 'caption.en_US' not match, look for 'caption.en'.
-		final int underscoreIndex = seek.lastIndexOf('_');
-		if (underscoreIndex >= 0) {
-			final String seekTrimmed = seek.substring(0, underscoreIndex - 1);
-			return getLocalized(seekTrimmed);
+		final String language = prop.name().toLowerCase() + "." + locale.getLanguage();
+		if (!language.equals(seek)) {
+			optional = getLocalized(language);
+			if (optional.isPresent()) {
+				return optional;
+			}
 		}
-		return Optional.empty();
+		// then the language in another region, as Analysis Services picks a translation (fr-CA finds fr-FR); of
+		// several the first by key, so that the pick does not depend on the order of the map
+		final String region = language + "_";
+		return innerMap.keySet().stream().filter(key -> key.startsWith(region)).sorted().findFirst()
+				.flatMap(this::getLocalized);
 	}
 
+	/**
+	 * The entry under exactly this key. A prefix match let the order of the map decide between the regions of a
+	 * language; the regions are tried in the order of their keys instead.
+	 */
 	private Optional<String> getLocalized(String seek) {
-
-		Optional<Entry<String, Object>> o = innerMap.entrySet().stream().filter(k -> k.getKey().startsWith(seek))
-				.findFirst();
-
-		return o.map(Entry::getValue).map(Object::toString);
+		return Optional.ofNullable(innerMap.get(seek)).map(Object::toString);
 	}
 
 	public static MetaData empty() {

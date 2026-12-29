@@ -193,7 +193,8 @@ public final class CubeBuilder extends AbstractCubeBuilder<CubeBuilder> {
                     return traits == null
                             ? new MeasureGroupDef(e.getKey(), e.getValue(), List.of(), true)
                             : new MeasureGroupDef(e.getKey(), e.getValue(), traits.dimensions(),
-                                    traits.ignoreUnrelated(), traits.facts(), traits.factSet(), traits.factFilter());
+                                    traits.ignoreUnrelated(), traits.facts(), traits.factSet(), traits.factFilter(),
+                                    traits.info());
                 }).toList();
         return new PhysicalCubeDef(name, resolveUsages(shared), groups, calculatedMembers, namedSets, kpis, actions,
                 defaultMeasure, cachePolicy, info(), factSet, factFilter, tables(), script);

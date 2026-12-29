@@ -13,6 +13,7 @@ package org.eclipse.daanse.olap.metadata.builder;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 import org.eclipse.daanse.olap.findings.Finding;
@@ -52,8 +53,18 @@ public final class HierarchyBuilder extends ElementBuilder<HierarchyBuilder> {
 
     /** An All member with this name that shows this caption. */
     public HierarchyBuilder allMember(String allName, String caption) {
-        this.allMemberCaption = caption == null ? null : LocalizedText.of(caption);
+        // the caption keeps the translations given before it, as an element's caption does
+        this.allMemberCaption = caption == null ? allMemberCaption
+                : allMemberCaption == null ? LocalizedText.of(caption)
+                        : new LocalizedText(caption, allMemberCaption.translations());
         return allMember(allName);
+    }
+
+    /** The caption of the All member in a language (SSAS AllMemberTranslation); the name shows in the others. */
+    public HierarchyBuilder allMemberCaption(Locale locale, String caption) {
+        this.allMemberCaption = (allMemberCaption == null ? LocalizedText.of(null) : allMemberCaption).in(locale,
+                caption);
+        return this;
     }
 
     /** The name of the level the All member is on, instead of {@code (All)}. */

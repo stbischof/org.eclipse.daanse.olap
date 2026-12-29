@@ -110,6 +110,12 @@ public interface Catalog extends MetaElement {
      */
     Optional<? extends Cube> lookupCube(String cubeName);
 
+    /** The perspectives of the catalog's cubes, each a name a client queries like a cube's. */
+    List<? extends Perspective> getPerspectives();
+
+    /** The perspective of this name, found as a cube's name is: the exact name first, else one that differs in case. */
+    Optional<? extends Perspective> lookupPerspective(String perspectiveName);
+
     Role getDefaultRole();
 
     NamedSet getNamedSet(String name);

@@ -116,6 +116,7 @@ public final class MeasureDef {
     }
 
     /** {@code null} when the measure sits in no folder. */
+    /** The folder clients show the measure in, with its translations. */
     public LocalizedText displayFolder() {
         return displayFolder;
     }

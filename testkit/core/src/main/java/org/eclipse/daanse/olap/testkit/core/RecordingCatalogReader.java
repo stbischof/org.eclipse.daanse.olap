@@ -19,6 +19,7 @@ import org.eclipse.daanse.olap.api.NameResolver;
 import org.eclipse.daanse.olap.api.Parameter;
 import org.eclipse.daanse.olap.api.access.AccessMember;
 import org.eclipse.daanse.olap.api.access.Role;
+import org.eclipse.daanse.olap.api.element.Perspective;
 import org.eclipse.daanse.olap.api.query.Segment;
 import org.eclipse.daanse.olap.api.calc.Calc;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
@@ -383,6 +384,12 @@ public final class RecordingCatalogReader implements CatalogReader {
     public List<Cube> getCubes() {
         log.add("getCubes");
         return cube == null ? List.of() : List.of(cube);
+    }
+
+    @Override
+    public List<Perspective> getPerspectives() {
+        log.add("getPerspectives");
+        return List.of();
     }
 
     @Override

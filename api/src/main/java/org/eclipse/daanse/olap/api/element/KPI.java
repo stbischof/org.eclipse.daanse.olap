@@ -13,6 +13,7 @@
 */
 package org.eclipse.daanse.olap.api.element;
 
+import java.util.Locale;
 import java.util.Optional;
 
 public interface KPI {
@@ -56,5 +57,14 @@ public interface KPI {
      */
     default String getCaption() {
         return getName();
+    }
+
+    /** The caption, description or display folder in a language; without a translation the own text. */
+    default String getLocalized(OlapElement.LocalizedProperty property, Locale locale) {
+        return switch (property) {
+        case CAPTION -> getCaption();
+        case DESCRIPTION -> getDescription();
+        case DISPLAY_FOLDER -> getDisplayFolder();
+        };
     }
 }

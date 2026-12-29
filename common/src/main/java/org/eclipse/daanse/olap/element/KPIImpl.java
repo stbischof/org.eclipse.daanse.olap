@@ -13,8 +13,11 @@
  */
 package org.eclipse.daanse.olap.element;
 
+import java.util.Locale;
 import java.util.Optional;
 import org.eclipse.daanse.olap.api.element.KPI;
+import org.eclipse.daanse.olap.api.element.OlapElement;
+import org.eclipse.daanse.olap.metadata.model.LocalizedText;
 
 public class KPIImpl implements KPI {
 
@@ -176,5 +179,30 @@ public class KPIImpl implements KPI {
 
 	public void setCaption(String caption) {
 		this.caption = caption;
+	}
+
+	private LocalizedText captions;
+	private LocalizedText descriptions;
+	private LocalizedText displayFolders;
+
+	/** The caption, description and display folder of the indicator in other languages; {@code null} for none. */
+	public void setTranslations(LocalizedText captions,
+			LocalizedText descriptions,
+			LocalizedText displayFolders) {
+		this.captions = captions;
+		this.descriptions = descriptions;
+		this.displayFolders = displayFolders;
+	}
+
+	@Override
+	public String getLocalized(OlapElement.LocalizedProperty property,
+			Locale locale) {
+		LocalizedText text = switch (property) {
+		case CAPTION -> captions;
+		case DESCRIPTION -> descriptions;
+		case DISPLAY_FOLDER -> displayFolders;
+		};
+		String translated = text == null || text.translations().isEmpty() ? null : text.resolve(locale);
+		return translated != null ? translated : KPI.super.getLocalized(property, locale);
 	}
 }

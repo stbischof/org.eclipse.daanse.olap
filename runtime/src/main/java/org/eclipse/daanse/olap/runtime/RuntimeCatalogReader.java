@@ -24,6 +24,7 @@ import org.eclipse.daanse.olap.api.access.HierarchyAccess;
 import org.eclipse.daanse.olap.api.access.Role;
 import org.eclipse.daanse.olap.api.access.RollupPolicy;
 import org.eclipse.daanse.olap.api.calc.Calc;
+import org.eclipse.daanse.olap.api.element.Perspective;
 import org.eclipse.daanse.olap.api.evaluator.NativeEvaluator;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.function.FunctionDefinition;
@@ -242,6 +243,18 @@ public class RuntimeCatalogReader extends CatalogReaderBase
             }
         }
         return cubes;
+    }
+
+    /** The perspectives of the cubes the role may access: SSAS gives a perspective no rights of its own. */
+    @Override
+    public List<Perspective> getPerspectives() {
+        List<Perspective> perspectives = new ArrayList<>();
+        for (Perspective perspective : catalog.getPerspectives()) {
+            if (role == null || role.canAccess(perspective.getCube())) {
+                perspectives.add(perspective);
+            }
+        }
+        return perspectives;
     }
 
     // ---- members --------------------------------------------------------------

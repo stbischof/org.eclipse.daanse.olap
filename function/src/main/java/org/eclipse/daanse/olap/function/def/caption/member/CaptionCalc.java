@@ -18,6 +18,7 @@ import org.eclipse.daanse.olap.api.calc.MemberCalc;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedStringCalc;
+import org.eclipse.daanse.olap.fun.MemberCaptions;
 
 public class CaptionCalc extends AbstractNestedStringCalc {
 
@@ -33,7 +34,9 @@ public class CaptionCalc extends AbstractNestedStringCalc {
         if (member.isNull()) {
             return null;
         }
-        return member.getCaption();
+        // the caption in the language of the connection, as for a dimension, hierarchy or level
+        return MemberCaptions.inLanguage(member,
+                evaluator.getQuery().getConnection().getLocale());
     }
 
 }

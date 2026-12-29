@@ -27,6 +27,7 @@
  */
 package org.eclipse.daanse.olap.api.element;
 
+import java.util.Locale;
 import org.eclipse.daanse.olap.api.formatter.MemberPropertyFormatter;
 
 public interface Property {
@@ -61,6 +62,15 @@ public interface Property {
     String getName();
 
     String getDescription();
+
+    /** The caption, description or display folder in a language; without a translation the own text. */
+    default String getLocalized(OlapElement.LocalizedProperty property, Locale locale) {
+        return switch (property) {
+        case CAPTION -> getCaption();
+        case DESCRIPTION -> getDescription();
+        case DISPLAY_FOLDER -> null;
+        };
+    }
 
     public enum Datatype {
         TYPE_STRING(null), TYPE_NUMERIC(null), TYPE_INTEGER("INT"), TYPE_LONG("LONG"), TYPE_BOOLEAN(null),

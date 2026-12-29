@@ -21,8 +21,10 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedUnknownCalc;
 import org.eclipse.daanse.olap.common.ExecutionConfig;
+import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.common.Util;
 import org.eclipse.daanse.olap.fun.DaanseEvaluationException;
+import org.eclipse.daanse.olap.fun.MemberCaptions;
 
 public class PropertiesCalc extends AbstractNestedUnknownCalc {
 
@@ -39,10 +41,10 @@ public class PropertiesCalc extends AbstractNestedUnknownCalc {
     public Object evaluateInternal(Evaluator evaluator) {
         Member member = memberCalc.evaluate(evaluator);
         String propertyKey = stringCalc.evaluate(evaluator);
-        return properties(member, propertyKey);
+        return properties(member, propertyKey, evaluator);
     }
 
-    private static Object properties(Member member, String s) {
+    private static Object properties(Member member, String s, Evaluator evaluator) {
         if (s == null) {
             throw new DaanseEvaluationException(
                     "Properties: the name of the property must not be null, and it was");
@@ -53,6 +55,14 @@ public class PropertiesCalc extends AbstractNestedUnknownCalc {
             return null;
         }
         boolean matchCase = ExecutionConfig.current().caseSensitive();
+        // the caption in the language of the session, as Analysis Services answers MEMBER_CAPTION
+        StandardProperty standard = StandardProperty
+                .lookup(s, matchCase);
+        if (standard == StandardProperty.CAPTION
+                || standard == StandardProperty.MEMBER_CAPTION) {
+            return MemberCaptions.inLanguage(member,
+                    evaluator.getQuery().getConnection().getLocale());
+        }
         Object o = member.getPropertyValue(s, matchCase);
         if (o == null) {
             if (!Util.isValidProperty(s, member.getLevel())) {
