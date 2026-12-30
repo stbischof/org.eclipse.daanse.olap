@@ -11,9 +11,11 @@
  */
 package org.eclipse.daanse.olap.metadata;
 
+import java.util.Arrays;
 import java.util.List;
 
 import org.eclipse.daanse.olap.findings.Finding;
+import org.eclipse.daanse.olap.findings.FindingException;
 import org.eclipse.daanse.olap.metadata.builder.CatalogBuilder;
 import org.eclipse.daanse.olap.metadata.model.CatalogDef;
 
@@ -43,8 +45,39 @@ public final class Olap {
         return new CatalogBuilder(name);
     }
 
-    /** What the {@link DescriptionRules} find in a description put together without the builder; empty when valid. */
+    /**
+     * Every finding in a description that was put together without the builder, warnings included; no error when
+     * valid. The catalog is checked against the compatibility it names, Daanse's own where it names none.
+     */
     public static List<Finding> validate(CatalogDef catalog) {
-        return ModelValidator.validate(catalog);
+        return ModelValidator.validate(catalog, Compatibility.DAANSE);
+    }
+
+    /**
+     * Every finding in a description, against the compatibility it names, and against {@code fallback} where it names
+     * none -- the compatibility a context has in force for its catalogs.
+     */
+    public static List<Finding> validate(CatalogDef catalog, Compatibility fallback) {
+        return ModelValidator.validate(catalog, fallback);
+    }
+
+    /**
+     * Holds a catalog to the compatibility it names, or to the one a context has in force ({@code word}, as the tag
+     * {@link Compatibility#TAG} writes it) where it names none, and gives every finding, warnings included.
+     *
+     * @throws FindingException         with every finding that stops the work, where the catalog breaks a rule of
+     *                                  that compatibility
+     * @throws IllegalArgumentException where the word names no compatibility
+     */
+    public static List<Finding> requireValidFor(CatalogDef catalog, String word) {
+        Compatibility compatibility = Compatibility.named(word).orElseThrow(() -> new IllegalArgumentException(
+                "the compatibility " + word + " is none of " + Arrays.stream(Compatibility.values())
+                        .map(Compatibility::word).toList()));
+        List<Finding> found = validate(catalog, compatibility);
+        List<Finding> aborting = found.stream().filter(Finding::aborts).toList();
+        if (!aborting.isEmpty()) {
+            throw new FindingException(aborting);
+        }
+        return found;
     }
 }

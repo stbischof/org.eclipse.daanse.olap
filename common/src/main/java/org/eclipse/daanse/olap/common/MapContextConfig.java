@@ -175,6 +175,12 @@ public class MapContextConfig implements ContextConfig {
     }
 
     @Override
+    public String catalogCompatibility() {
+        return value(ConfigConstants.CATALOG_COMPATIBILITY, ConfigConstants.CATALOG_COMPATIBILITY_DEFAULT_VALUE,
+                String.class);
+    }
+
+    @Override
     public boolean enableNativeTopCount() {
         return value(ConfigConstants.ENABLE_NATIVE_TOP_COUNT, ConfigConstants.ENABLE_NATIVE_TOP_COUNT_DEFAULT_VALUE,
                 Boolean.class);

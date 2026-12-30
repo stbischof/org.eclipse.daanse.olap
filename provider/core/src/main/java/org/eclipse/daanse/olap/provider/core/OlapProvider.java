@@ -14,6 +14,7 @@ import org.eclipse.daanse.olap.common.MapContextConfig;
 import java.util.ArrayList;
 import java.util.List;
 import org.eclipse.daanse.olap.api.action.Action;
+import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.provider.api.spi.WritebackSink;
 
 import org.eclipse.daanse.olap.runtime.CubeCachePolicies;
@@ -236,6 +237,8 @@ public final class OlapProvider {
             started.set(context);
             context.clock(clock);
             config.forEach(context::putConfigValue);
+            // a catalog that names no compatibility is held to the one the context has in force
+            Olap.requireValidFor(catalog, context.getConfig().catalogCompatibility());
             context.cellSource(cells);
             actions.forEach(context::addAction);
             context.dmvParser(dmvParser);

@@ -53,6 +53,7 @@ public class ConfigConstants {
     public static final String ENABLE_NATIVE_CROSS_JOIN = "enableNativeCrossJoin";
     public static final String ENABLE_NATIVE_NON_EMPTY = "enableNativeNonEmpty";
     public static final String AUTO_EXISTS = "autoExists";
+    public static final String CATALOG_COMPATIBILITY = "catalogCompatibility";
     public static final String ENABLE_NATIVE_TOP_COUNT = "enableNativeTopCount";
     public static final String ENABLE_IN_MEMORY_ROLLUP = "enableInMemoryRollup";
     public static final String EXPAND_NON_NATIVE = "expandNonNative";
@@ -124,6 +125,7 @@ public class ConfigConstants {
     public static final boolean ENABLE_NATIVE_CROSS_JOIN_DEFAULT_VALUE = true;
     public static final boolean ENABLE_NATIVE_NON_EMPTY_DEFAULT_VALUE = true;
     public static final boolean AUTO_EXISTS_DEFAULT_VALUE = true;
+    public static final String CATALOG_COMPATIBILITY_DEFAULT_VALUE = "daanse";
     public static final boolean ENABLE_NATIVE_TOP_COUNT_DEFAULT_VALUE = true;
     public static final boolean ENABLE_IN_MEMORY_ROLLUP_DEFAULT_VALUE = true;
     public static final boolean EXPAND_NON_NATIVE_DEFAULT_VALUE = false;

@@ -22,6 +22,7 @@ import org.eclipse.daanse.olap.findings.FindingException;
 import org.eclipse.daanse.olap.findings.Place;
 import org.eclipse.daanse.olap.findings.RuleId;
 import org.eclipse.daanse.olap.knowledge.CatalogKnowledge;
+import org.eclipse.daanse.olap.metadata.Compatibility;
 import org.eclipse.daanse.olap.metadata.DescriptionRules;
 import org.eclipse.daanse.olap.metadata.Olap;
 import org.eclipse.daanse.olap.metadata.model.Access;
@@ -43,6 +44,8 @@ import org.eclipse.daanse.olap.metadata.relational.DatabaseSchemaDef;
  * names and reports everything that is wrong at once.
  */
 public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
+
+    private static final System.Logger LOGGER = System.getLogger(CatalogBuilder.class.getName());
 
     private record PendingUnion(String name, List<String> roles) {
     }
@@ -97,6 +100,14 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
     public CatalogBuilder(String name) {
         super(name);
         this.path = Place.of("catalog", name);
+    }
+
+    /**
+     * The server the catalog is to be valid for beside Daanse: its rules for names are checked when the catalog is
+     * built ({@link org.eclipse.daanse.olap.metadata.Compatibility#TAG}).
+     */
+    public CatalogBuilder compatibility(Compatibility compatibility) {
+        return meta(Compatibility.TAG, compatibility.word());
     }
 
     /** A set every cube of the catalog knows by name. */
@@ -223,7 +234,7 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
     /**
      * The catalog.
      *
-     * @throws FindingException when the description is not valid, with every finding
+     * @throws FindingException when the description is not valid, with every finding that stops the build
      */
     public CatalogDef build() {
         Map<String, DimensionDef> shared = new LinkedHashMap<>();
@@ -333,7 +344,10 @@ public final class CatalogBuilder extends ElementBuilder<CatalogBuilder> {
         if (!aborting.isEmpty()) {
             throw new FindingException(aborting);
         }
-        // a warning does not stop the build: the knowledge keeps its problems
+        // a warning does not stop the build: the knowledge keeps its problems, and each is said where the description
+        // is built
+        all.stream().filter(finding -> !finding.aborts())
+                .forEach(finding -> LOGGER.log(System.Logger.Level.WARNING, finding.toString()));
         return catalog;
     }
 }

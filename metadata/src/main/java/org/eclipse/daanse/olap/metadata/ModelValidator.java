@@ -73,24 +73,39 @@ final class ModelValidator {
             Map.entry("action", DescriptionRules.M028));
 
     private final List<Finding> findings = new ArrayList<>();
+    /** The server the catalog is to be valid for beside Daanse: its own, or the one the caller has in force. */
+    private Compatibility compatibility;
 
-    private ModelValidator() {
+    private ModelValidator(Compatibility compatibility) {
+        this.compatibility = compatibility;
     }
 
-    static List<Finding> validate(CatalogDef catalog) {
-        ModelValidator validator = new ModelValidator();
+    static List<Finding> validate(CatalogDef catalog, Compatibility fallback) {
+        ModelValidator validator = new ModelValidator(fallback);
+        Optional<String> said = Compatibility.wordOf(catalog);
+        if (said.isPresent()) {
+            Optional<Compatibility> named = Compatibility.named(said.get());
+            if (named.isPresent()) {
+                validator.compatibility = named.get();
+            } else {
+                validator.problem(DescriptionRules.M008, Place.of("catalog", catalog.name()),
+                        "names the compatibility " + said.get()
+                        + ", which is none of " + Arrays.stream(Compatibility.values())
+                                .map(Compatibility::word).toList());
+            }
+        }
         validator.catalog(catalog);
         return List.copyOf(validator.findings);
     }
 
     private void catalog(CatalogDef catalog) {
         Place path = Place.of("catalog", catalog.name());
-        name(path, catalog.name());
+        name(path, catalog.name(), NameRules.Kind.CATALOG);
         unique(path, "shared dimension", catalog.sharedDimensions(), DimensionDef::name);
         unique(path, "cube", catalog.cubes(), CubeDef::name);
         unique(path, "named set", catalog.namedSets(), NamedSetDef::name);
         for (NamedSetDef set : catalog.namedSets()) {
-            name(path.then("named set", set.name()), set.name());
+            mdxName(path.then("named set", set.name()), set.name());
             text(DescriptionRules.M010, path.then("named set", set.name()), "formula", set.formula());
         }
         unique(path, "role", catalog.roles(), RoleDef::name);
@@ -121,7 +136,7 @@ final class ModelValidator {
         }
         for (RoleDef role : catalog.roles()) {
             Place rolePath = path.then("role", role.name());
-            name(rolePath, role.name());
+            name(rolePath, role.name(), NameRules.Kind.OTHER);
             if (!role.unionOf().isEmpty() && !role.cubeGrants().isEmpty()) {
                 problem(DescriptionRules.M040, rolePath,
                         "combines other roles and has grants of its own; it is one or the other");
@@ -140,14 +155,14 @@ final class ModelValidator {
             return; // a shared dimension is checked once, however often it is used
         }
         Place path = parent.then("dimension", dimension.name());
-        name(path, dimension.name());
+        name(path, dimension.name(), NameRules.Kind.DIMENSION);
         if (dimension.hierarchies().isEmpty()) {
             problem(DescriptionRules.M031, path, "has no hierarchy");
         }
         unique(path, "hierarchy", dimension.hierarchies(), HierarchyDef::name);
         for (HierarchyDef hierarchy : dimension.hierarchies()) {
             Place hierarchyPath = path.then("hierarchy", hierarchy.name());
-            name(hierarchyPath, hierarchy.name());
+            name(hierarchyPath, hierarchy.name(), NameRules.Kind.HIERARCHY);
             if (hierarchy instanceof ParentChildHierarchyDef parentChild && parentChild.level() == null) {
                 problem(DescriptionRules.M032, hierarchyPath, "a parent-child hierarchy has exactly one level");
             } else if (hierarchy.levels().isEmpty()) {
@@ -168,12 +183,14 @@ final class ModelValidator {
             }
             for (LevelDef level : hierarchy.levels()) {
                 Place levelPath = hierarchyPath.then("level", level.name());
-                name(levelPath, level.name());
+                name(levelPath, level.name(), NameRules.Kind.LEVEL);
                 if (level.kind() != LevelKind.REGULAR && dimension.kind() != DimensionKind.TIME) {
                     problem(DescriptionRules.M034, levelPath,
                             "is of kind " + level.kind() + ", but its dimension is not a time dimension");
                 }
                 unique(levelPath, "member property", level.properties(), p -> p.name());
+                level.properties().forEach(p -> profiled(levelPath.then("member property", p.name()), p.name(),
+                        NameRules.Kind.MEMBER_PROPERTY));
             }
         }
     }
@@ -187,7 +204,7 @@ final class ModelValidator {
      */
     private void perspective(Place parent, PerspectiveDef perspective, CatalogDef catalog) {
         Place path = parent.then("perspective", perspective.name());
-        name(path, perspective.name());
+        name(path, perspective.name(), NameRules.Kind.OTHER);
         if (perspective.name() != null
                 && catalog.cubes().stream().anyMatch(c -> perspective.name().equalsIgnoreCase(c.name()))) {
             problem(DescriptionRules.M030, path,
@@ -346,12 +363,12 @@ final class ModelValidator {
 
     private void cube(Place parent, CubeDef cube, CatalogDef catalog, Set<DimensionDef> seen) {
         Place path = parent.then("cube", cube.name());
-        name(path, cube.name());
+        name(path, cube.name(), NameRules.Kind.OTHER);
         script(path.then("script", cube.name()), cube.script(), false);
         unique(path, "dimension", cube.dimensions(), DimensionUsageDef::name);
         for (DimensionUsageDef usage : cube.dimensions()) {
             Place usagePath = path.then("dimension", usage.name());
-            name(usagePath, usage.name());
+            name(usagePath, usage.name(), NameRules.Kind.DIMENSION);
             usageHierarchies(path, usage);
             // the name under which the cube uses the dimension is the one a query writes
             if (MEASURES.equalsIgnoreCase(usage.name())) {
@@ -366,7 +383,7 @@ final class ModelValidator {
         List<String> measureNames = new ArrayList<>(cube.measureNames());
         for (CalculatedMemberDef member : cube.calculatedMembers()) {
             Place memberPath = path.then("calculated member", member.name());
-            name(memberPath, member.name());
+            mdxName(memberPath, member.name());
             // in Mondrian's words
             if (member.formula() == null || member.formula().isBlank()) {
                 problem(DescriptionRules.M012, memberPath,
@@ -455,7 +472,7 @@ final class ModelValidator {
         }
         unique(path, "named set", cube.namedSets(), NamedSetDef::name);
         for (NamedSetDef set : cube.namedSets()) {
-            name(path.then("named set", set.name()), set.name());
+            mdxName(path.then("named set", set.name()), set.name());
             text(DescriptionRules.M010, path.then("named set", set.name()), "formula", set.formula());
             measureNames.stream().filter(measure -> measure.equalsIgnoreCase(set.name())).findFirst()
                     .ifPresent(measure -> problem(DescriptionRules.M115, path.then("named set", set.name()),
@@ -464,7 +481,7 @@ final class ModelValidator {
         unique(path, "KPI", cube.kpis(), KpiDef::name);
         for (KpiDef kpi : cube.kpis()) {
             Place kpiPath = path.then("KPI", kpi.name());
-            name(kpiPath, kpi.name());
+            name(kpiPath, kpi.name(), NameRules.Kind.OTHER);
             text(DescriptionRules.M014, kpiPath, "value", kpi.value());
             if (kpi.parentKpi() != null && cube.kpis().stream().noneMatch(k -> k.name().equals(kpi.parentKpi()))) {
                 problem(DescriptionRules.M045, kpiPath, "parent KPI " + kpi.parentKpi() + " is not a KPI of the cube");
@@ -479,8 +496,10 @@ final class ModelValidator {
 
     private void physical(Place path, PhysicalCubeDef cube) {
         unique(path, "measure group", cube.measureGroups(), MeasureGroupDef::name);
+        cube.measureGroups().forEach(g -> profiled(path.then("measure group", g.name()), g.name(),
+                NameRules.Kind.OTHER));
         cube.measures().forEach(m -> {
-            name(path.then("measure", m.name()), m.name());
+            name(path.then("measure", m.name()), m.name(), NameRules.Kind.OTHER);
             if (m.aggregator() == null) {
                 problem(DescriptionRules.M047, path.then("measure", m.name()), "has no aggregator");
             }
@@ -504,7 +523,7 @@ final class ModelValidator {
         unique(path, "action", cube.actions(), a -> a.name());
         for (ActionDef action : cube.actions()) {
             Place at = path.then("action", action.name());
-            name(at, action.name());
+            name(at, action.name(), NameRules.Kind.OTHER);
             if (action instanceof ActionDef.DrillThrough drill) {
                 drillThroughReturns(at, drill, cube);
                 drillThroughTarget(at, drill, cube);
@@ -734,13 +753,46 @@ final class ModelValidator {
         return hierarchy != null && hierarchy.replace("[", "").replace("]", "").trim().equalsIgnoreCase(MEASURES);
     }
 
-    /**
-     * A raw name carries whatever characters it likes, a closing bracket included: MDX addresses
-     * it by doubling that bracket. Only a name that is not there at all cannot be addressed.
-     */
+    /** The name of a function of the catalog, as {@link NameRules} has it for every object. */
     private void name(Place path, String name) {
-        if (name == null || name.isBlank()) {
-            problem(DescriptionRules.M001, path, "has no name");
+        NameRules.Breach wrong = NameRules.objectNameBreach(name);
+        if (wrong != null) {
+            problem(wrong.rule(), path, wrong.message());
+        }
+    }
+
+    /**
+     * The name of an object of the catalog -- a cube, a dimension, a level, a measure, a role -- as {@link NameRules}
+     * has it for every catalog and for the server the catalog is meant for. A closing bracket is no error: MDX
+     * addresses it by doubling that bracket.
+     */
+    private void name(Place path, String name, NameRules.Kind kind) {
+        NameRules.Breach wrong = NameRules.objectNameBreach(name);
+        if (wrong != null) {
+            problem(wrong.rule(), path, wrong.message());
+        } else {
+            profiled(path, name, kind);
+        }
+    }
+
+    /** What the server the catalog is meant for refuses in a name, else what is worth knowing about it. */
+    private void profiled(Place path, String name, NameRules.Kind kind) {
+        NameRules.Breach refused = NameRules.underProfileBreach(kind, name, compatibility);
+        if (refused != null) {
+            problem(refused.rule(), path, refused.message());
+            return;
+        }
+        String remark = NameRules.remark(name);
+        if (remark != null) {
+            problem(DescriptionRules.M009, path, remark);
+        }
+    }
+
+    /** The name of a calculated member or a named set, an object of the MDX script, as {@link NameRules} has it. */
+    private void mdxName(Place path, String name) {
+        NameRules.Breach wrong = NameRules.mdxNameBreach(name);
+        if (wrong != null) {
+            problem(wrong.rule(), path, wrong.message());
         }
     }
 

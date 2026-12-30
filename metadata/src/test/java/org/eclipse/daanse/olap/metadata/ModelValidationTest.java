@@ -233,13 +233,143 @@ class ModelValidationTest {
                         "the name Measures is taken");
     }
 
+    /** Analysis Services trims the name of an object when it creates it; between brackets the blank is unseen. */
+    @Test
+    void aNameWithABlankAtItsEdgeIsAnError() {
+        assertThatModel(() -> Olap.catalog("Shop")
+                .cube("Sales", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City")))
+                        .measure(" Amount"))
+                .build())
+                .fails().withProblemCount(1).withProblem(DescriptionRules.M003, SALES + " / measure  Amount",
+                        "has a blank at its edge");
+    }
+
+    /** The server strikes a control character from a name; a tab it keeps. */
+    @Test
+    void aNameWithAControlCharacterIsAnErrorATabIsNot() {
+        assertThatModel(() -> Olap.catalog("Shop")
+                .cube("Sa\u0001les", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City")))
+                        .measure("Am\tount"))
+                .build())
+                .fails().withProblemCount(1)
+                .withProblem(DescriptionRules.M002, "catalog Shop / cube Sa\u0001les",
+                        "has the control character U+0001");
+    }
+
+    /**
+     * A calculated member and a named set are text of the MDX script: Analysis Services keeps their blanks and finds
+     * {@code [   padded   ]} as written.
+     */
+    @Test
+    void aCalculatedMemberAndANamedSetKeepTheBlanksOfTheirNames() {
+        assertThatModel(() -> Olap.catalog("Shop")
+                .cube("Sales", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City")))
+                        .measure("Amount").calculatedMember("   padded   ", "1")
+                        .namedSet(" cities ", "[Geo].[Geo].[City].Members"))
+                .build())
+                .isValid();
+    }
+
+    /** A closing bracket is no error -- MDX writes it twice -- and worth a warning. */
     @Test
     void aRawNameMayCarryAClosingBracket() {
         assertThatModel(() -> Olap.catalog("Shop")
                 .cube("Sales", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City")))
                         .measure("Amo]unt"))
                 .build())
+                .isValid().withWarning(DescriptionRules.M009, SALES + " / measure Amo]unt", "has a closing bracket");
+    }
+
+    // ---- the names another server takes (Analysis Services multidimensional) --------------------------
+
+    /** Under Daanse's own rules a name Analysis Services refuses is no error; a dot is worth a warning. */
+    @Test
+    void underDaansesOwnRulesANameAnotherServerRefusesIsNoError() {
+        assertThatModel(() -> Olap.catalog("Shop")
+                .cube("Sales", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City")))
+                        .measure("Percentile disc 0.25"))
+                .build())
+                .isValid().withWarning(DescriptionRules.M009, SALES + " / measure Percentile disc 0.25", "has a dot");
+    }
+
+    /** A catalog meant for Analysis Services obeys its rules for names, in AMO's words. */
+    @Test
+    void aCatalogForAnalysisServicesObeysItsRulesForNames() {
+        assertThatModel(() -> Olap.catalog("Shop").compatibility(Compatibility.SSAS_MULTIDIMENSIONAL)
+                .cube("Sales", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City")))
+                        .measure("Percentile disc 0.25"))
+                .build())
+                .fails().withProblemCount(1).withProblem(DescriptionRules.M006,
+                        SALES + " / measure Percentile disc 0.25",
+                        "The 'Name' property cannot contain any of the following characters: . , ; ' ` : / \\ * | ?"
+                                + " \" & % $ ! + = ( ) [ ] { } < >");
+    }
+
+    /**
+     * The parentheses: forbidden for a dimension, not for a hierarchy or a level -- AMO, which SQL Server Data Tools
+     * check with; the specification's table forbids them for a hierarchy as well.
+     */
+    @Test
+    void parenthesesAreForbiddenInTheNameOfADimensionOnly() {
+        assertThatModel(() -> Olap.catalog("Shop").compatibility(Compatibility.SSAS_MULTIDIMENSIONAL)
+                .dimension("Age (groups)", d -> d.hierarchy("Groups (standard)", h -> h.level("Group (five years)")))
+                .cube("Sales", c -> c.dimension("Age", "Age (groups)").measure("Amount"))
+                .build())
+                .fails().withProblemCount(1)
+                .withProblem(DescriptionRules.M006, "catalog Shop / dimension Age (groups)",
+                        "cannot contain any of the following characters");
+    }
+
+    /** A database name AMO takes with any character; a reserved device name and a long name it refuses. */
+    @Test
+    void aCatalogNameMayCarryAnyCharacterButIsNoDeviceAndNotTooLong() {
+        assertThatModel(() -> Olap.catalog("Writeback Decimal + Comment").compatibility(Compatibility.SSAS_MULTIDIMENSIONAL)
+                .cube("Sales", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City"))).measure("Amount"))
+                .build())
                 .isValid();
+        assertThatModel(() -> Olap.catalog("con").compatibility(Compatibility.SSAS_MULTIDIMENSIONAL)
+                .cube("Sales", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City"))).measure("Amount"))
+                .build())
+                .fails().withProblem(DescriptionRules.M005, "catalog con",
+                        "The value of the 'Name' property cannot be the reserved string 'CON'.");
+        String hundredAndOne = "C".repeat(101);
+        assertThatModel(() -> Olap.catalog("Shop").compatibility(Compatibility.SSAS_MULTIDIMENSIONAL)
+                .cube(hundredAndOne, c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City"))).measure("Amount"))
+                .build())
+                .fails().withProblem(DescriptionRules.M004, "catalog Shop / cube " + hundredAndOne,
+                        "The 'Name' property is too long (101 characters). The maximum number of characters is 100.");
+    }
+
+    /** A member property is named after no column of the member rowsets. */
+    @Test
+    void aMemberPropertyIsNamedAfterNoRowsetColumn() {
+        assertThatModel(() -> Olap.catalog("Shop").compatibility(Compatibility.SSAS_MULTIDIMENSIONAL)
+                .cube("Sales", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City",
+                        l -> l.property("Key", ValueKind.STRING))))
+                        .measure("Amount"))
+                .build())
+                .fails().withProblem(DescriptionRules.M007,
+                        SALES + " / dimension Geo / hierarchy Geo / level City / member property Key",
+                        "cannot be the reserved string 'Key'");
+    }
+
+    /** A calculated member is text of the MDX script: Analysis Services takes any character there. */
+    @Test
+    void aCalculatedMemberIsNoObjectOfTheServersRules() {
+        assertThatModel(() -> Olap.catalog("Shop").compatibility(Compatibility.SSAS_MULTIDIMENSIONAL)
+                .cube("Sales", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City")))
+                        .measure("Amount").calculatedMember("IIF([Measures].[Amount]>10,5,10)", "1"))
+                .build())
+                .isValid().withoutWarnings();
+    }
+
+    @Test
+    void aCatalogNamesACompatibilityThereIs() {
+        assertThatModel(() -> Olap.catalog("Shop").meta(Compatibility.TAG, "ssas-tabular")
+                .cube("Sales", c -> c.dimension("Geo", d -> d.hierarchy(h -> h.level("City"))).measure("Amount"))
+                .build())
+                .fails().withProblem(DescriptionRules.M008, "catalog Shop",
+                        "names the compatibility ssas-tabular, which is none of");
     }
 
     @Test
@@ -431,7 +561,7 @@ class ModelValidationTest {
                         .namedSet("Amount", "{[Geo].[City].Members}")
                         .namedSet("twice", "{[Geo].[City].Members}"))
                 .build())
-                .withProblemCount(2)
+                .isValid()
                 .withWarning(DescriptionRules.M115, SALES + " / named set Amount", "is named like the measure Amount")
                 .withWarning(DescriptionRules.M115, SALES + " / named set twice", "is named like the measure Twice");
     }

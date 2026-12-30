@@ -25,13 +25,36 @@ import org.eclipse.daanse.olap.findings.Severity;
 /**
  * The rules a catalog description is held to when it is built: the family {@code description}, the family
  * {@code olap} for rules any description of an OLAP catalog shares, and the family {@code knowledge} for what is
- * written about a catalog. Each rule says what it asks in one sentence; a
- * finding of any of them is an error that stops the build, and no policy may give it another consequence.
+ * written about a catalog. Each rule says what it asks in one sentence; a finding of a rule stops the build unless the
+ * rule is a warning, and no policy may give it another consequence.
  */
 public final class DescriptionRules {
 
     public static final Rule M001 = stops("description/M001",
             "Every named object of a catalog has a name that is not empty.");
+
+    public static final Rule M002 = stops("description/M002", "A name of a catalog object has no control character.");
+
+    public static final Rule M003 = stops("description/M003",
+            "A name of a catalog object other than a calculated member or named set has no blank at its start or end.");
+
+    public static final Rule M004 = stops("description/M004",
+            "Under the SSAS compatibility a name is at most 100 characters long.");
+
+    public static final Rule M005 = stops("description/M005",
+            "Under the SSAS compatibility a name is not a reserved device name such as CON, NUL, COM1 or LPT1.");
+
+    public static final Rule M006 = stops("description/M006",
+            "Under the SSAS compatibility a name contains none of the characters that AMO forbids.");
+
+    public static final Rule M007 = stops("description/M007",
+            "Under the SSAS compatibility the name of a member property is not a reserved rowset column name.");
+
+    public static final Rule M008 = stops("description/M008",
+            "The compatibility word of a catalog names a known server.");
+
+    public static final Rule M009 = warns("description/M009",
+            "A name has no dot and no closing bracket that a client could misread.");
 
     public static final Rule M010 = stops("description/M010", "A named set has a formula.");
 
@@ -362,13 +385,14 @@ public final class DescriptionRules {
 
     /** Every rule above, in the order of their codes within each family. */
     public static final List<Rule> ALL = List.of(
-            M001, M010, M011, M012, M013, M014, M015, M016, M017, M018, M019, M020, M021, M022, M023, M024, M025, M026,
-            M027, M028, M029, M030, M031, M032, M033, M034, M035, M036, M037, M038, M039, M040, M041, M042, M043, M044,
-            M045, M046, M047, M048, M049, M050, M051, M052, M053, M054, M055, M056, M057, M058, M059, M060, M061, M062,
-            M063, M064, M065, M066, M067, M068, M069, M070, M071, M072, M073, M074, M075, M076, M077, M078, M079, M080,
-            M081, M082, M083, M084, M085, M086, M087, M088, M089, M090, M091, M092, M093, M094, M095, M096, M097, M098,
-            M099, M100, M103, M104, M106, M107, M108, M111, M112, M115, O3, O4, O5, O8, O9, O10, O11, O15, K1, K2, K3,
-            K4, K5, K6, K7, K8, K9, K10, K11, K12, K13, K14, K15, K16, K17);
+            M001, M002, M003, M004, M005, M006, M007, M008, M009, M010, M011, M012, M013, M014, M015, M016, M017, M018,
+            M019, M020, M021, M022, M023, M024, M025, M026, M027, M028, M029, M030, M031, M032, M033, M034, M035, M036,
+            M037, M038, M039, M040, M041, M042, M043, M044, M045, M046, M047, M048, M049, M050, M051, M052, M053, M054,
+            M055, M056, M057, M058, M059, M060, M061, M062, M063, M064, M065, M066, M067, M068, M069, M070, M071, M072,
+            M073, M074, M075, M076, M077, M078, M079, M080, M081, M082, M083, M084, M085, M086, M087, M088, M089, M090,
+            M091, M092, M093, M094, M095, M096, M097, M098, M099, M100, M103, M104, M106, M107, M108, M111, M112, M115,
+            O3, O4, O5, O8, O9, O10, O11, O15, K1, K2, K3, K4, K5, K6, K7, K8, K9, K10, K11, K12, K13, K14, K15, K16,
+            K17);
 
     /** The families whose rules the description knows all of. */
     public static final List<String> FAMILIES = List.of("description", "olap", "knowledge");

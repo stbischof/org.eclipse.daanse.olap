@@ -28,12 +28,16 @@ import org.eclipse.daanse.olap.metadata.model.CatalogDef;
  * Reads what a catalog description is blamed for, whether the builder threw or the validator was asked, field by
  * field: the rule, the place, the severity, the layer, and a part of the message. Prints every finding when an
  * expected one is missing, for example {@code assertThatModel(() -> catalog).fails().withProblem(DescriptionRules.M039,
- * "catalog C / cube Sales", "has no measure")}.
+ * "catalog C / cube Sales", "has no measure")}. The problems it reads are the findings that stop the build; the
+ * warnings of a description that is built are read with {@link #withWarning}.
  */
 public class FindingAssert extends AbstractAssert<FindingAssert, List<Finding>> {
 
+    private final List<Finding> warnings;
+
     FindingAssert(List<Finding> found) {
-        super(found, FindingAssert.class);
+        super(found.stream().filter(Finding::aborts).toList(), FindingAssert.class);
+        this.warnings = found.stream().filter(finding -> !finding.aborts()).toList();
     }
 
     /** Validates a description that is already built. */
@@ -79,13 +83,14 @@ public class FindingAssert extends AbstractAssert<FindingAssert, List<Finding>> 
         return this;
     }
 
-    /** Exactly one finding of the rule that only reports sits at this place and says this. */
+    /** Exactly one warning of the rule sits at this place and says this. */
     public FindingAssert withWarning(Rule rule, String place, String message) {
         isNotNull();
-        long matching = actual.stream().filter(is(rule, Severity.WARNING, place, message)).count();
+        long matching = warnings.stream().filter(is(rule, Severity.WARNING, place, message)).count();
         if (matching != 1) {
             failWithMessage("%s", report("one warning " + rule.id() + " at " + quoted(place) + " saying "
-                    + quoted(message), matching == 0 ? "no such warning" : matching + " such warnings"));
+                    + quoted(message), matching == 0 ? "no such warning among " + warnings
+                            : matching + " such warnings"));
         }
         return this;
     }
@@ -94,6 +99,15 @@ public class FindingAssert extends AbstractAssert<FindingAssert, List<Finding>> 
         return finding -> finding.rule().equals(rule.id()) && finding.severity() == severity
                 && finding.layer() == Layer.DESCRIPTION && finding.place().text().equals(place)
                 && finding.message().contains(message);
+    }
+
+    /** Nothing about the description is worth a warning. */
+    public FindingAssert withoutWarnings() {
+        isNotNull();
+        if (!warnings.isEmpty()) {
+            failWithMessage("%s", report("no warning", warnings.toString()));
+        }
+        return this;
     }
 
     /** The description is blamed for exactly this many things. */

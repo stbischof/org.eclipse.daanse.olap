@@ -101,6 +101,13 @@ public interface ContextConfig {
     boolean autoExists();
 
     /**
+     * The server the catalogs of this context are to be valid for beside Daanse, where a catalog names none itself:
+     * a word of the catalog's tag daanse:compatibility, "daanse" (the default) or "ssas-multidimensional", whose rules
+     * for names the catalog then obeys.
+     */
+    String catalogCompatibility();
+
+    /**
      * Whether TopCount may be evaluated in SQL.
      *
      * <p>
