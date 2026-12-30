@@ -31,8 +31,8 @@ import org.junit.jupiter.api.Test;
 class DescriptionRulesTest {
 
     /** The rules that only report, in the order of {@link DescriptionRules#ALL}. */
-    private static final List<Rule> REPORTING = List.of(DescriptionRules.M115, DescriptionRules.K14,
-            DescriptionRules.K15, DescriptionRules.K17);
+    private static final List<Rule> REPORTING = List.of(DescriptionRules.M009, DescriptionRules.M115,
+            DescriptionRules.K14, DescriptionRules.K15, DescriptionRules.K17);
 
     @Test
     void everyRuleHasAnIdOfItsOwn() {
