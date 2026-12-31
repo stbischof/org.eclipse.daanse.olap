@@ -35,7 +35,9 @@ import org.eclipse.daanse.olap.api.calc.compiler.CompilableParameter;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.calc.compiler.ParameterSlot;
 import org.eclipse.daanse.olap.api.calc.tuple.TupleList;
+import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
+import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.query.component.Literal;
 import org.eclipse.daanse.olap.api.query.component.MemberExpression;
@@ -49,6 +51,7 @@ import org.eclipse.daanse.olap.api.type.Type;
 import org.eclipse.daanse.olap.calc.base.nested.AbstractNestedUnknownCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.AbstractNestedTupleListCalc;
 import org.eclipse.daanse.olap.calc.base.type.tuplebase.TupleCollections;
+import org.eclipse.daanse.olap.query.NamesFromText;
 
 /**
  * Implementation of {@link Parameter}.
@@ -178,6 +181,13 @@ public class ParameterImpl
      * refused with the parameter's name and type instead of failing on a cell later.
      */
     private Object numberFor(Object value) {
+        if (getType() instanceof MemberType && value != null
+                && !(value instanceof Member || value instanceof String
+                        || value instanceof MemberExpression)) {
+            // a member parameter takes a member, its unique name or null; a number names no member
+            throw new IllegalArgumentException("Parameter '" + getName() + "' takes a member of "
+                    + getType() + " and does not take '" + value + "' (" + value.getClass().getSimpleName() + ")");
+        }
         if (!(getType() instanceof NumericType) || value == null
                 || value instanceof Number) {
             return value;
@@ -338,8 +348,29 @@ public class ParameterImpl
                 // save value if not set (setting the default value)
                 slot.setParameterValue(value, false);
             }
+            if (value instanceof String text
+                    && getType() instanceof MemberType memberType) {
+                return memberOf(evaluator, text, memberType, slot.getParameter().getName());
+            }
             return value;
         }
+    }
+
+    /**
+     * The member a text names, given to a member parameter from outside: read by the catalog of the query, refused when
+     * the cube has no such member, when the member is of another hierarchy or another level than the parameter's type.
+     */
+    private static Member memberOf(Evaluator evaluator, String text,
+            MemberType type, String parameter) {
+        Member member =
+                NamesFromText.parseMember(evaluator, text, type.getHierarchy());
+        if (type.getHierarchy() != null && !type.getHierarchy().equals(member.getHierarchy())
+                || type.getLevel() != null && !type.getLevel().equals(member.getLevel())) {
+            throw new OlapRuntimeException("Parameter '" + parameter + "' takes a member of "
+                    + (type.getLevel() != null ? type.getLevel().getUniqueName() : type.getHierarchy().getUniqueName())
+                    + ", not " + member.getUniqueName());
+        }
+        return member;
     }
 
     /**
@@ -367,7 +398,15 @@ public class ParameterImpl
 
         @Override
         public TupleList evaluateInternal(Evaluator evaluator) {
-            TupleList value = (TupleList) evaluator.getParameterValue(slot);
+            Object given = evaluator.getParameterValue(slot);
+            if (given instanceof String text) {
+                // a set written as text, with or without its braces, read as StrToSet reads it
+                String set = text.strip().startsWith("{") ? text : "{" + text + "}";
+                Type element = ((SetType) getType()).getElementType();
+                return TupleCollections.asTupleList(NamesFromText.parseMemberList(evaluator,
+                        set, element == null ? null : element.getHierarchy()));
+            }
+            TupleList value = (TupleList) given;
             if (!slot.isParameterSet()) {
                 // save value if not set (setting the default value)
                 slot.setParameterValue(value, false);

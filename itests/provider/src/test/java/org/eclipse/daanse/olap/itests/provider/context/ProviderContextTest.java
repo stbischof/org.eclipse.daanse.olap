@@ -16,8 +16,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.eclipse.daanse.olap.testkit.result.ResultAssertions.assertThatMdx;
 import static org.eclipse.daanse.olap.testkit.result.ResultAssertions.on;
 
+import java.time.Instant;
 import java.util.List;
 
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.connection.ConnectionProps;
 import org.eclipse.daanse.olap.api.query.component.Query;
@@ -162,5 +165,39 @@ class ProviderContextTest {
             root = root.getCause();
         }
         return root.getClass().getName() + ": " + root.getMessage();
+    }
+
+    // ---- 004 the deadline the source sees ---------------------------------------------------------------------
+
+    /** The query context of the source names the deadline of the execution when the context has a limit. */
+    @Test
+    void theSourceSeesTheDeadlineOfTheExecution() {
+        AtomicReference<Optional<Instant>> seen =
+                new AtomicReference<>();
+        try (World world = World.of(SHOP, data -> data.fact("Sales").at("Geo", "DE").value("Amount", 5).add())
+                .cellsThrough(source -> (query, context, sink) -> {
+                    seen.set(context.deadline());
+                    source.fetch(query, context, sink);
+                }).config("executeDuration", 60).config("executeDurationUnit", "SECONDS")) {
+            world.run("SELECT {[Measures].[Amount]} ON 0 FROM [Sales]");
+            assertThat(seen.get()).as("a deadline is named").isPresent();
+            assertThat(seen.get().orElseThrow()).isAfter(Instant.now())
+                    .isBefore(Instant.now().plusSeconds(61));
+        }
+    }
+
+    /** Without a limit there is no deadline. */
+    @Test
+    void withoutALimitThereIsNoDeadline() {
+        AtomicReference<Optional<Instant>> seen =
+                new AtomicReference<>();
+        try (World world = World.of(SHOP, data -> data.fact("Sales").at("Geo", "DE").value("Amount", 5).add())
+                .cellsThrough(source -> (query, context, sink) -> {
+                    seen.set(context.deadline());
+                    source.fetch(query, context, sink);
+                }).config("queryTimeout", 0)) {
+            world.run("SELECT {[Measures].[Amount]} ON 0 FROM [Sales]");
+            assertThat(seen.get()).isEmpty();
+        }
     }
 }

@@ -23,4 +23,10 @@ public class RuntimeCatalogParameter extends CatalogParameterBase {
             boolean modifiable) {
         super(name, defaultExpression, description, type, modifiable);
     }
+
+    /** A member parameter, its default checked against the hierarchy {@code memberOf}. */
+    public RuntimeCatalogParameter(String name, String defaultExpression, String description, Type type,
+            boolean modifiable, String memberOf) {
+        super(name, defaultExpression, description, type, modifiable, memberOf);
+    }
 }
