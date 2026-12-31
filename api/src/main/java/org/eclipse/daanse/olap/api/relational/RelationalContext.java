@@ -38,6 +38,18 @@ public interface RelationalContext<C extends Connection> extends Context<C> {
     /** The dialect SQL is generated in for {@link #getDataSource()}. */
     Dialect getDialect();
 
+    /** The dialect names the product without a connection. */
+    @Override
+    default Optional<String> getDatabaseProductName() {
+        return Optional.ofNullable(getDialect()).map(Dialect::name);
+    }
+
+    /** An IN list has a length most databases cap. */
+    @Override
+    default boolean limitsMembersPerRead() {
+        return !getDialect().supportsUnlimitedValueList();
+    }
+
     /** The pool that shares member key values between SQL member sources; empty when not pooled. */
     Optional<Map<Object, Object>> getSqlMemberSourceValuePool();
 

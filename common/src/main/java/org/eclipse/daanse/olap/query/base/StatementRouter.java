@@ -129,8 +129,12 @@ public final class StatementRouter {
                 && (end == 4 || !Character.isLetterOrDigit(upper.charAt(end - 5)));
     }
 
-    /** Leading whitespace and comments carry no meaning for the kind. */
-    private static String withoutLeadingComments(String statement) {
+    /**
+     * The statement from its first word on: leading whitespace and comments carry no meaning for the language it is in.
+     *
+     * @return the rest; the empty string when there is none, or no statement
+     */
+    public static String withoutLeadingComments(String statement) {
         String text = statement == null ? "" : statement;
         int i = 0;
         while (i < text.length()) {

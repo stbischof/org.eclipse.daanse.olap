@@ -161,6 +161,7 @@ class ConnectionBaseParseSqlTest {
         when(mainSchema.getName()).thenReturn("main");
         when(reader.getDatabaseSchemas()).thenAnswer(i -> List.of(mainSchema));
         when(context.getSqlGuardFactory()).thenReturn(Optional.of(guardFactory));
+        when(context.getStatementLanguages()).thenReturn(List.of());
         when(context.getDataSource()).thenReturn(dataSource);
         when(dataSource.getConnection()).thenReturn(jdbc);
         when(jdbc.getCatalog()).thenReturn("foodmart");
@@ -197,6 +198,7 @@ class ConnectionBaseParseSqlTest {
         when(catalog.getName()).thenReturn("FoodMart");
         when(reader.getDatabaseSchemas()).thenAnswer(i -> List.of(unnamed));
         when(context.getSqlGuardFactory()).thenReturn(Optional.of(guardFactory));
+        when(context.getStatementLanguages()).thenReturn(List.of());
         when(context.getDataSource()).thenReturn(dataSource);
         when(dataSource.getConnection()).thenReturn(jdbc);
         when(jdbc.getSchema()).thenReturn("main");
@@ -223,6 +225,7 @@ class ConnectionBaseParseSqlTest {
         when(mainSchema.getName()).thenReturn("main");
         when(reader.getDatabaseSchemas()).thenAnswer(i -> List.of(mainSchema));
         when(context.getSqlGuardFactory()).thenReturn(Optional.of(guardFactory));
+        when(context.getStatementLanguages()).thenReturn(List.of());
         when(context.getDataSource()).thenReturn(dataSource);
         when(dataSource.getConnection()).thenReturn(jdbc);
         when(jdbc.getCatalog()).thenReturn("memory");
@@ -248,6 +251,7 @@ class ConnectionBaseParseSqlTest {
         when(mainSchema.getName()).thenReturn("main");
         when(reader.getDatabaseSchemas()).thenAnswer(i -> List.of(mainSchema));
         when(context.getSqlGuardFactory()).thenReturn(Optional.of(guardFactory));
+        when(context.getStatementLanguages()).thenReturn(List.of());
         when(context.getDataSource()).thenReturn(null);
         when(guardFactory.create(anyString(), anyString(), any(), anyList(), any())).thenReturn(guard);
         when(guard.guard(anyString())).thenReturn("SELECT 1");
@@ -265,6 +269,7 @@ class ConnectionBaseParseSqlTest {
         when(mainSchema.getName()).thenReturn("public");
         when(reader.getDatabaseSchemas()).thenAnswer(i -> List.of(mainSchema));
         when(context.getSqlGuardFactory()).thenReturn(Optional.of(guardFactory));
+        when(context.getStatementLanguages()).thenReturn(List.of());
         when(context.getDataSource()).thenReturn(dataSource);
         when(dataSource.getConnection()).thenReturn(jdbc);
         when(jdbc.getSchema()).thenReturn(null);
@@ -281,6 +286,7 @@ class ConnectionBaseParseSqlTest {
         when(catalog.getName()).thenReturn("FoodMart");
         when(reader.getDatabaseSchemas()).thenAnswer(i -> List.of(mainSchema));
         when(context.getSqlGuardFactory()).thenReturn(Optional.of(guardFactory));
+        when(context.getStatementLanguages()).thenReturn(List.of());
         when(context.getDataSource()).thenReturn(dataSource);
         when(dataSource.getConnection()).thenReturn(jdbc);
         when(jdbc.getSchema()).thenReturn("main");
@@ -300,6 +306,7 @@ class ConnectionBaseParseSqlTest {
         when(catalog.getName()).thenReturn("FoodMart");
         when(reader.getDatabaseSchemas()).thenAnswer(i -> List.of(mainSchema));
         when(context.getSqlGuardFactory()).thenReturn(Optional.of(guardFactory));
+        when(context.getStatementLanguages()).thenReturn(List.of());
         when(context.getDataSource()).thenReturn(dataSource);
         when(dataSource.getConnection()).thenReturn(jdbc);
         when(jdbc.getSchema()).thenReturn("main");

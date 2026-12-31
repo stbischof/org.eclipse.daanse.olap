@@ -18,6 +18,7 @@ import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
 import org.eclipse.daanse.olap.api.result.DrillThroughRows;
@@ -58,6 +59,11 @@ public interface SqlStatementI extends DrillThroughRows {
      * @return Wrapped result set
      */
     ResultSet getWrappedResultSet();
+
+    @Override
+    default Optional<ResultSet> asResultSet() {
+        return Optional.of(getWrappedResultSet());
+    }
 
     /**
      * The rows of this statement, where it has run.

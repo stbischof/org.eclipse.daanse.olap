@@ -67,7 +67,6 @@ import org.slf4j.LoggerFactory;
 import org.eclipse.daanse.olap.xmla.connector.common.CatalogTimestamps;
 import org.eclipse.daanse.olap.xmla.connector.common.DiscoverScope;
 import org.eclipse.daanse.olap.xmla.connector.common.OleDbType;
-import org.eclipse.daanse.olap.api.relational.RelationalContext;
 
 /**
  * The MDSCHEMA_* rowsets: cubes, dimensions, hierarchies, levels, measures,
@@ -1626,8 +1625,8 @@ public class MdSchemaDiscover {
      * {@code LAST_SCHEMA_UPDATE} would have to be invented, and a timestamp of "now"
      * is worse than none - a client caching on it re-reads the metadata after every
      * query. {@code TIMEOUT} and {@code DBMS_VERSION} would need a live JDBC
-     * connection, which is more than a metadata request should open; the dialect
-     * names the store without one.
+     * connection, which is more than a metadata request should open; the context
+     * names the product without one.
      */
     public List<EObject> inputDatasources(RestrictionValues restrictions, XmlaRequest caller) {
         Optional<String> catalogName = restrictions.value("CATALOG_NAME").or(restrictions::catalogProperty);
@@ -1660,9 +1659,7 @@ public class MdSchemaDiscover {
         row.setDatasourceType(RELATIONAL);
         contexts.getContext(catalog.getName()).ifPresent(context -> {
             context.getDescription().ifPresent(row::setDescription);
-            if (context instanceof RelationalContext<?> relational && relational.getDialect() != null) {
-                row.setDbmsName(relational.getDialect().name());
-            }
+            context.getDatabaseProductName().ifPresent(row::setDbmsName);
         });
         return row;
     }

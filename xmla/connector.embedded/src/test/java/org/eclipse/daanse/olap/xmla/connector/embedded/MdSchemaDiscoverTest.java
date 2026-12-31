@@ -38,12 +38,10 @@ import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.LevelType;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.element.NamedSet;
-import org.eclipse.daanse.olap.api.relational.RelationalContext;
 import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.element.PropertyBase;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
 import org.eclipse.daanse.olap.xmla.connector.multidimensional.MdSchemaDiscover;
-import org.eclipse.daanse.sql.dialect.api.Dialect;
 import org.eclipse.daanse.xmla.api.RowsetProvider;
 import org.eclipse.daanse.xmla.api.RowsetScope;
 import org.eclipse.daanse.xmla.model.rowset.multidimensional.MdschemaCubesRow;
@@ -699,12 +697,9 @@ class MdSchemaDiscoverTest {
      */
     @Test
     void inputDatasourcesDescribeTheStoreBehindTheCatalog() {
-        RelationalContext<?> context = Mockito
-                .mock(RelationalContext.class);
-        Dialect dialect = Mockito
-                .mock(Dialect.class);
-        when(dialect.name()).thenReturn("DUCKDB");
-        when(context.getDialect()).thenReturn(dialect);
+        Context<?> context = Mockito
+                .mock(Context.class);
+        when(context.getDatabaseProductName()).thenReturn(Optional.of("DUCKDB"));
         when(context.getDescription()).thenReturn(Optional.of("the sales store"));
         when(contexts.getContext("schema2Name")).thenReturn(Optional.of(context));
 

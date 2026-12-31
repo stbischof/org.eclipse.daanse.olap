@@ -45,6 +45,7 @@ import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.function.FunctionService;
 import org.eclipse.daanse.olap.api.query.ExpressionProvider;
 import org.eclipse.daanse.olap.api.query.QueryProvider;
+import org.eclipse.daanse.olap.api.query.StatementLanguage;
 import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.query.component.QueryComponent;
 import org.eclipse.daanse.dmv.parser.api.DmvParserProvider;
@@ -56,9 +57,11 @@ import org.eclipse.daanse.olap.execution.ExecutionImpl;
 import org.eclipse.daanse.olap.execution.InternalStatement;
 import org.eclipse.daanse.olap.guard.GuardDatabaseCatalog;
 import org.eclipse.daanse.olap.query.base.ExpressionProviderImpl;
+import org.eclipse.daanse.olap.query.base.LanguageRouter;
 import org.eclipse.daanse.olap.query.base.QueryProviderImpl;
 import org.eclipse.daanse.olap.query.base.StatementRouter;
 import org.eclipse.daanse.olap.query.component.DmvQueryImpl;
+import org.eclipse.daanse.olap.query.component.LanguageQueryImpl;
 import org.eclipse.daanse.olap.query.component.QueryImpl;
 import org.eclipse.daanse.sql.guard.api.SqlGuard;
 import org.eclipse.daanse.sql.guard.api.SqlGuardFactory;
@@ -145,6 +148,14 @@ public abstract class ConnectionBase implements Connection {
         if (getLogger().isDebugEnabled()) {
             String s = new StringBuilder().append(Util.NL).append(queryToParse.replaceAll("[\n\r]", "_")).toString();
             getLogger().debug(s);
+        }
+
+        // A language the engine does not speak is asked first: the router below calls anything unknown MDX, so
+        // such a statement would fail in the MDX parser with a message about the wrong thing.
+        Optional<StatementLanguage> language =
+                LanguageRouter.select(getContext().getStatementLanguages(), queryToParse);
+        if (language.isPresent()) {
+            return new LanguageQueryImpl(language.get(), this, queryToParse);
         }
 
         // The kind is decided before any parser runs, not by which parser happens to fail:

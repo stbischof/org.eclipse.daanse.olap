@@ -83,6 +83,14 @@ class StatementRouterTest {
     }
 
     @Test
+    void aStatementBeginsBehindItsLeadingComments() {
+        assertThat(StatementRouter.withoutLeadingComments(" /* a */ -- b\n// c\n SELECT 1 /* d */"))
+                .isEqualTo("SELECT 1 /* d */");
+        assertThat(StatementRouter.withoutLeadingComments("-- no line end")).isEmpty();
+        assertThat(StatementRouter.withoutLeadingComments(null)).isEmpty();
+    }
+
+    @Test
     void theUnclassifiableDefaultsToMdxSoTheParserStatesTheError() {
         assertThat(StatementRouter.classify("")).isEqualTo(MDX);
         assertThat(StatementRouter.classify(null)).isEqualTo(MDX);

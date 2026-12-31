@@ -33,6 +33,7 @@ import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.function.FunctionService;
 import org.eclipse.daanse.olap.api.monitor.EventBus;
+import org.eclipse.daanse.olap.api.query.StatementLanguage;
 import org.eclipse.daanse.olap.api.result.ResultShepherd;
 
 /**
@@ -224,5 +225,27 @@ public interface Context<C extends Connection> {
      */
     default List<Action> getActions() {
         return List.of();
+    }
+
+    /**
+     * The languages the engine does not parse itself that this context serves. The order is the priority:
+     * where more than one accepts a statement the first one wins. Empty when none is configured, which is
+     * an ordinary state and not a fault.
+     */
+    default List<StatementLanguage> getStatementLanguages() {
+        return List.of();
+    }
+
+    /** The product name of the database this context reads from; empty when it reads from none or cannot say. */
+    default Optional<String> getDatabaseProductName() {
+        return Optional.empty();
+    }
+
+    /**
+     * Whether the source caps how many members one read may name, so that a set of more than
+     * {@link ContextConfig#maxConstraints()} members is worth shortening before it is aggregated.
+     */
+    default boolean limitsMembersPerRead() {
+        return false;
     }
 }
