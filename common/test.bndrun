@@ -76,9 +76,6 @@
 	org.eclipse.daanse.olap.metadata;version='[0.0.1,0.0.2)',\
 	org.eclipse.daanse.olap.testkit.core;version='[0.0.1,0.0.2)',\
 	org.eclipse.daanse.olap.util.format;version='[0.0.1,0.0.2)',\
-	org.eclipse.daanse.sql.dialect.api;version='[0.0.1,0.0.2)',\
-	org.eclipse.daanse.sql.guard.api;version='[0.0.1,0.0.2)',\
-	org.eclipse.daanse.sql.model;version='[0.0.1,0.0.2)',\
 	org.mockito.junit-jupiter;version='[4.9.0,4.9.1)',\
 	org.mockito.mockito-core;version='[4.9.0,4.9.1)',\
 	org.objenesis;version='[3.3.0,3.3.1)',\

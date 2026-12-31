@@ -45,10 +45,7 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.text.MessageFormat;
 import java.util.AbstractList;
 import java.util.AbstractMap;
@@ -164,9 +161,6 @@ public class Util {
     public static final String NL = System.getProperty("line.separator");
 
     private static final Logger LOGGER = LoggerFactory.getLogger(Util.class);
-
-    private final static String executionStatementCleanupException =
-            "An exception was encountered while trying to cleanup an execution context. A statement failed to cancel gracefully. ExecutionContext was : \"{0}\".";
 
     public static final Logger PROFILE_LOGGER =
             LoggerFactory.getLogger("daanse.profile");
@@ -1305,43 +1299,6 @@ public class Util {
 
 
     /**
-     * Closes and cancels a {@link Statement} using the correct methods
-     * available on the current Java runtime.
-     * If errors are encountered while canceling a statement,
-     * the message is logged in {@link Util}.
-     * @param stmt The statement to cancel.
- */
-    public static void cancelStatement(Statement stmt) {
-        try {
-            // A call to statement.isClosed() would be great here, but in
-            // reality, some drivers will block on this check and the
-            // cancellation will never happen.  This is due to the
-            // non-thread-safe nature of JDBC and driver implementations. If a
-            // thread is currently using the statement, calls to isClosed() are
-            // synchronized internally and won't return until the query
-            // completes.
-            stmt.cancel();
-        } catch (Throwable t) {
-            // We crush this one. A lot of drivers will complain if cancel() is
-            // called on a closed statement, but a call to isClosed() isn't
-            // thread safe and might block. See above.
-
-            // Also, we MUST catch all throwables. Some drivers (ie. Hive)
-            // will choke on canceled queries and throw a OutOfMemoryError.
-            // We can't protect ourselves against this. That's a bug on their
-            // side.
-            if (LOGGER.isTraceEnabled()) {
-                LOGGER.trace("",
-                    new OlapRuntimeException(MessageFormat.format(
-                        executionStatementCleanupException,
-                            t.getMessage()), t),
-                    t);
-            }
-        }
-
-    }
-
-    /**
      * Converts a list of a string.
      *
      * For example,
@@ -1689,57 +1646,6 @@ public class Util {
         return list.get(list.size() - 1);
     }
 
-
-    /**
-     * Closes a JDBC result set, statement, and connection, ignoring any errors.
-     * If any of them are null, that's fine.
-     *
-     * If any of them throws a {@link SQLException}, returns the first
-     * such exception, but always executes all closes.
-     *
-     * @param resultSet Result set
-     * @param statement Statement
-     * @param connection Connection
- */
-    public static SQLException close(
-        ResultSet resultSet,
-        Statement statement,
-        Connection connection)
-    {
-        SQLException firstException = null;
-        if (resultSet != null) {
-            try {
-                if (statement == null) {
-                    statement = resultSet.getStatement();
-                }
-                resultSet.close();
-            } catch (Exception t) {
-                firstException = new SQLException();
-                firstException.initCause(t);
-            }
-        }
-        if (statement != null) {
-            try {
-                statement.close();
-            } catch (Exception t) {
-                if (firstException == null) {
-                    firstException = new SQLException();
-                    firstException.initCause(t);
-                }
-            }
-        }
-        if (connection != null) {
-            try {
-                connection.close();
-            } catch (Exception t) {
-                if (firstException == null) {
-                    firstException = new SQLException();
-                    firstException.initCause(t);
-                }
-            }
-        }
-        return firstException;
-    }
 
     public static SQLException close(
         CellSet resultSet,

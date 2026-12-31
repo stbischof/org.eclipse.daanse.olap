@@ -22,12 +22,8 @@ import java.util.regex.Pattern;
 public final class StatementRouter {
 
     public enum Kind {
-        DMV, MDX, SQL
+        DMV, MDX
     }
-
-    private static final Pattern SQL_CTE = Pattern.compile(
-            // the name plain, "quoted" or [bracketed]; MDX never follows WITH with a bare name and AS (
-            "WITH\\s+(RECURSIVE\\s+)?(?!MEMBER\\b|SET\\b|CELL\\b|CALCULATED\\b)([A-Z_][A-Z0-9_]*|\"[^\"]+\"|\\[[^\\]]+\\])\\s*(\\([^)]*\\)\\s*)?AS\\s*\\(");
 
     private static final Pattern GLOBAL_CUBE = Pattern.compile(
             "CREATE\\s+GLOBAL\\s+CUBE\\b");
@@ -46,38 +42,9 @@ public final class StatementRouter {
         return GLOBAL_CUBE.matcher(withoutLeadingComments(statement).toUpperCase(Locale.ROOT)).lookingAt();
     }
 
+    /** A text that asks a system table is a DMV; any other goes to the MDX parser, which states what it cannot read. */
     public static Kind classify(String statement) {
-        String text = withoutLeadingComments(statement);
-        String upper = text.toUpperCase(Locale.ROOT);
-
-        if (hasSystemTable(upper)) {
-            return Kind.DMV;
-        }
-        // WITH x AS (SELECT ...) is a common table expression of SQL; MDX follows WITH with MEMBER, SET,
-        // CELL or CALCULATED
-        if (SQL_CTE.matcher(upper).lookingAt()) {
-            return Kind.SQL;
-        }
-        if (upper.startsWith("WITH") || upper.startsWith("DRILLTHROUGH")
-                || upper.startsWith("EXPLAIN") || upper.startsWith("REFRESH")
-                || upper.startsWith("UPDATE") || upper.startsWith("CALL")
-                || upper.startsWith("BEGIN") || upper.startsWith("COMMIT")
-                || upper.startsWith("ROLLBACK")) {
-            return Kind.MDX;
-        }
-        if (upper.startsWith("SELECT")) {
-            // An MDX SELECT names axes (ON COLUMNS, ON 0) or a bracketed cube; a SQL SELECT
-            // does neither.
-            if (upper.contains(" ON 0") || upper.contains(" ON 1") || upper.contains(" ON COLUMNS")
-                    || upper.contains(" ON ROWS") || upper.contains("FROM [")) {
-                return Kind.MDX;
-            }
-            return Kind.SQL;
-        }
-        if (upper.startsWith("INSERT") || upper.startsWith("DELETE")) {
-            return Kind.SQL;
-        }
-        return Kind.MDX;
+        return hasSystemTable(withoutLeadingComments(statement).toUpperCase(Locale.ROOT)) ? Kind.DMV : Kind.MDX;
     }
 
     /**

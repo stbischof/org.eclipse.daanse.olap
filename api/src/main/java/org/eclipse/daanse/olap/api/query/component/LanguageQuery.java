@@ -21,8 +21,7 @@ import java.util.Map;
 import org.eclipse.daanse.olap.api.query.StatementLanguage;
 
 /**
- * A statement in a language the engine does not speak, which a {@link StatementLanguage} runs. The
- * counterpart of {@link SqlQuery} for the guarded SQL path.
+ * A statement in a language the engine does not speak, which a {@link StatementLanguage} runs.
  */
 public non-sealed interface LanguageQuery extends QueryComponent {
 

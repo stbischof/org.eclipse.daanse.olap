@@ -20,7 +20,7 @@ import java.util.Map;
 import org.eclipse.daanse.olap.api.connection.Connection;
 
 /**
- * A query language served next to MDX, SQL and DMV without the OLAP side
+ * A query language served next to MDX and DMV without the OLAP side
  * knowing it: an implementation registers as a service, and a caller that
  * receives statement texts - the XMLA connector - hands it those it
  * {@link #accepts(String) accepts} instead of parsing them itself.

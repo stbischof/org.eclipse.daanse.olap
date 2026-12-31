@@ -46,7 +46,6 @@ import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.query.StatementLanguage;
 import org.eclipse.daanse.olap.api.query.component.DmvQuery;
 import org.eclipse.daanse.olap.api.query.component.DrillThrough;
-import org.eclipse.daanse.olap.api.query.component.SqlQuery;
 import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.query.component.QueryComponent;
 import org.eclipse.daanse.olap.api.query.component.Refresh;
@@ -109,7 +108,7 @@ import org.slf4j.LoggerFactory;
  * Beside it: the writeback family ({@code BEGIN/COMMIT/ROLLBACK},
  * {@code UPDATE CUBE}, {@code REFRESH}, calculated formulas), the commands
  * {@code Alter}, {@code Cancel} and {@code ClearCache}, and the kinds answered
- * with a rowset rather than a dataset - DMV, drill-through, SQL,
+ * with a rowset rather than a dataset - DMV, drill-through, a further language,
  * {@code Format=Tabular}.
  */
 public class OlapExecute {
@@ -281,9 +280,6 @@ public class OlapExecute {
             }
             if (queryComponent instanceof DrillThrough drillThrough) {
                 return drillThrough(drillThrough, properties, sessionId);
-            }
-            if (queryComponent instanceof SqlQuery sqlQuery) {
-                return sql(sqlQuery, properties);
             }
             if (queryComponent instanceof TransactionCommand transaction) {
                 return transaction(connection, transaction, sessionId, context.userName());
@@ -823,18 +819,6 @@ public class OlapExecute {
             return cube == null ? run.get() : cube.withPendingRows(scenario.pendingRows(cube), run);
         } finally {
             connection.close();
-        }
-    }
-
-    /**
-     * A raw SQL statement, answered as a rowset. The rows are drained here; closing them gives back the
-     * statement and the connection behind them.
-     */
-    private EObject sql(SqlQuery sqlQuery, PropertyList properties) {
-        try (ResultSet rows = sqlQuery.execute()) {
-            return applyContent(RowsetResults.fromResultSet(rows, -1, schemaIncluded(properties)), properties);
-        } catch (SQLException e) {
-            throw new RuntimeException(e);
         }
     }
 

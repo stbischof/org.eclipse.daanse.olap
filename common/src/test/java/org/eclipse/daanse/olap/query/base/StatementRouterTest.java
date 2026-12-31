@@ -16,7 +16,6 @@ package org.eclipse.daanse.olap.query.base;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.eclipse.daanse.olap.query.base.StatementRouter.Kind.DMV;
 import static org.eclipse.daanse.olap.query.base.StatementRouter.Kind.MDX;
-import static org.eclipse.daanse.olap.query.base.StatementRouter.Kind.SQL;
 
 import org.junit.jupiter.api.Test;
 
@@ -66,20 +65,13 @@ class StatementRouterTest {
     }
 
     @Test
-    void sqlReadsAsSql() {
-        assertThat(StatementRouter.classify(
-                "SELECT name, id FROM customers WHERE id = 1")).isEqualTo(SQL);
-        assertThat(StatementRouter.classify("select count(*) from sales")).isEqualTo(SQL);
-    }
-
-    @Test
     void leadingCommentsAndWhitespaceCarryNoMeaning() {
         assertThat(StatementRouter.classify(
                 "  /* a comment */ SELECT * FROM $SYSTEM.MDSCHEMA_CUBES")).isEqualTo(DMV);
         assertThat(StatementRouter.classify(
                 "-- line comment\nSELECT [M].[x] ON 0 FROM [Cube]")).isEqualTo(MDX);
         assertThat(StatementRouter.classify(
-                "// slashes too\nSELECT a FROM b")).isEqualTo(SQL);
+                "// slashes too\nSELECT a FROM b")).isEqualTo(MDX);
     }
 
     @Test
@@ -111,15 +103,12 @@ class StatementRouterTest {
         assertThat(StatementRouter.classify("COMMIT TRANSACTION")).isEqualTo(MDX);
     }
 
+    /** The router knows no other language: one that is there takes its statements before the router is asked. */
     @Test
-    void insertDeleteAndACommonTableExpressionAreSql() {
-        assertThat(StatementRouter.classify("INSERT INTO t VALUES (1)")).isEqualTo(SQL);
-        assertThat(StatementRouter.classify("delete from t where id = 1")).isEqualTo(SQL);
-        assertThat(StatementRouter.classify("WITH recent AS (SELECT * FROM sales) SELECT * FROM recent")).isEqualTo(SQL);
-        assertThat(StatementRouter.classify("with t (a, b) as (select 1, 2) select a from t")).isEqualTo(SQL);
-        assertThat(StatementRouter.classify("WITH SET [S] AS {} SELECT [S] ON 0 FROM [C]")).isEqualTo(MDX);
-        // the documented limit of the heuristic: a bracketed SQL table reads as MDX
-        assertThat(StatementRouter.classify("SELECT a FROM [table]")).isEqualTo(MDX);
+    void aStatementOfAnotherLanguageIsLeftToTheMdxParser() {
+        assertThat(StatementRouter.classify("select count(*) from sales")).isEqualTo(MDX);
+        assertThat(StatementRouter.classify("INSERT INTO t VALUES (1)")).isEqualTo(MDX);
+        assertThat(StatementRouter.classify("WITH recent AS (SELECT * FROM sales) SELECT * FROM recent")).isEqualTo(MDX);
     }
 
     @Test
@@ -134,8 +123,8 @@ class StatementRouterTest {
         assertThat(StatementRouter.classify("SELECT * FROM\n\t$SYSTEM.MDSCHEMA_CUBES")).isEqualTo(DMV);
         assertThat(StatementRouter.classify("SELECT * FROM SYSTEMRESTRICTSCHEMA($SYSTEM.X, A = 'b')")).isEqualTo(DMV);
         // FROM as the end of a longer word is no FROM, and a $SYSTEM after anything else is no table
-        assertThat(StatementRouter.classify("SELECT * XFROM $SYSTEM.X")).isEqualTo(SQL);
-        assertThat(StatementRouter.classify("SELECT $SYSTEM.X FROM t")).isEqualTo(SQL);
+        assertThat(StatementRouter.classify("SELECT * XFROM $SYSTEM.X")).isEqualTo(MDX);
+        assertThat(StatementRouter.classify("SELECT $SYSTEM.X FROM t")).isEqualTo(MDX);
         assertThat(StatementRouter.classify("$SYSTEM.X")).isEqualTo(MDX);
         // a name in brackets and a literal hide it, also after a closed bracket and an escaped one
         assertThat(StatementRouter.classify("SELECT [a]]b] FROM [c] WHERE x = '$SYSTEM.' ON 0")).isEqualTo(MDX);
@@ -144,8 +133,8 @@ class StatementRouterTest {
 
     @Test
     void commentsOfEveryKindInARowAreAllSkipped() {
-        assertThat(StatementRouter.classify("/* a */ -- b\n// c\n  SELECT a FROM b")).isEqualTo(SQL);
-        assertThat(StatementRouter.classify("/**/SELECT a FROM b")).isEqualTo(SQL);
+        assertThat(StatementRouter.classify("/* a */ -- b\n// c\n  SELECT a FROM b")).isEqualTo(MDX);
+        assertThat(StatementRouter.classify("/**/SELECT a FROM b")).isEqualTo(MDX);
         // one dash or one slash opens no comment: the statement starts there and reads as nothing known
         assertThat(StatementRouter.classify("-x\nSELECT a FROM b")).isEqualTo(MDX);
         assertThat(StatementRouter.classify("/x\nSELECT a FROM b")).isEqualTo(MDX);

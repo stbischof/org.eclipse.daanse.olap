@@ -28,7 +28,6 @@ import org.eclipse.daanse.olap.api.query.component.DrillThrough;
 import org.eclipse.daanse.olap.api.query.component.LanguageQuery;
 import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.query.component.QueryComponent;
-import org.eclipse.daanse.olap.api.query.component.SqlQuery;
 import org.eclipse.daanse.olap.api.result.Axis;
 import org.eclipse.daanse.olap.api.result.Cell;
 import org.eclipse.daanse.olap.api.result.Position;
@@ -187,10 +186,7 @@ public class QueryCheckExecutor {
         try {
             // Execute the Sql query
             QueryComponent queryComponent = connection.parseStatement(check.getQuery());
-            if (queryComponent instanceof SqlQuery sqlQuery) {
-                ResultSet resultSet = sqlQuery.execute();
-                checkResultSet(result, resultSet, startTime);
-            } else if (queryComponent instanceof LanguageQuery languageQuery) {
+            if (queryComponent instanceof LanguageQuery languageQuery) {
                 // a SQL statement has one result
                 checkResultSet(result, languageQuery.execute(Map.of()).getFirst(), startTime);
             } else {
