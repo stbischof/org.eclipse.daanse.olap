@@ -176,7 +176,8 @@ public class RuntimeBinder {
             catalog.parameter(new RuntimeCatalogParameter(parameter.name(), parameter.defaultValue(),
                     parameter.info().description() == null ? null : parameter.info().description().text(),
                     // the rule every art shares (common), member parameter included
-                    ParameterTypes.of(parameter.kind()), parameter.modifiable()));
+                    ParameterTypes.of(parameter.kind()), parameter.modifiable(),
+                    parameter.hierarchy()));
         }
         return catalog;
     }

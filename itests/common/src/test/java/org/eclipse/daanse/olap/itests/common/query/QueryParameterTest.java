@@ -55,6 +55,9 @@ class QueryParameterTest {
             .cube("Plain", c -> c.dimension("Store", d -> d.hierarchy(h -> h.allMember("All Store").level("Store"))).measure("Amount"))
             .parameter("Rate", ValueKind.NUMERIC, "2", true)
             .parameter("Fixed", ValueKind.STRING, "'abc'", false)
+            .parameter("Twice", ValueKind.NUMERIC, "[Measures].[Amount] * 2", true)
+            .parameter("TeaAmount", ValueKind.NUMERIC, "([Measures].[Amount], [Product].[Product].[Tea])", true)
+            .memberParameter("Chosen", "[Product].[Product]", "[Product].[Product].[Mug]", true)
             .build();
 
     static World shop() {
@@ -112,6 +115,8 @@ class QueryParameterTest {
             parameter(query, "A").setValue(null);
             result = connection.execute(query);
             assertThat(result.getCell(new int[] { 0 }).isNull()).as("null times a number stays empty").isTrue();
+            // Len of an empty text parameter is empty, not 0: text functions pass NULL through
+            assertThat(result.getCell(new int[] { 1 }).isNull()).isTrue();
         }
     }
 
@@ -156,6 +161,23 @@ class QueryParameterTest {
         try (World world = shop()) {
             MdxAssert.that(world, "SELECT {[Measures].[Amount]} ON 0, {Parameter(\"Who\", [Product].[Product], [Store].[Store].[S1])} ON 1 FROM [Sales]")
                     .fails().withMessageContaining("Who");
+        }
+    }
+
+    /** A member parameter of the catalog takes a default of its hierarchy only, as Parameter in a query does. */
+    @Test
+    void aCatalogDefaultFromOutsideItsHierarchyIsRefused() {
+        CatalogDef elsewhere = Olap.catalog("Shop")
+                .cube("Sales", c -> c
+                        .dimension("Product", d -> d.hierarchy(h -> h.allMember("All Product").level("Product")))
+                        .dimension("Store", d -> d.hierarchy(h -> h.allMember("All Store").level("Store")))
+                        .measure("Amount"))
+                .memberParameter("Elsewhere", "[Product].[Product]", "[Store].[Store].[S1]", true)
+                .build();
+        try (World world = World.of(elsewhere, store -> store
+                .fact("Sales").at("Product", "Tea").at("Store", "S1").value("Amount", 10).add())) {
+            MdxAssert.that(world, "SELECT {[Measures].[Amount]} ON 0 FROM [Sales] WHERE ParamRef(\"Elsewhere\")")
+                    .fails().withMessageContaining("parameter 'Elsewhere' is a member of [Store].[Store]");
         }
     }
 
@@ -210,6 +232,50 @@ class QueryParameterTest {
         }
     }
 
+    /**
+     * A default that names measures or hierarchies is worked out in the cube and the cell of each query: per
+     * row in the cube that has them, refused naming what is missing in a cube that has not; a value set on
+     * one connection holds on every other.
+     */
+    @Test
+    void aCatalogDefaultIsWorkedOutInTheCubeAndCellOfTheQuery() {
+        try (World world = shop()) {
+            var perRow = world.run("WITH MEMBER [Measures].[T] AS 'ParamRef(\"Twice\")' "
+                    + "SELECT {[Measures].[T]} ON 0, [Product].[Product].[Product].Members ON 1 FROM [Sales]");
+            assertThat(perRow.view().orElseThrow().cells()).extracting(c -> c.value()).containsExactly(20.0, 14.0);
+            assertThat(world.run("WITH MEMBER [Measures].[T] AS 'ParamRef(\"TeaAmount\")' SELECT {[Measures].[T]} ON 0 FROM [Sales]")
+                    .view().orElseThrow().cells().get(0).value()).isEqualTo(10.0);
+            var plain = world.run("WITH MEMBER [Measures].[T] AS 'ParamRef(\"TeaAmount\")' SELECT {[Measures].[T]} ON 0 FROM [Plain]");
+            assertThat(plain.succeeded()).as(plain.toString()).isFalse();
+            assertThat(plain.describeFailure()).contains("Product").contains("not found");
+
+            Parameter rate = world.parameter("Rate");
+            rate.setValue(5);
+            var other = world.connection();
+            var elsewhere = other.execute(other.parseQuery(
+                    "WITH MEMBER [Measures].[R] AS 'ParamRef(\"Rate\")' SELECT {[Measures].[R]} ON 0 FROM [Sales]"));
+            assertThat(first(elsewhere)).isEqualTo(5);
+            rate.unsetValue();
+        }
+    }
+
+    /**
+     * A member parameter gives its member in the cube that has the hierarchy -- as a member, so a tuple reads the
+     * cell there -- and fails the query in a cube without it, naming what is not found.
+     */
+    @Test
+    void aMemberParameterGivesItsMemberInTheCubeThatHasTheHierarchy() {
+        try (World world = shop()) {
+            var named = world.run("WITH MEMBER [Measures].[Who] AS 'ParamRef(\"Chosen\").Name' "
+                    + "MEMBER [Measures].[There] AS '([Measures].[Amount], ParamRef(\"Chosen\"))' "
+                    + "SELECT {[Measures].[Who], [Measures].[There]} ON 0 FROM [Sales]");
+            assertThat(named.view().orElseThrow().cells()).extracting(c -> c.value()).containsExactly("Mug", 7.0);
+            var plain = world.run("WITH MEMBER [Measures].[Who] AS 'ParamRef(\"Chosen\").Name' SELECT {[Measures].[Who]} ON 0 FROM [Plain]");
+            assertThat(plain.succeeded()).as(plain.toString()).isFalse();
+            assertThat(plain.describeFailure()).contains("Product").contains("not found");
+        }
+    }
+
     // ---- 012 values from outside ----------------------------------------------------------------------------------
 
     @Test
@@ -243,4 +309,92 @@ class QueryParameterTest {
         }
     }
 
+
+    // ---- 009 the system parameters (the last step of the engine's search) -----------------------
+
+    private static Object paramRef(World world, String name) {
+        var result = world.run("WITH MEMBER [Measures].[P] AS 'ParamRef(\"" + name + "\")' SELECT {[Measures].[P]} ON 0 FROM [Sales]");
+        return result.view().orElseThrow(() -> new AssertionError(result.failure().orElse(null))).cells().get(0).value();
+    }
+
+    @Test
+    void aKeySetInTheConfigurationIsASystemParameterReadAsText() {
+        try (World world = shop().config("Greeting", "hello").config("Answer", 42)) {
+            assertThat(paramRef(world, "Greeting")).isEqualTo("hello");
+            assertThat(paramRef(world, "Answer")).isEqualTo("42");
+        }
+    }
+
+    @Test
+    void aKeyThatIsNotSetIsNoParameterDespiteItsDefault() {
+        try (World world = shop()) {
+            MdxAssert.that(world, "WITH MEMBER [Measures].[P] AS 'ParamRef(\"iterationLimit\")' SELECT {[Measures].[P]} ON 0 FROM [Sales]")
+                    .fails().withMessageContaining("Unknown parameter");
+        }
+    }
+
+    @Test
+    void aSystemParameterCannotBeSet() {
+        try (World world = shop().config("Greeting", "hello")) {
+            // set through the query, as a client does; the parameter itself only says it is not modifiable
+            Query query = world.connection().parseQuery("SELECT FROM [Sales]");
+            assertThatThrownBy(() -> query.setParameter("Greeting", "bye"))
+                    .hasMessageContaining("Parameter 'Greeting' (defined at 'System' scope) is not modifiable");
+        }
+    }
+
+    @Test
+    void theCatalogParameterComesBeforeTheSystemParameterOfTheSameName() {
+        try (World world = shop().config("Rate", 7)) {
+            // an integer literal is a Short, as Analysis Services types it
+            assertThat(paramRef(world, "Rate")).isEqualTo((short) 2);
+        }
+    }
+
+    /**
+     * A value a client sets through the query is read as the parameter's type: a number from its text, a text from
+     * any value, a truth value from a number as MDX reads one, a date from its text, a member from its unique name;
+     * a number that is none is refused naming the parameter.
+     */
+    @Test
+    void aValueSetThroughTheQueryIsReadAsTheParametersType() {
+        try (World world = shop()) {
+            var connection = world.connection();
+            Query numeric = connection.parseQuery("WITH MEMBER [Measures].[P] AS 'Parameter(\"N\", NUMERIC, 1)' SELECT {[Measures].[P]} ON 0 FROM [Sales]");
+            numeric.setParameter("N", "12");
+            assertThat(first(connection.execute(numeric))).isEqualTo(12);
+            numeric.setParameter("N", "1.5");
+            assertThat(first(connection.execute(numeric))).isEqualTo(1.5);
+            assertThatThrownBy(() -> numeric.setParameter("N", List.of())).hasMessageContaining("'N'");
+
+            Query text = connection.parseQuery("WITH MEMBER [Measures].[P] AS 'Parameter(\"S\", STRING, \"a\")' SELECT {[Measures].[P]} ON 0 FROM [Sales]");
+            text.setParameter("S", 42);
+            assertThat(first(connection.execute(text))).isEqualTo("42");
+
+            Query member = connection.parseQuery("WITH MEMBER [Measures].[P] AS 'Parameter(\"M\", [Product].[Product], [Product].[Product].[Tea]).Name' SELECT {[Measures].[P]} ON 0 FROM [Sales]");
+            member.setParameter("M", "[Product].[Product].[Mug]");
+            assertThat(first(connection.execute(member))).isEqualTo("Mug");
+        }
+    }
+
+    /**
+     * A set from a list of unique names with the empty ones left out; and the query writes its parameters back as it
+     * read them. No MDX form declares a truth-value parameter, so that branch of the
+     * conversion is reached only from a catalog parameter.
+     */
+    @Test
+    void aSetIsReadFromItsNamesAndTheQueryWritesItsParametersBack() {
+        try (World world = shop()) {
+            var connection = world.connection();
+            Query set = connection.parseQuery("SELECT {[Measures].[Amount]} ON 0,"
+                    + " Parameter(\"S\", [Product].[Product], {[Product].[Product].[Tea]}) ON 1 FROM [Sales]");
+            set.setParameter("S", Arrays.asList("[Product].[Product].[Mug]", null, "[Product].[Product].[Tea]"));
+            assertThat(connection.execute(set).getAxes()[1].getPositions()).hasSize(2);
+
+            Query numeric = connection.parseQuery("WITH MEMBER [Measures].[P] AS 'Parameter(\"N\", NUMERIC, 1)' SELECT {[Measures].[P]} ON 0 FROM [Sales]");
+            StringWriter text = new StringWriter();
+            numeric.unparse(new PrintWriter(text));
+            assertThat(text.toString()).contains("Parameter(\"N\", NUMERIC, 1)");
+        }
+    }
 }

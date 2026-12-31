@@ -21,6 +21,9 @@ import org.eclipse.daanse.olap.api.calc.compiler.CompilableParameter;
 import org.eclipse.daanse.olap.api.calc.compiler.ExpressionCompiler;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
+import org.eclipse.daanse.olap.api.query.component.Literal;
+import org.eclipse.daanse.olap.api.type.MemberType;
+import org.eclipse.daanse.olap.api.type.ScalarType;
 import org.eclipse.daanse.olap.exceptions.ParameterIsNotModifiableException;
 import org.eclipse.daanse.olap.api.query.component.Expression;
 import org.eclipse.daanse.olap.api.type.Type;
@@ -44,17 +47,28 @@ public class CatalogParameterBase implements Parameter, CompilableParameter {
     private final String defaultExpression;
     private final Type type;
     private final boolean modifiable;
+    private final String memberOf;
     private volatile Object value;
     private volatile boolean assigned;
     private volatile Object cachedDefault;
 
     protected CatalogParameterBase(String name, String defaultExpression, String description, Type type,
             boolean modifiable) {
+        this(name, defaultExpression, description, type, modifiable, null);
+    }
+
+    /**
+     * @param memberOf the unique name of the hierarchy a member parameter takes its member from, {@code null} for a
+     *                 value parameter
+     */
+    protected CatalogParameterBase(String name, String defaultExpression, String description, Type type,
+            boolean modifiable, String memberOf) {
         this.name = Objects.requireNonNull(name, "name");
         this.defaultExpression = defaultExpression;
         this.description = description;
         this.type = Objects.requireNonNull(type, "type");
         this.modifiable = modifiable;
+        this.memberOf = memberOf;
     }
 
     /** A catalog parameter is in scope for the whole catalog. */
@@ -139,12 +153,30 @@ public class CatalogParameterBase implements Parameter, CompilableParameter {
         }
         Expression parsed = compiler.getValidator().getQuery().getConnection().parseExpression(defaultExpression);
         Expression defaultExp = compiler.getValidator().validate(parsed, true);
-        Calc<?> defaultCalc = defaultExp.accept(compiler);
-        return new AbstractNestedUnknownCalc(defaultExp.getType(), new Calc[] { defaultCalc }) {
+        // a member parameter takes a default of its hierarchy only, as Parameter in a query does
+        if (memberOf != null && defaultExp.getType() instanceof MemberType given
+                && given.getHierarchy() != null
+                && !given.getHierarchy().getUniqueName().equalsIgnoreCase(memberOf.trim())) {
+            throw new OlapRuntimeException("The default of parameter '" + name + "' is a member of "
+                    + given.getHierarchy().getUniqueName() + ", not of " + memberOf.trim());
+        }
+        // A parameter of a scalar kind takes the value of its default: a tuple or a member as default is read
+        // as the cell it names, not handed out as members.
+        Calc<?> defaultCalc = type instanceof ScalarType
+                ? compiler.compileScalar(defaultExp)
+                : defaultExp.accept(compiler);
+        // Only a constant default is kept; one that names measures or hierarchies is worked out in the cube
+        // and the cell of each evaluation -- kept, the first cell (or a pass still loading) answered for every
+        // later cell, query and cube.
+        boolean constant = defaultExp instanceof Literal<?>;
+        return new AbstractNestedUnknownCalc(defaultCalc.getType(), new Calc[] { defaultCalc }) {
             @Override
             public Object evaluateInternal(Evaluator evaluator) {
                 if (value != null) {
                     return value;
+                }
+                if (!constant) {
+                    return defaultCalc.evaluate(evaluator);
                 }
                 if (cachedDefault == null) {
                     cachedDefault = defaultCalc.evaluate(evaluator);
