@@ -23,6 +23,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import javax.sql.DataSource;
@@ -38,7 +39,9 @@ import org.eclipse.daanse.mdx.parser.api.MdxParserProvider;
 import org.eclipse.daanse.olap.api.Context;
 import org.eclipse.daanse.olap.api.catalog.CatalogReader;
 import org.eclipse.daanse.olap.api.element.Catalog;
+import org.eclipse.daanse.olap.api.query.StatementLanguage;
 import org.eclipse.daanse.olap.api.query.component.DmvQuery;
+import org.eclipse.daanse.olap.api.query.component.LanguageQuery;
 import org.eclipse.daanse.olap.api.query.component.QueryComponent;
 import org.eclipse.daanse.olap.api.query.component.SqlQuery;
 import org.eclipse.daanse.olap.api.query.component.TransactionCommand;
@@ -110,6 +113,24 @@ class StatementRoutingTest {
                 throw new UnsupportedOperationException();
             }
         };
+    }
+
+    @Nested
+    class WhenALanguageOfTheContextAcceptsTheText {
+
+        @Test
+        void theStatementIsThatLanguagesAndNoParserSeesIt() throws Exception {
+            StatementLanguage language = mock(StatementLanguage.class);
+            when(language.accepts(SQL)).thenReturn(true);
+            when(plainContext.getStatementLanguages()).thenReturn(List.of(language));
+            ProbeConnection connection = over(plainContext);
+
+            QueryComponent component = connection.read(SQL);
+
+            assertThat(component).isInstanceOf(LanguageQuery.class);
+            ((LanguageQuery) component).execute(Map.of("Cube", "Sales"));
+            verify(language).execute(connection, SQL, Map.of("Cube", "Sales"), Map.of());
+        }
     }
 
     @Nested

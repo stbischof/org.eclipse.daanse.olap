@@ -65,6 +65,7 @@ import org.eclipse.daanse.olap.common.StandardProperty;
 import org.eclipse.daanse.olap.core.AbstractBasicContext;
 import org.eclipse.daanse.olap.exceptions.CubeNotFoundException;
 import org.eclipse.daanse.olap.exceptions.FailedToParseQueryException;
+import org.eclipse.daanse.olap.query.base.LanguageRouter;
 import org.eclipse.daanse.olap.query.component.QueryPrintWriter;
 import org.eclipse.daanse.olap.xmla.connector.ContextListSupplyer;
 import org.eclipse.daanse.xmla.model.empty.EmptyFactory;
@@ -243,7 +244,7 @@ public class OlapExecute {
         try {
             // A further language comes first: its statements are not MDX, and the MDX
             // parser would only fail on them.
-            Optional<StatementLanguage> language = languageOf(mdx);
+            Optional<StatementLanguage> language = languageOf(olapContext.get(), mdx);
             if (language.isPresent()) {
                 if (named.isEmpty()) {
                     LOGGER.warn("no catalog named and more than one available; nothing is run");
@@ -356,13 +357,14 @@ public class OlapExecute {
         return Optional.of(text.substring(from, to));
     }
 
-    private Optional<StatementLanguage> languageOf(String statement) {
-        for (StatementLanguage language : languages) {
-            if (language.accepts(statement)) {
-                return Optional.of(language);
-            }
-        }
-        return Optional.empty();
+    /**
+     * The further language a statement is written in, if any: the catalog's own languages are asked
+     * before those registered with the connector, and the first that accepts the statement runs it.
+     */
+    private Optional<StatementLanguage> languageOf(Context<?> catalog, String statement) {
+        List<StatementLanguage> asked = new ArrayList<>(catalog.getStatementLanguages());
+        asked.addAll(languages);
+        return LanguageRouter.select(asked, statement);
     }
 
     /**

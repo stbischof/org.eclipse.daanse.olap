@@ -62,4 +62,28 @@ public interface StatementLanguage {
      */
     List<ResultSet> execute(Connection connection, String statement, Map<String, String> properties)
             throws SQLException;
+
+    /**
+     * Executes a statement with the named parameters of the request. A
+     * language that reads no parameters keeps this default, which executes
+     * the statement without them.
+     *
+     * @param connection the connection, as for
+     *                   {@link #execute(Connection, String, Map)}
+     * @param statement  a statement this language {@link #accepts(String)
+     *                   accepts}
+     * @param properties the properties, as for
+     *                   {@link #execute(Connection, String, Map)}
+     * @param parameters the parameters by name without a prefix ({@code Year},
+     *                   not {@code @Year}), with the client's values as they
+     *                   came; coercing them is the language's business
+     * @return the result sets, one per result table, in order; the caller
+     *         closes them
+     * @throws SQLException if the statement failed, as for
+     *                      {@link #execute(Connection, String, Map)}
+     */
+    default List<ResultSet> execute(Connection connection, String statement, Map<String, String> properties,
+            Map<String, Object> parameters) throws SQLException {
+        return execute(connection, statement, properties);
+    }
 }

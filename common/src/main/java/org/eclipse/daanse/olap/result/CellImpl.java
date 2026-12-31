@@ -26,7 +26,6 @@ import org.eclipse.daanse.olap.api.result.CellSet;
 import org.eclipse.daanse.olap.api.result.Property;
 import org.eclipse.daanse.olap.api.result.Result;
 import org.eclipse.daanse.olap.api.result.Scenario;
-import org.eclipse.daanse.olap.api.relational.SqlStatementI;
 import org.eclipse.daanse.olap.api.result.DrillThroughRows;
 import org.eclipse.daanse.olap.common.StandardProperty;
 import org.slf4j.Logger;
@@ -214,11 +213,8 @@ public class CellImpl implements Cell {
         }
         final DrillThroughRows rows =
                 drillThroughInternal(maxRowCount, firstRowOrdinal, fields, extendedContext, logger);
-        if (rows instanceof SqlStatementI sqlStmt) {
-            return sqlStmt.getWrappedResultSet();
-        }
-        // rows that do not come from SQL, read through the JDBC interface this method promises
-        return RowsResultSet.over(rows);
+        // rows that come from no result set are read through the JDBC interface this method promises
+        return rows.asResultSet().orElseGet(() -> RowsResultSet.over(rows));
     }
 
 

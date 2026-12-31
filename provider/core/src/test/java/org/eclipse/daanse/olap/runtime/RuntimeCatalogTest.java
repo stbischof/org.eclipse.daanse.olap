@@ -29,7 +29,6 @@ import org.eclipse.daanse.olap.api.element.Level;
 import org.eclipse.daanse.olap.api.element.Member;
 import org.eclipse.daanse.olap.api.evaluator.Evaluator;
 import org.eclipse.daanse.olap.api.exception.OlapRuntimeException;
-import org.eclipse.daanse.olap.api.relational.RelationalContext;
 import org.eclipse.daanse.olap.api.result.NullValue;
 import org.eclipse.daanse.olap.api.result.ObjectValue;
 import org.eclipse.daanse.olap.api.result.CellReader;
@@ -162,9 +161,9 @@ class RuntimeCatalogTest {
         assertThat(context.getExpressionCompilerFactory()).isNotNull();
         assertThat(context.getCatalogReader().getCubes()).hasSize(1);
 
-        // Not relational: the engine reaches SQL only through RelationalContext, so a
-        // provider without a database never gets asked for a data source.
-        assertThat(context).isNotInstanceOf(RelationalContext.class);
+        // no database behind it: it names no product, and no read of it caps the members it names
+        assertThat(context.getDatabaseProductName()).isEmpty();
+        assertThat(context.limitsMembersPerRead()).isFalse();
         // Running a query end to end is checked in the function module instead. It needs
         // the MDX function library on the classpath, and that module depends on this one.
         assertThat(context.getConnectionWithDefaultRole()).isNotNull();

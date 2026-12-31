@@ -32,7 +32,7 @@ public sealed interface QueryComponent permits CellProperty, DimensionExpression
         DrillThrough, Explain, Formula, HierarchyExpression, Id, LevelExpression, Literal, MemberProperty,
         NamedSetExpression, ParameterExpression, Query, QueryAxis, Refresh, ResolvedFunCall, Subcube,
         TransactionCommand, UnresolvedFunCall, Update, MemberExpression, UpdateClause, SqlQuery,
-        CreateFormula, DropFormula {
+        LanguageQuery, CreateFormula, DropFormula {
 
     /**
      * Returns an array of the object's children. Those which are not are ignored.

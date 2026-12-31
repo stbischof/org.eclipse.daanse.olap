@@ -19,11 +19,13 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.eclipse.daanse.olap.api.connection.Connection;
 import org.eclipse.daanse.olap.api.execution.Statement;
 import org.eclipse.daanse.olap.api.query.component.DrillThrough;
+import org.eclipse.daanse.olap.api.query.component.LanguageQuery;
 import org.eclipse.daanse.olap.api.query.component.Query;
 import org.eclipse.daanse.olap.api.query.component.QueryComponent;
 import org.eclipse.daanse.olap.api.query.component.SqlQuery;
@@ -188,8 +190,14 @@ public class QueryCheckExecutor {
             if (queryComponent instanceof SqlQuery sqlQuery) {
                 ResultSet resultSet = sqlQuery.execute();
                 checkResultSet(result, resultSet, startTime);
+            } else if (queryComponent instanceof LanguageQuery languageQuery) {
+                // a SQL statement has one result
+                checkResultSet(result, languageQuery.execute(Map.of()).getFirst(), startTime);
             } else {
+                result.setExecutedSuccessfully(false);
                 result.setStatus(CheckStatus.FAILURE);
+                appendError(result, new UnsupportedOperationException(
+                        "the catalog reads this statement as no SQL: " + check.getQuery()));
             }
 
         } catch (Exception e) {

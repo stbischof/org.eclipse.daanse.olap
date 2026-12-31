@@ -143,6 +143,21 @@ class StatementLanguageTest {
     }
 
     @Test
+    void theCatalogsOwnLanguageIsAskedBeforeTheConnectors() throws Exception {
+        Context<?> catalog = contexts.getContext("Sales").orElseThrow();
+        StatementLanguage own = mock(StatementLanguage.class);
+        when(own.accepts(anyString())).thenReturn(true);
+        when(catalog.getStatementLanguages()).thenReturn(List.of(own));
+        ResultSet resultSet = resultSet("[Value]", 3L);
+        when(own.execute(connection, "EVALUATE {3}", Map.of("Catalog", "Sales"))).thenReturn(List.of(resultSet));
+
+        EObject result = execute.execute(request("EVALUATE {3}", null), XmlaRequest.anonymous());
+
+        assertThat(values((RowsetResult) result)).containsExactly("3");
+        verify(language, never()).execute(any(), anyString(), any());
+    }
+
+    @Test
     void severalResultSetsAreMultipleResults() throws Exception {
         ResultSet first = resultSet("[A]", 1L);
         ResultSet second = resultSet("[B]", 2L);

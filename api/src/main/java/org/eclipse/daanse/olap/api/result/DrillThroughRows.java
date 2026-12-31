@@ -13,7 +13,9 @@
 
 package org.eclipse.daanse.olap.api.result;
 
+import java.sql.ResultSet;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The rows behind a cell, read forward once. How a provider finds them is its own business: a
@@ -29,6 +31,14 @@ public interface DrillThroughRows extends AutoCloseable {
 
     /** The value of the current row in the column with the given zero-based index. */
     Object getValue(int columnIndex);
+
+    /**
+     * The rows as the JDBC result set they come from, which releases them when it is closed; empty when they come from
+     * none.
+     */
+    default Optional<ResultSet> asResultSet() {
+        return Optional.empty();
+    }
 
     /** Releases what the rows hold; idempotent. */
     @Override
